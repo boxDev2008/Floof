@@ -1,12 +1,17 @@
 {
   "name": "floof-lang-syntax",
-  "displayName": "Floof Language Syntax",
-  "description": "Syntax highlighting for floof language",
-  "version": "0.0.1",
+  "displayName": "Floof Language",
+  "description": "Syntax highlighting and language server support for the Floof language",
+  "version": "0.1.0",
   "engines": {
-    "vscode": "^1.60.0"
+    "vscode": "^1.91.0"
   },
   "categories": ["Programming Languages"],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onLanguage:flooflang",
+    "workspaceContains:**/build.toml"
+  ],
   "contributes": {
     "languages": [{
       "id": "flooflang",
@@ -18,6 +23,34 @@
       "language": "flooflang",
       "scopeName": "source.flooflang",
       "path": "./syntaxes/flooflang.tmLanguage.json"
+    }],
+    "configuration": {
+      "title": "Floof",
+      "properties": {
+        "floof.server.path": {
+          "type": "string",
+          "default": "floof",
+          "markdownDescription": "Path to the `floof` compiler, which runs the language server with `floof lsp`. A bare name is looked up on `PATH`; a relative path is resolved against the first workspace folder."
+        },
+        "floof.server.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Start the Floof language server (diagnostics, completion, hover, go to definition, references, rename)."
+        },
+        "floof.trace.server": {
+          "type": "string",
+          "enum": ["off", "messages", "verbose"],
+          "default": "off",
+          "description": "Log the messages between VS Code and the Floof language server to the output panel."
+        }
+      }
+    },
+    "commands": [{
+      "command": "floof.restartServer",
+      "title": "Floof: Restart Language Server"
     }]
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
   }
 }

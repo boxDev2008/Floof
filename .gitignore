@@ -7,3 +7,5 @@ obj
 *.make
 Makefile
 GNUmakefile
+node_modules
+*.vsix

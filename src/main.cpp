@@ -1,5 +1,6 @@
 #include "Parser.h"
 #include "CodeGenerator.h"
+#include "Lsp.h"
 
 #include <iostream>
 #include <filesystem>
@@ -408,6 +409,15 @@ int main(int argc, char** argv)
     {
         EnableConsoleFeatures();
 
+        if (argc >= 2 && std::string(argv[1]) == "lsp")
+        {
+            initLLVM();
+            std::unique_ptr<llvm::TargetMachine> tm(makeTargetMachine());
+            std::set<std::string> targetFlags;
+            addTargetFlags(targetFlags, tm->getTargetTriple());
+            return lsp::Server(tm.get(), targetFlags).Run();
+        }
+
         if (argc < 3)
         {
             std::cerr << C::RED << "✗ Error: " << C::RESET << "Missing arguments\n\n"
@@ -416,7 +426,8 @@ int main(int argc, char** argv)
                       << C::CYAN << "  new"      << C::RESET << "       - Create a new Floof project\n"
                       << C::CYAN << "  build"    << C::RESET << "     - Build the project\n"
                       << C::CYAN << "  run"      << C::RESET << "       - Run the compiled project\n"
-                      << C::CYAN << "  buildrun" << C::RESET << "  - Build and run the project\n";
+                      << C::CYAN << "  buildrun" << C::RESET << "  - Build and run the project\n"
+                      << C::CYAN << "  lsp"      << C::RESET << "       - Start the language server (stdio)\n";
             return 1;
         }
 

@@ -3,6 +3,7 @@
 #include <string>
 #include <cctype>
 #include <unordered_map>
+#include <algorithm>
 
 enum TokenType
 {
@@ -35,6 +36,8 @@ struct Token
     std::string value;
     int line;
     bool space_before = false;   // whitespace or a comment directly precedes this token
+    int col = 0;
+    size_t offset = 0;
 };
 
 class Lexer
@@ -44,13 +47,18 @@ private:
     size_t pos;
     char current;
     int line;
+    size_t lineStart = 0;
+    size_t tokenStart = 0;
 
     static const std::unordered_map<std::string, TokenType> two_char_ops;
 
     void advance()
     {
         if (current == '\n')
+        {
             line++;
+            lineStart = pos + 1;
+        }
         
         pos++;
         current = (pos < code.length()) ? code[pos] : '\0';
@@ -277,6 +285,8 @@ public:
         bool skipped = false;
         Token token = NextToken(skipped);
         token.space_before = skipped;
+        token.offset = tokenStart;
+        token.col = (int)(tokenStart - std::min(tokenStart, lineStart));
         return token;
     }
 
@@ -311,6 +321,7 @@ private:
 
             // Save current line for token
             int token_line = line;
+            tokenStart = pos;
 
             // Identifiers and keywords
             if (std::isalpha(current) || current == '_')
@@ -347,6 +358,7 @@ private:
             return {(TokenType)ch, std::string(1, ch), token_line};
         }
 
+        tokenStart = pos;
         return {TokenType_EOF, "", line};
     }
 
@@ -357,15 +369,17 @@ public:
         size_t pos;
         char current;
         int line;
+        size_t lineStart;
     };
 
-    State SaveState(void) const { return {pos, current, line}; }
+    State SaveState(void) const { return {pos, current, line, lineStart}; }
 
     void RestoreState(const State& state)
     {
         pos = state.pos;
         current = state.current;
         line = state.line;
+        lineStart = state.lineStart;
     }
 };
 
