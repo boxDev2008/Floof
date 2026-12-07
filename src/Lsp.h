@@ -349,6 +349,9 @@ struct ProcScope
     int declIndex;
     int startLine, endLine;
     std::vector<Decl> locals;
+
+    struct Using { int line, endLine; std::string name; };
+    std::vector<Using> usings;
 };
 
 struct SourceFile
@@ -1363,6 +1366,21 @@ private:
         }
         else if (auto* m = dynamic_cast<const MatchStmt*>(s))
             for (const auto& c : m->cases) CollectLocals(f, c->body.get(), scope, scopeIndex);
+        else if (auto* u = dynamic_cast<const UsingNamespaceStmt*>(s))
+            scope.usings.push_back({(int)u->line, BlockEndLine(f, (int)u->line, scope.endLine), u->name});
+    }
+
+    static int BlockEndLine(const SourceFile& f, int line, int fallback)
+    {
+        int depth = 0;
+        for (int i = (int)f.TokenAtLine(line) - 1; i >= 0; i--)
+        {
+            int t = f.tokens[i].type;
+            if (t == '}') depth++;
+            else if (t == '{' && depth-- == 0)
+                return f.tokens[MatchForward(f, i)].line;
+        }
+        return fallback;
     }
 
     std::vector<SourceFile*> AllFiles(Project* p)
@@ -1420,6 +1438,15 @@ private:
         return open;
     }
 
+    std::set<std::string> OpenNamespacesAt(const SourceFile& file, int line) const
+    {
+        std::set<std::string> open = OpenNamespaces(file);
+        if (const ProcScope* s = EnclosingProc(file, line))
+            for (const auto& u : s->usings)
+                if (u.line <= line && line <= u.endLine) open.insert(u.name);
+        return open;
+    }
+
     struct Context
     {
         Project* project = nullptr;
@@ -1443,6 +1470,7 @@ private:
         {
             c.offset = PositionToOffset(*c.file, params["position"]);
             c.line = params["position"]["line"].asInt() + 1;
+            c.openNs = OpenNamespacesAt(*c.file, c.line);
         }
         return c;
     }
@@ -2088,6 +2116,7 @@ private:
             for (int i = from; i < to; i++)
             {
                 if (f->tokens[i].type != TokenType_Identifier || f->tokens[i].value != target.name) continue;
+                fc.openNs = OpenNamespacesAt(*f, f->tokens[i].line);
                 for (const Decl* d : ResolveToken(fc, *f, i))
                     if (d->SameAs(target)) { out.push_back({f, i}); break; }
             }
