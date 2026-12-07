@@ -77,6 +77,13 @@ struct UnaryExpr : ExprNode {
     bool is_prefix;
 };
 
+// ++x, x++, --x, x--
+struct IncDecExpr : ExprNode {
+    std::unique_ptr<ExprNode> operand;
+    bool is_increment;
+    bool is_prefix;
+};
+
 enum class NumberType {
     I32,
     I64,
@@ -766,6 +773,7 @@ private:
         }
         else if (auto* e = dynamic_cast<BinaryExpr*>(node))  { RewriteExpr(e->left); RewriteExpr(e->right); }
         else if (auto* e = dynamic_cast<UnaryExpr*>(node))   RewriteExpr(e->operand);
+        else if (auto* e = dynamic_cast<IncDecExpr*>(node))  RewriteExpr(e->operand);
         else if (auto* e = dynamic_cast<CallExpr*>(node))
         {
             RewriteExpr(e->callee);
@@ -1010,7 +1018,7 @@ public:
             throw std::runtime_error("Attributes go after the declaration, e.g. 'foo() @inline { }' or "
                 "'struct Foo @align(16) { }', on line " + std::to_string(CurrentLine()) + " in module " + m_moduleName);
 
-        if (Check(TokenType_Identifier))
+        if (Check(TokenType_Identifier) || Check('('))
         {
             uint32_t declLine = CurrentLine();
             const bool is_pub = Match("pub");
@@ -1025,16 +1033,7 @@ public:
             }
             const bool is_packed = Match("packed");
 
-            if (Check(TokenType_Identifier) && (PeekIs('(') || PeekIs('<')))
-            {
-                std::unique_ptr<ProcDecl> proc = ParseProcDecl(is_extern);
-                proc->is_c_abi = is_c_abi;
-                proc->is_pub = is_pub;
-                proc->line = declLine;
-                proc->ns = m_ns;
-                module->procs.push_back(std::move(proc));
-            }
-            else if (Match("struct"))
+            if (Match("struct"))
             {
                 std::unique_ptr<StructDecl> decl = ParseStructDecl();
                 decl->is_pub = is_pub;
@@ -1094,7 +1093,7 @@ public:
                 Expect(';', "Expected ';' after require declaration");
                 module->requires_.push_back(std::move(require_decl));
             }
-            else if (Check(TokenType_Identifier) && m_current.value == "typename" && !PeekIs(':') && Match("typename"))
+            else if (Match("typename"))
             {
                 std::unique_ptr<AliasDecl> alias = std::make_unique<AliasDecl>();
                 alias->line = declLine;
@@ -1109,38 +1108,41 @@ public:
             }
             else
             {
-                std::string name = m_current.value;
-                uint32_t varLine = CurrentLine();
-                Advance();
-                
-                AttributeList varAttributes = ParseAttributeList();
+                // C-style: '[type] name(...)' is a function (no type means void), 'type name [= init];' a global
+                std::unique_ptr<TypeNode> type = TryParseDeclType(true);
 
-                if (Check(':'))
+                if (Check(TokenType_Identifier) && (PeekIs('(') || PeekIs('<')))
+                {
+                    std::unique_ptr<ProcDecl> proc = ParseProcDecl(is_extern, std::move(type));
+                    proc->is_c_abi = is_c_abi;
+                    proc->is_pub = is_pub;
+                    proc->line = declLine;
+                    proc->ns = m_ns;
+                    module->procs.push_back(std::move(proc));
+                }
+                else if (type)
                 {
                     auto var = std::make_unique<GlobalVarDecl>();
-                    var->name = name;
-                    var->line = varLine;
-                    
-                    Expect(':', "Expected ':'");
-                    
+                    var->type = std::move(type);
+                    var->line = CurrentLine();
+                    Expect(TokenType_Identifier, "Expected global variable name");
+                    var->name = m_last.value;
                     var->is_pub = is_pub;
                     var->ns = m_ns;
-                    var->attributes = std::move(varAttributes);
+                    var->attributes = ParseAttributeList();
 
-                    if (Check(TokenType_Identifier) || Check('('))
-                        var->type = ParseType();
-                    
                     if (Match('='))
-                    {
                         var->init = ParseExpr();
-                    }
-                    
-                    Expect(';', "Expected ';'");
+
+                    Expect(';', "Expected ';' after global variable declaration");
                     module->globals.push_back(std::move(var));
                 }
                 else
                 {
-                    throw std::runtime_error("Unexpected token at top level: " + name + " on line " + std::to_string(CurrentLine()) + " in module " + m_moduleName);
+                    std::string name = Check(TokenType_Identifier) ? m_current.value : std::string(1, (char)m_current.type);
+                    throw std::runtime_error("Unexpected token at top level: " + name + " (declarations are written "
+                        "'type name', e.g. 'i32 count = 0;' or 'i32 main()') on line " + std::to_string(CurrentLine())
+                        + " in module " + m_moduleName);
                 }
             }
         }
@@ -1172,13 +1174,9 @@ public:
             if (!Check(')'))
             {
                 do {
-                    // Parameter names are optional: (x: i32) and (i32) are equivalent
-                    if (Check(TokenType_Identifier) && PeekIs(':'))
-                    {
-                        Advance();
-                        Advance();
-                    }
+                    // Parameter names are optional: (i32 x) and (i32) are equivalent
                     type->param_types.push_back(ParseType());
+                    Match(TokenType_Identifier);
                 } while (Match(','));
             }
 
@@ -1496,6 +1494,16 @@ public:
     std::unique_ptr<ExprNode> ParseUnary(void)
     {
         uint32_t opLine = CurrentLine();
+        if (Match(TokenType_PlusPlus) || Match(TokenType_MinusMinus))
+        {
+            auto incDec = std::make_unique<IncDecExpr>();
+            incDec->line = opLine;
+            incDec->is_increment = m_last.type == TokenType_PlusPlus;
+            incDec->is_prefix = true;
+            incDec->operand = ParseUnary();
+            return incDec;
+        }
+
         if (Match('-') || Match('!') || Match('&') || Match('*') || Match('~'))
         {
             auto unary = std::make_unique<UnaryExpr>();
@@ -1560,6 +1568,15 @@ public:
                 
                 ParseCallArgs(call->args);
                 expr = std::move(call);
+            }
+            else if (Match(TokenType_PlusPlus) || Match(TokenType_MinusMinus))
+            {
+                auto incDec = std::make_unique<IncDecExpr>();
+                incDec->line = opLine;
+                incDec->is_increment = m_last.type == TokenType_PlusPlus;
+                incDec->is_prefix = false;
+                incDec->operand = std::move(expr);
+                expr = std::move(incDec);
             }
             else break;
         }
@@ -1785,26 +1802,20 @@ public:
         throw std::runtime_error("Expected expression on line " + std::to_string(primaryLine) + " in module " + m_moduleName);
     }
 
-    std::unique_ptr<VarDecl> ParseVarDecl(void)
+    // Parses 'name [= init];' of a local declaration whose type was already read by TryParseDeclType
+    std::unique_ptr<VarDecl> ParseVarDecl(std::unique_ptr<TypeNode> type)
     {
         auto var = std::make_unique<VarDecl>();
-        
+        var->type = std::move(type);
+        var->line = CurrentLine();
+
         Expect(TokenType_Identifier, "Expected variable name");
         var->name = m_last.value;
-        var->line = m_lexer.GetCurrentLine();
-        
-        Expect(':', "Expected ':' after variable name");
-        
-        if (Check(TokenType_Identifier) || Check('('))
-            var->type = ParseType();
-        
+
         if (Match('='))
-        {
             var->init = ParseExpr();
-        }
-        
+
         Expect(';', "Expected ';' after variable declaration");
-        
         return var;
     }
 
@@ -1917,7 +1928,7 @@ public:
             return stmt;
         }
 
-        if (Check(TokenType_Identifier) && m_current.value == "free" && !PeekIs(':') && !PeekIs('=') && Match("free"))
+        if (Check(TokenType_Identifier) && m_current.value == "free" && !PeekIs('=') && Match("free"))
         {
             auto freeStmt = std::make_unique<FreeStmt>();
             freeStmt->line = stmtLine;
@@ -1938,33 +1949,24 @@ public:
             return ParseBlock();
         }
         
+        if (auto type = TryParseDeclType(false))
+        {
+            auto var = ParseVarDecl(std::move(type));
+            var->line = stmtLine;
+            return var;
+        }
+
+        if (Check(TokenType_Identifier) && PeekIs(':'))
+            throw std::runtime_error("Variables are declared C-style with an explicit type, e.g. 'i32 " + m_current.value
+                + " = 0;' ('name: type' and 'name := value' are not supported) on line "
+                + std::to_string(stmtLine) + " in module " + m_moduleName);
+
         if (Check(TokenType_Identifier))
         {
             std::string ident_name = m_current.value;
             uint32_t identLine = CurrentLine();
             Advance();
-            
-            if (Check(':'))
-            {
-                auto var = std::make_unique<VarDecl>();
-                var->name = ident_name;
-                var->line = identLine;
-                
-                Expect(':', "Expected ':'");
-                
-                if (Check(TokenType_Identifier) || Check('('))
-                    var->type = ParseType();
-                
-                if (Match('='))
-                {
-                    var->init = ParseExpr();
-                }
-                
-                Expect(';', "Expected ';'");
-                
-                return var;
-            }
-            else
+
             {
                 auto ident = std::make_unique<Identifier>();
                 ident->name = ident_name;
@@ -2061,9 +2063,9 @@ public:
 
         if (!Check(';'))
         {
-            if (Check(TokenType_Identifier) && PeekIs(':'))
+            if (auto type = TryParseDeclType(false))
             {
-                statement->init_decl = ParseVarDecl();
+                statement->init_decl = ParseVarDecl(std::move(type));
             }
             else
             {
@@ -2143,13 +2145,11 @@ public:
 
         while (!Check('}'))
         {
-            Expect(TokenType_Identifier, "Expected field name");
-
             std::unique_ptr<StructField> field = std::make_unique<StructField>();
-            field->name = m_last.value;
-
-            Expect(':', "Expected ':'");
             field->type = ParseType();
+
+            Expect(TokenType_Identifier, "Expected field name after field type");
+            field->name = m_last.value;
             field->attributes = ParseAttributeList();
 
             if (Match('='))
@@ -2172,11 +2172,12 @@ public:
         return struct_decl;
     }
 
-    std::unique_ptr<ProcDecl> ParseProcDecl(bool is_extern)
+    std::unique_ptr<ProcDecl> ParseProcDecl(bool is_extern, std::unique_ptr<TypeNode> returnType)
     {
         Expect(TokenType_Identifier, "Expected proc name");
         std::unique_ptr<ProcDecl> proc = std::make_unique<ProcDecl>();
         proc->name = m_last.value;
+        proc->return_type = std::move(returnType);
         proc->line = m_lexer.GetCurrentLine();
         proc->is_extern = is_extern;
         proc->generic_params = ParseGenericParams(proc->generic_constraints);
@@ -2190,58 +2191,56 @@ public:
         bool hasDefault = false;
         while (!Match(')'))
         {
-            if ((Match('.') && Match('.') && Match('.')))
+            Parameter param;
+            param.is_variadic = Check('.') && PeekIs('.');
+            if (param.is_variadic)
             {
-                if (!is_extern)
-                    throw std::runtime_error("C-style '...' is only allowed on extern procs; use a typed"
-                        " variadic parameter like 'args: ..any' instead on line "
-                        + std::to_string(m_lexer.GetCurrentLine()) + " in module " + m_moduleName);
-                proc->is_vararg = true;
-                Expect(')', "Expected ')' after '...'");
-                break;
+                Advance();
+                Advance();
+                if (Match('.'))
+                {
+                    if (!is_extern)
+                        throw std::runtime_error("C-style '...' is only allowed on extern procs; use a typed"
+                            " variadic parameter like '..any args' instead on line "
+                            + std::to_string(m_lexer.GetCurrentLine()) + " in module " + m_moduleName);
+                    proc->is_vararg = true;
+                    Expect(')', "Expected ')' after '...'");
+                    break;
+                }
             }
 
-            if (Match(TokenType_Identifier))
+            param.type = ParseType();
+            Expect(TokenType_Identifier, "Expected parameter name after parameter type");
+            param.name = m_last.value;
+
+            if (param.is_variadic)
             {
-                Parameter param;
-                param.name = m_last.value;
-                Expect(':', "Expected ':'");
-                param.is_variadic = Check('.') && PeekIs('.');
-                if (param.is_variadic)
-                {
-                    Advance();
-                    Advance();
-                }
-                param.type = ParseType();
-
-                if (param.is_variadic)
-                {
-                    if (!Check(')'))
-                        throw std::runtime_error("Variadic parameter '" + param.name + "' must be the last"
-                            " parameter on line " + std::to_string(m_lexer.GetCurrentLine()) + " in module " + m_moduleName);
-                }
-                else if (Match('='))
-                {
-                    param.default_value = ParseExpr();
-                    hasDefault = true;
-                }
-                else if (hasDefault)
-                {
-                    throw std::runtime_error(
-                        "Required parameter '" + param.name + "' cannot follow a parameter"
-                        " with a default value on line " + std::to_string(m_lexer.GetCurrentLine())
-                        + " in module " + m_moduleName);
-                }
-
-                proc->params.push_back(std::move(param));
-
                 if (!Check(')'))
-                    Expect(',', "Expected ',' or ')' after parameter");
+                    throw std::runtime_error("Variadic parameter '" + param.name + "' must be the last"
+                        " parameter on line " + std::to_string(m_lexer.GetCurrentLine()) + " in module " + m_moduleName);
             }
+            else if (Match('='))
+            {
+                param.default_value = ParseExpr();
+                hasDefault = true;
+            }
+            else if (hasDefault)
+            {
+                throw std::runtime_error(
+                    "Required parameter '" + param.name + "' cannot follow a parameter"
+                    " with a default value on line " + std::to_string(m_lexer.GetCurrentLine())
+                    + " in module " + m_moduleName);
+            }
+
+            proc->params.push_back(std::move(param));
+
+            if (!Check(')'))
+                Expect(',', "Expected ',' or ')' after parameter");
         }
 
-        if (Match(TokenType_Arrow))
-            proc->return_type = ParseType();
+        if (Check(TokenType_Arrow))
+            throw std::runtime_error("The return type of '" + proc->name + "' goes before its name, e.g. 'i32 "
+                + proc->name + "(...)', on line " + std::to_string(CurrentLine()) + " in module " + m_moduleName);
 
         proc->attributes = ParseAttributeList();
 
@@ -2255,6 +2254,41 @@ public:
 private:
 
     uint32_t CurrentLine() const { return m_lexer.GetCurrentLine(); }
+
+    static bool IsReservedWord(const std::string& word)
+    {
+        static const std::set<std::string> words = {
+            "return", "break", "continue", "if", "else", "while", "do", "for", "match",
+            "new", "cast", "sizeof", "typeof", "true", "false", "using", "namespace", "struct",
+            "enum", "pub", "extern", "packed", "typename", "attrdef", "require"
+        };
+        return words.count(word) > 0;
+    }
+
+    // C-style declarations start with their type: 'List<Ball> balls = ...;', 'i32 main()'.
+    // Reads that leading type if what follows is 'name' and then (for locals) '=' or ';',
+    // or (at top level) also '(', '<' or '@'. Otherwise nothing is consumed and null is returned.
+    std::unique_ptr<TypeNode> TryParseDeclType(bool topLevel)
+    {
+        if (!Check('(') && !(Check(TokenType_Identifier) && !IsReservedWord(m_current.value)))
+            return nullptr;
+
+        State state = SaveState();
+        try
+        {
+            auto type = ParseType();
+            if (Check(TokenType_Identifier) && !IsReservedWord(m_current.value))
+            {
+                int next = PeekNext().type;
+                if (next == '=' || next == ';' || (topLevel && (next == '(' || next == '<' || next == '@')))
+                    return type;
+            }
+        }
+        catch (const std::runtime_error&) {}
+
+        RestoreState(state);
+        return nullptr;
+    }
 
     std::vector<std::string> ParseGenericParams(std::vector<GenericConstraint>& outConstraints)
     {

@@ -24,6 +24,8 @@ enum TokenType
     TokenType_PercentEqual,  // %=
     TokenType_AndAnd,        // &&
     TokenType_OrOr,          // ||
+    TokenType_PlusPlus,      // ++
+    TokenType_MinusMinus,    // --
     TokenType_EOF
 };
 
@@ -382,5 +384,7 @@ const std::unordered_map<std::string, TokenType> Lexer::two_char_ops = {
     {"/=", TokenType_SlashEqual},
     {"%=", TokenType_PercentEqual},
     {"&&", TokenType_AndAnd},
-    {"||", TokenType_OrOr}
+    {"||", TokenType_OrOr},
+    {"++", TokenType_PlusPlus},
+    {"--", TokenType_MinusMinus}
 };

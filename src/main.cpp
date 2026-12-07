@@ -90,7 +90,7 @@ struct BuildConfig
     }
 };
 
-constexpr const char* MAIN_FLOOF = R"(pub main() -> i32 {
+constexpr const char* MAIN_FLOOF = R"(pub i32 main() {
     println("Hello Floof!");
     return 0;
 })";

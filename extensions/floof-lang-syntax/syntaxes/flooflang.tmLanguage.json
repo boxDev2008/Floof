@@ -74,7 +74,7 @@
       "patterns": [
         {
           "name": "storage.type.primitive.flooflang",
-          "match": "\\b(u0|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|char|usize|any|typeid)\\b"
+          "match": "\\b(void|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|char|usize|ssize|any|typeid)\\b"
         },
         {
           "name": "entity.name.type.flooflang",
@@ -106,7 +106,7 @@
       "patterns": [
         { "match": "\\b(integer|signed|unsigned|float|numeric|pointer)\\b", "name": "support.type.constraint.flooflang" },
         { "match": "\\b[A-Z][a-zA-Z0-9_]*\\b", "name": "entity.name.type.flooflang" },
-        { "match": "\\b(u0|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|char|usize|any|typeid)\\b", "name": "storage.type.primitive.flooflang" },
+        { "match": "\\b(void|i8|i16|i32|i64|u8|u16|u32|u64|f32|f64|bool|char|usize|ssize|any|typeid)\\b", "name": "storage.type.primitive.flooflang" },
         { "match": "\\|", "name": "keyword.operator.constraint.flooflang" },
         { "match": ":", "name": "punctuation.separator.constraint.flooflang" },
         { "match": "\\*", "name": "keyword.operator.pointer.flooflang" },
@@ -173,6 +173,10 @@
         {
           "name": "keyword.operator.pointer.flooflang",
           "match": "\\*|&"
+        },
+        {
+          "name": "keyword.operator.increment.flooflang",
+          "match": "\\+\\+|--"
         },
         {
           "name": "keyword.operator.arrow.flooflang",

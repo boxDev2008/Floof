@@ -3,19 +3,19 @@
 constexpr const char* BUILTIN_MODULE_NAME = "__builtin";
 
 constexpr const char* BUILTIN_MODULE_SOURCE = R"floof(
-extern printf(fmt: const char*, ...) -> i32;
-extern putchar(c: i32) -> i32;
-extern snprintf(buf: char*, size: usize, fmt: const char*, ...) -> i32;
-extern strtod(str: const char*, end: char**) -> f64;
+extern i32 printf(const char* fmt, ...);
+extern i32 putchar(i32 c);
+extern i32 snprintf(char* buf, usize size, const char* fmt, ...);
+extern f64 strtod(const char* str, char** end);
 
-write_float(value: f64, is_f32: bool)
+write_float(f64 value, bool is_f32)
 {
-    buf: char[32];
-    precision: i32 = 1;
+    char[32] buf;
+    i32 precision = 1;
     while precision <= 17
     {
         snprintf(buf, 32, "%.*g", precision, value);
-        parsed := strtod(buf, cast(char**) 0);
+        f64 parsed = strtod(buf, cast(char**) 0);
         if is_f32
         {
             if cast(f32) parsed == cast(f32) value { break; }
@@ -29,7 +29,7 @@ write_float(value: f64, is_f32: bool)
     printf("%s", buf);
 }
 
-write_text(text: const char*, len: usize)
+write_text(const char* text, usize len)
 {
     if len > 0
     {
@@ -37,7 +37,7 @@ write_text(text: const char*, len: usize)
     }
 }
 
-write_value(arg: any)
+write_value(any arg)
 {
     match typeof(arg)
     {
@@ -59,20 +59,20 @@ write_value(arg: any)
         typeof(char*) { printf("%s", cast(char*) arg); }
         else
         {
-            if typeof(arg) >> 63 == 1 { printf("%p", cast(u0*) arg); }
+            if typeof(arg) >> 63 == 1 { printf("%p", cast(void*) arg); }
             else { printf("{?}"); }
         }
     }
 }
 
-pub print(fmt: const char*, args: ..any)
+pub print(const char* fmt, ..any args)
 {
-    i: usize = 0;
-    run: usize = 0;
-    next: usize = 0;
+    usize i = 0;
+    usize run = 0;
+    usize next = 0;
     while fmt[i] != '\0'
     {
-        c := fmt[i];
+        char c = fmt[i];
         if (c == '{' & fmt[i + 1] == '{') | (c == '}' & fmt[i + 1] == '}')
         {
             write_text(fmt + run, i - run + 1);
@@ -95,7 +95,7 @@ pub print(fmt: const char*, args: ..any)
     write_text(fmt + run, i - run);
 }
 
-pub println(fmt: const char*, args: ..any)
+pub println(const char* fmt, ..any args)
 {
     print(fmt, ..args);
     putchar('\n');

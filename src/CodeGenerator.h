@@ -630,14 +630,8 @@ private:
                 else
                     initializer = Constant::getNullValue(type.llvmType);
             }
-            else if (decl->init)
-            {
-                TypedValue initValue = EvaluateConstantExpr(decl->init.get());
-                type = initValue.type;
-                initializer = cast<Constant>(initValue.value);
-            }
             else
-                Error("Global variable '" + decl->name + "' must have either a type or an initializer", decl->line);
+                Error("Global variable '" + decl->name + "' must have a type", decl->line);
             
             auto linkage = decl->is_pub ? GlobalValue::ExternalLinkage : GlobalValue::InternalLinkage;
             auto* globalVar = new GlobalVariable(
@@ -1114,7 +1108,7 @@ private:
     TypedValue BoxAny(const TypedValue& value, uint32_t line)
     {
         if (value.type.llvmType->isVoidTy())
-            Error("Cannot convert a value of type u0 to 'any'", line);
+            Error("Cannot convert a value of type void to 'any'", line);
 
         Value* slot = CreateEntryAlloca(value.type.llvmType, "any.value");
         m_builder.CreateStore(value.value, slot);
@@ -2235,10 +2229,8 @@ private:
         {
             type = ResolveType(decl->type.get());
         }
-        else if (decl->init)
-            type = InferExprType(decl->init.get());
         else
-            Error("Variable '" + decl->name + "' must have either a type or an initializer", decl->line);
+            Error("Variable '" + decl->name + "' must have a type", decl->line);
 
         std::string scopedName = decl->name + '.' + std::to_string(m_currentScope);
         auto* alloca = m_builder.CreateAlloca(type.llvmType, nullptr, scopedName);
@@ -2544,7 +2536,7 @@ private:
 
         TypeInfo elemType = ResolveType(expr->type.get());
         if (elemType.llvmType->isVoidTy())
-            Error("'new' cannot allocate u0", expr->line);
+            Error("'new' cannot allocate void", expr->line);
 
         TypeInfo ptrType = PointerToType(expr->type.get());
         uint64_t elemSize = m_module->getDataLayout().getTypeAllocSize(elemType.llvmType);
@@ -3002,6 +2994,9 @@ private:
         
         if (auto* unary = dynamic_cast<UnaryExpr*>(node))
             return EvaluateUnaryExpr(unary);
+
+        if (auto* incDec = dynamic_cast<IncDecExpr*>(node))
+            return EvaluateIncDecExpr(incDec);
         
         if (auto* binary = dynamic_cast<BinaryExpr*>(node))
             return EvaluateBinaryExpr(binary);
@@ -3079,7 +3074,7 @@ private:
         if (IsAnyType(operand.type) && !IsAnyType(targetType))
         {
             if (targetType.llvmType->isVoidTy())
-                Error("Cannot cast 'any' to u0", cast->line);
+                Error("Cannot cast 'any' to void", cast->line);
             Value* data = m_builder.CreateExtractValue(operand.value, 1);
             return TypedValue(m_builder.CreateLoad(targetType.llvmType, data), targetType);
         }
@@ -3486,6 +3481,47 @@ private:
         if (elseVal.type != thenVal.type)
             elseVal = CastValue(elseVal, thenVal.type, ternary->else_expr->line);
         return TypedValue(m_builder.CreateSelect(cond.value, thenVal.value, elseVal.value), thenVal.type);
+    }
+
+    TypedValue EvaluateIncDecExpr(IncDecExpr* incDec)
+    {
+        const char* opName = incDec->is_increment ? "increment" : "decrement";
+
+        if (!IsLValueNode(incDec->operand.get()))
+            Error(std::string("Cannot ") + opName + " a non-lvalue expression", incDec->line);
+
+        TypedValue lhs = EvaluateLValue(incDec->operand.get());
+        if (lhs.type.isConst)
+            Error(std::string("Cannot ") + opName + " a constant", incDec->line);
+
+        Type* type = lhs.type.llvmType;
+        Value* oldValue = m_builder.CreateLoad(type, lhs.value);
+        Value* newValue = nullptr;
+
+        if (type->isPointerTy())
+        {
+            if (!lhs.type.pointeeType)
+                Error(std::string("Cannot ") + opName + " an untyped pointer", incDec->line);
+            newValue = m_builder.CreateGEP(lhs.type.pointeeType, oldValue,
+                m_builder.getInt64(incDec->is_increment ? 1 : -1));
+        }
+        else if (type->isFloatingPointTy())
+        {
+            Value* one = llvm::ConstantFP::get(type, 1.0);
+            newValue = incDec->is_increment ? m_builder.CreateFAdd(oldValue, one) : m_builder.CreateFSub(oldValue, one);
+        }
+        else if (type->isIntegerTy() && !type->isIntegerTy(1))
+        {
+            Value* one = llvm::ConstantInt::get(type, 1);
+            newValue = incDec->is_increment ? m_builder.CreateAdd(oldValue, one) : m_builder.CreateSub(oldValue, one);
+        }
+        else
+            Error(std::string("Cannot ") + opName + " a value of this type", incDec->line);
+
+        m_builder.CreateStore(newValue, lhs.value);
+        TypeInfo resultType = lhs.type;
+        resultType.isConst = false;
+        return TypedValue(incDec->is_prefix ? newValue : oldValue, resultType);
     }
 
     TypedValue EvaluateUnaryExpr(UnaryExpr* unary)
@@ -3959,7 +3995,7 @@ private:
     Type* GetBuiltinType(const std::string& name, bool& outIsUnsigned)
     {
         static const std::unordered_map<std::string, std::function<Type*(IRBuilder<>&)>> typeMap = {
-            {"u0", [](auto& b) { return b.getVoidTy(); }},
+            {"void", [](auto& b) { return b.getVoidTy(); }},
             {"bool", [](auto& b) { return b.getInt1Ty(); }},
             {"char", [](auto& b) { return b.getInt8Ty(); }},
             {"i8", [](auto& b) { return b.getInt8Ty(); }},
@@ -3971,6 +4007,7 @@ private:
             {"u32", [](auto& b) { return b.getInt32Ty(); }},
             {"u64", [](auto& b) { return b.getInt64Ty(); }},
             {"usize", [](auto& b) { return b.getInt64Ty(); }},
+            {"ssize", [](auto& b) { return b.getInt64Ty(); }},
             {"f32", [](auto& b) { return b.getFloatTy(); }},
             {"f64", [](auto& b) { return b.getDoubleTy(); }},
             {"typeid", [](auto& b) { return b.getInt64Ty(); }}
@@ -3979,7 +4016,7 @@ private:
         auto it = typeMap.find(name);
         if (it != typeMap.end())
         {
-            outIsUnsigned = (name[0] == 'u' && name != "u0") || name == "typeid";
+            outIsUnsigned = (name[0] == 'u' && name != "void") || name == "typeid";
             return it->second(m_builder);
         }
         
