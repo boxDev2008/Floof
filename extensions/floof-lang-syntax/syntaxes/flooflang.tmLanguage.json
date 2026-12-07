@@ -40,6 +40,15 @@
               "match": "\\\\."
             }
           ]
+        },
+        {
+          "name": "string.quoted.single.flooflang",
+          "match": "(')(?:(\\\\.)|[^'\\\\])(')",
+          "captures": {
+            "1": { "name": "punctuation.definition.string.begin.flooflang" },
+            "2": { "name": "constant.character.escape.flooflang" },
+            "3": { "name": "punctuation.definition.string.end.flooflang" }
+          }
         }
       ]
     },
@@ -67,6 +76,10 @@
         {
           "name": "constant.language.boolean.flooflang",
           "match": "\\b(true|false)\\b"
+        },
+        {
+          "name": "constant.language.null.flooflang",
+          "match": "\\bnull\\b"
         }
       ]
     },

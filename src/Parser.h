@@ -111,6 +111,8 @@ struct BoolLiteral : ExprNode {
     bool value;
 };
 
+struct NullLiteral : ExprNode { };
+
 struct Identifier : ExprNode {
     std::string name;
     std::vector<std::unique_ptr<TypeNode>> generic_args;
@@ -1739,6 +1741,13 @@ public:
                 return boolLit;
             }
 
+            if (name == "null")
+            {
+                auto nullLit = std::make_unique<NullLiteral>();
+                nullLit->line = primaryLine;
+                return nullLit;
+            }
+
             if (name == "sizeof" && Match('('))
             {
                 auto sizeofExpr = std::make_unique<SizeofExpr>();
@@ -2259,7 +2268,7 @@ private:
     {
         static const std::set<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match",
-            "new", "cast", "sizeof", "typeof", "true", "false", "using", "namespace", "struct",
+            "new", "cast", "sizeof", "typeof", "true", "false", "null", "using", "namespace", "struct",
             "enum", "pub", "extern", "packed", "typename", "attrdef", "require"
         };
         return words.count(word) > 0;

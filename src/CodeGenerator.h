@@ -723,6 +723,14 @@ private:
                 return TypedValue(ConstantCast(llvm::cast<Constant>(val), result.type, *expectedType, node->line), *expectedType);
             return result;
         }
+
+        if (dynamic_cast<NullLiteral*>(node))
+        {
+            TypedValue result = NullValue();
+            if (expectedType && expectedType->llvmType->isPointerTy())
+                return TypedValue(result.value, *expectedType);
+            return result;
+        }
         
         if (auto* cast = dynamic_cast<CastExpr*>(node))
         {
@@ -2960,6 +2968,9 @@ private:
             return TypedValue(val, TypeInfo(m_builder.getInt1Ty(), false));
         }
 
+        if (dynamic_cast<NullLiteral*>(node))
+            return NullValue();
+
         if (auto* arr = dynamic_cast<ArrayAccess*>(node))
         {
             TypedValue ptr = EvaluateLValue(arr);
@@ -4026,6 +4037,13 @@ private:
         return nullptr;
     }
     
+    // 'null' is a void* with the value 0.
+    TypedValue NullValue()
+    {
+        return TypedValue(ConstantPointerNull::get(m_builder.getPtrTy()),
+            TypeInfo(m_builder.getPtrTy(), false, false, m_builder.getInt8Ty(), nullptr, {false}));
+    }
+
     TypedValue CastValue(TypedValue value, TypeInfo targetType, uint32_t line = 0)
     {
         if (value.type == targetType)

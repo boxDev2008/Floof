@@ -192,6 +192,7 @@ inline std::string ExprToString(const ExprNode* e, int depth = 0)
         return "'" + c->value + "'";
     }
     if (auto* b = dynamic_cast<const BoolLiteral*>(e)) return b->value ? "true" : "false";
+    if (dynamic_cast<const NullLiteral*>(e)) return "null";
     if (auto* id = dynamic_cast<const Identifier*>(e)) return id->name + typeArgs(id->generic_args);
     if (auto* m = dynamic_cast<const MemberAccess*>(e)) return sub(m->object.get()) + "." + m->member + typeArgs(m->generic_args);
     if (auto* call = dynamic_cast<const CallExpr*>(e))
@@ -1969,7 +1970,7 @@ private:
     {
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "free",
-            "cast", "sizeof", "typeof", "true", "false", "using", "namespace", "struct", "enum", "pub",
+            "cast", "sizeof", "typeof", "true", "false", "null", "using", "namespace", "struct", "enum", "pub",
             "extern", "packed", "typename", "attrdef", "require", "const"
         };
         return words;
