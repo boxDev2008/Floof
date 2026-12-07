@@ -1940,6 +1940,13 @@ private:
             return true;
         }
 
+        if (a->isPointerTy() && b->isPointerTy() && it->second.pointeeType == arg.pointeeType)
+        {
+            if (it->second.pointerConst.empty())
+                it->second = arg;
+            return true;
+        }
+
         return false;
     }
 
