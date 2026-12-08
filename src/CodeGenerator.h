@@ -900,6 +900,7 @@ private:
         
         if (auto* structInit = dynamic_cast<StructInit*>(node))
         {
+            auto inferred = InferStructInitType(structInit, expectedType);
             std::string structName = ResolveStructInitName(structInit);
             auto it = m_structs.find(structName);
             if (it == m_structs.end())
@@ -1949,6 +1950,30 @@ private:
         return failure;
     }
 
+    // Clears an inferred type name again, since a generic body is compiled once per instantiation
+    struct InferredStructName
+    {
+        StructInit* init = nullptr;
+        ~InferredStructName() { if (init) init->type_name.clear(); }
+    };
+
+    // '{ ... }' without a type name takes the struct type it is assigned to, passed to or returned as
+    [[nodiscard]] InferredStructName InferStructInitType(StructInit* init, const TypeInfo* expectedType)
+    {
+        if (!init->type_name.empty())
+            return {};
+        if (!expectedType || !expectedType->llvmType->isStructTy() || !FindStructInfo(expectedType->llvmType))
+            Error("Cannot tell which struct '{ ... }' is here; write its type, e.g. 'Foo{ ... }'", init->line);
+        init->type_name = StructNameFor(expectedType->llvmType);
+        return {init};
+    }
+
+    static bool IsAnonymousStructInit(ExprNode* node)
+    {
+        auto* init = dynamic_cast<StructInit*>(node);
+        return init && init->type_name.empty();
+    }
+
     std::string ResolveStructInitName(StructInit* init)
     {
         if (!init->type_args.empty())
@@ -2553,6 +2578,7 @@ private:
 
     void InitializeStructInPlace(Value* structPtr, const TypeInfo& structTypeInfo, StructInit* init)
     {
+        auto inferred = InferStructInitType(init, &structTypeInfo);
         std::string structName = ResolveStructInitName(init);
         auto it = m_structs.find(structName);
         if (it == m_structs.end())
@@ -2720,7 +2746,7 @@ private:
     {
         if (stmt->value)
         {
-            TypedValue retValue = EvaluateRValue(stmt->value.get());
+            TypedValue retValue = EvaluateRValue(stmt->value.get(), &returnType);
             if (retValue.type != returnType)
                 retValue = CastValue(retValue, returnType, stmt->line);
             m_builder.CreateRet(retValue.value);
@@ -3099,7 +3125,7 @@ private:
             return EvaluateArrayInit(arrInit, expectedType);
         
         if (auto* structInit = dynamic_cast<StructInit*>(node))
-            return EvaluateStructInit(structInit);
+            return EvaluateStructInit(structInit, expectedType);
         
         if (auto* unary = dynamic_cast<UnaryExpr*>(node))
             return EvaluateUnaryExpr(unary);
@@ -3297,7 +3323,9 @@ private:
     TypedValue EvaluateFunctionCall(CallExpr *call)
     {
         int spreadIndex = -1;
-        auto evaluateArgs = [&]() -> std::vector<TypedValue>
+        // 'params' are the parameter types when they are known before overload resolution, so '{ ... }'
+        // arguments can take their struct type from them
+        auto evaluateArgs = [&](const std::vector<TypeInfo>* params) -> std::vector<TypedValue>
         {
             std::vector<TypedValue> vals;
             vals.reserve(call->args.size());
@@ -3306,7 +3334,13 @@ private:
                 auto* spread = dynamic_cast<SpreadExpr*>(call->args[i].get());
                 if (!spread)
                 {
-                    vals.push_back(EvaluateRValue(call->args[i].get()));
+                    const TypeInfo* expected = params && i < params->size() ? &(*params)[i] : nullptr;
+                    if (expected && FindPackInfo(*expected))
+                        expected = nullptr;
+                    if (IsAnonymousStructInit(call->args[i].get()) && !expected)
+                        Error("Cannot tell which struct '{ ... }' is here because the function is overloaded, generic "
+                              "or variadic; write its type, e.g. 'Foo{ ... }'", call->args[i]->line);
+                    vals.push_back(EvaluateRValue(call->args[i].get(), expected));
                     continue;
                 }
 
@@ -3326,7 +3360,11 @@ private:
             if (!ident->generic_args.empty() ||
                 HasSymbol(m_functions, ident->name) || HasSymbol(m_genericProcs, ident->name))
             {
-                auto evaluated = evaluateArgs();
+                const std::vector<TypeInfo>* params = nullptr;
+                if (ident->generic_args.empty() && !HasSymbol(m_genericProcs, ident->name))
+                    if (auto* overloads = FindSymbol(m_functions, ident->name); overloads && overloads->size() == 1)
+                        params = &overloads->front().paramTypes;
+                auto evaluated = evaluateArgs(params);
                 std::vector<TypeInfo> argTypes;
                 argTypes.reserve(evaluated.size());
                 for (auto& v : evaluated) argTypes.push_back(v.type);
@@ -3342,7 +3380,7 @@ private:
                 Error("Variable '" + ident->name + "' is not callable", call->line);
 
             const FunctionInfo& funcInfo = *var.type.functionInfo;
-            auto evaluated = evaluateArgs();
+            auto evaluated = evaluateArgs(&funcInfo.paramTypes);
             auto args = BuildCallArgs(funcInfo, evaluated, spreadIndex, call->line);
             Value* funcPtr = m_builder.CreateLoad(var.type.llvmType, var.storage);
             FunctionType* funcType = cast<FunctionType>(var.type.pointeeType);
@@ -3355,7 +3393,7 @@ private:
             Error("Expression is not callable", call->line);
 
         const FunctionInfo& funcInfo = *calleeValue.type.functionInfo;
-        auto evaluated = evaluateArgs();
+        auto evaluated = evaluateArgs(&funcInfo.paramTypes);
         auto args = BuildCallArgs(funcInfo, evaluated, spreadIndex, call->line);
         FunctionType* funcType = cast<FunctionType>(calleeValue.type.pointeeType);
         auto* result = m_builder.CreateCall(funcType, calleeValue.value, args);
@@ -3617,8 +3655,9 @@ private:
         return TypedValue(arrayValue, arrayTypeInfo);
     }
 
-    TypedValue EvaluateStructInit(StructInit* init)
+    TypedValue EvaluateStructInit(StructInit* init, const TypeInfo* expectedType = nullptr)
     {
+        auto inferred = InferStructInitType(init, expectedType);
         std::string structName = ResolveStructInitName(init);
         auto it = m_structs.find(structName);
         if (it == m_structs.end())
@@ -3775,7 +3814,7 @@ private:
                                             dynamic_cast<TernaryExpr*>(binary->right.get()) != nullptr;
 
                 TypedValue rhs = rhsIsAggregateRValue 
-                    ? EvaluateRValue(binary->right.get())
+                    ? EvaluateRValue(binary->right.get(), &lhs.type)
                     : EvaluateLValue(binary->right.get());
                 
                 if (rhs.type != lhs.type)

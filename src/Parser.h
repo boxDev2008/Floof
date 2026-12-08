@@ -1712,6 +1712,14 @@ public:
             return expr;
         }
         
+        if (Match('{'))
+        {
+            auto init = std::make_unique<StructInit>();
+            init->line = primaryLine;
+            ParseStructInitFields(*init);
+            return init;
+        }
+
         if (Match('['))
         {
             auto arr = std::make_unique<ArrayInit>();
