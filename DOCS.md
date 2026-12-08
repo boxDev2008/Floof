@@ -17,7 +17,7 @@ floof buildrun hello
 
 That creates `hello/build.toml` and `hello/src/main.floof`:
 
-```c
+```rust
 module main;
 
 pub i32 main()
@@ -39,7 +39,7 @@ The first line says which module the file belongs to. Every file starts with one
 
 ## 2. Variables and printing
 
-```c
+```rust
 module main;
 
 pub i32 main()
@@ -70,7 +70,7 @@ A variable is declared as `type name = value;`, like in C. You always write the 
 
 The types you'll use most:
 
-```c
+```rust
 bool   char   i8  i16  i32  i64   u8  u16  u32  u64   usize  ssize   f32  f64
 ```
 
@@ -82,7 +82,7 @@ Text is `const char*`, a C string.
 
 `if`, `while` and `for` take no parentheses around the condition, but the body always needs `{ }`.
 
-```c
+```rust
 module main;
 
 pub i32 main()
@@ -126,7 +126,7 @@ There's also `do { ... } while cond;`, along with `break` and `continue`.
 
 ## 4. Functions
 
-```c
+```rust
 module main;
 
 f32 area(f32 radius)
@@ -173,7 +173,7 @@ This shows the main features of functions:
 
 A function type is written as the return type followed by the parameter types, so `i32 (i32, i32)` is "takes two `i32`s, returns an `i32`". `typename` gives a type a shorter name:
 
-```c
+```rust
 module main;
 
 typename Op = i32 (i32, i32);
@@ -208,7 +208,7 @@ Arrays are written as `type[size] name`. With `i32[] values = [...]`, the size i
 
 ## 5. Structs
 
-```c
+```rust
 module main;
 
 struct Vec2
@@ -265,7 +265,7 @@ What to notice:
 
 ## 6. Enums and match
 
-```c
+```rust
 module main;
 
 enum Shape { Circle, Square, Triangle }
@@ -322,7 +322,7 @@ triangle of size 3 has area 3.897
 
 Enum values are always written with the enum's name: `Shape.Circle`. You can give them numbers and pick the underlying integer type:
 
-```c
+```rust
 enum Key : u16 { Space = 32, Escape = 256, Enter }   // Enter is 257
 ```
 
@@ -334,7 +334,7 @@ enum Key : u16 { Space = 32, Escape = 256, Enter }   // Enter is 257
 
 Floof manages memory by hand, like C, with two keywords: `new` allocates and `free` releases.
 
-```c
+```rust
 module main;
 
 struct Node
@@ -396,7 +396,7 @@ pub i32 main()
 
 Write a function or struct once and use it with any type:
 
-```c
+```rust
 module main;
 
 struct Stack<T>
@@ -454,7 +454,7 @@ Floof usually works out `T` from the arguments. If it can't, write it yourself: 
 
 ## 9. Any number of arguments
 
-```c
+```rust
 module main;
 
 i32 sum(..i32 numbers)
@@ -519,7 +519,7 @@ something else
 
 The `core` library has the basics you'll want in every program.
 
-```c
+```rust
 module main;
 
 using containers as *;
@@ -595,7 +595,7 @@ Every file starts by naming the **module** it belongs to. A module can be one fi
 
 **`src/zoo/cat.floof`**
 
-```c
+```rust
 module zoo;
 
 pub struct Cat
@@ -613,7 +613,7 @@ pub speak(Cat c)
 
 **`src/zoo/dog.floof`**: more of the same module
 
-```c
+```rust
 module zoo;
 
 pub struct Dog
@@ -637,7 +637,7 @@ pub speak(Dog d)
 
 **`src/util.floof`**
 
-```c
+```rust
 module util;
 
 pub banner(const char* title)
@@ -648,7 +648,7 @@ pub banner(const char* title)
 
 **`src/main.floof`**
 
-```c
+```rust
 module main;
 
 using zoo;
@@ -690,7 +690,7 @@ How it fits together:
 
 You can declare any C function with `extern` and call it:
 
-```c
+```rust
 module main;
 
 extern i32 puts(const char* s);
@@ -715,13 +715,13 @@ abs(-7) = 7
 - If the C function passes or returns **structs by value**, write `extern "C"`. That makes Floof use the C rules for structs.
 - To link a C library, add `require "name";` at the top of the file. Floof passes it to the linker as `-lname`, but only if that file is actually used.
 
-```c
+```rust
 require "sqlite3";
 ```
 
 The standard library already declares most of libc for you, in the module `libc`:
 
-```c
+```rust
 using libc;
 usize n = libc.strlen("hello");
 ```
@@ -732,7 +732,7 @@ usize n = libc.strlen("hello");
 
 The `vendor` library has ready-made bindings for **raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui** and the **stb** libraries. Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:
 
-```c
+```rust
 module main;
 
 using raylib as *;
@@ -822,7 +822,7 @@ raylib itself must be installed on your system (for example `pacman -S raylib` o
 
 Add `@feat(...)` after a declaration to keep it only on certain platforms or builds:
 
-```c
+```rust
 module main;
 
 const char* os_name() @feat(LINUX) { return "Linux"; }
@@ -850,7 +850,7 @@ floof buildrun mygame -D VERBOSE
 
 ### Other attributes
 
-```c
+```rust
 struct Particle @align(16) { f32 x; f32 y; }     // align to 16 bytes
 f32 sq(f32 x) @inline { return x * x; }          // always inline
 crash() @noreturn { libc.exit(1); }              // never returns
@@ -889,7 +889,7 @@ For editor support, run `floof lsp` as a language server. `extensions/floof-lang
 
 ## Cheat sheet
 
-```c
+```rust
 // modules
 module game;                        // the first line of every file
 using math;                         math.Vec2 v;
