@@ -212,9 +212,14 @@ private:
         for (const auto& decl : module.structs)
             if (decl->is_pub && !decl->generic_params.empty())
                 ImportDecl({&name, decl.get(), DeclKind::Struct});
+        bool wasDeferring = m_deferStructBodies;
+        m_deferStructBodies = true;
         for (const auto& decl : module.structs)
             if (decl->is_pub && decl->generic_params.empty())
                 ImportDecl({&name, decl.get(), DeclKind::Struct});
+        m_deferStructBodies = wasDeferring;
+        if (!m_deferStructBodies)
+            DefinePendingStructs();
         for (const auto& decl : module.globals) if (decl->is_pub) ImportDecl({&name, decl.get(), DeclKind::Global});
         for (const auto& decl : module.procs)   if (decl->is_pub) ImportDecl({&name, decl.get(), DeclKind::Proc});
     }
@@ -286,6 +291,8 @@ private:
                 RejectDuplicate(m_genericStructs, decl->ns, decl->name, entry);
                 if (!decl->generic_params.empty())
                     m_genericStructs[QualifyName(decl->ns, decl->name)] = decl;
+                else if (m_deferStructBodies)
+                    DeclareStruct(decl, QualifyName(decl->ns, decl->name));
                 else
                     RegisterStruct(decl, QualifyName(decl->ns, decl->name));
                 break;
@@ -480,7 +487,8 @@ private:
 
         for (const auto& decl : ast.structs)
             if (decl->generic_params.empty())
-                RegisterStruct(decl.get(), QualifyName(decl->ns, decl->name));
+                DeclareStruct(decl.get(), QualifyName(decl->ns, decl->name));
+        DefinePendingStructs();
     }
 
     void RegisterAliases(const ModuleAST& ast)
@@ -522,12 +530,58 @@ private:
         m_enums[info.name] = info;
     }
 
+    // Creates the struct's type without a body, so structs can refer to each other in any order
+    void DeclareStruct(const StructDecl* decl, const std::string& name)
+    {
+        StructInfo& info = m_structs[name];
+        info.type = StructType::create(m_context, name);
+        info.ns = decl->ns;
+        m_pendingStructBodies[name] = decl;
+    }
+
+    void DefinePendingStruct(std::string name)
+    {
+        auto it = m_pendingStructBodies.find(name);
+        if (it == m_pendingStructBodies.end())
+            return;
+        const StructDecl* decl = it->second;
+        m_pendingStructBodies.erase(it);
+        DefineStructBody(decl, name);
+    }
+
+    void DefinePendingStructs(void)
+    {
+        while (!m_pendingStructBodies.empty())
+            DefinePendingStruct(m_pendingStructBodies.begin()->first);
+    }
+
     void RegisterStruct(const StructDecl* decl, const std::string& name)
     {
-        NamespaceGuard guard(*this, decl->ns);
-        auto* structType = StructType::create(m_context, name);
+        DeclareStruct(decl, name);
+        DefinePendingStruct(name);
+    }
 
-        StructInfo& info = m_structs[name];
+    // A field holding a struct by value needs that struct's body (and size) first
+    void EnsureStructBody(Type* type, const StructDecl* owner, uint32_t line)
+    {
+        while (type->isArrayTy())
+            type = type->getArrayElementType();
+        auto* st = dyn_cast<StructType>(type);
+        if (!st || !st->isOpaque())
+            return;
+        std::string dep = StructNameFor(st);
+        if (!m_pendingStructBodies.count(dep))
+            Error("Struct '" + owner->name + "' contains '" + dep + "' by value, which contains '"
+                + owner->name + "' again; use a pointer", line);
+        DefinePendingStruct(dep);
+    }
+
+    void DefineStructBody(const StructDecl* decl, const std::string& name)
+    {
+        NamespaceGuard guard(*this, decl->ns);
+        StructType* structType = m_structs[name].type;
+
+        StructInfo info;
         info.type = structType;
         info.ns = decl->ns;
 
@@ -540,6 +594,7 @@ private:
         for (const auto& field : decl->fields)
         {
             TypeInfo fieldType = ResolveType(field->type.get());
+            EnsureStructBody(fieldType.llvmType, decl, decl->line);
             uint64_t natural = decl->is_packed ? 1 : dl.getABITypeAlign(fieldType.llvmType).value();
             uint64_t wanted = natural;
 
@@ -576,6 +631,12 @@ private:
             memberTypes.push_back(ArrayType::get(FixedVectorType::get(m_builder.getInt8Ty(), (unsigned)maxAlign), 0));
 
         structType->setBody(memberTypes, decl->is_packed);
+
+        StructInfo& stored = m_structs[name];
+        stored.fieldIndices = std::move(info.fieldIndices);
+        stored.fieldOrder = std::move(info.fieldOrder);
+        stored.fieldTypes = std::move(info.fieldTypes);
+        stored.fieldDefaults = std::move(info.fieldDefaults);
     }
 
     unsigned ResolveFieldIndex(const StructInfo& info, const FieldInit& fi, unsigned positionalIndex, uint32_t line)
@@ -2878,6 +2939,9 @@ private:
                 if (!ptr.type.llvmType->isPointerTy() || !ptr.type.pointeeType)
                     Error("Cannot dereference non-pointer", unary->line);
 
+                if (IsMultiLevelPointer(ptr.type))
+                    return TypedValue(ptr.value, PeelPointerLevel(ptr.type));
+
                 bool pointeeIsConst = false;
                 std::vector<bool> newPointerConst;
                 
@@ -3088,8 +3152,25 @@ private:
 
     TypedValue EvaluateCast(CastExpr *cast)
     {
-        TypedValue operand = EvaluateRValue(cast->operand.get());
         TypeInfo targetType = ResolveType(cast->target_type.get());
+
+        // 'cast(T*) s.array' and 'cast(T*) a[i]' decay an array to a pointer to its first element
+        auto* member = dynamic_cast<MemberAccess*>(cast->operand.get());
+        auto* element = dynamic_cast<ArrayAccess*>(cast->operand.get());
+        if (targetType.llvmType->isPointerTy() && (element || (member && !TryEnumValue(member))))
+        {
+            TypedValue place = EvaluateLValue(cast->operand.get());
+            if (place.type.llvmType->isArrayTy())
+            {
+                Value* first = m_builder.CreateInBoundsGEP(place.type.llvmType, place.value,
+                    {m_builder.getInt64(0), m_builder.getInt64(0)});
+                return TypedValue(first, targetType);
+            }
+            TypedValue loaded(m_builder.CreateLoad(place.type.llvmType, place.value), place.type);
+            return CastValue(loaded, targetType, cast->line);
+        }
+
+        TypedValue operand = EvaluateRValue(cast->operand.get());
 
         if (IsAnyType(operand.type) && !IsAnyType(targetType))
         {
@@ -3256,6 +3337,19 @@ private:
         return TypedValue(result, funcInfo.returnType);
     }
 
+    // 'T**' and deeper: pointerConst holds one entry per '*', the last being the outermost pointer
+    bool IsMultiLevelPointer(const TypeInfo& type) const
+    {
+        return type.llvmType->isPointerTy() && type.pointerConst.size() > 1 && !type.functionInfo;
+    }
+
+    // The type one '*' down from a multi-level pointer: 'T**' gives 'T*'
+    TypeInfo PeelPointerLevel(const TypeInfo& type)
+    {
+        std::vector<bool> rest(type.pointerConst.begin(), type.pointerConst.end() - 1);
+        return TypeInfo(m_builder.getPtrTy(), type.isUnsigned, rest.back(), type.pointeeType, nullptr, rest);
+    }
+
     TypedValue EvaluateArrayAccess(ArrayAccess* access)
     {
         TypedValue index = EvaluateRValue(access->index.get());
@@ -3298,7 +3392,14 @@ private:
         {
             if (!base.type.pointeeType)
                 Error("Cannot index pointer without pointee type", access->line);
-            
+
+            if (IsMultiLevelPointer(base.type))
+            {
+                Value* outer = m_builder.CreateLoad(baseType, base.value);
+                Value* slot = m_builder.CreateInBoundsGEP(m_builder.getPtrTy(), outer, index.value);
+                return TypedValue(slot, PeelPointerLevel(base.type));
+            }
+
             Value* ptr = m_builder.CreateLoad(baseType, base.value);
             Value* gep = m_builder.CreateInBoundsGEP(
                 base.type.pointeeType, ptr, index.value
@@ -3348,9 +3449,14 @@ private:
             Error("Cannot assign to or take the address of enum value " + access->member, access->line);
 
         // Struct values are accessed in place; pointers to structs are dereferenced implicitly
-        TypedValue object = IsLValueNode(access->object.get())
+        bool inPlace = IsLValueNode(access->object.get());
+        TypedValue object = inPlace
             ? EvaluateLValue(access->object.get())
             : EvaluateRValue(access->object.get());
+
+        // A struct value that lives nowhere ('f().x', 'Vec2{1, 2}.y') is stored in a temporary first
+        if (!inPlace && object.type.llvmType->isStructTy())
+            object.value = SpillToTemporary(object.value, object.type.llvmType);
 
         if (object.type.llvmType->isStructTy())
             return StructFieldPointer(object.value, object.type.llvmType, object.type.isConst, access->member, access->line);
@@ -3363,6 +3469,16 @@ private:
         }
 
         Error("Member access on non-struct type", access->line);
+    }
+
+    // Stores a value in a stack slot allocated in the function's entry block, so loops do not grow the stack
+    Value* SpillToTemporary(Value* value, Type* type)
+    {
+        Function* func = m_builder.GetInsertBlock()->getParent();
+        IRBuilder<> entry(&func->getEntryBlock(), func->getEntryBlock().begin());
+        AllocaInst* slot = entry.CreateAlloca(type, nullptr, "temp");
+        m_builder.CreateStore(value, slot);
+        return slot;
     }
 
     bool IsLValueNode(ExprNode* node) const
@@ -3570,6 +3686,12 @@ private:
             TypedValue ptr = EvaluateRValue(unary->operand.get());
             if (!ptr.type.llvmType->isPointerTy() || !ptr.type.pointeeType)
                 Error("Cannot dereference non-pointer", unary->line);
+
+            if (IsMultiLevelPointer(ptr.type))
+            {
+                TypeInfo inner = PeelPointerLevel(ptr.type);
+                return TypedValue(m_builder.CreateLoad(inner.llvmType, ptr.value), inner);
+            }
 
             bool pointeeIsConst = false;
             if (!ptr.type.pointerConst.empty())
@@ -3907,16 +4029,6 @@ private:
         return TypeInfo(m_builder.getPtrTy(), false, topLevelConst, pointeeType, nullptr, ptrConst);
     }
 
-    TypeInfo ApplyArrayDimensions(TypeInfo base, TypeNode* node)
-    {
-        if (node->array_dimensions.empty())
-            return base;
-
-        Type* type = base.llvmType;
-        for (size_t dim : node->array_dimensions)
-            type = ArrayType::get(type, dim);
-        return TypeInfo(type, base.isUnsigned, false, base.pointeeType, nullptr, base.pointerConst);
-    }
 
     TypeInfo ResolveAliasedType(TypeNode* useNode, AliasDecl* alias)
     {
@@ -3942,8 +4054,8 @@ private:
         }
         m_aliasResolutionStack.pop_back();
 
+        // Array dimensions are applied by the callers of ResolveSimpleType
         resolved = ApplyPointerDepth(resolved, useNode);
-        resolved = ApplyArrayDimensions(resolved, useNode);
 
         if (useNode->is_const)
             resolved.isConst = true;
@@ -4064,7 +4176,10 @@ private:
 
         if ((targetType.functionInfo && !value.type.functionInfo))
             Error("Cannot assign non-function pointer to function pointer", line);
-        
+
+        if ((fromType->isStructTy() || fromType->isArrayTy()) && fromType == toType)
+            return TypedValue(value.value, targetType);
+
         if (fromType->isPointerTy() && toType->isPointerTy())
         {
             if (value.type.pointeeType == targetType.pointeeType)
@@ -4317,6 +4432,8 @@ private:
     std::unordered_map<std::string, std::vector<FunctionInfo>> m_functions;
     std::unordered_map<const ProcDecl*, FunctionInfo> m_declaredProcInfo;
     std::unordered_map<std::string, StructInfo> m_structs;
+    std::map<std::string, const StructDecl*> m_pendingStructBodies;
+    bool m_deferStructBodies = false;
     std::unordered_map<std::string, std::vector<const ProcDecl*>> m_genericProcs;
     std::unordered_map<std::string, const StructDecl*> m_genericStructs;
     std::map<std::pair<const ProcDecl*, std::string>, FunctionInfo> m_genericInstances;
