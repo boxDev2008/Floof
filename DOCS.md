@@ -875,11 +875,10 @@ debug = false             # true: debug info, and the DEBUG flag is set
 flags = []                # your own @feat flags
 
 [linker]
-stdlib = ["libc", "core", "vendor"]   # which standard library parts to use
-library_paths = []                    # extra folders to search for C libraries
+library_paths = []        # extra folders to search for C libraries
 ```
 
-Floof only compiles the library files your program actually uses, so keeping all three parts enabled costs nothing.
+The whole standard library (`libc`, `core`, `vendor`) is always available; Floof only compiles the modules your program actually uses.
 
 The compiler finds its standard library in the `lib/` folder next to it, or in `$FLOOF_HOME/lib`.
 

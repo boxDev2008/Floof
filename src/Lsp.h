@@ -856,7 +856,6 @@ private:
     {
         p.flags = m_targetFlags;
         p.roots.clear();
-        std::vector<std::string> libs = stdlib::DefaultSelection();
 
         if (p.hasToml)
         {
@@ -869,13 +868,6 @@ private:
                 if (auto flags = tbl["build"]["flags"].as_array())
                     for (const auto& v : *flags)
                         if (auto s = v.as_string()) p.flags.insert(s->get());
-                if (auto arr = tbl["linker"]["stdlib"].as_array())
-                {
-                    libs.clear();
-                    for (const auto& v : *arr)
-                        if (auto s = v.as_string()) libs.push_back(s->get());
-                }
-                libs = stdlib::Normalize(libs);
             }
             catch (const std::exception& e)
             {
@@ -886,8 +878,8 @@ private:
 
         const fs::path root = stdlib::Root();
         if (root.empty()) return;
-        for (const auto& name : libs)
-            if (stdlib::Find(name)) p.roots.push_back({root / name, root});
+        for (const auto& lib : stdlib::Libraries())
+            p.roots.push_back({root / lib.name, root});
     }
 
     void Rescan(Project& p)

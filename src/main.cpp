@@ -69,7 +69,6 @@ struct BuildConfig
     std::string projectName;
     bool isDebug = false;
     std::vector<std::string> libraryPaths;
-    std::vector<std::string> stdlibs = stdlib::DefaultSelection();
     std::set<std::string> flags;
 
     static BuildConfig load(const fs::path& path)
@@ -84,14 +83,6 @@ struct BuildConfig
         if (auto paths = tbl["linker"]["library_paths"].as_array())
             for (const auto& v : *paths)
                 cfg.libraryPaths.push_back(v.as_string()->get());
-
-        if (auto libs = tbl["linker"]["stdlib"].as_array())
-        {
-            cfg.stdlibs.clear();
-            for (const auto& v : *libs)
-                cfg.stdlibs.push_back(v.as_string()->get());
-        }
-        cfg.stdlibs = stdlib::Normalize(cfg.stdlibs);
 
         if (auto flags = tbl["build"]["flags"].as_array())
             for (const auto& v : *flags)
@@ -117,7 +108,6 @@ debug = false
 flags = []
 
 [linker]
-stdlib = ["libc", "core", "vendor"]
 library_paths = [])";
 
 static void initLLVM(void)
@@ -390,11 +380,8 @@ static void link(const std::vector<fs::path>& objects, const BuildConfig& cfg, c
     if (cfg.isDebug) cmd += " -g -O0";
     for (const auto& p : cfg.libraryPaths)
         cmd += " -L" + quote(fs::path(p).is_absolute() ? fs::path(p) : projectDir / p);
-    if (std::find(cfg.stdlibs.begin(), cfg.stdlibs.end(), "vendor") != cfg.stdlibs.end())
-    {
-        fs::path thirdParty = stdlib::Root() / "build" / "third_party";
-        if (fs::is_directory(thirdParty)) cmd += " -L" + quote(thirdParty);
-    }
+    if (fs::path thirdParty = stdlib::Root() / "build" / "third_party"; fs::is_directory(thirdParty))
+        cmd += " -L" + quote(thirdParty);
     for (const auto& l : requiredLibraries) cmd += " -l" + l;
 
     std::cout << C::DIM << "  └─ " << C::RESET << "Linking...";
@@ -445,12 +432,12 @@ static void cmdBuild(const fs::path& dir, const std::set<std::string> &cliFlags 
     auto tm = std::unique_ptr<llvm::TargetMachine>(makeTargetMachine());
     addTargetFlags(cfg.flags, tm->getTargetTriple());
 
-    if (!cfg.stdlibs.empty() && stdlib::Root().empty())
+    if (stdlib::Root().empty())
         throw std::runtime_error("Could not find the standard library: put lib/ next to the floof executable or set FLOOF_HOME");
 
     std::vector<SourceRoot> roots = {{dir / "src", dir / "src"}};
-    for (const auto& name : cfg.stdlibs)
-        roots.push_back({stdlib::Root() / name, stdlib::Root()});
+    for (const auto& lib : stdlib::Libraries())
+        roots.push_back({stdlib::Root() / lib.name, stdlib::Root()});
     auto modules = parseSourceFiles(roots, AttributeFilter(cfg.flags));
 
     std::vector<std::pair<std::string, fs::path>> projectFiles;

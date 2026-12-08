@@ -3,10 +3,7 @@
 #include <filesystem>
 #include <string>
 #include <vector>
-#include <set>
 #include <cstdlib>
-#include <stdexcept>
-#include <algorithm>
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -25,52 +22,12 @@ namespace stdlib
     struct Library
     {
         const char* name;
-        std::vector<const char*> deps;
     };
 
-    // Listed in dependency order: a library only depends on the ones before it
     inline const std::vector<Library>& Libraries(void)
     {
-        static const std::vector<Library> libs = {
-            {"libc",   {}},
-            {"core",   {"libc"}},
-            {"vendor", {}},
-        };
+        static const std::vector<Library> libs = {{"libc"}, {"core"}, {"vendor"}};
         return libs;
-    }
-
-    inline const Library* Find(const std::string& name)
-    {
-        for (const auto& lib : Libraries())
-            if (name == lib.name) return &lib;
-        return nullptr;
-    }
-
-    inline std::vector<std::string> DefaultSelection(void)
-    {
-        std::vector<std::string> out;
-        for (const auto& lib : Libraries()) out.push_back(lib.name);
-        return out;
-    }
-
-    // Checks names and dependencies, and returns the selection in dependency order
-    inline std::vector<std::string> Normalize(const std::vector<std::string>& selected)
-    {
-        std::set<std::string> chosen(selected.begin(), selected.end());
-        for (const auto& name : chosen)
-        {
-            const Library* lib = Find(name);
-            if (!lib)
-                throw std::runtime_error("Unknown standard library '" + name + "' in build.toml (expected libc, core or vendor)");
-            for (const char* dep : lib->deps)
-                if (!chosen.count(dep))
-                    throw std::runtime_error("Standard library '" + name + "' needs '" + dep + "': add it to linker.stdlib in build.toml");
-        }
-
-        std::vector<std::string> out;
-        for (const auto& lib : Libraries())
-            if (chosen.count(lib.name)) out.push_back(lib.name);
-        return out;
     }
 
     inline fs::path ExecutablePath(void)
