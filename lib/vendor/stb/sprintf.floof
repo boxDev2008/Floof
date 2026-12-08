@@ -1,18 +1,14 @@
+module stb_sprintf;
+
 require "stb";
 require "m" @feat(POSIX);
 
-namespace Stb
-{
-    namespace Sprintf
-    {
-        pub const i32 STB_SPRINTF_MIN = 512;
+pub const i32 STB_SPRINTF_MIN = 512;
 
-        pub typename STBSP_SPRINTFCB = char* (const char*, void*, i32);
-        pub extern "C" i32 stbsp_vsprintf(char* buf, const char* fmt, void* va);
-        pub extern "C" i32 stbsp_vsnprintf(char* buf, i32 count, const char* fmt, void* va);
-        pub extern "C" i32 stbsp_sprintf(char* buf, const char* fmt, ...);
-        pub extern "C" i32 stbsp_snprintf(char* buf, i32 count, const char* fmt, ...);
-        pub extern "C" i32 stbsp_vsprintfcb(STBSP_SPRINTFCB callback, void* user, char* buf, const char* fmt, void* va);
-        pub extern "C" stbsp_set_separators(char comma, char period);
-    }
-}
+pub typename STBSP_SPRINTFCB = char* (const char*, void*, i32);
+pub extern "C" i32 stbsp_vsprintf(char* buf, const char* fmt, void* va);
+pub extern "C" i32 stbsp_vsnprintf(char* buf, i32 count, const char* fmt, void* va);
+pub extern "C" i32 stbsp_sprintf(char* buf, const char* fmt, ...);
+pub extern "C" i32 stbsp_snprintf(char* buf, i32 count, const char* fmt, ...);
+pub extern "C" i32 stbsp_vsprintfcb(STBSP_SPRINTFCB callback, void* user, char* buf, const char* fmt, void* va);
+pub extern "C" stbsp_set_separators(char comma, char period);

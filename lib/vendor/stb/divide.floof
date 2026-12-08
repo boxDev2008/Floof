@@ -1,15 +1,11 @@
+module stb_divide;
+
 require "stb";
 require "m" @feat(POSIX);
 
-namespace Stb
-{
-    namespace Divide
-    {
-        pub extern "C" i32 stb_div_trunc(i32 value_to_be_divided, i32 value_to_divide_by);
-        pub extern "C" i32 stb_div_floor(i32 value_to_be_divided, i32 value_to_divide_by);
-        pub extern "C" i32 stb_div_eucl(i32 value_to_be_divided, i32 value_to_divide_by);
-        pub extern "C" i32 stb_mod_trunc(i32 value_to_be_divided, i32 value_to_divide_by);
-        pub extern "C" i32 stb_mod_floor(i32 value_to_be_divided, i32 value_to_divide_by);
-        pub extern "C" i32 stb_mod_eucl(i32 value_to_be_divided, i32 value_to_divide_by);
-    }
-}
+pub extern "C" i32 stb_div_trunc(i32 value_to_be_divided, i32 value_to_divide_by);
+pub extern "C" i32 stb_div_floor(i32 value_to_be_divided, i32 value_to_divide_by);
+pub extern "C" i32 stb_div_eucl(i32 value_to_be_divided, i32 value_to_divide_by);
+pub extern "C" i32 stb_mod_trunc(i32 value_to_be_divided, i32 value_to_divide_by);
+pub extern "C" i32 stb_mod_floor(i32 value_to_be_divided, i32 value_to_divide_by);
+pub extern "C" i32 stb_mod_eucl(i32 value_to_be_divided, i32 value_to_divide_by);

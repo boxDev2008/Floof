@@ -1,95 +1,91 @@
+module stb_textedit;
+
 require "stb";
 require "m" @feat(POSIX);
 
-namespace Stb
+pub const i32 STB_TEXTEDIT_K_SHIFT = 536870912;
+pub const i32 STB_TEXTEDIT_K_LEFT = 65537;
+pub const i32 STB_TEXTEDIT_K_RIGHT = 65538;
+pub const i32 STB_TEXTEDIT_K_UP = 65539;
+pub const i32 STB_TEXTEDIT_K_DOWN = 65540;
+pub const i32 STB_TEXTEDIT_K_PGUP = 65541;
+pub const i32 STB_TEXTEDIT_K_PGDOWN = 65542;
+pub const i32 STB_TEXTEDIT_K_LINESTART = 65543;
+pub const i32 STB_TEXTEDIT_K_LINEEND = 65544;
+pub const i32 STB_TEXTEDIT_K_TEXTSTART = 65545;
+pub const i32 STB_TEXTEDIT_K_TEXTEND = 65546;
+pub const i32 STB_TEXTEDIT_K_DELETE = 65547;
+pub const i32 STB_TEXTEDIT_K_BACKSPACE = 65548;
+pub const i32 STB_TEXTEDIT_K_UNDO = 65549;
+pub const i32 STB_TEXTEDIT_K_REDO = 65550;
+pub const i32 STB_TEXTEDIT_K_INSERT = 65551;
+pub const i32 STB_TEXTEDIT_K_WORDLEFT = 65552;
+pub const i32 STB_TEXTEDIT_K_WORDRIGHT = 65553;
+pub const i32 STB_TEXTEDIT_UNDOSTATECOUNT = 99;
+pub const i32 STB_TEXTEDIT_UNDOCHARCOUNT = 999;
+
+pub struct StbUndoRecord
 {
-    namespace Textedit
-    {
-        pub const i32 STB_TEXTEDIT_K_SHIFT = 536870912;
-        pub const i32 STB_TEXTEDIT_K_LEFT = 65537;
-        pub const i32 STB_TEXTEDIT_K_RIGHT = 65538;
-        pub const i32 STB_TEXTEDIT_K_UP = 65539;
-        pub const i32 STB_TEXTEDIT_K_DOWN = 65540;
-        pub const i32 STB_TEXTEDIT_K_PGUP = 65541;
-        pub const i32 STB_TEXTEDIT_K_PGDOWN = 65542;
-        pub const i32 STB_TEXTEDIT_K_LINESTART = 65543;
-        pub const i32 STB_TEXTEDIT_K_LINEEND = 65544;
-        pub const i32 STB_TEXTEDIT_K_TEXTSTART = 65545;
-        pub const i32 STB_TEXTEDIT_K_TEXTEND = 65546;
-        pub const i32 STB_TEXTEDIT_K_DELETE = 65547;
-        pub const i32 STB_TEXTEDIT_K_BACKSPACE = 65548;
-        pub const i32 STB_TEXTEDIT_K_UNDO = 65549;
-        pub const i32 STB_TEXTEDIT_K_REDO = 65550;
-        pub const i32 STB_TEXTEDIT_K_INSERT = 65551;
-        pub const i32 STB_TEXTEDIT_K_WORDLEFT = 65552;
-        pub const i32 STB_TEXTEDIT_K_WORDRIGHT = 65553;
-        pub const i32 STB_TEXTEDIT_UNDOSTATECOUNT = 99;
-        pub const i32 STB_TEXTEDIT_UNDOCHARCOUNT = 999;
-
-        pub struct StbUndoRecord
-        {
-            i32 where;
-            i32 insert_length;
-            i32 delete_length;
-            i32 char_storage;
-        }
-
-        pub struct StbUndoState
-        {
-            StbUndoRecord[99] undo_rec;
-            i32[999] undo_char;
-            i16 undo_point;
-            i16 redo_point;
-            i32 undo_char_point;
-            i32 redo_char_point;
-        }
-
-        pub struct STB_TexteditState
-        {
-            i32 cursor;
-            i32 select_start;
-            i32 select_end;
-            u8 insert_mode;
-            i32 row_count_per_page;
-            u8 cursor_at_end_of_line;
-            u8 initialized;
-            u8 has_preferred_x;
-            u8 single_line;
-            u8 padding1;
-            u8 padding2;
-            u8 padding3;
-            f32 preferred_x;
-            StbUndoState undostate;
-        }
-
-        pub struct StbTexteditRow
-        {
-            f32 x0;
-            f32 x1;
-            f32 baseline_y_delta;
-            f32 ymin;
-            f32 ymax;
-            i32 num_chars;
-        }
-
-        pub struct STB_TexteditString
-        {
-            void* user;
-            i32 (void*) length;
-            i32 (void*, i32) get_char;
-            f32 (void*, i32, i32) get_width;
-            void (StbTexteditRow*, void*, i32) layout_row;
-            void (void*, i32, i32) delete_chars;
-            i32 (void*, i32, const i32*, i32) insert_chars;
-        }
-
-        pub extern "C" stb_textedit_initialize_state(STB_TexteditState* state, i32 is_single_line);
-        pub extern "C" stb_textedit_click(STB_TexteditString* str, STB_TexteditState* state, f32 x, f32 y);
-        pub extern "C" stb_textedit_drag(STB_TexteditString* str, STB_TexteditState* state, f32 x, f32 y);
-        pub extern "C" i32 stb_textedit_cut(STB_TexteditString* str, STB_TexteditState* state);
-        pub extern "C" i32 stb_textedit_paste(STB_TexteditString* str, STB_TexteditState* state, const i32* text, i32 len);
-        pub extern "C" stb_textedit_char(STB_TexteditString* str, STB_TexteditState* state, i32 ch);
-        pub extern "C" stb_textedit_text(STB_TexteditString* str, STB_TexteditState* state, const i32* text, i32 text_len);
-        pub extern "C" stb_textedit_key(STB_TexteditString* str, STB_TexteditState* state, i32 key);
-    }
+    i32 where;
+    i32 insert_length;
+    i32 delete_length;
+    i32 char_storage;
 }
+
+pub struct StbUndoState
+{
+    StbUndoRecord[99] undo_rec;
+    i32[999] undo_char;
+    i16 undo_point;
+    i16 redo_point;
+    i32 undo_char_point;
+    i32 redo_char_point;
+}
+
+pub struct STB_TexteditState
+{
+    i32 cursor;
+    i32 select_start;
+    i32 select_end;
+    u8 insert_mode;
+    i32 row_count_per_page;
+    u8 cursor_at_end_of_line;
+    u8 initialized;
+    u8 has_preferred_x;
+    u8 single_line;
+    u8 padding1;
+    u8 padding2;
+    u8 padding3;
+    f32 preferred_x;
+    StbUndoState undostate;
+}
+
+pub struct StbTexteditRow
+{
+    f32 x0;
+    f32 x1;
+    f32 baseline_y_delta;
+    f32 ymin;
+    f32 ymax;
+    i32 num_chars;
+}
+
+pub struct STB_TexteditString
+{
+    void* user;
+    i32 (void*) length;
+    i32 (void*, i32) get_char;
+    f32 (void*, i32, i32) get_width;
+    void (StbTexteditRow*, void*, i32) layout_row;
+    void (void*, i32, i32) delete_chars;
+    i32 (void*, i32, const i32*, i32) insert_chars;
+}
+
+pub extern "C" stb_textedit_initialize_state(STB_TexteditState* state, i32 is_single_line);
+pub extern "C" stb_textedit_click(STB_TexteditString* str, STB_TexteditState* state, f32 x, f32 y);
+pub extern "C" stb_textedit_drag(STB_TexteditString* str, STB_TexteditState* state, f32 x, f32 y);
+pub extern "C" i32 stb_textedit_cut(STB_TexteditString* str, STB_TexteditState* state);
+pub extern "C" i32 stb_textedit_paste(STB_TexteditString* str, STB_TexteditState* state, const i32* text, i32 len);
+pub extern "C" stb_textedit_char(STB_TexteditString* str, STB_TexteditState* state, i32 ch);
+pub extern "C" stb_textedit_text(STB_TexteditString* str, STB_TexteditState* state, const i32* text, i32 text_len);
+pub extern "C" stb_textedit_key(STB_TexteditString* str, STB_TexteditState* state, i32 key);

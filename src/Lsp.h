@@ -319,7 +319,7 @@ struct Decl
     Kind kind = Proc;
     std::string name;
     std::string qualified;
-    std::string nsPath;
+    std::string modulePath;
     const SourceFile* file = nullptr;
     int line = 0;
     int col = 0;
@@ -349,9 +349,6 @@ struct ProcScope
     int declIndex;
     int startLine, endLine;
     std::vector<Decl> locals;
-
-    struct Using { int line, endLine; std::string name; };
-    std::vector<Using> usings;
 };
 
 struct SourceFile
@@ -507,10 +504,10 @@ inline TypeRef FromNode(const TypeNode* n, const Bindings& b = {})
 
 struct Thing
 {
-    enum Kind { None, Value, Namespace, EnumType };
+    enum Kind { None, Value, Module, EnumType };
     Kind kind = None;
     TypeRef type;
-    std::string ns;
+    std::string module;
     const Decl* decl = nullptr;
 };
 
@@ -1247,12 +1244,12 @@ private:
         if (!f.ast) return;
         const ModuleAST& ast = *f.ast;
 
-        auto top = [&](Decl::Kind kind, const auto& node, const NamespaceScope* ns, bool isPub,
+        auto top = [&](Decl::Kind kind, const auto& node, const ModuleScope* ns, bool isPub,
                        const std::function<bool(size_t)>& ok) -> Decl& {
             Decl d;
             d.kind = kind;
             d.name = node->name;
-            d.nsPath = ns ? ns->path : "";
+            d.modulePath = ns ? ns->path : "";
             d.qualified = QualifyName(ns, node->name);
             d.file = &f;
             d.isPub = isPub;
@@ -1320,7 +1317,7 @@ private:
                 d.name = name;
                 d.file = &f;
                 d.parent = (int)di;
-                d.nsPath = owner.nsPath;
+                d.modulePath = owner.modulePath;
                 d.qualified = owner.qualified + "." + name;
                 int tok = FindIdent(f, cursor, name, ok);
                 SetPos(f, d, tok, owner.line);
@@ -1439,8 +1436,6 @@ private:
         }
         else if (auto* m = dynamic_cast<const MatchStmt*>(s))
             for (const auto& c : m->cases) CollectLocals(f, c->body.get(), scope, scopeIndex);
-        else if (auto* u = dynamic_cast<const UsingNamespaceStmt*>(s))
-            scope.usings.push_back({(int)u->line, BlockEndLine(f, (int)u->line, scope.endLine), u->name});
     }
 
     static int BlockEndLine(const SourceFile& f, int line, int fallback)
@@ -1470,54 +1465,10 @@ private:
         return out;
     }
 
-    std::set<std::string> VisibleModules(Project* p, const SourceFile& file)
+    static const ModuleScope& ScopeOf(const SourceFile& file)
     {
-        std::set<std::string> visible{file.module, BUILTIN_MODULE_NAME};
-        if (!p || !file.ast) return visible;
-
-        std::map<std::string, SourceFile*> byModule;
-        for (auto& [path, f] : p->files) byModule[f->module] = f.get();
-
-        std::vector<std::pair<std::string, bool>> work;
-        for (const auto& u : file.ast->usings) work.push_back({u->name, true});
-        while (!work.empty())
-        {
-            auto [name, _] = work.back();
-            work.pop_back();
-            if (!visible.insert(name).second) continue;
-            auto it = byModule.find(name);
-            if (it == byModule.end()) continue;
-            EnsureIndexed(*it->second);
-            if (!it->second->ast) continue;
-            for (const auto& u : it->second->ast->usings)
-                if (u->is_pub) work.push_back({u->name, true});
-        }
-        return visible;
-    }
-
-    static std::set<std::string> OpenNamespaces(const SourceFile& file)
-    {
-        std::set<std::string> open{""};
-        if (!file.ast) return open;
-        for (const auto& s : file.ast->scopes)
-        {
-            for (const NamespaceScope* n = s.get(); n; n = n->parent)
-            {
-                open.insert(n->path);
-                for (const auto& u : n->usings) open.insert(u);
-            }
-        }
-        for (const auto& u : file.ast->namespace_usings) open.insert(u->name);
-        return open;
-    }
-
-    std::set<std::string> OpenNamespacesAt(const SourceFile& file, int line) const
-    {
-        std::set<std::string> open = OpenNamespaces(file);
-        if (const ProcScope* s = EnclosingProc(file, line))
-            for (const auto& u : s->usings)
-                if (u.line <= line && line <= u.endLine) open.insert(u.name);
-        return open;
+        static const ModuleScope empty;
+        return file.ast && file.ast->scope ? *file.ast->scope : empty;
     }
 
     struct Context
@@ -1525,8 +1476,7 @@ private:
         Project* project = nullptr;
         SourceFile* file = nullptr;
         std::vector<SourceFile*> files;
-        std::set<std::string> visible;
-        std::set<std::string> openNs;
+        const ModuleScope* scope = nullptr;
         int line = 0;
         size_t offset = 0;
     };
@@ -1537,47 +1487,52 @@ private:
         c.file = FileFor(params["textDocument"]["uri"].asString(), &c.project);
         c.files = AllFiles(c.project);
         EnsureIndexed(*c.file);
-        c.visible = VisibleModules(c.project, *c.file);
-        c.openNs = OpenNamespaces(*c.file);
+        c.scope = &ScopeOf(*c.file);
         if (params.has("position"))
         {
             c.offset = PositionToOffset(*c.file, params["position"]);
             c.line = params["position"]["line"].asInt() + 1;
-            c.openNs = OpenNamespacesAt(*c.file, c.line);
         }
         return c;
     }
 
+    // 3: the file's own module, 2: visible without a prefix, 1: declared but not visible from here
     int Rank(const Context& c, const Decl& d) const
     {
-        if (d.file == c.file) return 3;
-        bool moduleVisible = c.visible.count(d.file->module) > 0;
-        if (d.nsPath.empty())
-            return moduleVisible && d.isPub ? 2 : 1;
-        return d.isPub && c.openNs.count(d.nsPath) ? 2 : 1;
+        if (d.file == c.file || (!d.modulePath.empty() && d.modulePath == c.scope->path)) return 3;
+        if (!d.isPub) return 1;
+        if (d.modulePath.empty()) return 2;
+        const auto& stars = c.scope->usings;
+        return std::find(stars.begin(), stars.end(), d.modulePath) != stars.end() ? 2 : 1;
     }
 
+    // Finds 'name' or 'alias.name', where alias is a module the file imports
     std::vector<const Decl*> FindTopLevel(const Context& c, const std::string& name,
                                           const std::function<bool(const Decl&)>& filter = nullptr)
     {
+        std::string module, plain = name;
+        if (size_t dot = name.find('.'); dot != std::string::npos)
+        {
+            auto alias = c.scope->aliases.find(name.substr(0, dot));
+            module = alias != c.scope->aliases.end() ? alias->second : name.substr(0, dot);
+            plain = name.substr(dot + 1);
+        }
+        return FindInModule(c, module, plain, filter);
+    }
+
+    // With an empty module, finds the name wherever it is declared, best ranked first
+    std::vector<const Decl*> FindInModule(const Context& c, const std::string& module, const std::string& plain,
+                                          const std::function<bool(const Decl&)>& filter = nullptr)
+    {
         std::vector<std::pair<int, const Decl*>> hits;
-        bool dotted = name.find('.') != std::string::npos;
         for (SourceFile* f : c.files)
             for (const auto& d : f->decls)
             {
-                if (d.parent >= 0) continue;
+                if (d.parent >= 0 || d.name != plain) continue;
                 if (filter && !filter(d)) continue;
-                int rank = 0;
-                if (d.qualified == name)
-                    rank = dotted ? 3 : Rank(c, d);
-                else if (!dotted && d.name == name)
-                    rank = Rank(c, d);
-                else if (dotted)
-                {
-                    for (const auto& ns : c.openNs)
-                        if (!ns.empty() && d.qualified == ns + "." + name) { rank = 2; break; }
-                }
-                if (rank > 0) hits.push_back({rank, &d});
+                if (!module.empty() && d.modulePath != module) continue;
+                int rank = module.empty() ? Rank(c, d) : 3;
+                hits.push_back({rank, &d});
             }
 
         std::stable_sort(hits.begin(), hits.end(), [](auto& a, auto& b) { return a.first > b.first; });
@@ -1645,15 +1600,6 @@ private:
         for (size_t i = 0; i < st.st->generic_params.size() && i < t.args.size(); i++)
             b[st.st->generic_params[i]] = t.args[i];
         return b;
-    }
-
-    bool IsNamespace(const Context& c, const std::string& path)
-    {
-        for (SourceFile* f : c.files)
-            for (const auto& d : f->decls)
-                if (d.parent < 0 && (d.nsPath == path || d.nsPath.rfind(path + ".", 0) == 0))
-                    return true;
-        return false;
     }
 
     TypeRef ValueType(const Decl& d, const Bindings& b = {})
@@ -1752,10 +1698,9 @@ private:
                  std::vector<const Decl*>* outDecls)
     {
         Thing r;
-        if (thing.kind == Thing::Namespace)
+        if (thing.kind == Thing::Module)
         {
-            std::string q = thing.ns + "." + name;
-            auto hits = FindTopLevel(c, q);
+            auto hits = FindInModule(c, thing.module, name);
             if (!hits.empty())
             {
                 if (outDecls) *outDecls = hits;
@@ -1765,7 +1710,6 @@ private:
                 else if (d->kind == Decl::Global) { r.kind = Thing::Value; r.type = ValueType(*d); }
                 return r;
             }
-            if (IsNamespace(c, q)) { r.kind = Thing::Namespace; r.ns = q; }
             return r;
         }
         if (thing.kind == Thing::EnumType)
@@ -1831,10 +1775,10 @@ private:
             return r;
         }
 
-        for (const auto& ns : c.openNs)
+        if (auto alias = c.scope->aliases.find(s.name); alias != c.scope->aliases.end())
         {
-            std::string q = ns.empty() ? s.name : ns + "." + s.name;
-            if (IsNamespace(c, q)) { r.kind = Thing::Namespace; r.ns = q; return r; }
+            r.kind = Thing::Module;
+            r.module = alias->second;
         }
         return r;
     }
@@ -2051,8 +1995,8 @@ private:
         std::string md = "```flooflang\n" + DeclSignature(d) + "\n```\n";
         std::string doc = DocComment(d);
         if (!doc.empty()) md += "\n" + doc;
-        if (d.scope < 0 && d.file->module != BUILTIN_MODULE_NAME)
-            md += "\n*module* `" + d.file->module + "`";
+        if (d.scope < 0 && d.file->module != BUILTIN_MODULE_NAME && !ScopeOf(*d.file).path.empty())
+            md += "\n*module* `" + ScopeOf(*d.file).path + "`";
         else if (d.file->module == BUILTIN_MODULE_NAME)
             md += "\n*builtin*";
         return md;
@@ -2071,7 +2015,7 @@ private:
     {
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "free",
-            "cast", "sizeof", "typeof", "true", "false", "null", "using", "namespace", "struct", "enum", "pub",
+            "cast", "sizeof", "typeof", "true", "false", "null", "module", "using", "as", "struct", "enum", "pub",
             "extern", "packed", "typename", "attrdef", "require", "const"
         };
         return words;
@@ -2145,15 +2089,20 @@ private:
             if (k >= 1 && f.tokens[k - 1].type == TokenType_Identifier && f.tokens[k - 1].value == "using" && c.project)
             {
                 std::string mod;
-                for (int i = k; i < (int)f.tokens.size() && f.tokens[i].type != ';'; i++)
+                for (int i = k; i < (int)f.tokens.size() && f.tokens[i].type != ';' && f.tokens[i].value != "as"; i++)
                     mod += TokenText(f.tokens[i]);
+                Json out = Json::array();
                 for (auto& [path, sf] : c.project->files)
-                    if (sf->module == mod)
+                {
+                    EnsureIndexed(*sf);
+                    if (ScopeOf(*sf).path == mod)
                     {
                         Json loc;
                         loc.set("uri", PathToUri(path)).set("range", MakeRange(*sf, 1, 0, 1, 0));
-                        return Json(Json::ArrayT{loc});
+                        out.push(loc);
                     }
+                }
+                if (out.size() > 0) return out;
             }
         }
 
@@ -2176,8 +2125,7 @@ private:
             if (f->path.empty()) continue;
             Context fc = c;
             fc.file = f;
-            fc.visible = VisibleModules(c.project, *f);
-            fc.openNs = OpenNamespaces(*f);
+            fc.scope = &ScopeOf(*f);
 
             int from = 0, to = (int)f->tokens.size();
             if (target.scope >= 0)
@@ -2189,7 +2137,6 @@ private:
             for (int i = from; i < to; i++)
             {
                 if (f->tokens[i].type != TokenType_Identifier || f->tokens[i].value != target.name) continue;
-                fc.openNs = OpenNamespacesAt(*f, f->tokens[i].line);
                 for (const Decl* d : ResolveToken(fc, *f, i))
                     if (d->SameAs(target)) { out.push_back({f, i}); break; }
             }
@@ -2364,22 +2311,12 @@ private:
         {
             auto segs = ReadChain(f, end - 1);
             Thing t = Evaluate(c, f, segs);
-            if (t.kind == Thing::Namespace)
+            if (t.kind == Thing::Module)
             {
-                std::set<std::string> subNs;
                 for (SourceFile* sf : c.files)
                     for (const auto& d : sf->decls)
-                    {
-                        if (d.parent >= 0) continue;
-                        if (d.nsPath == t.ns && (d.isPub || d.file == &f)) add(CompletionFor(d, "1"));
-                        else if (d.nsPath.rfind(t.ns + ".", 0) == 0)
-                        {
-                            std::string rest = d.nsPath.substr(t.ns.size() + 1);
-                            subNs.insert(rest.substr(0, rest.find('.')));
-                        }
-                    }
-                for (const auto& n : subNs)
-                    add(Json::object().set("label", n).set("kind", 9).set("detail", "namespace " + t.ns + "." + n));
+                        if (d.parent < 0 && d.modulePath == t.module && (d.isPub || t.module == c.scope->path))
+                            add(CompletionFor(d, "1"));
             }
             else if (t.kind == Thing::EnumType)
             {
@@ -2425,30 +2362,17 @@ private:
 
         int k = end - 1;
         while (k >= 1 && f.tokens[k].type == '.' && f.tokens[k - 1].type == TokenType_Identifier) k -= 2;
-        if (k >= 0 && f.tokens[k].type == TokenType_Identifier && (f.tokens[k].value == "using" || f.tokens[k].value == "namespace"))
+        if (k >= 0 && f.tokens[k].type == TokenType_Identifier && (f.tokens[k].value == "using" || f.tokens[k].value == "module"))
         {
             std::string typed;
             for (int i = k + 1; i < end; i++) typed += TokenText(f.tokens[i]);
-            bool isNamespace = f.tokens[k].value == "namespace";
             std::set<std::string> names;
-            if (isNamespace)
-            {
-                for (SourceFile* sf : c.files)
-                    for (const auto& d : sf->decls)
-                        if (!d.nsPath.empty()) names.insert(d.nsPath);
-            }
-            else if (c.project)
-            {
-                if (typed.empty()) add(Json::object().set("label", "namespace").set("kind", 14));
-                for (auto& [path, sf] : c.project->files)
-                    if (sf.get() != &f) names.insert(sf->module);
-            }
+            for (SourceFile* sf : c.files)
+                if (!ScopeOf(*sf).path.empty() && ScopeOf(*sf).path != c.scope->path) names.insert(ScopeOf(*sf).path);
             for (const auto& n : names)
             {
                 if (n.rfind(typed, 0) != 0) continue;
-                std::string rest = n.substr(typed.size());
-                add(Json::object().set("label", rest).set("kind", isNamespace ? 3 : 9)
-                    .set("detail", (isNamespace ? "namespace " : "module ") + n));
+                add(Json::object().set("label", n.substr(typed.size())).set("kind", 9).set("detail", "module " + n));
             }
             return items;
         }
@@ -2467,17 +2391,15 @@ private:
                 add(Json::object().set("label", g).set("kind", 25).set("detail", "type parameter").set("sortText", "0" + g));
         }
 
-        std::set<std::string> namespaces;
         for (SourceFile* sf : c.files)
             for (const auto& d : sf->decls)
             {
                 if (d.parent >= 0 || d.kind == Decl::AttrDef) continue;
-                if (!d.nsPath.empty()) namespaces.insert(d.nsPath.substr(0, d.nsPath.find('.')));
                 int rank = Rank(c, d);
                 if (rank >= 2) add(CompletionFor(d, rank == 3 ? "1" : "2"));
             }
-        for (const auto& n : namespaces)
-            add(Json::object().set("label", n).set("kind", 9).set("detail", "namespace").set("sortText", "3" + n));
+        for (const auto& [alias, module] : c.scope->aliases)
+            add(Json::object().set("label", alias).set("kind", 9).set("detail", "module " + module).set("sortText", "3" + alias));
         for (const auto& t : BuiltinTypes())
             add(Json::object().set("label", t).set("kind", 25).set("detail", "builtin type").set("sortText", "4" + t));
         for (const auto& w : Keywords())
@@ -2734,7 +2656,7 @@ private:
             std::string detail;
             if (d->kind == Decl::Proc) detail = ProcSignature(d->proc, nullptr, false);
             else if (d->type) detail = TypeToString(d->type);
-            if (!d->nsPath.empty()) detail = d->nsPath + (detail.empty() ? "" : "  " + detail);
+            if (!d->modulePath.empty()) detail = d->modulePath + (detail.empty() ? "" : "  " + detail);
             sym.set("name", d->name).set("kind", SymbolKind(*d)).set("detail", detail)
                .set("range", MakeRange(f, d->line, 0, std::max(d->line, d->endLine), d->endLine > d->line ? d->endCol : (int)f.Line(d->line).size()))
                .set("selectionRange", NameRange(*d));
@@ -2770,7 +2692,7 @@ private:
                     if (!query.empty() && name.find(query) == std::string::npos) continue;
                     Json sym;
                     sym.set("name", d.name).set("kind", SymbolKind(d)).set("location", DeclLocation(d));
-                    std::string container = d.parent >= 0 ? f->decls[d.parent].qualified : d.nsPath;
+                    std::string container = d.parent >= 0 ? f->decls[d.parent].qualified : d.modulePath;
                     if (!container.empty()) sym.set("containerName", container);
                     out.push(sym);
                     if (out.size() >= 500) return out;
@@ -2850,10 +2772,11 @@ private:
         bool resolved = false;
         try
         {
-            NamespaceResolver(modules).ResolveAll();
+            ModuleResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
             AttributeResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
             AttributeFilter filter(p.flags);
             for (auto& [name, module] : modules) filter.FilterModule(*module);
+            ModuleResolver::CheckDuplicates(modules);
             resolved = true;
         }
         catch (const std::exception& e)
@@ -2890,24 +2813,6 @@ private:
             EnsureLines(f);
 
             int line = err.line;
-            if (line <= 0)
-            {
-                line = 1;
-                size_t colon = err.message.find("Module not found: ");
-                if (colon != std::string::npos)
-                {
-                    std::string mod = err.message.substr(colon + 18);
-                    EnsureIndexed(f);
-                    for (size_t i = 0; i + 1 < f.tokens.size(); i++)
-                        if (f.tokens[i].type == TokenType_Identifier && f.tokens[i].value == "using")
-                        {
-                            std::string name;
-                            for (size_t j = i + 1; j < f.tokens.size() && f.tokens[j].type != ';'; j++)
-                                name += TokenText(f.tokens[j]);
-                            if (name == mod) { line = f.tokens[i].line; break; }
-                        }
-                }
-            }
             line = std::clamp(line, 1, (int)f.lineStarts.size());
             std::string text = f.Line(line);
             int start = (int)std::min(text.find_first_not_of(" \t"), text.size());

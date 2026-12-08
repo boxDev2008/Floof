@@ -101,7 +101,9 @@ struct BuildConfig
     }
 };
 
-constexpr const char* MAIN_FLOOF = R"(pub i32 main() {
+constexpr const char* MAIN_FLOOF = R"(module main;
+
+pub i32 main() {
     println("Hello Floof!");
     return 0;
 })";
@@ -230,10 +232,11 @@ static ModuleMap parseSourceFiles(const std::vector<SourceRoot>& roots, const At
         key->second = parser.ParseModule();
     }
 
-    NamespaceResolver(modules).ResolveAll();
+    ModuleResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
     AttributeResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
     for (auto& [name, module] : modules)
         filter.FilterModule(*module);
+    ModuleResolver::CheckDuplicates(modules);
 
     return modules;
 }

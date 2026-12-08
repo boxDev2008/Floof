@@ -1,49 +1,45 @@
+module stb_rect_pack;
+
 require "stb";
 require "m" @feat(POSIX);
 
-namespace Stb
+pub const i32 STB_RECT_PACK_VERSION = 1;
+pub const i32 STBRP__MAXVAL = 2147483647;
+
+pub typename stbrp_coord = i32;
+pub extern "C" i32 stbrp_pack_rects(stbrp_context* context, stbrp_rect* rects, i32 num_rects);
+pub struct stbrp_rect
 {
-    namespace RectPack
-    {
-        pub const i32 STB_RECT_PACK_VERSION = 1;
-        pub const i32 STBRP__MAXVAL = 2147483647;
+    i32 id;
+    stbrp_coord w;
+    stbrp_coord h;
+    stbrp_coord x;
+    stbrp_coord y;
+    i32 was_packed;
+}
 
-        pub typename stbrp_coord = i32;
-        pub extern "C" i32 stbrp_pack_rects(stbrp_context* context, stbrp_rect* rects, i32 num_rects);
-        pub struct stbrp_rect
-        {
-            i32 id;
-            stbrp_coord w;
-            stbrp_coord h;
-            stbrp_coord x;
-            stbrp_coord y;
-            i32 was_packed;
-        }
+pub extern "C" stbrp_init_target(stbrp_context* context, i32 width, i32 height, stbrp_node* nodes, i32 num_nodes);
+pub extern "C" stbrp_setup_allow_out_of_mem(stbrp_context* context, i32 allow_out_of_mem);
+pub extern "C" stbrp_setup_heuristic(stbrp_context* context, i32 heuristic);
+pub const i32 STBRP_HEURISTIC_Skyline_default = 0;
+pub const i32 STBRP_HEURISTIC_Skyline_BL_sortHeight = 0;
+pub const i32 STBRP_HEURISTIC_Skyline_BF_sortHeight = 1;
+pub struct stbrp_node
+{
+    stbrp_coord x;
+    stbrp_coord y;
+    stbrp_node* next;
+}
 
-        pub extern "C" stbrp_init_target(stbrp_context* context, i32 width, i32 height, stbrp_node* nodes, i32 num_nodes);
-        pub extern "C" stbrp_setup_allow_out_of_mem(stbrp_context* context, i32 allow_out_of_mem);
-        pub extern "C" stbrp_setup_heuristic(stbrp_context* context, i32 heuristic);
-        pub const i32 STBRP_HEURISTIC_Skyline_default = 0;
-        pub const i32 STBRP_HEURISTIC_Skyline_BL_sortHeight = 0;
-        pub const i32 STBRP_HEURISTIC_Skyline_BF_sortHeight = 1;
-        pub struct stbrp_node
-        {
-            stbrp_coord x;
-            stbrp_coord y;
-            stbrp_node* next;
-        }
-
-        pub struct stbrp_context
-        {
-            i32 width;
-            i32 height;
-            i32 align;
-            i32 init_mode;
-            i32 heuristic;
-            i32 num_nodes;
-            stbrp_node* active_head;
-            stbrp_node* free_head;
-            stbrp_node[2] extra;
-        }
-    }
+pub struct stbrp_context
+{
+    i32 width;
+    i32 height;
+    i32 align;
+    i32 init_mode;
+    i32 heuristic;
+    i32 num_nodes;
+    stbrp_node* active_head;
+    stbrp_node* free_head;
+    stbrp_node[2] extra;
 }

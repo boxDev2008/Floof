@@ -16,14 +16,24 @@ struct ASTNode {
     uint32_t line = 0;
 };
 
-struct NamespaceScope {
-    std::string path;
-    std::vector<std::string> usings;
-    const NamespaceScope* parent = nullptr;
-    bool is_block = false;
+// What one file sees: the module it belongs to and the modules it imports
+struct ModuleScope {
+    std::string path;                               // the file's module, empty for the builtin module
+    std::vector<std::string> usings;                // modules imported with 'as *'
+    std::map<std::string, std::string> aliases;     // name -> module, for 'using a.b;' and 'using a.b as name;'
+
+    bool Imports(const std::string& module) const
+    {
+        if (module == path || std::find(usings.begin(), usings.end(), module) != usings.end())
+            return true;
+        for (const auto& [alias, target] : aliases)
+            if (target == module)
+                return true;
+        return false;
+    }
 };
 
-inline std::string QualifyName(const NamespaceScope* ns, const std::string& name)
+inline std::string QualifyName(const ModuleScope* ns, const std::string& name)
 {
     return (!ns || ns->path.empty()) ? name : ns->path + "." + name;
 }
@@ -173,7 +183,7 @@ struct GlobalVarDecl : StmtNode {
     std::unique_ptr<TypeNode> type;
     std::unique_ptr<ExprNode> init;
     AttributeList attributes;
-    const NamespaceScope* ns = nullptr;
+    const ModuleScope* ns = nullptr;
     bool is_pub = false;
 };
 
@@ -210,11 +220,6 @@ struct FreeStmt : StmtNode {
 };
 
 struct BreakStmt : StmtNode { };
-
-struct UsingNamespaceStmt : StmtNode {
-    std::string name;
-    std::unique_ptr<NamespaceScope> scope;
-};
 
 struct ContinueStmt : StmtNode { };
 
@@ -260,7 +265,7 @@ struct StructDecl : ASTNode {
     std::vector<GenericConstraint> generic_constraints;
     std::vector<std::unique_ptr<StructField>> fields;
     AttributeList attributes;
-    const NamespaceScope* ns = nullptr;
+    const ModuleScope* ns = nullptr;
     bool is_packed = false;
     bool is_pub = false;
 };
@@ -277,7 +282,7 @@ struct EnumDecl : ASTNode
     std::vector<EnumValue> values;
     std::unique_ptr<TypeNode> base_type;
     AttributeList attributes;
-    const NamespaceScope* ns = nullptr;
+    const ModuleScope* ns = nullptr;
     bool is_pub = false;
 };
 
@@ -308,7 +313,7 @@ struct ProcDecl : ASTNode {
     std::unique_ptr<TypeNode> return_type;
     std::unique_ptr<BlockStmt> body;
     AttributeList attributes;
-    const NamespaceScope* ns = nullptr;
+    const ModuleScope* ns = nullptr;
     bool is_pub = false;
     bool is_extern = false;
     bool is_c_abi = false;
@@ -319,7 +324,7 @@ struct ProcDecl : ASTNode {
 
 struct UsingDecl : ASTNode {
     std::string name;
-    bool is_pub = false;
+    std::string alias;      // "*" for 'using a.b as *;'
 };
 
 struct RequireDecl : ASTNode {
@@ -331,7 +336,7 @@ struct AliasDecl : ASTNode {
     std::string name;
     std::unique_ptr<TypeNode> target;
     AttributeList attributes;
-    const NamespaceScope* ns = nullptr;
+    const ModuleScope* ns = nullptr;
     bool is_pub = false;
 };
 
@@ -343,9 +348,8 @@ struct AttrDef : ASTNode {
 };
 
 struct ModuleAST : ASTNode {
-    std::vector<std::unique_ptr<NamespaceScope>> scopes;
+    std::unique_ptr<ModuleScope> scope;
     std::vector<std::unique_ptr<UsingDecl>> usings;
-    std::vector<std::unique_ptr<UsingDecl>> namespace_usings;
     std::vector<std::unique_ptr<StructDecl>> structs;
     std::vector<std::unique_ptr<EnumDecl>> enums;
     std::vector<std::unique_ptr<AliasDecl>> aliases;
@@ -439,37 +443,20 @@ private:
             Fail("Attribute '@" + def->name + "' is defined in more than one visible module", line, module);
     }
 
-    DefMap CollectVisible(const std::string& moduleName)
+    // A file sees every attrdef of its own module and the pub ones of the builtin and the modules it imports
+    DefMap CollectVisible(const std::string& unitName)
     {
         DefMap map;
-        const ModuleAST& self = *m_modules.at(moduleName);
-        for (const auto& def : self.attrdefs)
-            AddDef(map, def.get(), def->line, moduleName);
-
-        std::set<std::string> visited{moduleName};
-        std::vector<std::string> pending;
-        if (moduleName != m_builtinModule && m_modules.count(m_builtinModule))
-            pending.push_back(m_builtinModule);
-        for (const auto& use : self.usings)
-            pending.push_back(use->name);
-
-        while (!pending.empty())
+        const ModuleScope& self = *m_modules.at(unitName)->scope;
+        for (const auto& [name, unit] : m_modules)
         {
-            std::string name = pending.back();
-            pending.pop_back();
-            if (!visited.insert(name).second)
+            const std::string& module = unit->scope->path;
+            const bool sameModule = name == unitName || (!module.empty() && module == self.path);
+            if (!sameModule && name != m_builtinModule && !self.Imports(module))
                 continue;
-
-            auto it = m_modules.find(name);
-            if (it == m_modules.end())
-                continue;
-
-            for (const auto& def : it->second->attrdefs)
-                if (def->is_pub)
-                    AddDef(map, def.get(), def->line, moduleName);
-            for (const auto& use : it->second->usings)
-                if (use->is_pub)
-                    pending.push_back(use->name);
+            for (const auto& def : unit->attrdefs)
+                if (sameModule || def->is_pub)
+                    AddDef(map, def.get(), def->line, unitName);
         }
         return map;
     }
@@ -628,55 +615,43 @@ private:
     }
 };
 
-class NamespaceResolver
+// Checks module declarations and imports, and turns 'alias.name' into one qualified identifier
+class ModuleResolver
 {
 public:
-    NamespaceResolver(std::map<std::string, std::unique_ptr<ModuleAST>>& modules)
-        : m_modules(modules) {}
+    ModuleResolver(std::map<std::string, std::unique_ptr<ModuleAST>>& modules, const std::string& builtinModule)
+        : m_modules(modules), m_builtinModule(builtinModule) {}
 
     void ResolveAll(void)
     {
+        std::set<std::string> known;
         for (auto& [name, module] : m_modules)
-            for (const auto& scope : module->scopes)
-                for (std::string path = scope->path; !path.empty(); )
-                {
-                    m_namespaces.insert(path);
-                    size_t dot = path.rfind('.');
-                    path = dot == std::string::npos ? "" : path.substr(0, dot);
-                }
+        {
+            m_unitName = &name;
+            if (name != m_builtinModule && module->scope->path.empty())
+                Fail("A file must start with its module declaration, e.g. 'module game;'", 1);
+            known.insert(module->scope->path);
+        }
 
         for (auto& [name, module] : m_modules)
         {
-            m_moduleName = &name;
+            m_unitName = &name;
+            m_scope = module->scope.get();
 
             for (const auto& use : module->usings)
-                if (!m_modules.count(use->name))
-                    Fail("Unknown module '" + use->name + "'" + (m_namespaces.count(use->name)
-                        ? " (to open the namespace, write 'using namespace " + use->name + ";')" : ""), use->line);
-            for (const auto& use : module->namespace_usings)
-                if (!m_namespaces.count(use->name))
-                    Fail("Unknown namespace '" + use->name + "'", use->line);
+                if (!known.count(use->name))
+                    Fail("Unknown module '" + use->name + "'", use->line);
 
             for (auto& decl : module->globals)
-            {
-                m_scope = decl->ns;
                 RewriteExpr(decl->init);
-            }
             for (auto& decl : module->structs)
-            {
-                m_scope = decl->ns;
                 for (auto& field : decl->fields)
                     RewriteExpr(field->default_value);
-            }
             for (auto& decl : module->enums)
-            {
-                m_scope = decl->ns;
                 for (auto& value : decl->values)
                     RewriteExpr(value.expr);
-            }
             for (auto& proc : module->procs)
             {
-                m_scope = proc->ns;
                 for (auto& param : proc->params)
                     RewriteExpr(param.default_value);
                 if (!proc->body)
@@ -691,16 +666,42 @@ public:
         }
     }
 
+    // Runs after '@feat' filtering, so declarations for other platforms don't count as duplicates
+    static void CheckDuplicates(const std::map<std::string, std::unique_ptr<ModuleAST>>& modules)
+    {
+        struct Seen { const std::string* unit; uint32_t line; bool isProc; };
+        std::unordered_map<std::string, Seen> seen;
+
+        for (const auto& [name, module] : modules)
+        {
+            auto add = [&](const auto& decl, bool isProc) {
+                std::string key = QualifyName(decl->ns, decl->name);
+                auto [it, inserted] = seen.emplace(key, Seen{&name, decl->line, isProc});
+                if (inserted || (isProc && it->second.isProc))
+                    return;
+                std::string where = *it->second.unit == name ? "" : " in module " + *it->second.unit;
+                throw std::runtime_error("'" + decl->name + "' is already declared on line " +
+                    std::to_string(it->second.line) + where + ", on line " + std::to_string(decl->line) +
+                    " in module " + name);
+            };
+            for (const auto& decl : module->structs) add(decl, false);
+            for (const auto& decl : module->enums)   add(decl, false);
+            for (const auto& decl : module->aliases) add(decl, false);
+            for (const auto& decl : module->globals) add(decl, false);
+            for (const auto& decl : module->procs)   add(decl, true);
+        }
+    }
+
 private:
     std::map<std::string, std::unique_ptr<ModuleAST>>& m_modules;
-    std::set<std::string> m_namespaces;
+    std::string m_builtinModule;
     std::vector<std::set<std::string>> m_locals;
-    const NamespaceScope* m_scope = nullptr;
-    const std::string* m_moduleName = nullptr;
+    const ModuleScope* m_scope = nullptr;
+    const std::string* m_unitName = nullptr;
 
     [[noreturn]] void Fail(const std::string& msg, uint32_t line) const
     {
-        throw std::runtime_error(msg + " on line " + std::to_string(line) + " in module " + *m_moduleName);
+        throw std::runtime_error(msg + " on line " + std::to_string(line) + " in module " + *m_unitName);
     }
 
     bool IsLocal(const std::string& name) const
@@ -711,20 +712,8 @@ private:
         return false;
     }
 
-    bool IsNamespace(const std::string& path) const
-    {
-        std::string outer = m_scope ? m_scope->path : "";
-        while (true)
-        {
-            if (m_namespaces.count(outer.empty() ? path : outer + "." + path))
-                return true;
-            if (outer.empty())
-                return false;
-            size_t dot = outer.rfind('.');
-            outer = dot == std::string::npos ? "" : outer.substr(0, dot);
-        }
-    }
-
+    // 'm.name.rest' becomes the identifier 'm.name' followed by '.rest', when 'm' is an alias or a module
+    // the file imports
     void CollapseQualifiedName(std::unique_ptr<ExprNode>& expr)
     {
         std::vector<MemberAccess*> chain;
@@ -737,25 +726,20 @@ private:
         std::reverse(chain.begin(), chain.end());
 
         auto* root = dynamic_cast<Identifier*>(node);
-        if (chain.empty() || !root || !root->generic_args.empty() || IsLocal(root->name) || !IsNamespace(root->name))
+        if (!root || !root->generic_args.empty() || IsLocal(root->name))
             return;
 
-        std::string path = root->name;
-        size_t used = 0;
-        while (used < chain.size() && chain[used]->generic_args.empty() && IsNamespace(path + "." + chain[used]->member))
-            path += "." + chain[used++]->member;
+        if (!m_scope->aliases.count(root->name) && !m_scope->Imports(root->name))
+            return;
 
-        if (used == chain.size())
-            Fail("Namespace '" + path + "' cannot be used as a value", chain.back()->line);
-
-        MemberAccess* target = chain[used];
+        MemberAccess* target = chain[0];
         auto qualified = std::make_unique<Identifier>();
         qualified->line = target->line;
-        qualified->name = path + "." + target->member;
+        qualified->name = root->name + "." + target->member;
         qualified->generic_args = std::move(target->generic_args);
 
-        if (used + 1 < chain.size())
-            chain[used + 1]->object = std::move(qualified);
+        if (chain.size() > 1)
+            chain[1]->object = std::move(qualified);
         else
             expr = std::move(qualified);
     }
@@ -811,12 +795,10 @@ private:
     {
         if (!block)
             return;
-        const NamespaceScope* outer = m_scope;
         m_locals.emplace_back();
         for (auto& stmt : block->statements)
             RewriteStmt(stmt.get());
         m_locals.pop_back();
-        m_scope = outer;
     }
 
     void RewriteVarDecl(VarDecl* decl)
@@ -827,13 +809,7 @@ private:
 
     void RewriteStmt(StmtNode* stmt)
     {
-        if (auto* s = dynamic_cast<UsingNamespaceStmt*>(stmt))
-        {
-            if (!m_namespaces.count(s->name))
-                Fail("Unknown namespace '" + s->name + "'", s->line);
-            m_scope = s->scope.get();
-        }
-        else if (auto* s = dynamic_cast<VarDecl*>(stmt))     RewriteVarDecl(s);
+        if (auto* s = dynamic_cast<VarDecl*>(stmt))          RewriteVarDecl(s);
         else if (auto* s = dynamic_cast<ExprStmt*>(stmt))    RewriteExpr(s->expr);
         else if (auto* s = dynamic_cast<ReturnStmt*>(stmt))  RewriteExpr(s->value);
         else if (auto* s = dynamic_cast<FreeStmt*>(stmt))    RewriteExpr(s->value);
@@ -948,8 +924,8 @@ public:
     std::unique_ptr<ModuleAST> ParseModule(void)
     {
         std::unique_ptr<ModuleAST> module = std::make_unique<ModuleAST>();
-        module->scopes.push_back(std::make_unique<NamespaceScope>());
-        m_ns = module->scopes.back().get();
+        module->scope = std::make_unique<ModuleScope>();
+        m_ns = module->scope.get();
 
         while (m_current.type != TokenType_EOF)
             ParseTopLevel(*module);
@@ -957,66 +933,85 @@ public:
         return module;
     }
 
-    void ParseNamespace(ModuleAST& module)
+    [[noreturn]] void Fail(const std::string& msg, uint32_t line) const
+    {
+        throw std::runtime_error(msg + " on line " + std::to_string(line) + " in module " + m_moduleName);
+    }
+
+    // Module names are one identifier, like 'stb_image'
+    std::string ParseModuleName(const char* what)
+    {
+        Expect(TokenType_Identifier, std::string("Expected module name after '") + what + "'");
+        std::string name = m_last.value;
+        if (Check('.'))
+            Fail("Module names can't contain '.'; use one name such as '" + name + "_" +
+                 (PeekIs(TokenType_Identifier) ? m_next.value : std::string("name")) + "'", CurrentLine());
+        return name;
+    }
+
+    // 'module a.b;' names the module the file belongs to
+    void ParseModuleDecl(const ModuleAST& module)
     {
         uint32_t line = CurrentLine();
         Advance();
-        Expect(TokenType_Identifier, "Expected namespace name after 'namespace'");
-        std::string path = m_last.value;
-        while (Match('.'))
+        if (!m_ns->path.empty())
+            Fail("A file can only belong to one module", line);
+        if (!module.usings.empty() || !module.structs.empty() || !module.enums.empty() || !module.aliases.empty() ||
+            !module.globals.empty() || !module.procs.empty() || !module.attrdefs.empty() || !module.requires_.empty())
+            Fail("The module declaration must come first in the file", line);
+        m_ns->path = ParseModuleName("module");
+        Expect(';', "Expected ';' after module declaration");
+    }
+
+    // 'using m;' imports the module as 'm', 'using m as name;' as 'name' and 'using m as *;' unqualified
+    void ParseUsing(ModuleAST& module, uint32_t line)
+    {
+        auto use = std::make_unique<UsingDecl>();
+        use->line = line;
+        if (Check(TokenType_Identifier) && m_current.value == "namespace" && PeekIs(TokenType_Identifier))
+            Fail("Namespaces were replaced by modules: write 'using m;' to use a module as 'm.name', "
+                 "or 'using m as *;' to use its names directly", line);
+        use->name = ParseModuleName("using");
+
+        if (Match("as"))
         {
-            Expect(TokenType_Identifier, "Expected identifier after '.' in namespace name");
-            path += '.' + m_last.value;
+            if (Match('*'))
+                use->alias = "*";
+            else
+            {
+                Expect(TokenType_Identifier, "Expected a name or '*' after 'as'");
+                use->alias = m_last.value;
+            }
         }
+        else
+            use->alias = use->name;
+        Expect(';', "Expected ';' after using declaration");
 
-        auto scope = std::make_unique<NamespaceScope>();
-        scope->parent = m_ns;
-        scope->path = m_ns->path.empty() ? path : m_ns->path + "." + path;
-        NamespaceScope* inner = scope.get();
-        module.scopes.push_back(std::move(scope));
-
-        auto fail = [&](const std::string& msg) {
-            throw std::runtime_error(msg + " on line " + std::to_string(line) + " in module " + m_moduleName);
-        };
-
-        if (Match(';'))
+        if (use->alias == "*")
         {
-            bool hasDecls = !module.structs.empty() || !module.enums.empty() || !module.aliases.empty() ||
-                !module.globals.empty() || !module.procs.empty() || !module.attrdefs.empty();
-            if (m_ns->parent || m_hasBlockNamespace || m_hasFileNamespace)
-                fail("A file-scoped namespace must be the only namespace declaration in the file");
-            if (hasDecls)
-                fail("A file-scoped namespace must come before any declarations");
-            m_hasFileNamespace = true;
-            m_ns = inner;
-            return;
+            if (std::find(m_ns->usings.begin(), m_ns->usings.end(), use->name) == m_ns->usings.end())
+                m_ns->usings.push_back(use->name);
         }
-
-        if (m_hasFileNamespace)
-            fail("Namespace blocks cannot be used in a file with a file-scoped namespace");
-        m_hasBlockNamespace = true;
-
-        Expect('{', "Expected '{' or ';' after namespace name");
-        NamespaceScope* outer = m_ns;
-        m_ns = inner;
-        while (!Check('}'))
+        else
         {
-            if (m_current.type == TokenType_EOF)
-                fail("Unterminated namespace '" + inner->path + "'");
-            ParseTopLevel(module);
+            auto [it, inserted] = m_ns->aliases.emplace(use->alias, use->name);
+            if (!inserted && it->second != use->name)
+                Fail("'" + use->alias + "' already refers to module '" + it->second + "'; pick another name with 'using " +
+                     use->name + " as name;'", line);
         }
-        Expect('}', "Expected '}' after namespace body");
-        m_ns = outer;
+        module.usings.push_back(std::move(use));
     }
 
     void ParseTopLevel(ModuleAST& moduleRef)
     {
         ModuleAST* module = &moduleRef;
-        if (Check(TokenType_Identifier) && m_current.value == "namespace" && PeekIs(TokenType_Identifier))
+        if (Check(TokenType_Identifier) && m_current.value == "module" && PeekIs(TokenType_Identifier))
         {
-            ParseNamespace(moduleRef);
+            ParseModuleDecl(moduleRef);
             return;
         }
+        if (Check(TokenType_Identifier) && m_current.value == "namespace" && PeekIs(TokenType_Identifier))
+            Fail("Namespaces were replaced by modules: start the file with 'module name;' instead", CurrentLine());
 
         if (Check('@'))
             throw std::runtime_error("Attributes go after the declaration, e.g. 'foo() @inline { }' or "
@@ -1062,30 +1057,9 @@ public:
             }
             else if (Match("using"))
             {
-                auto using_decl = std::make_unique<UsingDecl>();
-                using_decl->line = declLine;
-                const bool is_namespace = Check(TokenType_Identifier) && m_current.value == "namespace" &&
-                    PeekIs(TokenType_Identifier) && Match("namespace");
-                if (is_namespace && is_pub)
-                    throw std::runtime_error("'using namespace' cannot be 'pub' on line "
-                        + std::to_string(declLine) + " in module " + m_moduleName);
-                Expect(TokenType_Identifier, is_namespace ? "Expected namespace name after 'using namespace'"
-                                                          : "Expected module name after 'using'");
-                using_decl->name = m_last.value;
-                using_decl->is_pub = is_pub;
-                while (Match('.'))
-                {
-                    Expect(TokenType_Identifier, "Expected identifier after '.'");
-                    using_decl->name += '.' + m_last.value;
-                }
-                Expect(';', "Expected ';' after using declaration");
-                if (is_namespace)
-                {
-                    m_ns->usings.push_back(using_decl->name);
-                    module->namespace_usings.push_back(std::move(using_decl));
-                }
-                else
-                    module->usings.push_back(std::move(using_decl));
+                if (is_pub)
+                    Fail("'using' cannot be 'pub'", declLine);
+                ParseUsing(*module, declLine);
             }
             else if (Match("require"))
             {
@@ -1840,36 +1814,7 @@ public:
         uint32_t stmtLine = CurrentLine();
 
         if (Check(TokenType_Identifier) && m_current.value == "using" && PeekIs(TokenType_Identifier))
-        {
-            Advance();
-            if (!Match("namespace"))
-                throw std::runtime_error("Only 'using namespace' can be used inside a function; modules are "
-                    "imported at the top of the file, on line " + std::to_string(stmtLine) + " in module " + m_moduleName);
-
-            auto stmt = std::make_unique<UsingNamespaceStmt>();
-            stmt->line = stmtLine;
-            Expect(TokenType_Identifier, "Expected namespace name after 'using namespace'");
-            stmt->name = m_last.value;
-            while (Match('.'))
-            {
-                Expect(TokenType_Identifier, "Expected identifier after '.'");
-                stmt->name += '.' + m_last.value;
-            }
-            Expect(';', "Expected ';' after using declaration");
-
-            stmt->scope = std::make_unique<NamespaceScope>();
-            stmt->scope->path = m_ns->path;
-            stmt->scope->is_block = true;
-            stmt->scope->parent = m_ns;
-            if (m_ns != m_blockOuter)
-            {
-                stmt->scope->usings = m_ns->usings;
-                stmt->scope->parent = m_ns->parent;
-            }
-            stmt->scope->usings.push_back(stmt->name);
-            m_ns = stmt->scope.get();
-            return stmt;
-        }
+            Fail("'using' goes at the top of the file, after the module declaration", stmtLine);
 
         if (Match("return"))
         {
@@ -2026,15 +1971,10 @@ public:
         auto block = std::make_unique<BlockStmt>();
         block->line = blockLine;
         
-        NamespaceScope* outer = m_ns;
-        NamespaceScope* outerBlock = m_blockOuter;
-        m_blockOuter = m_ns;
         while (!Check('}') && !Check(TokenType_EOF))
         {
             block->statements.push_back(ParseStmt());
         }
-        m_ns = outer;
-        m_blockOuter = outerBlock;
         
         Expect('}', "Expected '}'");
         return block;
@@ -2271,7 +2211,7 @@ private:
     {
         static const std::set<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match",
-            "new", "cast", "sizeof", "typeof", "true", "false", "null", "using", "namespace", "struct",
+            "new", "cast", "sizeof", "typeof", "true", "false", "null", "using", "struct",
             "enum", "pub", "extern", "packed", "typename", "attrdef", "require"
         };
         return words.count(word) > 0;
@@ -2530,8 +2470,6 @@ private:
     Token m_next;
     bool m_hasNext = false;
     bool m_parsingStatement = false;
-    NamespaceScope* m_ns = nullptr;
-    NamespaceScope* m_blockOuter = nullptr;
-    bool m_hasFileNamespace = false;
-    bool m_hasBlockNamespace = false;
+    ModuleScope* m_ns = nullptr;
+
 };

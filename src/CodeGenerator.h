@@ -80,7 +80,7 @@ class CodeGenerator
         std::vector<unsigned> fieldOrder;
         std::unordered_map<std::string, TypeInfo> fieldTypes;
         std::unordered_map<std::string, ExprNode*> fieldDefaults;
-        const NamespaceScope* ns = nullptr;
+        const ModuleScope* ns = nullptr;
 
         // Set for instances of generic structs, used to infer type arguments from struct args
         const StructDecl* genericDecl = nullptr;
@@ -110,7 +110,7 @@ class CodeGenerator
         TypeInfo packElem;
         std::string sourceName;
         std::shared_ptr<const cabi::FunctionAbi> abi;
-        const NamespaceScope* ns = nullptr;
+        const ModuleScope* ns = nullptr;
 
         FunctionInfo() : function(nullptr), isVarArg(false) {}
         
@@ -154,11 +154,10 @@ public:
         m_module = std::make_unique<Module>(moduleName, ctx);
         m_module->setTargetTriple(triple);
         m_module->setDataLayout(dataLayout);
-        m_ns = ast.scopes.empty() ? nullptr : ast.scopes.front().get();
+        m_ns = ast.scope.get();
 
         RegisterBuiltinTypes();
-        IndexNamespacedDecls(moduleName, moduleTable);
-        ImportUsedModules(ast, moduleTable);
+        IndexDecls(moduleName, moduleTable);
         RegisterAliases(ast);
         RegisterEnums(ast);
         RegisterStructs(ast);
@@ -187,74 +186,28 @@ private:
         uint32_t id;
     };
 
-    void ImportUsedModules(const ModuleAST& ast, std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable)
-    {
-        if (m_module->getName() != BUILTIN_MODULE_NAME && moduleTable.count(BUILTIN_MODULE_NAME))
-            ImportModuleRecursively(BUILTIN_MODULE_NAME, moduleTable);
-
-        for (const auto& use : ast.usings)
-            ImportModuleRecursively(use->name, moduleTable);
-    }
-
-    std::unordered_set<std::string> m_importedModules;
-    std::map<GlobalValue*, std::set<std::string>> m_importOwners;
-    void ImportModuleRecursively(const std::string& moduleName, std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable)
-    {
-        if (m_importedModules.count(moduleName) > 0)
-            return;
-        
-        auto it = moduleTable.find(moduleName);
-        if (it == moduleTable.end())
-            Error("Module not found: " + moduleName);
-        
-        m_importedModules.insert(moduleName);
-        
-        const ModuleAST& module = *it->second;
-        
-        for (const auto& use : module.usings)
-        {
-            if (use->is_pub)
-                ImportModuleRecursively(use->name, moduleTable);
-        }
-
-        const std::string& name = it->first;
-        for (const auto& decl : module.aliases) if (decl->is_pub) ImportDecl({&name, decl.get(), DeclKind::Alias});
-        for (const auto& decl : module.enums)   if (decl->is_pub) ImportDecl({&name, decl.get(), DeclKind::Enum});
-        for (const auto& decl : module.structs)
-            if (decl->is_pub && !decl->generic_params.empty())
-                ImportDecl({&name, decl.get(), DeclKind::Struct});
-        bool wasDeferring = m_deferStructBodies;
-        m_deferStructBodies = true;
-        for (const auto& decl : module.structs)
-            if (decl->is_pub && decl->generic_params.empty())
-                ImportDecl({&name, decl.get(), DeclKind::Struct});
-        m_deferStructBodies = wasDeferring;
-        if (!m_deferStructBodies)
-            DefinePendingStructs();
-        for (const auto& decl : module.globals) if (decl->is_pub) ImportDecl({&name, decl.get(), DeclKind::Global});
-        for (const auto& decl : module.procs)   if (decl->is_pub) ImportDecl({&name, decl.get(), DeclKind::Proc});
-    }
-
     enum class DeclKind { Struct, Enum, Alias, Global, Proc };
 
     struct ImportableDecl
     {
-        const std::string* module;
+        const std::string* unit;        // the file that declares it
         const ASTNode* decl;
         DeclKind kind;
+        const std::string* module;      // the module it belongs to
+        bool isPub;
     };
 
-    void IndexNamespacedDecls(const std::string& selfName, const std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable)
+    // Indexes the declarations of every other file by qualified name; they are imported when first looked up
+    void IndexDecls(const std::string& selfName, const std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable)
     {
-        m_moduleTable = &moduleTable;
         for (const auto& [name, module] : moduleTable)
         {
             if (name == selfName)
                 continue;
 
             auto add = [&](const auto& decl, DeclKind kind) {
-                if (decl->is_pub && decl->ns && !decl->ns->path.empty())
-                    m_namespacedDecls[QualifyName(decl->ns, decl->name)].push_back({&name, decl.get(), kind});
+                m_declIndex[QualifyName(decl->ns, decl->name)].push_back(
+                    {&name, decl.get(), kind, &decl->ns->path, decl->is_pub});
             };
             for (const auto& decl : module->structs) add(decl, DeclKind::Struct);
             for (const auto& decl : module->enums)   add(decl, DeclKind::Enum);
@@ -264,13 +217,21 @@ private:
         }
     }
 
-    void ImportNamespaced(const std::string& key, DeclKind kind)
+    // A file sees all of its own module, and the pub declarations of the builtin and of the modules it imports
+    bool IsVisible(const std::string& module, bool isPub) const
     {
-        auto it = m_namespacedDecls.find(key);
-        if (it == m_namespacedDecls.end())
+        if (!module.empty() && module == m_ns->path)
+            return true;
+        return isPub && (module.empty() || m_ns->Imports(module));
+    }
+
+    void ImportIndexed(const std::string& key, DeclKind kind)
+    {
+        auto it = m_declIndex.find(key);
+        if (it == m_declIndex.end())
             return;
         for (const auto& entry : it->second)
-            if (entry.kind == kind)
+            if (entry.kind == kind && IsVisible(*entry.module, entry.isPub))
                 ImportDecl(entry);
     }
 
@@ -278,6 +239,12 @@ private:
     {
         if (!m_importedDecls.insert(entry.decl).second)
             return;
+
+        if (entry.isPub)
+            m_privateKeys.erase(KeyOf(entry));
+        else if (!m_importedKeys.count(KeyOf(entry)))
+            m_privateKeys[KeyOf(entry)] = *entry.module;
+        m_importedKeys.insert(KeyOf(entry));
 
         switch (entry.kind)
         {
@@ -312,40 +279,45 @@ private:
             {
                 auto* decl = static_cast<const GlobalVarDecl*>(entry.decl);
                 RejectDuplicate(m_globals, decl->ns, decl->name, entry);
-                m_importOwners[ImportGlobal(decl)].insert(*entry.module);
+                m_importOwners[ImportGlobal(decl)].insert(*entry.unit);
                 break;
             }
             case DeclKind::Proc:
             {
                 auto* proc = static_cast<const ProcDecl*>(entry.decl);
                 if (proc->generic_params.empty())
-                {
-                    m_importOwners[DeclareFunction(proc, GlobalValue::ExternalLinkage).function].insert(*entry.module);
-                    break;
-                }
-
-                m_genericProcs[QualifyName(proc->ns, proc->name)].push_back(proc);
-
-                if (m_privateExternsDeclared.insert(*entry.module).second)
-                    for (const auto& other : m_moduleTable->at(*entry.module)->procs)
-                        if (!other->is_pub && other->is_extern && m_importedDecls.insert(other.get()).second)
-                            m_importOwners[DeclareFunction(other.get(), GlobalValue::ExternalLinkage).function].insert(*entry.module);
+                    m_importOwners[DeclareFunction(proc, GlobalValue::ExternalLinkage).function].insert(*entry.unit);
+                else
+                    m_genericProcs[QualifyName(proc->ns, proc->name)].push_back(proc);
                 break;
             }
         }
     }
 
+    static std::string KeyOf(const ImportableDecl& entry)
+    {
+        switch (entry.kind)
+        {
+            case DeclKind::Alias:  { auto* d = static_cast<const AliasDecl*>(entry.decl);     return QualifyName(d->ns, d->name); }
+            case DeclKind::Enum:   { auto* d = static_cast<const EnumDecl*>(entry.decl);      return QualifyName(d->ns, d->name); }
+            case DeclKind::Struct: { auto* d = static_cast<const StructDecl*>(entry.decl);    return QualifyName(d->ns, d->name); }
+            case DeclKind::Global: { auto* d = static_cast<const GlobalVarDecl*>(entry.decl); return QualifyName(d->ns, d->name); }
+            case DeclKind::Proc:   { auto* d = static_cast<const ProcDecl*>(entry.decl);      return QualifyName(d->ns, d->name); }
+        }
+        return "";
+    }
+
     template <typename Table>
-    void RejectDuplicate(const Table& table, const NamespaceScope* ns, const std::string& name, const ImportableDecl& entry)
+    void RejectDuplicate(const Table& table, const ModuleScope* ns, const std::string& name, const ImportableDecl& entry)
     {
         std::string key = QualifyName(ns, name);
         if (table.count(key))
-            Error("'" + key + "' is declared more than once (also in module '" + *entry.module + "')", entry.decl->line);
+            Error("'" + key + "' is declared more than once (also in module '" + *entry.unit + "')", entry.decl->line);
     }
 
     GlobalValue* ImportGlobal(const GlobalVarDecl* decl)
     {
-        NamespaceGuard guard(*this, decl->ns);
+        ScopeGuard guard(*this, decl->ns);
         std::string name = QualifyName(decl->ns, decl->name);
         TypeInfo type = ResolveType(decl->type.get());
         auto* globalVar = new GlobalVariable(
@@ -358,12 +330,12 @@ private:
         return globalVar;
     }
 
-    struct NamespaceGuard
+    struct ScopeGuard
     {
         CodeGenerator& gen;
-        const NamespaceScope* saved;
-        NamespaceGuard(CodeGenerator& g, const NamespaceScope* ns) : gen(g), saved(g.m_ns) { if (ns) gen.m_ns = ns; }
-        ~NamespaceGuard() { gen.m_ns = saved; }
+        const ModuleScope* saved;
+        ScopeGuard(CodeGenerator& g, const ModuleScope* ns) : gen(g), saved(g.m_ns) { if (ns) gen.m_ns = ns; }
+        ~ScopeGuard() { gen.m_ns = saved; }
     };
 
     DeclKind KindOfTable(const void* table) const
@@ -375,6 +347,8 @@ private:
         return DeclKind::Proc;
     }
 
+    // Looks a name up from the current file: 'alias.name' in an imported module, then a plain name in the
+    // file's own module, in the modules imported with 'as *', and in the builtin module
     template <typename Table>
     typename Table::mapped_type* FindSymbol(Table& table, const std::string& name, std::string* outKey = nullptr)
     {
@@ -382,72 +356,79 @@ private:
         const DeclKind kind = KindOfTable(&table);
 
         auto probe = [&](const std::string& key) -> Entry* {
-            ImportNamespaced(key, kind);
+            ImportIndexed(key, kind);
             auto it = table.find(key);
             if (it == table.end())
+                return nullptr;
+            if (auto priv = m_privateKeys.find(key); priv != m_privateKeys.end() && priv->second != m_ns->path)
                 return nullptr;
             if (outKey)
                 *outKey = key;
             return &it->second;
         };
 
-        if (!m_ns)
-            return probe(name);
+        if (size_t dot = name.find('.'); dot != std::string::npos)
+            if (auto alias = m_ns->aliases.find(name.substr(0, dot)); alias != m_ns->aliases.end())
+                if (Entry* entry = probe(alias->second + name.substr(dot)))
+                    return entry;
 
-        auto searchUsings = [&](const NamespaceScope* scope) -> Entry* {
-            Entry* hit = nullptr;
-            std::string hitKey;
-            for (const auto& use : scope->usings)
-            {
-                std::string key = use + "." + name;
-                Entry* entry = probe(key);
-                if (entry && hit && entry != hit)
-                    Error("'" + name + "' is ambiguous between '" + hitKey + "' and '" + key + "'");
-                if (entry)
-                {
-                    hit = entry;
-                    hitKey = key;
-                }
-            }
-            if (hit && outKey)
-                *outKey = hitKey;
-            return hit;
-        };
+        if (!m_ns->path.empty())
+            if (Entry* entry = probe(m_ns->path + "." + name))
+                return entry;
 
-        for (const NamespaceScope* scope = m_ns; scope; scope = scope->parent)
+        Entry* hit = nullptr;
+        std::string hitKey;
+        for (const auto& use : m_ns->usings)
         {
-            if (scope->is_block)
+            std::string key = use + "." + name;
+            Entry* entry = probe(key);
+            if (entry && hit && entry != hit)
+                Error("'" + name + "' is ambiguous between '" + hitKey + "' and '" + key + "'");
+            if (entry)
             {
-                if (Entry* entry = searchUsings(scope))
-                    return entry;
-                continue;
-            }
-
-            const size_t stop = scope->parent ? scope->parent->path.size() : 0;
-            std::string path = scope->path;
-            bool innermost = true;
-
-            while (true)
-            {
-                if (Entry* entry = probe(path.empty() ? name : path + "." + name))
-                    return entry;
-
-                if (innermost)
-                {
-                    innermost = false;
-                    if (Entry* entry = searchUsings(scope))
-                        return entry;
-                }
-
-                if (path.size() <= stop)
-                    break;
-                size_t dot = path.rfind('.');
-                path = dot == std::string::npos ? "" : path.substr(0, dot);
-                if (scope->parent && path.size() <= stop)
-                    break;
+                hit = entry;
+                hitKey = key;
             }
         }
-        return nullptr;
+        if (hit)
+        {
+            if (outKey)
+                *outKey = hitKey;
+            return hit;
+        }
+
+        return probe(name);
+    }
+
+    // Explains why a name that exists somewhere can't be used from the current file
+    std::string LookupHint(const std::string& name) const
+    {
+        size_t dot = name.rfind('.');
+        std::string prefix = dot == std::string::npos ? name : name.substr(0, dot);
+        std::string member = dot == std::string::npos ? "" : name.substr(dot + 1);
+        auto alias = m_ns->aliases.find(prefix);
+        const std::string module = alias != m_ns->aliases.end() ? alias->second : prefix;
+
+        const bool imported = m_ns->Imports(module);
+        for (const auto& [key, entries] : m_declIndex)
+            for (const auto& entry : entries)
+            {
+                if (*entry.module != module)
+                    continue;
+                if (!imported)
+                    return " (add 'using " + module + ";' at the top of the file)";
+                if (!member.empty() && key == module + "." + member && !entry.isPub)
+                    return " ('" + member + "' is not pub in module '" + module + "')";
+            }
+
+        if (dot == std::string::npos)
+            for (const auto& [use, target] : m_ns->aliases)
+                if (auto it = m_declIndex.find(target + "." + name); it != m_declIndex.end())
+                    for (const auto& entry : it->second)
+                        if (entry.isPub)
+                            return " (did you mean '" + use + "." + name + "'? Write 'using " + target +
+                                   " as *;' to use it without the prefix)";
+        return "";
     }
 
     template <typename Table>
@@ -463,8 +444,9 @@ private:
                 continue;
             }
 
-            auto linkage = (proc->is_pub || proc->is_extern) 
-                ? Function::ExternalLinkage 
+            // Other files of the same module can call non-pub functions too, so only the builtin keeps them internal
+            auto linkage = (proc->is_pub || proc->is_extern || !proc->ns->path.empty())
+                ? Function::ExternalLinkage
                 : Function::InternalLinkage;
             m_declaredProcInfo[proc.get()] = DeclareFunction(proc.get(), linkage);
         }
@@ -511,7 +493,7 @@ private:
 
     void RegisterEnum(const EnumDecl* decl)
     {
-        NamespaceGuard guard(*this, decl->ns);
+        ScopeGuard guard(*this, decl->ns);
         EnumInfo info;
         info.name = QualifyName(decl->ns, decl->name);
 
@@ -590,7 +572,7 @@ private:
 
     void DefineStructBody(const StructDecl* decl, const std::string& name)
     {
-        NamespaceGuard guard(*this, decl->ns);
+        ScopeGuard guard(*this, decl->ns);
         StructType* structType = m_structs[name].type;
 
         StructInfo info;
@@ -671,7 +653,7 @@ private:
     {
         for (const auto& decl : ast.globals)
         {
-            NamespaceGuard guard(*this, decl->ns);
+            ScopeGuard guard(*this, decl->ns);
             const std::string name = QualifyName(decl->ns, decl->name);
             TypeInfo type;
             Constant* initializer = nullptr;
@@ -708,7 +690,7 @@ private:
             else
                 Error("Global variable '" + decl->name + "' must have a type", decl->line);
             
-            auto linkage = decl->is_pub ? GlobalValue::ExternalLinkage : GlobalValue::InternalLinkage;
+            auto linkage = (decl->is_pub || !decl->ns->path.empty()) ? GlobalValue::ExternalLinkage : GlobalValue::InternalLinkage;
             auto* globalVar = new GlobalVariable(
                 *m_module, type.llvmType, decl->type ? decl->type->is_const : false, 
                 linkage, initializer, name
@@ -934,7 +916,7 @@ private:
 
                 if (defaultExpr)
                 {
-                    NamespaceGuard guard(*this, info.ns);
+                    ScopeGuard guard(*this, info.ns);
                     TypedValue defVal = EvaluateConstantExpr(defaultExpr, ft);
                     fieldValues[idx] = llvm::cast<Constant>(defVal.value);
                 }
@@ -1299,7 +1281,7 @@ private:
 
     FunctionInfo DeclareFunction(const ProcDecl* proc, GlobalValue::LinkageTypes linkage)
     {
-        NamespaceGuard guard(*this, proc->ns);
+        ScopeGuard guard(*this, proc->ns);
         const std::string qualifiedName = QualifyName(proc->ns, proc->name);
         std::vector<Type*> paramLLVMTypes;
         std::vector<TypeInfo> paramTypes;
@@ -1700,7 +1682,7 @@ private:
 
             for (const ProcDecl* tmpl : templates)
             {
-                NamespaceGuard guard(*this, tmpl->ns);
+                ScopeGuard guard(*this, tmpl->ns);
                 std::vector<TypeInfo> typeArgs;
                 if (!callee->generic_args.empty())
                 {
@@ -1843,7 +1825,7 @@ private:
 
         std::string failure;
         {
-            NamespaceGuard guard(*this, decl->ns);
+            ScopeGuard guard(*this, decl->ns);
             failure = CheckGenericConstraints(name, decl->generic_params, decl->generic_constraints, typeArgs);
         }
         if (!failure.empty())
@@ -1991,7 +1973,7 @@ private:
         // Allows `Alias{ ... }` where Alias names a struct (e.g. typename IntList = List<i32>)
         if (AliasDecl** alias = FindSymbol(m_aliases, init->type_name))
         {
-            NamespaceGuard guard(*this, (*alias)->ns);
+            ScopeGuard guard(*this, (*alias)->ns);
             TypeInfo aliased = ResolveType((*alias)->target.get());
             if (aliased.llvmType->isStructTy())
                 return StructNameFor(aliased.llvmType);
@@ -2102,7 +2084,7 @@ private:
 
     FunctionInfo ResolveGenericSignature(const ProcDecl* proc, const std::vector<TypeInfo>& typeArgs)
     {
-        NamespaceGuard guard(*this, proc->ns);
+        ScopeGuard guard(*this, proc->ns);
         auto savedBindings = std::move(m_typeBindings);
         m_typeBindings = BindTypeParams(proc->generic_params, typeArgs);
 
@@ -2187,7 +2169,7 @@ private:
 
         std::string failure;
         {
-            NamespaceGuard guard(*this, chosen->ns);
+            ScopeGuard guard(*this, chosen->ns);
             failure = CheckGenericConstraints(id->name, chosen->generic_params, chosen->generic_constraints, typeArgs);
         }
         if (!failure.empty())
@@ -2219,7 +2201,7 @@ private:
 
     void DefineFunctionBody(const ProcDecl* proc, const FunctionInfo& funcInfo)
     {
-        NamespaceGuard guard(*this, proc->ns);
+        ScopeGuard guard(*this, proc->ns);
         m_scopes.clear();
         m_locals.clear();
 
@@ -2367,13 +2349,11 @@ private:
 
     void GenerateHostingAllocs(BlockStmt* block)
     {
-        NamespaceGuard guard(*this, nullptr);
+        ScopeGuard guard(*this, nullptr);
         uint32_t scopeId = m_currentScope;
         for (const auto& stmt : block->statements)
         {
-            if (auto* s = dynamic_cast<UsingNamespaceStmt*>(stmt.get()))
-                m_ns = s->scope.get();
-            else if (auto* decl = dynamic_cast<VarDecl*>(stmt.get()))
+            if (auto* decl = dynamic_cast<VarDecl*>(stmt.get()))
                 GenerateVarDeclHosingAlloc(decl);
             else if (auto* s = dynamic_cast<IfStmt*>(stmt.get()))
             {
@@ -2426,16 +2406,14 @@ private:
     
     void GenerateBlock(BlockStmt* block, const TypeInfo& returnType)
     {
-        NamespaceGuard guard(*this, nullptr);
+        ScopeGuard guard(*this, nullptr);
         uint32_t scopeId = m_currentScope;
         for (const auto& stmt : block->statements)
         {
             if (m_builder.GetInsertBlock()->hasTerminator())
                 break;
 
-            if (auto* s = dynamic_cast<UsingNamespaceStmt*>(stmt.get()))
-                m_ns = s->scope.get();
-            else if (auto* s = dynamic_cast<VarDecl*>(stmt.get()))
+            if (auto* s = dynamic_cast<VarDecl*>(stmt.get()))
                 GenerateVarDecl(s);
             else if (auto* s = dynamic_cast<ExprStmt*>(stmt.get()))
                 GenerateExprStmt(s);
@@ -2629,7 +2607,7 @@ private:
             {
                 TypedValue defValue;
                 {
-                    NamespaceGuard guard(*this, info.ns);
+                    ScopeGuard guard(*this, info.ns);
                     defValue = EvaluateRValue(defaultExpr, fieldType);
                 }
                 if (defValue.type != *fieldType)
@@ -3287,7 +3265,7 @@ private:
                 if (i >= funcInfo.defaultValues.size() || !funcInfo.defaultValues[i])
                     Error("Missing argument " + std::to_string(i + 1)
                         + " and no default value available", line);
-                NamespaceGuard guard(*this, funcInfo.ns);
+                ScopeGuard guard(*this, funcInfo.ns);
                 arg = EvaluateRValue(funcInfo.defaultValues[i]);
             }
             if (arg.type != funcInfo.paramTypes[i])
@@ -4105,7 +4083,7 @@ private:
         TypeInfo resolved;
         try
         {
-            NamespaceGuard guard(*this, alias->ns);
+            ScopeGuard guard(*this, alias->ns);
             resolved = ResolveType(alias->target.get());
         }
         catch (...)
@@ -4170,7 +4148,7 @@ private:
             Error("Generic struct '" + node->name + "' requires type arguments", node->line);
 
         if (!baseType)
-            Error("Unknown type: " + node->name, node->line);
+            Error("Unknown type: " + node->name + LookupHint(node->name), node->line);
         
         if (node->pointer_depth > 0)
         {
@@ -4399,7 +4377,7 @@ private:
         if (Variable* global = FindSymbol(m_globals, name))
             return *global;
         
-        Error("Unknown variable: " + name, line);
+        Error("Unknown variable: " + name + LookupHint(name), line);
     }
 
     const StructInfo* FindStructInfo(Type* structType) const
@@ -4518,11 +4496,12 @@ private:
     std::unordered_map<std::string, Variable> m_globals;
     StructType* m_anyType = nullptr;
 
-    const NamespaceScope* m_ns = nullptr;
-    const std::map<std::string, std::unique_ptr<ModuleAST>>* m_moduleTable = nullptr;
-    std::unordered_map<std::string, std::vector<ImportableDecl>> m_namespacedDecls;
+    const ModuleScope* m_ns = nullptr;
+    std::unordered_map<std::string, std::vector<ImportableDecl>> m_declIndex;
+    std::map<GlobalValue*, std::set<std::string>> m_importOwners;      // imported symbol -> files that define it
     std::unordered_set<const ASTNode*> m_importedDecls;
-    std::unordered_set<std::string> m_privateExternsDeclared;
+    std::unordered_set<std::string> m_importedKeys;
+    std::unordered_map<std::string, std::string> m_privateKeys;     // imported keys only their own module may use
     
     LLVMContext& m_context;
     IRBuilder<> m_builder;

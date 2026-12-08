@@ -18,6 +18,8 @@ floof buildrun hello
 That creates `hello/build.toml` and `hello/src/main.floof`:
 
 ```c
+module main;
+
 pub i32 main()
 {
     println("Hello Floof!");
@@ -29,6 +31,8 @@ pub i32 main()
 Hello Floof!
 ```
 
+The first line says which module the file belongs to. Every file starts with one (see [Modules and files](#11-modules-and-files)).
+
 `floof build` only compiles. `floof run` runs the last build. `floof buildrun` does both.
 
 ---
@@ -36,6 +40,8 @@ Hello Floof!
 ## 2. Variables and printing
 
 ```c
+module main;
+
 pub i32 main()
 {
     i32 apples = 12;
@@ -77,6 +83,8 @@ Text is `const char*`, a C string.
 `if`, `while` and `for` take no parentheses around the condition, but the body always needs `{ }`.
 
 ```c
+module main;
+
 pub i32 main()
 {
     for i32 i = 1; i <= 15; i++
@@ -119,6 +127,8 @@ There's also `do { ... } while cond;`, along with `break` and `continue`.
 ## 4. Functions
 
 ```c
+module main;
+
 f32 area(f32 radius)
 {
     return 3.14159 * radius * radius;
@@ -164,6 +174,8 @@ This shows the main features of functions:
 A function type is written as the return type followed by the parameter types, so `i32 (i32, i32)` is "takes two `i32`s, returns an `i32`". `typename` gives a type a shorter name:
 
 ```c
+module main;
+
 typename Op = i32 (i32, i32);
 
 i32 add(i32 a, i32 b) { return a + b; }
@@ -197,6 +209,8 @@ Arrays are written as `type[size] name`. With `i32[] values = [...]`, the size i
 ## 5. Structs
 
 ```c
+module main;
+
 struct Vec2
 {
     f32 x;
@@ -252,6 +266,8 @@ What to notice:
 ## 6. Enums and match
 
 ```c
+module main;
+
 enum Shape { Circle, Square, Triangle }
 
 struct Thing
@@ -319,6 +335,8 @@ enum Key : u16 { Space = 32, Escape = 256, Enter }   // Enter is 257
 Floof manages memory by hand, like C, with two keywords: `new` allocates and `free` releases.
 
 ```c
+module main;
+
 struct Node
 {
     i32 value;
@@ -379,6 +397,8 @@ pub i32 main()
 Write a function or struct once and use it with any type:
 
 ```c
+module main;
+
 struct Stack<T>
 {
     T[16] items;
@@ -435,6 +455,8 @@ Floof usually works out `T` from the arguments. If it can't, write it yourself: 
 ## 9. Any number of arguments
 
 ```c
+module main;
+
 i32 sum(..i32 numbers)
 {
     i32 total = 0;
@@ -498,9 +520,10 @@ something else
 The `core` library has the basics you'll want in every program.
 
 ```c
-using core.containers;
-using core.string;
-using namespace Containers;
+module main;
+
+using containers as *;
+using string;
 
 pub i32 main()
 {
@@ -528,13 +551,13 @@ pub i32 main()
     println("{} evens, the last is {}", evens.size, evens.data[evens.size - 1]);
     list_free(&evens);
 
-    String.Builder b = String.builder_make();
-    String.write_string(&b, "evens:");
-    for i32 i = 0; i < 10; i += 2 { String.write_format(&b, " {}", i); }
-    println(String.to_cstring(&b));
-    String.builder_destroy(&b);
+    string.Builder b = string.builder_make();
+    string.write_string(&b, "evens:");
+    for i32 i = 0; i < 10; i += 2 { string.write_format(&b, " {}", i); }
+    println(string.to_cstring(&b));
+    string.builder_destroy(&b);
 
-    char* msg = String.format("{} + {} = {}", 2, 3, 5);
+    char* msg = string.format("{} + {} = {}", 2, 3, 5);
     println(msg);
     free msg;
     return 0;
@@ -552,37 +575,28 @@ evens: 0 2 4 6 8
 
 A `HashMap` has no fixed order, so the words may print in a different order. If you need sorted keys, use `Map` instead.
 
+To use your own struct as a key, add a file with `module hash;` that declares `pub u64 hash(Key k)` and `pub bool equal(Key a, Key b)` for it. For a `Map`, add a file with `module containers;` that declares `pub i32 compare(Key a, Key b)`.
+
 | You want | Use |
 |---|---|
 | A growable array | `List<T>`: `list_push`, `list_pop`, `list_insert`, `list_remove_at`, and `list.data[i]` to read or write |
 | Key → value lookup | `HashMap<K, V>`: `hash_map_set`, `hash_map_get`, `hash_map_remove`, `hash_map_next` |
 | Key → value, sorted | `Map<K, V>`: the same functions with a `map_` prefix |
-| Text helpers | `String.equal`, `has_prefix`, `contains`, `index`, `clone`, `format` |
-| Build up a string | `String.Builder` with `write_string`, `write_int`, `write_format`, ... |
-| Files and folders | `FileSystem.read_file`, `write_file`, `exists`, `dir_open`, `path_join`, ... (`using core.filesystem;`) |
-| Vectors, matrices, random numbers | `Math.Vec2`, `Vec3`, `Mat4`, `Rng`, `lerp`, `clamp`, ... (`using core.math;`) |
+| Text helpers | `string.equal`, `has_prefix`, `contains`, `index`, `clone`, `format` |
+| Build up a string | `string.Builder` with `write_string`, `write_int`, `write_format`, ... |
+| Files and folders | `filesystem.read_file`, `write_file`, `exists`, `dir_open`, `path_join`, ... (`using filesystem;`) |
+| Vectors, matrices, random numbers | `math.Vec2`, `Vec3`, `Mat4`, `Rng`, `lerp`, `clamp`, ... (`using math;`) |
 
 ---
 
-## 11. Splitting code into files
+## 11. Modules and files
 
-Every `.floof` file in `src/` is a **module**, named after its path: `src/animals/cat.floof` is the module `animals.cat`.
+Every file starts by naming the **module** it belongs to. A module can be one file or spread over many: all files that say `module zoo;` make up the module `zoo`, wherever they are in `src/`.
 
-**`src/util.floof`**
-
-```c
-pub banner(const char* title)
-{
-    println("=== {} ===", title);
-}
-
-i32 secret() { return 42; }      // no `pub`: only this file can use it
-```
-
-**`src/animals/cat.floof`**: the whole file is inside the `Animals` namespace
+**`src/zoo/cat.floof`**
 
 ```c
-namespace Animals;
+module zoo;
 
 pub struct Cat
 {
@@ -592,45 +606,63 @@ pub struct Cat
 
 pub speak(Cat c)
 {
+    count_visit();
     println("{} says meow ({} lives left)", c.name, c.lives);
 }
 ```
 
-**`src/animals/dog.floof`**: the same namespace, written as a block
+**`src/zoo/dog.floof`**: more of the same module
 
 ```c
-namespace Animals
-{
-    pub struct Dog
-    {
-        const char* name;
-        bool good = true;
-    }
+module zoo;
 
-    pub speak(Dog d)
-    {
-        println("{} says woof", d.name);
-    }
+pub struct Dog
+{
+    const char* name;
+    bool good = true;
+}
+
+i32 visits = 0;
+
+count_visit() { visits += 1; }      // no `pub`: only module zoo can use it
+
+pub i32 total_visits() { return visits; }
+
+pub speak(Dog d)
+{
+    count_visit();
+    println("{} says woof", d.name);
+}
+```
+
+**`src/util.floof`**
+
+```c
+module util;
+
+pub banner(const char* title)
+{
+    println("=== {} ===", title);
 }
 ```
 
 **`src/main.floof`**
 
 ```c
-using util;
+module main;
+
+using zoo;
+using util as *;
 
 pub i32 main()
 {
     banner("The Zoo");
 
-    Animals.Cat tom = { name: "Tom" };
-    Animals.Dog rex = { name: "Rex" };
-    Animals.speak(tom);
-    Animals.speak(rex);
-
-    using namespace Animals;
-    Cat kitty = Cat{ name: "Kitty", lives: 3 };
-    speak(kitty);
+    zoo.Cat tom = { name: "Tom" };
+    zoo.Dog rex = { name: "Rex" };
+    zoo.speak(tom);
+    zoo.speak(rex);
+    println("{} visits", zoo.total_visits());
     return 0;
 }
 ```
@@ -639,17 +671,18 @@ pub i32 main()
 === The Zoo ===
 Tom says meow (9 lives left)
 Rex says woof
-Kitty says meow (3 lives left)
+2 visits
 ```
 
 How it fits together:
 
-- `using util;` imports a module, which gives you its `pub` functions and types (`banner`).
-- Things without `pub` stay private to their file.
-- A **namespace** groups names, like `Animals.Cat`. It can be spread across many files, as `Animals` is here.
-- `pub` names inside a namespace can be used from anywhere by their full name, without a `using`.
-- `using namespace Animals;` lets you drop the `Animals.` prefix, either for a whole file or from that point to the end of the block.
-- `pub using some.module;` re-exports a module to whoever imports yours.
+- `module zoo;` must be the first line of the file. A module name is a single word, like `zoo` or `stb_image`.
+- Inside a module, every file sees everything the other files declare, `pub` or not. Here `cat.floof` calls `count_visit` from `dog.floof`.
+- Other modules only see the `pub` names.
+- `using zoo;` lets you use the module as `zoo.Cat` and `zoo.speak`.
+- `using stb_image as img;` gives the module a shorter name to write: `img.stbi_load(...)`.
+- `using util as *;` drops the prefix, so you can write `banner(...)` directly. If two of these modules have the same name, you have to write it with the prefix.
+- `using` lines go at the top of the file, after `module`.
 
 ---
 
@@ -658,6 +691,8 @@ How it fits together:
 You can declare any C function with `extern` and call it:
 
 ```c
+module main;
+
 extern i32 puts(const char* s);
 extern i32 printf(const char* fmt, ...);
 extern i32 abs(i32 x);
@@ -684,11 +719,11 @@ abs(-7) = 7
 require "sqlite3";
 ```
 
-The standard library already declares most of libc for you, inside `namespace Libc`:
+The standard library already declares most of libc for you, in the module `libc`:
 
 ```c
-using libc.string;
-usize n = Libc.strlen("hello");
+using libc;
+usize n = libc.strlen("hello");
 ```
 
 ---
@@ -698,10 +733,10 @@ usize n = Libc.strlen("hello");
 The `vendor` library has ready-made bindings for **raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui** and the **stb** libraries. Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:
 
 ```c
-using vendor.raylib;
-using core.containers;
-using namespace Raylib;
-using namespace Containers;
+module main;
+
+using raylib as *;
+using containers as *;
 
 struct Ball
 {
@@ -777,6 +812,8 @@ pub i32 main()
 }
 ```
 
+Each library is its own module: `raylib`, `glfw`, `vulkan`, `sqlite`, `lua`, `box2d`, `miniaudio` and `imgui`, and one per stb library, named after its header: `stb_image`, `stb_truetype`, `stb_rect_pack`, and so on.
+
 raylib itself must be installed on your system (for example `pacman -S raylib` or `apt install libraylib-dev`). Box2D, miniaudio, ImGui and stb are built by `tools/thirdparty/build.sh`.
 
 ---
@@ -786,6 +823,8 @@ raylib itself must be installed on your system (for example `pacman -S raylib` o
 Add `@feat(...)` after a declaration to keep it only on certain platforms or builds:
 
 ```c
+module main;
+
 const char* os_name() @feat(LINUX) { return "Linux"; }
 const char* os_name() @feat(WIN32) { return "Windows"; }
 
@@ -814,7 +853,7 @@ floof buildrun mygame -D VERBOSE
 ```c
 struct Particle @align(16) { f32 x; f32 y; }     // align to 16 bytes
 f32 sq(f32 x) @inline { return x * x; }          // always inline
-crash() @noreturn { Libc.exit(1); }              // never returns
+crash() @noreturn { libc.exit(1); }              // never returns
 packed struct Header { u8 tag; u32 size; }       // no padding: 5 bytes
 
 attrdef @hot = @inline;                          // make your own attribute
@@ -851,6 +890,12 @@ For editor support, run `floof lsp` as a language server. `extensions/floof-lang
 ## Cheat sheet
 
 ```c
+// modules
+module game;                        // the first line of every file
+using math;                         math.Vec2 v;
+using math as m;                    m.Vec2 v;
+using math as *;                    Vec2 v;
+
 // declarations
 i32 x = 5;                          const f32 PI = 3.14;
 i32[4] arr = [1, 2, 3, 4];          i32[] inferred = [1, 2, 3];

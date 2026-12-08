@@ -1,1367 +1,1366 @@
-using libc.math;
+module math;
 
-namespace Math
+using libc;
+
+pub const f32 PI = 3.14159265358979323846;
+pub const f32 TAU = 6.28318530717958647692;
+pub const f32 HALF_PI = 1.57079632679489661923;
+pub const f32 E = 2.71828182845904523536;
+pub const f32 SQRT2 = 1.41421356237309504880;
+pub const f32 DEG2RAD = 0.01745329251994329577;
+pub const f32 RAD2DEG = 57.2957795130823208768;
+pub const f32 EPSILON = 0.000001;
+pub const f32 F32_MAX = 3.40282347e38;
+
+pub struct Vec2
 {
-    pub const f32 PI = 3.14159265358979323846;
-    pub const f32 TAU = 6.28318530717958647692;
-    pub const f32 HALF_PI = 1.57079632679489661923;
-    pub const f32 E = 2.71828182845904523536;
-    pub const f32 SQRT2 = 1.41421356237309504880;
-    pub const f32 DEG2RAD = 0.01745329251994329577;
-    pub const f32 RAD2DEG = 57.2957795130823208768;
-    pub const f32 EPSILON = 0.000001;
-    pub const f32 F32_MAX = 3.40282347e38;
-
-    pub struct Vec2
-    {
-        f32 x;
-        f32 y;
-    }
-
-    pub struct Vec3
-    {
-        f32 x;
-        f32 y;
-        f32 z;
-    }
-
-    pub struct Vec4
-    {
-        f32 x;
-        f32 y;
-        f32 z;
-        f32 w;
-    }
-
-    pub typename Quat = Vec4;
-
-    // Column-major: m[column * 4 + row].
-    pub struct Mat4
-    {
-        f32[16] m;
-    }
-
-    pub struct Rect
-    {
-        f32 x;
-        f32 y;
-        f32 w;
-        f32 h;
-    }
-
-    pub f32 sqrt(f32 x)
-    {
-        return Libc.sqrtf(x);
-    }
-
-    pub f32 sin(f32 x)
-    {
-        return Libc.sinf(x);
-    }
-
-    pub f32 cos(f32 x)
-    {
-        return Libc.cosf(x);
-    }
-
-    pub f32 tan(f32 x)
-    {
-        return Libc.tanf(x);
-    }
-
-    pub f32 asin(f32 x)
-    {
-        return Libc.asinf(x);
-    }
-
-    pub f32 acos(f32 x)
-    {
-        return Libc.acosf(x);
-    }
-
-    pub f32 atan(f32 x)
-    {
-        return Libc.atanf(x);
-    }
-
-    pub f32 exp(f32 x)
-    {
-        return Libc.expf(x);
-    }
-
-    pub f32 log(f32 x)
-    {
-        return Libc.logf(x);
-    }
-
-    pub f32 log2(f32 x)
-    {
-        return Libc.log2f(x);
-    }
-
-    pub f32 log10(f32 x)
-    {
-        return Libc.log10f(x);
-    }
-
-    pub f32 floor(f32 x)
-    {
-        return Libc.floorf(x);
-    }
-
-    pub f32 ceil(f32 x)
-    {
-        return Libc.ceilf(x);
-    }
-
-    pub f32 round(f32 x)
-    {
-        return Libc.roundf(x);
-    }
-
-    pub f32 trunc(f32 x)
-    {
-        return Libc.truncf(x);
-    }
-
-    pub f32 atan2(f32 y, f32 x)
-    {
-        return Libc.atan2f(y, x);
-    }
-
-    pub f32 pow(f32 x, f32 y)
-    {
-        return Libc.powf(x, y);
-    }
-
-    // Remainder of x / y with the sign of x.
-    pub f32 mod(f32 x, f32 y)
-    {
-        return Libc.fmodf(x, y);
-    }
-
-    pub f32 abs(f32 x)
-    {
-        return Libc.fabsf(x);
-    }
-
-    pub i32 abs(i32 x)
-    {
-        return x < 0 ? -x : x;
-    }
-
-    pub f32 sign(f32 x)
-    {
-        if x > 0.0f { return 1.0f; }
-        if x < 0.0f { return -1.0f; }
-        return 0.0f;
-    }
-
-    pub i32 sign(i32 x)
-    {
-        if x > 0 { return 1; }
-        if x < 0 { return -1; }
-        return 0;
-    }
-
-    pub f32 min(f32 a, f32 b)
-    {
-        return a < b ? a : b;
-    }
-
-    pub i32 min(i32 a, i32 b)
-    {
-        return a < b ? a : b;
-    }
-
-    pub f32 max(f32 a, f32 b)
-    {
-        return a > b ? a : b;
-    }
-
-    pub i32 max(i32 a, i32 b)
-    {
-        return a > b ? a : b;
-    }
-
-    pub f32 clamp(f32 x, f32 lo, f32 hi)
-    {
-        if x < lo { return lo; }
-        if x > hi { return hi; }
-        return x;
-    }
-
-    pub i32 clamp(i32 x, i32 lo, i32 hi)
-    {
-        if x < lo { return lo; }
-        if x > hi { return hi; }
-        return x;
-    }
-
-    // Clamps x to [0, 1].
-    pub f32 saturate(f32 x)
-    {
-        return clamp(x, 0.0f, 1.0f);
-    }
-
-    pub f32 lerp(f32 a, f32 b, f32 t)
-    {
-        return a + (b - a) * t;
-    }
-
-    // The t for which lerp(a, b, t) == x.
-    pub f32 inverse_lerp(f32 a, f32 b, f32 x)
-    {
-        if a == b { return 0.0f; }
-        return (x - a) / (b - a);
-    }
-
-    // Maps x from [in_lo, in_hi] to [out_lo, out_hi].
-    pub f32 remap(f32 x, f32 in_lo, f32 in_hi, f32 out_lo, f32 out_hi)
-    {
-        return lerp(out_lo, out_hi, inverse_lerp(in_lo, in_hi, x));
-    }
-
-    pub f32 smoothstep(f32 edge0, f32 edge1, f32 x)
-    {
-        f32 t = saturate(inverse_lerp(edge0, edge1, x));
-        return t * t * (3.0f - 2.0f * t);
-    }
-
-    pub f32 smootherstep(f32 edge0, f32 edge1, f32 x)
-    {
-        f32 t = saturate(inverse_lerp(edge0, edge1, x));
-        return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f);
-    }
-
-    // The fractional part, always in [0, 1).
-    pub f32 fract(f32 x)
-    {
-        return x - Libc.floorf(x);
-    }
-
-    // Wraps x into [lo, hi).
-    pub f32 wrap(f32 x, f32 lo, f32 hi)
-    {
-        f32 span = hi - lo;
-        if span == 0.0f { return lo; }
-        return x - span * Libc.floorf((x - lo) / span);
-    }
-
-    // Wraps x into [lo, hi).
-    pub i32 wrap(i32 x, i32 lo, i32 hi)
-    {
-        i32 span = hi - lo;
-        if span == 0 { return lo; }
-        i32 r = (x - lo) % span;
-        if r < 0 { r += span; }
-        return lo + r;
-    }
-
-    // Moves t back and forth between 0 and len.
-    pub f32 ping_pong(f32 t, f32 len)
-    {
-        f32 u = wrap(t, 0.0f, len * 2.0f);
-        return len - Libc.fabsf(u - len);
-    }
-
-    // Rounds x to the nearest multiple of grid.
-    pub f32 snap(f32 x, f32 grid)
-    {
-        if grid == 0.0f { return x; }
-        return Libc.roundf(x / grid) * grid;
-    }
-
-    pub f32 to_radians(f32 degrees)
-    {
-        return degrees * DEG2RAD;
-    }
-
-    pub f32 to_degrees(f32 radians)
-    {
-        return radians * RAD2DEG;
-    }
-
-    // Equality with a tolerance relative to the size of the values.
-    pub bool approx_eq(f32 a, f32 b)
-    {
-        return Libc.fabsf(a - b) <= EPSILON * max(1.0f, max(Libc.fabsf(a), Libc.fabsf(b)));
-    }
-
-    // Moves current towards target by at most max_delta.
-    pub f32 move_towards(f32 current, f32 target, f32 max_delta)
-    {
-        if Libc.fabsf(target - current) <= max_delta { return target; }
-        return current + sign(target - current) * max_delta;
-    }
-
-    // Wraps an angle into [-PI, PI).
-    pub f32 wrap_angle(f32 radians)
-    {
-        return wrap(radians, -PI, PI);
-    }
-
-    // The shortest signed rotation from one angle to another.
-    pub f32 angle_difference(f32 from, f32 to)
-    {
-        return wrap_angle(to - from);
-    }
-
-    // Interpolates between angles along the shortest path.
-    pub f32 lerp_angle(f32 a, f32 b, f32 t)
-    {
-        return a + angle_difference(a, b) * t;
-    }
-
-    // Frame-rate independent smoothing towards target; higher rate is faster.
-    pub f32 damp(f32 current, f32 target, f32 rate, f32 dt)
-    {
-        return lerp(current, target, 1.0f - Libc.expf(-rate * dt));
-    }
-
-    pub Vec2 add(Vec2 a, Vec2 b)
-    {
-        return Vec2{a.x + b.x, a.y + b.y};
-    }
-
-    pub Vec2 sub(Vec2 a, Vec2 b)
-    {
-        return Vec2{a.x - b.x, a.y - b.y};
-    }
-
-    pub Vec2 mul(Vec2 a, Vec2 b)
-    {
-        return Vec2{a.x * b.x, a.y * b.y};
-    }
-
-    pub Vec2 div(Vec2 a, Vec2 b)
-    {
-        return Vec2{a.x / b.x, a.y / b.y};
-    }
-
-    pub Vec2 scale(Vec2 v, f32 s)
-    {
-        return Vec2{v.x * s, v.y * s};
-    }
-
-    pub Vec2 negate(Vec2 v)
-    {
-        return Vec2{-v.x, -v.y};
-    }
-
-    pub f32 dot(Vec2 a, Vec2 b)
-    {
-        return a.x * b.x + a.y * b.y;
-    }
-
-    pub f32 length_squared(Vec2 v)
-    {
-        return dot(v, v);
-    }
-
-    pub f32 length(Vec2 v)
-    {
-        return Libc.sqrtf(dot(v, v));
-    }
-
-    pub f32 distance(Vec2 a, Vec2 b)
-    {
-        return length(sub(a, b));
-    }
-
-    pub f32 distance_squared(Vec2 a, Vec2 b)
-    {
-        return length_squared(sub(a, b));
-    }
-
-    // Unit vector in the direction of v; the zero vector stays zero.
-    pub Vec2 normalize(Vec2 v)
-    {
-        f32 len = length(v);
-        if len == 0.0f { return v; }
-        return scale(v, 1.0f / len);
-    }
-
-    pub Vec2 lerp(Vec2 a, Vec2 b, f32 t)
-    {
-        return Vec2{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
-    }
-
-    pub Vec2 min(Vec2 a, Vec2 b)
-    {
-        return Vec2{min(a.x, b.x), min(a.y, b.y)};
-    }
-
-    pub Vec2 max(Vec2 a, Vec2 b)
-    {
-        return Vec2{max(a.x, b.x), max(a.y, b.y)};
-    }
-
-    pub Vec2 clamp(Vec2 v, Vec2 lo, Vec2 hi)
-    {
-        return Vec2{clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y)};
-    }
-
-    pub Vec2 abs(Vec2 v)
-    {
-        return Vec2{abs(v.x), abs(v.y)};
-    }
-
-    pub Vec2 floor(Vec2 v)
-    {
-        return Vec2{floor(v.x), floor(v.y)};
-    }
-
-    pub Vec2 ceil(Vec2 v)
-    {
-        return Vec2{ceil(v.x), ceil(v.y)};
-    }
-
-    pub Vec2 round(Vec2 v)
-    {
-        return Vec2{round(v.x), round(v.y)};
-    }
-
-    pub bool approx_eq(Vec2 a, Vec2 b)
-    {
-        return approx_eq(a.x, b.x) && approx_eq(a.y, b.y);
-    }
-
-    // Moves current towards target by at most max_delta.
-    pub Vec2 move_towards(Vec2 current, Vec2 target, f32 max_delta)
-    {
-        Vec2 delta = sub(target, current);
-        f32 dist = length(delta);
-        if dist <= max_delta || dist == 0.0f { return target; }
-        return add(current, scale(delta, max_delta / dist));
-    }
-
-    // Reflects v off a surface with the given unit normal.
-    pub Vec2 reflect(Vec2 v, Vec2 normal)
-    {
-        return sub(v, scale(normal, 2.0f * dot(v, normal)));
-    }
-
-    // The component of v along onto.
-    pub Vec2 project(Vec2 v, Vec2 onto)
-    {
-        f32 d = dot(onto, onto);
-        if d == 0.0f { return scale(onto, 0.0f); }
-        return scale(onto, dot(v, onto) / d);
-    }
-
-    // The z component of the 3D cross product; positive when b is counter-clockwise from a.
-    pub f32 cross(Vec2 a, Vec2 b)
-    {
-        return a.x * b.y - a.y * b.x;
-    }
-
-    // v rotated 90 degrees counter-clockwise.
-    pub Vec2 perpendicular(Vec2 v)
-    {
-        return Vec2{-v.y, v.x};
-    }
-
-    pub Vec2 rotate(Vec2 v, f32 radians)
-    {
-        f32 c = Libc.cosf(radians);
-        f32 s = Libc.sinf(radians);
-        return Vec2{v.x * c - v.y * s, v.x * s + v.y * c};
-    }
-
-    // Angle of v from the +x axis, in [-PI, PI].
-    pub f32 angle(Vec2 v)
-    {
-        return Libc.atan2f(v.y, v.x);
-    }
-
-    // Signed angle from a to b.
-    pub f32 angle_between(Vec2 a, Vec2 b)
-    {
-        return Libc.atan2f(cross(a, b), dot(a, b));
-    }
-
-    // Unit vector at the given angle from the +x axis.
-    pub Vec2 from_angle(f32 radians)
-    {
-        return Vec2{Libc.cosf(radians), Libc.sinf(radians)};
-    }
-
-    pub Vec3 add(Vec3 a, Vec3 b)
-    {
-        return Vec3{a.x + b.x, a.y + b.y, a.z + b.z};
-    }
-
-    pub Vec3 sub(Vec3 a, Vec3 b)
-    {
-        return Vec3{a.x - b.x, a.y - b.y, a.z - b.z};
-    }
-
-    pub Vec3 mul(Vec3 a, Vec3 b)
-    {
-        return Vec3{a.x * b.x, a.y * b.y, a.z * b.z};
-    }
-
-    pub Vec3 div(Vec3 a, Vec3 b)
-    {
-        return Vec3{a.x / b.x, a.y / b.y, a.z / b.z};
-    }
-
-    pub Vec3 scale(Vec3 v, f32 s)
-    {
-        return Vec3{v.x * s, v.y * s, v.z * s};
-    }
-
-    pub Vec3 negate(Vec3 v)
-    {
-        return Vec3{-v.x, -v.y, -v.z};
-    }
-
-    pub f32 dot(Vec3 a, Vec3 b)
-    {
-        return a.x * b.x + a.y * b.y + a.z * b.z;
-    }
-
-    pub f32 length_squared(Vec3 v)
-    {
-        return dot(v, v);
-    }
-
-    pub f32 length(Vec3 v)
-    {
-        return Libc.sqrtf(dot(v, v));
-    }
-
-    pub f32 distance(Vec3 a, Vec3 b)
-    {
-        return length(sub(a, b));
-    }
-
-    pub f32 distance_squared(Vec3 a, Vec3 b)
-    {
-        return length_squared(sub(a, b));
-    }
-
-    // Unit vector in the direction of v; the zero vector stays zero.
-    pub Vec3 normalize(Vec3 v)
-    {
-        f32 len = length(v);
-        if len == 0.0f { return v; }
-        return scale(v, 1.0f / len);
-    }
-
-    pub Vec3 lerp(Vec3 a, Vec3 b, f32 t)
-    {
-        return Vec3{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
-    }
-
-    pub Vec3 min(Vec3 a, Vec3 b)
-    {
-        return Vec3{min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)};
-    }
-
-    pub Vec3 max(Vec3 a, Vec3 b)
-    {
-        return Vec3{max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)};
-    }
-
-    pub Vec3 clamp(Vec3 v, Vec3 lo, Vec3 hi)
-    {
-        return Vec3{clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y), clamp(v.z, lo.z, hi.z)};
-    }
-
-    pub Vec3 abs(Vec3 v)
-    {
-        return Vec3{abs(v.x), abs(v.y), abs(v.z)};
-    }
-
-    pub Vec3 floor(Vec3 v)
-    {
-        return Vec3{floor(v.x), floor(v.y), floor(v.z)};
-    }
-
-    pub Vec3 ceil(Vec3 v)
-    {
-        return Vec3{ceil(v.x), ceil(v.y), ceil(v.z)};
-    }
-
-    pub Vec3 round(Vec3 v)
-    {
-        return Vec3{round(v.x), round(v.y), round(v.z)};
-    }
-
-    pub bool approx_eq(Vec3 a, Vec3 b)
-    {
-        return approx_eq(a.x, b.x) && approx_eq(a.y, b.y) && approx_eq(a.z, b.z);
-    }
-
-    pub Vec3 move_towards(Vec3 current, Vec3 target, f32 max_delta)
-    {
-        Vec3 delta = sub(target, current);
-        f32 dist = length(delta);
-        if dist <= max_delta || dist == 0.0f { return target; }
-        return add(current, scale(delta, max_delta / dist));
-    }
-
-    pub Vec3 reflect(Vec3 v, Vec3 normal)
-    {
-        return sub(v, scale(normal, 2.0f * dot(v, normal)));
-    }
-
-    pub Vec3 project(Vec3 v, Vec3 onto)
-    {
-        f32 d = dot(onto, onto);
-        if d == 0.0f { return scale(onto, 0.0f); }
-        return scale(onto, dot(v, onto) / d);
-    }
-
-    pub Vec3 cross(Vec3 a, Vec3 b)
-    {
-        return Vec3{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-    }
-
-    // Unsigned angle between a and b.
-    pub f32 angle_between(Vec3 a, Vec3 b)
-    {
-        return Libc.atan2f(length(cross(a, b)), dot(a, b));
-    }
-
-    pub Vec4 add(Vec4 a, Vec4 b)
-    {
-        return Vec4{a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w};
-    }
-
-    pub Vec4 sub(Vec4 a, Vec4 b)
-    {
-        return Vec4{a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w};
-    }
-
-    pub Vec4 mul(Vec4 a, Vec4 b)
-    {
-        return Vec4{a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w};
-    }
-
-    pub Vec4 div(Vec4 a, Vec4 b)
-    {
-        return Vec4{a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w};
-    }
-
-    pub Vec4 scale(Vec4 v, f32 s)
-    {
-        return Vec4{v.x * s, v.y * s, v.z * s, v.w * s};
-    }
-
-    pub Vec4 negate(Vec4 v)
-    {
-        return Vec4{-v.x, -v.y, -v.z, -v.w};
-    }
-
-    pub f32 dot(Vec4 a, Vec4 b)
-    {
-        return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
-    }
-
-    pub f32 length_squared(Vec4 v)
-    {
-        return dot(v, v);
-    }
-
-    pub f32 length(Vec4 v)
-    {
-        return Libc.sqrtf(dot(v, v));
-    }
-
-    pub f32 distance(Vec4 a, Vec4 b)
-    {
-        return length(sub(a, b));
-    }
-
-    pub f32 distance_squared(Vec4 a, Vec4 b)
-    {
-        return length_squared(sub(a, b));
-    }
-
-    // Unit vector in the direction of v; the zero vector stays zero.
-    pub Vec4 normalize(Vec4 v)
-    {
-        f32 len = length(v);
-        if len == 0.0f { return v; }
-        return scale(v, 1.0f / len);
-    }
-
-    pub Vec4 lerp(Vec4 a, Vec4 b, f32 t)
-    {
-        return Vec4{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
-    }
-
-    pub Vec4 min(Vec4 a, Vec4 b)
-    {
-        return Vec4{min(a.x, b.x), min(a.y, b.y), min(a.z, b.z), min(a.w, b.w)};
-    }
-
-    pub Vec4 max(Vec4 a, Vec4 b)
-    {
-        return Vec4{max(a.x, b.x), max(a.y, b.y), max(a.z, b.z), max(a.w, b.w)};
-    }
-
-    pub Vec4 clamp(Vec4 v, Vec4 lo, Vec4 hi)
-    {
-        return Vec4{clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y), clamp(v.z, lo.z, hi.z), clamp(v.w, lo.w, hi.w)};
-    }
-
-    pub Vec4 abs(Vec4 v)
-    {
-        return Vec4{abs(v.x), abs(v.y), abs(v.z), abs(v.w)};
-    }
-
-    pub Vec4 floor(Vec4 v)
-    {
-        return Vec4{floor(v.x), floor(v.y), floor(v.z), floor(v.w)};
-    }
-
-    pub Vec4 ceil(Vec4 v)
-    {
-        return Vec4{ceil(v.x), ceil(v.y), ceil(v.z), ceil(v.w)};
-    }
-
-    pub Vec4 round(Vec4 v)
-    {
-        return Vec4{round(v.x), round(v.y), round(v.z), round(v.w)};
-    }
-
-    pub bool approx_eq(Vec4 a, Vec4 b)
-    {
-        return approx_eq(a.x, b.x) && approx_eq(a.y, b.y) && approx_eq(a.z, b.z) && approx_eq(a.w, b.w);
-    }
-
-    pub Vec4 move_towards(Vec4 current, Vec4 target, f32 max_delta)
-    {
-        Vec4 delta = sub(target, current);
-        f32 dist = length(delta);
-        if dist <= max_delta || dist == 0.0f { return target; }
-        return add(current, scale(delta, max_delta / dist));
-    }
-
-    pub Quat quat_identity()
-    {
-        return Vec4{0.0f, 0.0f, 0.0f, 1.0f};
-    }
-
-    pub Quat quat_from_axis_angle(Vec3 axis, f32 radians)
-    {
-        Vec3 n = normalize(axis);
-        f32 s = Libc.sinf(radians * 0.5f);
-        return Vec4{n.x * s, n.y * s, n.z * s, Libc.cosf(radians * 0.5f)};
-    }
-
-    // Rotation from Euler angles in radians: pitch about x, yaw about y, roll about z.
-    pub Quat quat_from_euler(f32 pitch, f32 yaw, f32 roll)
-    {
-        f32 cx = Libc.cosf(pitch * 0.5f);
-        f32 sx = Libc.sinf(pitch * 0.5f);
-        f32 cy = Libc.cosf(yaw * 0.5f);
-        f32 sy = Libc.sinf(yaw * 0.5f);
-        f32 cz = Libc.cosf(roll * 0.5f);
-        f32 sz = Libc.sinf(roll * 0.5f);
-        return Vec4{
-            sx * cy * cz - cx * sy * sz,
-            cx * sy * cz + sx * cy * sz,
-            cx * cy * sz - sx * sy * cz,
-            cx * cy * cz + sx * sy * sz
-        };
-    }
-
-    // Applies b first, then a.
-    pub Quat quat_mul(Quat a, Quat b)
-    {
-        return Vec4{
-            a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-            a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
-        };
-    }
-
-    pub Quat quat_conjugate(Quat q)
-    {
-        return Vec4{-q.x, -q.y, -q.z, q.w};
-    }
-
-    pub Quat quat_inverse(Quat q)
-    {
-        f32 d = length_squared(q);
-        if d == 0.0f { return quat_identity(); }
-        return scale(quat_conjugate(q), 1.0f / d);
-    }
-
-    // Rotates v by q.
-    pub Vec3 quat_rotate(Quat q, Vec3 v)
-    {
-        Vec3 u = Vec3{q.x, q.y, q.z};
-        Vec3 t = scale(cross(u, v), 2.0f);
-        return add(add(v, scale(t, q.w)), cross(u, t));
-    }
-
-    // Spherical interpolation along the shortest path.
-    pub Quat quat_slerp(Quat a, Quat b, f32 t)
-    {
-        f32 d = dot(a, b);
-        if d < 0.0f
+    f32 x;
+    f32 y;
+}
+
+pub struct Vec3
+{
+    f32 x;
+    f32 y;
+    f32 z;
+}
+
+pub struct Vec4
+{
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 w;
+}
+
+pub typename Quat = Vec4;
+
+// Column-major: m[column * 4 + row].
+pub struct Mat4
+{
+    f32[16] m;
+}
+
+pub struct Rect
+{
+    f32 x;
+    f32 y;
+    f32 w;
+    f32 h;
+}
+
+pub f32 sqrt(f32 x)
+{
+    return libc.sqrtf(x);
+}
+
+pub f32 sin(f32 x)
+{
+    return libc.sinf(x);
+}
+
+pub f32 cos(f32 x)
+{
+    return libc.cosf(x);
+}
+
+pub f32 tan(f32 x)
+{
+    return libc.tanf(x);
+}
+
+pub f32 asin(f32 x)
+{
+    return libc.asinf(x);
+}
+
+pub f32 acos(f32 x)
+{
+    return libc.acosf(x);
+}
+
+pub f32 atan(f32 x)
+{
+    return libc.atanf(x);
+}
+
+pub f32 exp(f32 x)
+{
+    return libc.expf(x);
+}
+
+pub f32 log(f32 x)
+{
+    return libc.logf(x);
+}
+
+pub f32 log2(f32 x)
+{
+    return libc.log2f(x);
+}
+
+pub f32 log10(f32 x)
+{
+    return libc.log10f(x);
+}
+
+pub f32 floor(f32 x)
+{
+    return libc.floorf(x);
+}
+
+pub f32 ceil(f32 x)
+{
+    return libc.ceilf(x);
+}
+
+pub f32 round(f32 x)
+{
+    return libc.roundf(x);
+}
+
+pub f32 trunc(f32 x)
+{
+    return libc.truncf(x);
+}
+
+pub f32 atan2(f32 y, f32 x)
+{
+    return libc.atan2f(y, x);
+}
+
+pub f32 pow(f32 x, f32 y)
+{
+    return libc.powf(x, y);
+}
+
+// Remainder of x / y with the sign of x.
+pub f32 mod(f32 x, f32 y)
+{
+    return libc.fmodf(x, y);
+}
+
+pub f32 abs(f32 x)
+{
+    return libc.fabsf(x);
+}
+
+pub i32 abs(i32 x)
+{
+    return x < 0 ? -x : x;
+}
+
+pub f32 sign(f32 x)
+{
+    if x > 0.0f { return 1.0f; }
+    if x < 0.0f { return -1.0f; }
+    return 0.0f;
+}
+
+pub i32 sign(i32 x)
+{
+    if x > 0 { return 1; }
+    if x < 0 { return -1; }
+    return 0;
+}
+
+pub f32 min(f32 a, f32 b)
+{
+    return a < b ? a : b;
+}
+
+pub i32 min(i32 a, i32 b)
+{
+    return a < b ? a : b;
+}
+
+pub f32 max(f32 a, f32 b)
+{
+    return a > b ? a : b;
+}
+
+pub i32 max(i32 a, i32 b)
+{
+    return a > b ? a : b;
+}
+
+pub f32 clamp(f32 x, f32 lo, f32 hi)
+{
+    if x < lo { return lo; }
+    if x > hi { return hi; }
+    return x;
+}
+
+pub i32 clamp(i32 x, i32 lo, i32 hi)
+{
+    if x < lo { return lo; }
+    if x > hi { return hi; }
+    return x;
+}
+
+// Clamps x to [0, 1].
+pub f32 saturate(f32 x)
+{
+    return clamp(x, 0.0f, 1.0f);
+}
+
+pub f32 lerp(f32 a, f32 b, f32 t)
+{
+    return a + (b - a) * t;
+}
+
+// The t for which lerp(a, b, t) == x.
+pub f32 inverse_lerp(f32 a, f32 b, f32 x)
+{
+    if a == b { return 0.0f; }
+    return (x - a) / (b - a);
+}
+
+// Maps x from [in_lo, in_hi] to [out_lo, out_hi].
+pub f32 remap(f32 x, f32 in_lo, f32 in_hi, f32 out_lo, f32 out_hi)
+{
+    return lerp(out_lo, out_hi, inverse_lerp(in_lo, in_hi, x));
+}
+
+pub f32 smoothstep(f32 edge0, f32 edge1, f32 x)
+{
+    f32 t = saturate(inverse_lerp(edge0, edge1, x));
+    return t * t * (3.0f - 2.0f * t);
+}
+
+pub f32 smootherstep(f32 edge0, f32 edge1, f32 x)
+{
+    f32 t = saturate(inverse_lerp(edge0, edge1, x));
+    return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f);
+}
+
+// The fractional part, always in [0, 1).
+pub f32 fract(f32 x)
+{
+    return x - libc.floorf(x);
+}
+
+// Wraps x into [lo, hi).
+pub f32 wrap(f32 x, f32 lo, f32 hi)
+{
+    f32 span = hi - lo;
+    if span == 0.0f { return lo; }
+    return x - span * libc.floorf((x - lo) / span);
+}
+
+// Wraps x into [lo, hi).
+pub i32 wrap(i32 x, i32 lo, i32 hi)
+{
+    i32 span = hi - lo;
+    if span == 0 { return lo; }
+    i32 r = (x - lo) % span;
+    if r < 0 { r += span; }
+    return lo + r;
+}
+
+// Moves t back and forth between 0 and len.
+pub f32 ping_pong(f32 t, f32 len)
+{
+    f32 u = wrap(t, 0.0f, len * 2.0f);
+    return len - libc.fabsf(u - len);
+}
+
+// Rounds x to the nearest multiple of grid.
+pub f32 snap(f32 x, f32 grid)
+{
+    if grid == 0.0f { return x; }
+    return libc.roundf(x / grid) * grid;
+}
+
+pub f32 to_radians(f32 degrees)
+{
+    return degrees * DEG2RAD;
+}
+
+pub f32 to_degrees(f32 radians)
+{
+    return radians * RAD2DEG;
+}
+
+// Equality with a tolerance relative to the size of the values.
+pub bool approx_eq(f32 a, f32 b)
+{
+    return libc.fabsf(a - b) <= EPSILON * max(1.0f, max(libc.fabsf(a), libc.fabsf(b)));
+}
+
+// Moves current towards target by at most max_delta.
+pub f32 move_towards(f32 current, f32 target, f32 max_delta)
+{
+    if libc.fabsf(target - current) <= max_delta { return target; }
+    return current + sign(target - current) * max_delta;
+}
+
+// Wraps an angle into [-PI, PI).
+pub f32 wrap_angle(f32 radians)
+{
+    return wrap(radians, -PI, PI);
+}
+
+// The shortest signed rotation from one angle to another.
+pub f32 angle_difference(f32 from, f32 to)
+{
+    return wrap_angle(to - from);
+}
+
+// Interpolates between angles along the shortest path.
+pub f32 lerp_angle(f32 a, f32 b, f32 t)
+{
+    return a + angle_difference(a, b) * t;
+}
+
+// Frame-rate independent smoothing towards target; higher rate is faster.
+pub f32 damp(f32 current, f32 target, f32 rate, f32 dt)
+{
+    return lerp(current, target, 1.0f - libc.expf(-rate * dt));
+}
+
+pub Vec2 add(Vec2 a, Vec2 b)
+{
+    return Vec2{a.x + b.x, a.y + b.y};
+}
+
+pub Vec2 sub(Vec2 a, Vec2 b)
+{
+    return Vec2{a.x - b.x, a.y - b.y};
+}
+
+pub Vec2 mul(Vec2 a, Vec2 b)
+{
+    return Vec2{a.x * b.x, a.y * b.y};
+}
+
+pub Vec2 div(Vec2 a, Vec2 b)
+{
+    return Vec2{a.x / b.x, a.y / b.y};
+}
+
+pub Vec2 scale(Vec2 v, f32 s)
+{
+    return Vec2{v.x * s, v.y * s};
+}
+
+pub Vec2 negate(Vec2 v)
+{
+    return Vec2{-v.x, -v.y};
+}
+
+pub f32 dot(Vec2 a, Vec2 b)
+{
+    return a.x * b.x + a.y * b.y;
+}
+
+pub f32 length_squared(Vec2 v)
+{
+    return dot(v, v);
+}
+
+pub f32 length(Vec2 v)
+{
+    return libc.sqrtf(dot(v, v));
+}
+
+pub f32 distance(Vec2 a, Vec2 b)
+{
+    return length(sub(a, b));
+}
+
+pub f32 distance_squared(Vec2 a, Vec2 b)
+{
+    return length_squared(sub(a, b));
+}
+
+// Unit vector in the direction of v; the zero vector stays zero.
+pub Vec2 normalize(Vec2 v)
+{
+    f32 len = length(v);
+    if len == 0.0f { return v; }
+    return scale(v, 1.0f / len);
+}
+
+pub Vec2 lerp(Vec2 a, Vec2 b, f32 t)
+{
+    return Vec2{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t};
+}
+
+pub Vec2 min(Vec2 a, Vec2 b)
+{
+    return Vec2{min(a.x, b.x), min(a.y, b.y)};
+}
+
+pub Vec2 max(Vec2 a, Vec2 b)
+{
+    return Vec2{max(a.x, b.x), max(a.y, b.y)};
+}
+
+pub Vec2 clamp(Vec2 v, Vec2 lo, Vec2 hi)
+{
+    return Vec2{clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y)};
+}
+
+pub Vec2 abs(Vec2 v)
+{
+    return Vec2{abs(v.x), abs(v.y)};
+}
+
+pub Vec2 floor(Vec2 v)
+{
+    return Vec2{floor(v.x), floor(v.y)};
+}
+
+pub Vec2 ceil(Vec2 v)
+{
+    return Vec2{ceil(v.x), ceil(v.y)};
+}
+
+pub Vec2 round(Vec2 v)
+{
+    return Vec2{round(v.x), round(v.y)};
+}
+
+pub bool approx_eq(Vec2 a, Vec2 b)
+{
+    return approx_eq(a.x, b.x) && approx_eq(a.y, b.y);
+}
+
+// Moves current towards target by at most max_delta.
+pub Vec2 move_towards(Vec2 current, Vec2 target, f32 max_delta)
+{
+    Vec2 delta = sub(target, current);
+    f32 dist = length(delta);
+    if dist <= max_delta || dist == 0.0f { return target; }
+    return add(current, scale(delta, max_delta / dist));
+}
+
+// Reflects v off a surface with the given unit normal.
+pub Vec2 reflect(Vec2 v, Vec2 normal)
+{
+    return sub(v, scale(normal, 2.0f * dot(v, normal)));
+}
+
+// The component of v along onto.
+pub Vec2 project(Vec2 v, Vec2 onto)
+{
+    f32 d = dot(onto, onto);
+    if d == 0.0f { return scale(onto, 0.0f); }
+    return scale(onto, dot(v, onto) / d);
+}
+
+// The z component of the 3D cross product; positive when b is counter-clockwise from a.
+pub f32 cross(Vec2 a, Vec2 b)
+{
+    return a.x * b.y - a.y * b.x;
+}
+
+// v rotated 90 degrees counter-clockwise.
+pub Vec2 perpendicular(Vec2 v)
+{
+    return Vec2{-v.y, v.x};
+}
+
+pub Vec2 rotate(Vec2 v, f32 radians)
+{
+    f32 c = libc.cosf(radians);
+    f32 s = libc.sinf(radians);
+    return Vec2{v.x * c - v.y * s, v.x * s + v.y * c};
+}
+
+// Angle of v from the +x axis, in [-PI, PI].
+pub f32 angle(Vec2 v)
+{
+    return libc.atan2f(v.y, v.x);
+}
+
+// Signed angle from a to b.
+pub f32 angle_between(Vec2 a, Vec2 b)
+{
+    return libc.atan2f(cross(a, b), dot(a, b));
+}
+
+// Unit vector at the given angle from the +x axis.
+pub Vec2 from_angle(f32 radians)
+{
+    return Vec2{libc.cosf(radians), libc.sinf(radians)};
+}
+
+pub Vec3 add(Vec3 a, Vec3 b)
+{
+    return Vec3{a.x + b.x, a.y + b.y, a.z + b.z};
+}
+
+pub Vec3 sub(Vec3 a, Vec3 b)
+{
+    return Vec3{a.x - b.x, a.y - b.y, a.z - b.z};
+}
+
+pub Vec3 mul(Vec3 a, Vec3 b)
+{
+    return Vec3{a.x * b.x, a.y * b.y, a.z * b.z};
+}
+
+pub Vec3 div(Vec3 a, Vec3 b)
+{
+    return Vec3{a.x / b.x, a.y / b.y, a.z / b.z};
+}
+
+pub Vec3 scale(Vec3 v, f32 s)
+{
+    return Vec3{v.x * s, v.y * s, v.z * s};
+}
+
+pub Vec3 negate(Vec3 v)
+{
+    return Vec3{-v.x, -v.y, -v.z};
+}
+
+pub f32 dot(Vec3 a, Vec3 b)
+{
+    return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+pub f32 length_squared(Vec3 v)
+{
+    return dot(v, v);
+}
+
+pub f32 length(Vec3 v)
+{
+    return libc.sqrtf(dot(v, v));
+}
+
+pub f32 distance(Vec3 a, Vec3 b)
+{
+    return length(sub(a, b));
+}
+
+pub f32 distance_squared(Vec3 a, Vec3 b)
+{
+    return length_squared(sub(a, b));
+}
+
+// Unit vector in the direction of v; the zero vector stays zero.
+pub Vec3 normalize(Vec3 v)
+{
+    f32 len = length(v);
+    if len == 0.0f { return v; }
+    return scale(v, 1.0f / len);
+}
+
+pub Vec3 lerp(Vec3 a, Vec3 b, f32 t)
+{
+    return Vec3{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t};
+}
+
+pub Vec3 min(Vec3 a, Vec3 b)
+{
+    return Vec3{min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)};
+}
+
+pub Vec3 max(Vec3 a, Vec3 b)
+{
+    return Vec3{max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)};
+}
+
+pub Vec3 clamp(Vec3 v, Vec3 lo, Vec3 hi)
+{
+    return Vec3{clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y), clamp(v.z, lo.z, hi.z)};
+}
+
+pub Vec3 abs(Vec3 v)
+{
+    return Vec3{abs(v.x), abs(v.y), abs(v.z)};
+}
+
+pub Vec3 floor(Vec3 v)
+{
+    return Vec3{floor(v.x), floor(v.y), floor(v.z)};
+}
+
+pub Vec3 ceil(Vec3 v)
+{
+    return Vec3{ceil(v.x), ceil(v.y), ceil(v.z)};
+}
+
+pub Vec3 round(Vec3 v)
+{
+    return Vec3{round(v.x), round(v.y), round(v.z)};
+}
+
+pub bool approx_eq(Vec3 a, Vec3 b)
+{
+    return approx_eq(a.x, b.x) && approx_eq(a.y, b.y) && approx_eq(a.z, b.z);
+}
+
+pub Vec3 move_towards(Vec3 current, Vec3 target, f32 max_delta)
+{
+    Vec3 delta = sub(target, current);
+    f32 dist = length(delta);
+    if dist <= max_delta || dist == 0.0f { return target; }
+    return add(current, scale(delta, max_delta / dist));
+}
+
+pub Vec3 reflect(Vec3 v, Vec3 normal)
+{
+    return sub(v, scale(normal, 2.0f * dot(v, normal)));
+}
+
+pub Vec3 project(Vec3 v, Vec3 onto)
+{
+    f32 d = dot(onto, onto);
+    if d == 0.0f { return scale(onto, 0.0f); }
+    return scale(onto, dot(v, onto) / d);
+}
+
+pub Vec3 cross(Vec3 a, Vec3 b)
+{
+    return Vec3{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
+}
+
+// Unsigned angle between a and b.
+pub f32 angle_between(Vec3 a, Vec3 b)
+{
+    return libc.atan2f(length(cross(a, b)), dot(a, b));
+}
+
+pub Vec4 add(Vec4 a, Vec4 b)
+{
+    return Vec4{a.x + b.x, a.y + b.y, a.z + b.z, a.w + b.w};
+}
+
+pub Vec4 sub(Vec4 a, Vec4 b)
+{
+    return Vec4{a.x - b.x, a.y - b.y, a.z - b.z, a.w - b.w};
+}
+
+pub Vec4 mul(Vec4 a, Vec4 b)
+{
+    return Vec4{a.x * b.x, a.y * b.y, a.z * b.z, a.w * b.w};
+}
+
+pub Vec4 div(Vec4 a, Vec4 b)
+{
+    return Vec4{a.x / b.x, a.y / b.y, a.z / b.z, a.w / b.w};
+}
+
+pub Vec4 scale(Vec4 v, f32 s)
+{
+    return Vec4{v.x * s, v.y * s, v.z * s, v.w * s};
+}
+
+pub Vec4 negate(Vec4 v)
+{
+    return Vec4{-v.x, -v.y, -v.z, -v.w};
+}
+
+pub f32 dot(Vec4 a, Vec4 b)
+{
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+}
+
+pub f32 length_squared(Vec4 v)
+{
+    return dot(v, v);
+}
+
+pub f32 length(Vec4 v)
+{
+    return libc.sqrtf(dot(v, v));
+}
+
+pub f32 distance(Vec4 a, Vec4 b)
+{
+    return length(sub(a, b));
+}
+
+pub f32 distance_squared(Vec4 a, Vec4 b)
+{
+    return length_squared(sub(a, b));
+}
+
+// Unit vector in the direction of v; the zero vector stays zero.
+pub Vec4 normalize(Vec4 v)
+{
+    f32 len = length(v);
+    if len == 0.0f { return v; }
+    return scale(v, 1.0f / len);
+}
+
+pub Vec4 lerp(Vec4 a, Vec4 b, f32 t)
+{
+    return Vec4{a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t, a.w + (b.w - a.w) * t};
+}
+
+pub Vec4 min(Vec4 a, Vec4 b)
+{
+    return Vec4{min(a.x, b.x), min(a.y, b.y), min(a.z, b.z), min(a.w, b.w)};
+}
+
+pub Vec4 max(Vec4 a, Vec4 b)
+{
+    return Vec4{max(a.x, b.x), max(a.y, b.y), max(a.z, b.z), max(a.w, b.w)};
+}
+
+pub Vec4 clamp(Vec4 v, Vec4 lo, Vec4 hi)
+{
+    return Vec4{clamp(v.x, lo.x, hi.x), clamp(v.y, lo.y, hi.y), clamp(v.z, lo.z, hi.z), clamp(v.w, lo.w, hi.w)};
+}
+
+pub Vec4 abs(Vec4 v)
+{
+    return Vec4{abs(v.x), abs(v.y), abs(v.z), abs(v.w)};
+}
+
+pub Vec4 floor(Vec4 v)
+{
+    return Vec4{floor(v.x), floor(v.y), floor(v.z), floor(v.w)};
+}
+
+pub Vec4 ceil(Vec4 v)
+{
+    return Vec4{ceil(v.x), ceil(v.y), ceil(v.z), ceil(v.w)};
+}
+
+pub Vec4 round(Vec4 v)
+{
+    return Vec4{round(v.x), round(v.y), round(v.z), round(v.w)};
+}
+
+pub bool approx_eq(Vec4 a, Vec4 b)
+{
+    return approx_eq(a.x, b.x) && approx_eq(a.y, b.y) && approx_eq(a.z, b.z) && approx_eq(a.w, b.w);
+}
+
+pub Vec4 move_towards(Vec4 current, Vec4 target, f32 max_delta)
+{
+    Vec4 delta = sub(target, current);
+    f32 dist = length(delta);
+    if dist <= max_delta || dist == 0.0f { return target; }
+    return add(current, scale(delta, max_delta / dist));
+}
+
+pub Quat quat_identity()
+{
+    return Vec4{0.0f, 0.0f, 0.0f, 1.0f};
+}
+
+pub Quat quat_from_axis_angle(Vec3 axis, f32 radians)
+{
+    Vec3 n = normalize(axis);
+    f32 s = libc.sinf(radians * 0.5f);
+    return Vec4{n.x * s, n.y * s, n.z * s, libc.cosf(radians * 0.5f)};
+}
+
+// Rotation from Euler angles in radians: pitch about x, yaw about y, roll about z.
+pub Quat quat_from_euler(f32 pitch, f32 yaw, f32 roll)
+{
+    f32 cx = libc.cosf(pitch * 0.5f);
+    f32 sx = libc.sinf(pitch * 0.5f);
+    f32 cy = libc.cosf(yaw * 0.5f);
+    f32 sy = libc.sinf(yaw * 0.5f);
+    f32 cz = libc.cosf(roll * 0.5f);
+    f32 sz = libc.sinf(roll * 0.5f);
+    return Vec4{
+        sx * cy * cz - cx * sy * sz,
+        cx * sy * cz + sx * cy * sz,
+        cx * cy * sz - sx * sy * cz,
+        cx * cy * cz + sx * sy * sz
+    };
+}
+
+// Applies b first, then a.
+pub Quat quat_mul(Quat a, Quat b)
+{
+    return Vec4{
+        a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
+        a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+        a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
+        a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z
+    };
+}
+
+pub Quat quat_conjugate(Quat q)
+{
+    return Vec4{-q.x, -q.y, -q.z, q.w};
+}
+
+pub Quat quat_inverse(Quat q)
+{
+    f32 d = length_squared(q);
+    if d == 0.0f { return quat_identity(); }
+    return scale(quat_conjugate(q), 1.0f / d);
+}
+
+// Rotates v by q.
+pub Vec3 quat_rotate(Quat q, Vec3 v)
+{
+    Vec3 u = Vec3{q.x, q.y, q.z};
+    Vec3 t = scale(cross(u, v), 2.0f);
+    return add(add(v, scale(t, q.w)), cross(u, t));
+}
+
+// Spherical interpolation along the shortest path.
+pub Quat quat_slerp(Quat a, Quat b, f32 t)
+{
+    f32 d = dot(a, b);
+    if d < 0.0f
+    {
+        b = negate(b);
+        d = -d;
+    }
+    if d > 0.9995f { return normalize(lerp(a, b, t)); }
+    f32 theta0 = libc.acosf(d);
+    f32 theta = theta0 * t;
+    f32 s0 = libc.cosf(theta) - d * libc.sinf(theta) / libc.sinf(theta0);
+    f32 s1 = libc.sinf(theta) / libc.sinf(theta0);
+    return add(scale(a, s0), scale(b, s1));
+}
+
+// The shortest rotation that turns direction from into direction to.
+pub Quat quat_from_to(Vec3 from, Vec3 to)
+{
+    Vec3 f = normalize(from);
+    Vec3 t = normalize(to);
+    f32 d = dot(f, t);
+    if d >= 1.0f - EPSILON { return quat_identity(); }
+    if d <= -1.0f + EPSILON
+    {
+        Vec3 axis = cross(Vec3{1.0f, 0.0f, 0.0f}, f);
+        if length_squared(axis) < EPSILON { axis = cross(Vec3{0.0f, 1.0f, 0.0f}, f); }
+        return quat_from_axis_angle(axis, PI);
+    }
+    Vec3 c = cross(f, t);
+    return normalize(Vec4{c.x, c.y, c.z, 1.0f + d});
+}
+
+Mat4 mat4_zero()
+{
+    Mat4 r;
+    for i32 i = 0; i < 16; i++ { r.m[i] = 0.0f; }
+    return r;
+}
+
+pub Mat4 mat4_identity()
+{
+    Mat4 r = mat4_zero();
+    r.m[0] = 1.0f;
+    r.m[5] = 1.0f;
+    r.m[10] = 1.0f;
+    r.m[15] = 1.0f;
+    return r;
+}
+
+// a * b: applies b first, then a.
+pub Mat4 mul(Mat4 a, Mat4 b)
+{
+    Mat4 r;
+    for i32 col = 0; col < 4; col++
+    {
+        for i32 row = 0; row < 4; row++
         {
-            b = negate(b);
-            d = -d;
+            f32 sum = 0.0f;
+            for i32 k = 0; k < 4; k++ { sum += a.m[k * 4 + row] * b.m[col * 4 + k]; }
+            r.m[col * 4 + row] = sum;
         }
-        if d > 0.9995f { return normalize(lerp(a, b, t)); }
-        f32 theta0 = Libc.acosf(d);
-        f32 theta = theta0 * t;
-        f32 s0 = Libc.cosf(theta) - d * Libc.sinf(theta) / Libc.sinf(theta0);
-        f32 s1 = Libc.sinf(theta) / Libc.sinf(theta0);
-        return add(scale(a, s0), scale(b, s1));
     }
+    return r;
+}
 
-    // The shortest rotation that turns direction from into direction to.
-    pub Quat quat_from_to(Vec3 from, Vec3 to)
-    {
-        Vec3 f = normalize(from);
-        Vec3 t = normalize(to);
-        f32 d = dot(f, t);
-        if d >= 1.0f - EPSILON { return quat_identity(); }
-        if d <= -1.0f + EPSILON
-        {
-            Vec3 axis = cross(Vec3{1.0f, 0.0f, 0.0f}, f);
-            if length_squared(axis) < EPSILON { axis = cross(Vec3{0.0f, 1.0f, 0.0f}, f); }
-            return quat_from_axis_angle(axis, PI);
-        }
-        Vec3 c = cross(f, t);
-        return normalize(Vec4{c.x, c.y, c.z, 1.0f + d});
-    }
+pub Vec4 mul(Mat4 a, Vec4 v)
+{
+    return Vec4{
+        a.m[0] * v.x + a.m[4] * v.y + a.m[8] * v.z + a.m[12] * v.w,
+        a.m[1] * v.x + a.m[5] * v.y + a.m[9] * v.z + a.m[13] * v.w,
+        a.m[2] * v.x + a.m[6] * v.y + a.m[10] * v.z + a.m[14] * v.w,
+        a.m[3] * v.x + a.m[7] * v.y + a.m[11] * v.z + a.m[15] * v.w
+    };
+}
 
-    Mat4 mat4_zero()
-    {
-        Mat4 r;
-        for i32 i = 0; i < 16; i++ { r.m[i] = 0.0f; }
-        return r;
-    }
+// Transforms a position, including translation and the perspective divide.
+pub Vec3 transform_point(Mat4 a, Vec3 p)
+{
+    Vec4 r = mul(a, Vec4{p.x, p.y, p.z, 1.0f});
+    if r.w != 0.0f && r.w != 1.0f { return Vec3{r.x / r.w, r.y / r.w, r.z / r.w}; }
+    return Vec3{r.x, r.y, r.z};
+}
 
-    pub Mat4 mat4_identity()
-    {
-        Mat4 r = mat4_zero();
-        r.m[0] = 1.0f;
-        r.m[5] = 1.0f;
-        r.m[10] = 1.0f;
-        r.m[15] = 1.0f;
-        return r;
-    }
+// Transforms a direction, ignoring translation.
+pub Vec3 transform_direction(Mat4 a, Vec3 d)
+{
+    Vec4 r = mul(a, Vec4{d.x, d.y, d.z, 0.0f});
+    return Vec3{r.x, r.y, r.z};
+}
 
-    // a * b: applies b first, then a.
-    pub Mat4 mul(Mat4 a, Mat4 b)
+pub Mat4 transpose(Mat4 a)
+{
+    Mat4 r;
+    for i32 col = 0; col < 4; col++
     {
-        Mat4 r;
-        for i32 col = 0; col < 4; col++
-        {
-            for i32 row = 0; row < 4; row++
-            {
-                f32 sum = 0.0f;
-                for i32 k = 0; k < 4; k++ { sum += a.m[k * 4 + row] * b.m[col * 4 + k]; }
-                r.m[col * 4 + row] = sum;
-            }
-        }
-        return r;
+        for i32 row = 0; row < 4; row++ { r.m[row * 4 + col] = a.m[col * 4 + row]; }
     }
+    return r;
+}
 
-    pub Vec4 mul(Mat4 a, Vec4 v)
-    {
-        return Vec4{
-            a.m[0] * v.x + a.m[4] * v.y + a.m[8] * v.z + a.m[12] * v.w,
-            a.m[1] * v.x + a.m[5] * v.y + a.m[9] * v.z + a.m[13] * v.w,
-            a.m[2] * v.x + a.m[6] * v.y + a.m[10] * v.z + a.m[14] * v.w,
-            a.m[3] * v.x + a.m[7] * v.y + a.m[11] * v.z + a.m[15] * v.w
-        };
-    }
+pub f32 determinant(Mat4 a)
+{
+    f32 c0 = a.m[5] * a.m[10] * a.m[15] - a.m[5] * a.m[11] * a.m[14] - a.m[9] * a.m[6] * a.m[15] + a.m[9] * a.m[7] * a.m[14] + a.m[13] * a.m[6] * a.m[11] - a.m[13] * a.m[7] * a.m[10];
+    f32 c4 = -a.m[4] * a.m[10] * a.m[15] + a.m[4] * a.m[11] * a.m[14] + a.m[8] * a.m[6] * a.m[15] - a.m[8] * a.m[7] * a.m[14] - a.m[12] * a.m[6] * a.m[11] + a.m[12] * a.m[7] * a.m[10];
+    f32 c8 = a.m[4] * a.m[9] * a.m[15] - a.m[4] * a.m[11] * a.m[13] - a.m[8] * a.m[5] * a.m[15] + a.m[8] * a.m[7] * a.m[13] + a.m[12] * a.m[5] * a.m[11] - a.m[12] * a.m[7] * a.m[9];
+    f32 c12 = -a.m[4] * a.m[9] * a.m[14] + a.m[4] * a.m[10] * a.m[13] + a.m[8] * a.m[5] * a.m[14] - a.m[8] * a.m[6] * a.m[13] - a.m[12] * a.m[5] * a.m[10] + a.m[12] * a.m[6] * a.m[9];
+    return a.m[0] * c0 + a.m[1] * c4 + a.m[2] * c8 + a.m[3] * c12;
+}
 
-    // Transforms a position, including translation and the perspective divide.
-    pub Vec3 transform_point(Mat4 a, Vec3 p)
-    {
-        Vec4 r = mul(a, Vec4{p.x, p.y, p.z, 1.0f});
-        if r.w != 0.0f && r.w != 1.0f { return Vec3{r.x / r.w, r.y / r.w, r.z / r.w}; }
-        return Vec3{r.x, r.y, r.z};
-    }
+// The inverse of a, or the identity if a is not invertible.
+pub Mat4 inverse(Mat4 a)
+{
+    Mat4 r;
+    r.m[0] = a.m[5] * a.m[10] * a.m[15] - a.m[5] * a.m[11] * a.m[14] - a.m[9] * a.m[6] * a.m[15] + a.m[9] * a.m[7] * a.m[14] + a.m[13] * a.m[6] * a.m[11] - a.m[13] * a.m[7] * a.m[10];
+    r.m[4] = -a.m[4] * a.m[10] * a.m[15] + a.m[4] * a.m[11] * a.m[14] + a.m[8] * a.m[6] * a.m[15] - a.m[8] * a.m[7] * a.m[14] - a.m[12] * a.m[6] * a.m[11] + a.m[12] * a.m[7] * a.m[10];
+    r.m[8] = a.m[4] * a.m[9] * a.m[15] - a.m[4] * a.m[11] * a.m[13] - a.m[8] * a.m[5] * a.m[15] + a.m[8] * a.m[7] * a.m[13] + a.m[12] * a.m[5] * a.m[11] - a.m[12] * a.m[7] * a.m[9];
+    r.m[12] = -a.m[4] * a.m[9] * a.m[14] + a.m[4] * a.m[10] * a.m[13] + a.m[8] * a.m[5] * a.m[14] - a.m[8] * a.m[6] * a.m[13] - a.m[12] * a.m[5] * a.m[10] + a.m[12] * a.m[6] * a.m[9];
+    r.m[1] = -a.m[1] * a.m[10] * a.m[15] + a.m[1] * a.m[11] * a.m[14] + a.m[9] * a.m[2] * a.m[15] - a.m[9] * a.m[3] * a.m[14] - a.m[13] * a.m[2] * a.m[11] + a.m[13] * a.m[3] * a.m[10];
+    r.m[5] = a.m[0] * a.m[10] * a.m[15] - a.m[0] * a.m[11] * a.m[14] - a.m[8] * a.m[2] * a.m[15] + a.m[8] * a.m[3] * a.m[14] + a.m[12] * a.m[2] * a.m[11] - a.m[12] * a.m[3] * a.m[10];
+    r.m[9] = -a.m[0] * a.m[9] * a.m[15] + a.m[0] * a.m[11] * a.m[13] + a.m[8] * a.m[1] * a.m[15] - a.m[8] * a.m[3] * a.m[13] - a.m[12] * a.m[1] * a.m[11] + a.m[12] * a.m[3] * a.m[9];
+    r.m[13] = a.m[0] * a.m[9] * a.m[14] - a.m[0] * a.m[10] * a.m[13] - a.m[8] * a.m[1] * a.m[14] + a.m[8] * a.m[2] * a.m[13] + a.m[12] * a.m[1] * a.m[10] - a.m[12] * a.m[2] * a.m[9];
+    r.m[2] = a.m[1] * a.m[6] * a.m[15] - a.m[1] * a.m[7] * a.m[14] - a.m[5] * a.m[2] * a.m[15] + a.m[5] * a.m[3] * a.m[14] + a.m[13] * a.m[2] * a.m[7] - a.m[13] * a.m[3] * a.m[6];
+    r.m[6] = -a.m[0] * a.m[6] * a.m[15] + a.m[0] * a.m[7] * a.m[14] + a.m[4] * a.m[2] * a.m[15] - a.m[4] * a.m[3] * a.m[14] - a.m[12] * a.m[2] * a.m[7] + a.m[12] * a.m[3] * a.m[6];
+    r.m[10] = a.m[0] * a.m[5] * a.m[15] - a.m[0] * a.m[7] * a.m[13] - a.m[4] * a.m[1] * a.m[15] + a.m[4] * a.m[3] * a.m[13] + a.m[12] * a.m[1] * a.m[7] - a.m[12] * a.m[3] * a.m[5];
+    r.m[14] = -a.m[0] * a.m[5] * a.m[14] + a.m[0] * a.m[6] * a.m[13] + a.m[4] * a.m[1] * a.m[14] - a.m[4] * a.m[2] * a.m[13] - a.m[12] * a.m[1] * a.m[6] + a.m[12] * a.m[2] * a.m[5];
+    r.m[3] = -a.m[1] * a.m[6] * a.m[11] + a.m[1] * a.m[7] * a.m[10] + a.m[5] * a.m[2] * a.m[11] - a.m[5] * a.m[3] * a.m[10] - a.m[9] * a.m[2] * a.m[7] + a.m[9] * a.m[3] * a.m[6];
+    r.m[7] = a.m[0] * a.m[6] * a.m[11] - a.m[0] * a.m[7] * a.m[10] - a.m[4] * a.m[2] * a.m[11] + a.m[4] * a.m[3] * a.m[10] + a.m[8] * a.m[2] * a.m[7] - a.m[8] * a.m[3] * a.m[6];
+    r.m[11] = -a.m[0] * a.m[5] * a.m[11] + a.m[0] * a.m[7] * a.m[9] + a.m[4] * a.m[1] * a.m[11] - a.m[4] * a.m[3] * a.m[9] - a.m[8] * a.m[1] * a.m[7] + a.m[8] * a.m[3] * a.m[5];
+    r.m[15] = a.m[0] * a.m[5] * a.m[10] - a.m[0] * a.m[6] * a.m[9] - a.m[4] * a.m[1] * a.m[10] + a.m[4] * a.m[2] * a.m[9] + a.m[8] * a.m[1] * a.m[6] - a.m[8] * a.m[2] * a.m[5];
+    f32 det = a.m[0] * r.m[0] + a.m[1] * r.m[4] + a.m[2] * r.m[8] + a.m[3] * r.m[12];
+    if det == 0.0f { return mat4_identity(); }
+    f32 inv_det = 1.0f / det;
+    for i32 i = 0; i < 16; i++ { r.m[i] *= inv_det; }
+    return r;
+}
 
-    // Transforms a direction, ignoring translation.
-    pub Vec3 transform_direction(Mat4 a, Vec3 d)
-    {
-        Vec4 r = mul(a, Vec4{d.x, d.y, d.z, 0.0f});
-        return Vec3{r.x, r.y, r.z};
-    }
+pub Mat4 mat4_translate(Vec3 t)
+{
+    Mat4 r = mat4_identity();
+    r.m[12] = t.x;
+    r.m[13] = t.y;
+    r.m[14] = t.z;
+    return r;
+}
 
-    pub Mat4 transpose(Mat4 a)
-    {
-        Mat4 r;
-        for i32 col = 0; col < 4; col++
-        {
-            for i32 row = 0; row < 4; row++ { r.m[row * 4 + col] = a.m[col * 4 + row]; }
-        }
-        return r;
-    }
+pub Mat4 mat4_scale(Vec3 s)
+{
+    Mat4 r = mat4_zero();
+    r.m[0] = s.x;
+    r.m[5] = s.y;
+    r.m[10] = s.z;
+    r.m[15] = 1.0f;
+    return r;
+}
 
-    pub f32 determinant(Mat4 a)
-    {
-        f32 c0 = a.m[5] * a.m[10] * a.m[15] - a.m[5] * a.m[11] * a.m[14] - a.m[9] * a.m[6] * a.m[15] + a.m[9] * a.m[7] * a.m[14] + a.m[13] * a.m[6] * a.m[11] - a.m[13] * a.m[7] * a.m[10];
-        f32 c4 = -a.m[4] * a.m[10] * a.m[15] + a.m[4] * a.m[11] * a.m[14] + a.m[8] * a.m[6] * a.m[15] - a.m[8] * a.m[7] * a.m[14] - a.m[12] * a.m[6] * a.m[11] + a.m[12] * a.m[7] * a.m[10];
-        f32 c8 = a.m[4] * a.m[9] * a.m[15] - a.m[4] * a.m[11] * a.m[13] - a.m[8] * a.m[5] * a.m[15] + a.m[8] * a.m[7] * a.m[13] + a.m[12] * a.m[5] * a.m[11] - a.m[12] * a.m[7] * a.m[9];
-        f32 c12 = -a.m[4] * a.m[9] * a.m[14] + a.m[4] * a.m[10] * a.m[13] + a.m[8] * a.m[5] * a.m[14] - a.m[8] * a.m[6] * a.m[13] - a.m[12] * a.m[5] * a.m[10] + a.m[12] * a.m[6] * a.m[9];
-        return a.m[0] * c0 + a.m[1] * c4 + a.m[2] * c8 + a.m[3] * c12;
-    }
+pub Mat4 mat4_rotate(Vec3 axis, f32 radians)
+{
+    return quat_to_mat4(quat_from_axis_angle(axis, radians));
+}
 
-    // The inverse of a, or the identity if a is not invertible.
-    pub Mat4 inverse(Mat4 a)
-    {
-        Mat4 r;
-        r.m[0] = a.m[5] * a.m[10] * a.m[15] - a.m[5] * a.m[11] * a.m[14] - a.m[9] * a.m[6] * a.m[15] + a.m[9] * a.m[7] * a.m[14] + a.m[13] * a.m[6] * a.m[11] - a.m[13] * a.m[7] * a.m[10];
-        r.m[4] = -a.m[4] * a.m[10] * a.m[15] + a.m[4] * a.m[11] * a.m[14] + a.m[8] * a.m[6] * a.m[15] - a.m[8] * a.m[7] * a.m[14] - a.m[12] * a.m[6] * a.m[11] + a.m[12] * a.m[7] * a.m[10];
-        r.m[8] = a.m[4] * a.m[9] * a.m[15] - a.m[4] * a.m[11] * a.m[13] - a.m[8] * a.m[5] * a.m[15] + a.m[8] * a.m[7] * a.m[13] + a.m[12] * a.m[5] * a.m[11] - a.m[12] * a.m[7] * a.m[9];
-        r.m[12] = -a.m[4] * a.m[9] * a.m[14] + a.m[4] * a.m[10] * a.m[13] + a.m[8] * a.m[5] * a.m[14] - a.m[8] * a.m[6] * a.m[13] - a.m[12] * a.m[5] * a.m[10] + a.m[12] * a.m[6] * a.m[9];
-        r.m[1] = -a.m[1] * a.m[10] * a.m[15] + a.m[1] * a.m[11] * a.m[14] + a.m[9] * a.m[2] * a.m[15] - a.m[9] * a.m[3] * a.m[14] - a.m[13] * a.m[2] * a.m[11] + a.m[13] * a.m[3] * a.m[10];
-        r.m[5] = a.m[0] * a.m[10] * a.m[15] - a.m[0] * a.m[11] * a.m[14] - a.m[8] * a.m[2] * a.m[15] + a.m[8] * a.m[3] * a.m[14] + a.m[12] * a.m[2] * a.m[11] - a.m[12] * a.m[3] * a.m[10];
-        r.m[9] = -a.m[0] * a.m[9] * a.m[15] + a.m[0] * a.m[11] * a.m[13] + a.m[8] * a.m[1] * a.m[15] - a.m[8] * a.m[3] * a.m[13] - a.m[12] * a.m[1] * a.m[11] + a.m[12] * a.m[3] * a.m[9];
-        r.m[13] = a.m[0] * a.m[9] * a.m[14] - a.m[0] * a.m[10] * a.m[13] - a.m[8] * a.m[1] * a.m[14] + a.m[8] * a.m[2] * a.m[13] + a.m[12] * a.m[1] * a.m[10] - a.m[12] * a.m[2] * a.m[9];
-        r.m[2] = a.m[1] * a.m[6] * a.m[15] - a.m[1] * a.m[7] * a.m[14] - a.m[5] * a.m[2] * a.m[15] + a.m[5] * a.m[3] * a.m[14] + a.m[13] * a.m[2] * a.m[7] - a.m[13] * a.m[3] * a.m[6];
-        r.m[6] = -a.m[0] * a.m[6] * a.m[15] + a.m[0] * a.m[7] * a.m[14] + a.m[4] * a.m[2] * a.m[15] - a.m[4] * a.m[3] * a.m[14] - a.m[12] * a.m[2] * a.m[7] + a.m[12] * a.m[3] * a.m[6];
-        r.m[10] = a.m[0] * a.m[5] * a.m[15] - a.m[0] * a.m[7] * a.m[13] - a.m[4] * a.m[1] * a.m[15] + a.m[4] * a.m[3] * a.m[13] + a.m[12] * a.m[1] * a.m[7] - a.m[12] * a.m[3] * a.m[5];
-        r.m[14] = -a.m[0] * a.m[5] * a.m[14] + a.m[0] * a.m[6] * a.m[13] + a.m[4] * a.m[1] * a.m[14] - a.m[4] * a.m[2] * a.m[13] - a.m[12] * a.m[1] * a.m[6] + a.m[12] * a.m[2] * a.m[5];
-        r.m[3] = -a.m[1] * a.m[6] * a.m[11] + a.m[1] * a.m[7] * a.m[10] + a.m[5] * a.m[2] * a.m[11] - a.m[5] * a.m[3] * a.m[10] - a.m[9] * a.m[2] * a.m[7] + a.m[9] * a.m[3] * a.m[6];
-        r.m[7] = a.m[0] * a.m[6] * a.m[11] - a.m[0] * a.m[7] * a.m[10] - a.m[4] * a.m[2] * a.m[11] + a.m[4] * a.m[3] * a.m[10] + a.m[8] * a.m[2] * a.m[7] - a.m[8] * a.m[3] * a.m[6];
-        r.m[11] = -a.m[0] * a.m[5] * a.m[11] + a.m[0] * a.m[7] * a.m[9] + a.m[4] * a.m[1] * a.m[11] - a.m[4] * a.m[3] * a.m[9] - a.m[8] * a.m[1] * a.m[7] + a.m[8] * a.m[3] * a.m[5];
-        r.m[15] = a.m[0] * a.m[5] * a.m[10] - a.m[0] * a.m[6] * a.m[9] - a.m[4] * a.m[1] * a.m[10] + a.m[4] * a.m[2] * a.m[9] + a.m[8] * a.m[1] * a.m[6] - a.m[8] * a.m[2] * a.m[5];
-        f32 det = a.m[0] * r.m[0] + a.m[1] * r.m[4] + a.m[2] * r.m[8] + a.m[3] * r.m[12];
-        if det == 0.0f { return mat4_identity(); }
-        f32 inv_det = 1.0f / det;
-        for i32 i = 0; i < 16; i++ { r.m[i] *= inv_det; }
-        return r;
-    }
+pub Mat4 mat4_rotate_x(f32 radians)
+{
+    f32 c = libc.cosf(radians);
+    f32 s = libc.sinf(radians);
+    Mat4 r = mat4_identity();
+    r.m[5] = c;
+    r.m[6] = s;
+    r.m[9] = -s;
+    r.m[10] = c;
+    return r;
+}
 
-    pub Mat4 mat4_translate(Vec3 t)
-    {
-        Mat4 r = mat4_identity();
-        r.m[12] = t.x;
-        r.m[13] = t.y;
-        r.m[14] = t.z;
-        return r;
-    }
+pub Mat4 mat4_rotate_y(f32 radians)
+{
+    f32 c = libc.cosf(radians);
+    f32 s = libc.sinf(radians);
+    Mat4 r = mat4_identity();
+    r.m[0] = c;
+    r.m[2] = -s;
+    r.m[8] = s;
+    r.m[10] = c;
+    return r;
+}
 
-    pub Mat4 mat4_scale(Vec3 s)
-    {
-        Mat4 r = mat4_zero();
-        r.m[0] = s.x;
-        r.m[5] = s.y;
-        r.m[10] = s.z;
-        r.m[15] = 1.0f;
-        return r;
-    }
+pub Mat4 mat4_rotate_z(f32 radians)
+{
+    f32 c = libc.cosf(radians);
+    f32 s = libc.sinf(radians);
+    Mat4 r = mat4_identity();
+    r.m[0] = c;
+    r.m[1] = s;
+    r.m[4] = -s;
+    r.m[5] = c;
+    return r;
+}
 
-    pub Mat4 mat4_rotate(Vec3 axis, f32 radians)
-    {
-        return quat_to_mat4(quat_from_axis_angle(axis, radians));
-    }
+pub Mat4 quat_to_mat4(Quat q)
+{
+    f32 xx = q.x * q.x;
+    f32 yy = q.y * q.y;
+    f32 zz = q.z * q.z;
+    f32 xy = q.x * q.y;
+    f32 xz = q.x * q.z;
+    f32 yz = q.y * q.z;
+    f32 wx = q.w * q.x;
+    f32 wy = q.w * q.y;
+    f32 wz = q.w * q.z;
+    Mat4 r = mat4_identity();
+    r.m[0] = 1.0f - 2.0f * (yy + zz);
+    r.m[1] = 2.0f * (xy + wz);
+    r.m[2] = 2.0f * (xz - wy);
+    r.m[4] = 2.0f * (xy - wz);
+    r.m[5] = 1.0f - 2.0f * (xx + zz);
+    r.m[6] = 2.0f * (yz + wx);
+    r.m[8] = 2.0f * (xz + wy);
+    r.m[9] = 2.0f * (yz - wx);
+    r.m[10] = 1.0f - 2.0f * (xx + yy);
+    return r;
+}
 
-    pub Mat4 mat4_rotate_x(f32 radians)
+// Model matrix that scales, then rotates, then translates.
+pub Mat4 mat4_from_trs(Vec3 position, Quat rotation, Vec3 size)
+{
+    Mat4 r = quat_to_mat4(rotation);
+    for i32 i = 0; i < 3; i++
     {
-        f32 c = Libc.cosf(radians);
-        f32 s = Libc.sinf(radians);
-        Mat4 r = mat4_identity();
-        r.m[5] = c;
-        r.m[6] = s;
-        r.m[9] = -s;
-        r.m[10] = c;
-        return r;
+        r.m[i] *= size.x;
+        r.m[4 + i] *= size.y;
+        r.m[8 + i] *= size.z;
     }
+    r.m[12] = position.x;
+    r.m[13] = position.y;
+    r.m[14] = position.z;
+    return r;
+}
 
-    pub Mat4 mat4_rotate_y(f32 radians)
-    {
-        f32 c = Libc.cosf(radians);
-        f32 s = Libc.sinf(radians);
-        Mat4 r = mat4_identity();
-        r.m[0] = c;
-        r.m[2] = -s;
-        r.m[8] = s;
-        r.m[10] = c;
-        return r;
-    }
+// OpenGL-style right-handed projection, clip z in [-1, 1]. fovy is vertical, in radians.
+pub Mat4 mat4_perspective(f32 fovy, f32 aspect, f32 near, f32 far)
+{
+    f32 f = 1.0f / libc.tanf(fovy * 0.5f);
+    Mat4 r = mat4_zero();
+    r.m[0] = f / aspect;
+    r.m[5] = f;
+    r.m[10] = (far + near) / (near - far);
+    r.m[11] = -1.0f;
+    r.m[14] = 2.0f * far * near / (near - far);
+    return r;
+}
 
-    pub Mat4 mat4_rotate_z(f32 radians)
-    {
-        f32 c = Libc.cosf(radians);
-        f32 s = Libc.sinf(radians);
-        Mat4 r = mat4_identity();
-        r.m[0] = c;
-        r.m[1] = s;
-        r.m[4] = -s;
-        r.m[5] = c;
-        return r;
-    }
+// OpenGL-style orthographic projection, clip z in [-1, 1].
+pub Mat4 mat4_ortho(f32 left, f32 right, f32 bottom, f32 top, f32 near, f32 far)
+{
+    Mat4 r = mat4_identity();
+    r.m[0] = 2.0f / (right - left);
+    r.m[5] = 2.0f / (top - bottom);
+    r.m[10] = -2.0f / (far - near);
+    r.m[12] = -(right + left) / (right - left);
+    r.m[13] = -(top + bottom) / (top - bottom);
+    r.m[14] = -(far + near) / (far - near);
+    return r;
+}
 
-    pub Mat4 quat_to_mat4(Quat q)
-    {
-        f32 xx = q.x * q.x;
-        f32 yy = q.y * q.y;
-        f32 zz = q.z * q.z;
-        f32 xy = q.x * q.y;
-        f32 xz = q.x * q.z;
-        f32 yz = q.y * q.z;
-        f32 wx = q.w * q.x;
-        f32 wy = q.w * q.y;
-        f32 wz = q.w * q.z;
-        Mat4 r = mat4_identity();
-        r.m[0] = 1.0f - 2.0f * (yy + zz);
-        r.m[1] = 2.0f * (xy + wz);
-        r.m[2] = 2.0f * (xz - wy);
-        r.m[4] = 2.0f * (xy - wz);
-        r.m[5] = 1.0f - 2.0f * (xx + zz);
-        r.m[6] = 2.0f * (yz + wx);
-        r.m[8] = 2.0f * (xz + wy);
-        r.m[9] = 2.0f * (yz - wx);
-        r.m[10] = 1.0f - 2.0f * (xx + yy);
-        return r;
-    }
+// Right-handed view matrix looking from eye towards target.
+pub Mat4 mat4_look_at(Vec3 eye, Vec3 target, Vec3 up)
+{
+    Vec3 f = normalize(sub(target, eye));
+    Vec3 s = normalize(cross(f, up));
+    Vec3 u = cross(s, f);
+    Mat4 r = mat4_identity();
+    r.m[0] = s.x;
+    r.m[4] = s.y;
+    r.m[8] = s.z;
+    r.m[1] = u.x;
+    r.m[5] = u.y;
+    r.m[9] = u.z;
+    r.m[2] = -f.x;
+    r.m[6] = -f.y;
+    r.m[10] = -f.z;
+    r.m[12] = -dot(s, eye);
+    r.m[13] = -dot(u, eye);
+    r.m[14] = dot(f, eye);
+    return r;
+}
 
-    // Model matrix that scales, then rotates, then translates.
-    pub Mat4 mat4_from_trs(Vec3 position, Quat rotation, Vec3 size)
-    {
-        Mat4 r = quat_to_mat4(rotation);
-        for i32 i = 0; i < 3; i++
-        {
-            r.m[i] *= size.x;
-            r.m[4 + i] *= size.y;
-            r.m[8 + i] *= size.z;
-        }
-        r.m[12] = position.x;
-        r.m[13] = position.y;
-        r.m[14] = position.z;
-        return r;
-    }
+pub Vec2 rect_center(Rect r)
+{
+    return Vec2{r.x + r.w * 0.5f, r.y + r.h * 0.5f};
+}
 
-    // OpenGL-style right-handed projection, clip z in [-1, 1]. fovy is vertical, in radians.
-    pub Mat4 mat4_perspective(f32 fovy, f32 aspect, f32 near, f32 far)
-    {
-        f32 f = 1.0f / Libc.tanf(fovy * 0.5f);
-        Mat4 r = mat4_zero();
-        r.m[0] = f / aspect;
-        r.m[5] = f;
-        r.m[10] = (far + near) / (near - far);
-        r.m[11] = -1.0f;
-        r.m[14] = 2.0f * far * near / (near - far);
-        return r;
-    }
+pub bool rect_contains(Rect r, Vec2 p)
+{
+    return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+}
 
-    // OpenGL-style orthographic projection, clip z in [-1, 1].
-    pub Mat4 mat4_ortho(f32 left, f32 right, f32 bottom, f32 top, f32 near, f32 far)
-    {
-        Mat4 r = mat4_identity();
-        r.m[0] = 2.0f / (right - left);
-        r.m[5] = 2.0f / (top - bottom);
-        r.m[10] = -2.0f / (far - near);
-        r.m[12] = -(right + left) / (right - left);
-        r.m[13] = -(top + bottom) / (top - bottom);
-        r.m[14] = -(far + near) / (far - near);
-        return r;
-    }
+pub bool rect_overlaps(Rect a, Rect b)
+{
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
 
-    // Right-handed view matrix looking from eye towards target.
-    pub Mat4 mat4_look_at(Vec3 eye, Vec3 target, Vec3 up)
-    {
-        Vec3 f = normalize(sub(target, eye));
-        Vec3 s = normalize(cross(f, up));
-        Vec3 u = cross(s, f);
-        Mat4 r = mat4_identity();
-        r.m[0] = s.x;
-        r.m[4] = s.y;
-        r.m[8] = s.z;
-        r.m[1] = u.x;
-        r.m[5] = u.y;
-        r.m[9] = u.z;
-        r.m[2] = -f.x;
-        r.m[6] = -f.y;
-        r.m[10] = -f.z;
-        r.m[12] = -dot(s, eye);
-        r.m[13] = -dot(u, eye);
-        r.m[14] = dot(f, eye);
-        return r;
-    }
+// The overlapping area of a and b, with zero size if they do not overlap.
+pub Rect rect_intersection(Rect a, Rect b)
+{
+    f32 x0 = max(a.x, b.x);
+    f32 y0 = max(a.y, b.y);
+    f32 x1 = min(a.x + a.w, b.x + b.w);
+    f32 y1 = min(a.y + a.h, b.y + b.h);
+    if x1 <= x0 || y1 <= y0 { return Rect{x0, y0, 0.0f, 0.0f}; }
+    return Rect{x0, y0, x1 - x0, y1 - y0};
+}
 
-    pub Vec2 rect_center(Rect r)
-    {
-        return Vec2{r.x + r.w * 0.5f, r.y + r.h * 0.5f};
-    }
+pub bool circles_overlap(Vec2 a, f32 ra, Vec2 b, f32 rb)
+{
+    f32 r = ra + rb;
+    return distance_squared(a, b) < r * r;
+}
 
-    pub bool rect_contains(Rect r, Vec2 p)
-    {
-        return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
-    }
+pub bool circle_rect_overlap(Vec2 c, f32 radius, Rect r)
+{
+    Vec2 closest = Vec2{clamp(c.x, r.x, r.x + r.w), clamp(c.y, r.y, r.y + r.h)};
+    return distance_squared(c, closest) < radius * radius;
+}
 
-    pub bool rect_overlaps(Rect a, Rect b)
-    {
-        return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-    }
+// Easing curves map t in [0, 1] to [0, 1].
+pub f32 ease_in_quad(f32 t)
+{
+    return t * t;
+}
 
-    // The overlapping area of a and b, with zero size if they do not overlap.
-    pub Rect rect_intersection(Rect a, Rect b)
-    {
-        f32 x0 = max(a.x, b.x);
-        f32 y0 = max(a.y, b.y);
-        f32 x1 = min(a.x + a.w, b.x + b.w);
-        f32 y1 = min(a.y + a.h, b.y + b.h);
-        if x1 <= x0 || y1 <= y0 { return Rect{x0, y0, 0.0f, 0.0f}; }
-        return Rect{x0, y0, x1 - x0, y1 - y0};
-    }
+pub f32 ease_out_quad(f32 t)
+{
+    return 1.0f - (1.0f - t) * (1.0f - t);
+}
 
-    pub bool circles_overlap(Vec2 a, f32 ra, Vec2 b, f32 rb)
-    {
-        f32 r = ra + rb;
-        return distance_squared(a, b) < r * r;
-    }
+pub f32 ease_in_out_quad(f32 t)
+{
+    if t < 0.5f { return 2.0f * t * t; }
+    f32 u = -2.0f * t + 2.0f;
+    return 1.0f - u * u * 0.5f;
+}
 
-    pub bool circle_rect_overlap(Vec2 c, f32 radius, Rect r)
-    {
-        Vec2 closest = Vec2{clamp(c.x, r.x, r.x + r.w), clamp(c.y, r.y, r.y + r.h)};
-        return distance_squared(c, closest) < radius * radius;
-    }
+pub f32 ease_in_cubic(f32 t)
+{
+    return t * t * t;
+}
 
-    // Easing curves map t in [0, 1] to [0, 1].
-    pub f32 ease_in_quad(f32 t)
-    {
-        return t * t;
-    }
+pub f32 ease_out_cubic(f32 t)
+{
+    f32 u = 1.0f - t;
+    return 1.0f - u * u * u;
+}
 
-    pub f32 ease_out_quad(f32 t)
-    {
-        return 1.0f - (1.0f - t) * (1.0f - t);
-    }
+pub f32 ease_in_out_cubic(f32 t)
+{
+    if t < 0.5f { return 4.0f * t * t * t; }
+    f32 u = -2.0f * t + 2.0f;
+    return 1.0f - u * u * u * 0.5f;
+}
 
-    pub f32 ease_in_out_quad(f32 t)
-    {
-        if t < 0.5f { return 2.0f * t * t; }
-        f32 u = -2.0f * t + 2.0f;
-        return 1.0f - u * u * 0.5f;
-    }
+pub f32 ease_in_sine(f32 t)
+{
+    return 1.0f - libc.cosf(t * HALF_PI);
+}
 
-    pub f32 ease_in_cubic(f32 t)
-    {
-        return t * t * t;
-    }
+pub f32 ease_out_sine(f32 t)
+{
+    return libc.sinf(t * HALF_PI);
+}
 
-    pub f32 ease_out_cubic(f32 t)
-    {
-        f32 u = 1.0f - t;
-        return 1.0f - u * u * u;
-    }
+pub f32 ease_in_out_sine(f32 t)
+{
+    return -(libc.cosf(PI * t) - 1.0f) * 0.5f;
+}
 
-    pub f32 ease_in_out_cubic(f32 t)
-    {
-        if t < 0.5f { return 4.0f * t * t * t; }
-        f32 u = -2.0f * t + 2.0f;
-        return 1.0f - u * u * u * 0.5f;
-    }
+pub f32 ease_in_expo(f32 t)
+{
+    if t <= 0.0f { return 0.0f; }
+    return libc.powf(2.0f, 10.0f * t - 10.0f);
+}
 
-    pub f32 ease_in_sine(f32 t)
-    {
-        return 1.0f - Libc.cosf(t * HALF_PI);
-    }
+pub f32 ease_out_expo(f32 t)
+{
+    if t >= 1.0f { return 1.0f; }
+    return 1.0f - libc.powf(2.0f, -10.0f * t);
+}
 
-    pub f32 ease_out_sine(f32 t)
-    {
-        return Libc.sinf(t * HALF_PI);
-    }
+pub f32 ease_in_back(f32 t)
+{
+    f32 c1 = 1.70158f;
+    return (c1 + 1.0f) * t * t * t - c1 * t * t;
+}
 
-    pub f32 ease_in_out_sine(f32 t)
-    {
-        return -(Libc.cosf(PI * t) - 1.0f) * 0.5f;
-    }
+pub f32 ease_out_back(f32 t)
+{
+    f32 c1 = 1.70158f;
+    f32 u = t - 1.0f;
+    return 1.0f + (c1 + 1.0f) * u * u * u + c1 * u * u;
+}
 
-    pub f32 ease_in_expo(f32 t)
-    {
-        if t <= 0.0f { return 0.0f; }
-        return Libc.powf(2.0f, 10.0f * t - 10.0f);
-    }
+pub f32 ease_out_elastic(f32 t)
+{
+    if t <= 0.0f { return 0.0f; }
+    if t >= 1.0f { return 1.0f; }
+    return libc.powf(2.0f, -10.0f * t) * libc.sinf((t * 10.0f - 0.75f) * (TAU / 3.0f)) + 1.0f;
+}
 
-    pub f32 ease_out_expo(f32 t)
+pub f32 ease_out_bounce(f32 t)
+{
+    f32 n = 7.5625f;
+    f32 d = 2.75f;
+    if t < 1.0f / d { return n * t * t; }
+    if t < 2.0f / d
     {
-        if t >= 1.0f { return 1.0f; }
-        return 1.0f - Libc.powf(2.0f, -10.0f * t);
+        f32 u = t - 1.5f / d;
+        return n * u * u + 0.75f;
     }
+    if t < 2.5f / d
+    {
+        f32 u = t - 2.25f / d;
+        return n * u * u + 0.9375f;
+    }
+    f32 u = t - 2.625f / d;
+    return n * u * u + 0.984375f;
+}
 
-    pub f32 ease_in_back(f32 t)
-    {
-        f32 c1 = 1.70158f;
-        return (c1 + 1.0f) * t * t * t - c1 * t * t;
-    }
+pub f32 ease_in_bounce(f32 t)
+{
+    return 1.0f - ease_out_bounce(1.0f - t);
+}
 
-    pub f32 ease_out_back(f32 t)
-    {
-        f32 c1 = 1.70158f;
-        f32 u = t - 1.0f;
-        return 1.0f + (c1 + 1.0f) * u * u * u + c1 * u * u;
-    }
+// PCG32 random number generator.
+pub struct Rng
+{
+    u64 state;
+    u64 inc;
+}
 
-    pub f32 ease_out_elastic(f32 t)
-    {
-        if t <= 0.0f { return 0.0f; }
-        if t >= 1.0f { return 1.0f; }
-        return Libc.powf(2.0f, -10.0f * t) * Libc.sinf((t * 10.0f - 0.75f) * (TAU / 3.0f)) + 1.0f;
-    }
+pub Rng rng_make(u64 seed)
+{
+    Rng r = Rng{0, 1442695040888963407};
+    rng_u32(&r);
+    r.state += seed;
+    rng_u32(&r);
+    return r;
+}
 
-    pub f32 ease_out_bounce(f32 t)
-    {
-        f32 n = 7.5625f;
-        f32 d = 2.75f;
-        if t < 1.0f / d { return n * t * t; }
-        if t < 2.0f / d
-        {
-            f32 u = t - 1.5f / d;
-            return n * u * u + 0.75f;
-        }
-        if t < 2.5f / d
-        {
-            f32 u = t - 2.25f / d;
-            return n * u * u + 0.9375f;
-        }
-        f32 u = t - 2.625f / d;
-        return n * u * u + 0.984375f;
-    }
+pub u32 rng_u32(Rng* r)
+{
+    u64 old = r.state;
+    r.state = old * 6364136223846793005 + r.inc;
+    u32 xorshifted = cast(u32) (((old >> 18) ^ old) >> 27);
+    u32 rot = cast(u32) (old >> 59);
+    return (xorshifted >> rot) | (xorshifted << ((32 - rot) & 31));
+}
 
-    pub f32 ease_in_bounce(f32 t)
-    {
-        return 1.0f - ease_out_bounce(1.0f - t);
-    }
+// Uniform in [0, 1).
+pub f32 rng_f32(Rng* r)
+{
+    return cast(f32) (rng_u32(r) >> 8) * (1.0f / 16777216.0f);
+}
 
-    // PCG32 random number generator.
-    pub struct Rng
-    {
-        u64 state;
-        u64 inc;
-    }
+// Uniform in [lo, hi).
+pub f32 rng_range(Rng* r, f32 lo, f32 hi)
+{
+    return lo + (hi - lo) * rng_f32(r);
+}
 
-    pub Rng rng_make(u64 seed)
-    {
-        Rng r = Rng{0, 1442695040888963407};
-        rng_u32(&r);
-        r.state += seed;
-        rng_u32(&r);
-        return r;
-    }
+// Uniform in [lo, hi], both inclusive.
+pub i32 rng_range(Rng* r, i32 lo, i32 hi)
+{
+    u32 span = cast(u32) (hi - lo) + 1;
+    if span == 0 { return cast(i32) rng_u32(r); }
+    return lo + cast(i32) (rng_u32(r) % span);
+}
 
-    pub u32 rng_u32(Rng* r)
-    {
-        u64 old = r.state;
-        r.state = old * 6364136223846793005 + r.inc;
-        u32 xorshifted = cast(u32) (((old >> 18) ^ old) >> 27);
-        u32 rot = cast(u32) (old >> 59);
-        return (xorshifted >> rot) | (xorshifted << ((32 - rot) & 31));
-    }
+pub bool rng_bool(Rng* r)
+{
+    return (rng_u32(r) & 1) == 1;
+}
 
-    // Uniform in [0, 1).
-    pub f32 rng_f32(Rng* r)
-    {
-        return cast(f32) (rng_u32(r) >> 8) * (1.0f / 16777216.0f);
-    }
+pub bool rng_chance(Rng* r, f32 probability)
+{
+    return rng_f32(r) < probability;
+}
 
-    // Uniform in [lo, hi).
-    pub f32 rng_range(Rng* r, f32 lo, f32 hi)
-    {
-        return lo + (hi - lo) * rng_f32(r);
-    }
+// Random direction of length 1.
+pub Vec2 rng_unit_vec2(Rng* r)
+{
+    return from_angle(rng_f32(r) * TAU);
+}
 
-    // Uniform in [lo, hi], both inclusive.
-    pub i32 rng_range(Rng* r, i32 lo, i32 hi)
-    {
-        u32 span = cast(u32) (hi - lo) + 1;
-        if span == 0 { return cast(i32) rng_u32(r); }
-        return lo + cast(i32) (rng_u32(r) % span);
-    }
+// Random direction of length 1.
+pub Vec3 rng_unit_vec3(Rng* r)
+{
+    f32 z = rng_range(r, -1.0f, 1.0f);
+    f32 a = rng_f32(r) * TAU;
+    f32 s = libc.sqrtf(1.0f - z * z);
+    return Vec3{s * libc.cosf(a), s * libc.sinf(a), z};
+}
 
-    pub bool rng_bool(Rng* r)
-    {
-        return (rng_u32(r) & 1) == 1;
-    }
+// Uniformly distributed point inside a circle around the origin.
+pub Vec2 rng_in_circle(Rng* r, f32 radius)
+{
+    return scale(rng_unit_vec2(r), radius * libc.sqrtf(rng_f32(r)));
+}
 
-    pub bool rng_chance(Rng* r, f32 probability)
-    {
-        return rng_f32(r) < probability;
-    }
+u32 noise_hash(i32 x, i32 y)
+{
+    u32 h = cast(u32) x * 374761393 + cast(u32) y * 668265263;
+    h = (h ^ (h >> 13)) * 1274126177;
+    return h ^ (h >> 16);
+}
 
-    // Random direction of length 1.
-    pub Vec2 rng_unit_vec2(Rng* r)
-    {
-        return from_angle(rng_f32(r) * TAU);
-    }
+f32 noise_grad(u32 h, f32 x, f32 y)
+{
+    u32 g = h & 7;
+    if g == 0 { return x + y; }
+    if g == 1 { return -x + y; }
+    if g == 2 { return x - y; }
+    if g == 3 { return -x - y; }
+    if g == 4 { return x; }
+    if g == 5 { return -x; }
+    if g == 6 { return y; }
+    return -y;
+}
 
-    // Random direction of length 1.
-    pub Vec3 rng_unit_vec3(Rng* r)
-    {
-        f32 z = rng_range(r, -1.0f, 1.0f);
-        f32 a = rng_f32(r) * TAU;
-        f32 s = Libc.sqrtf(1.0f - z * z);
-        return Vec3{s * Libc.cosf(a), s * Libc.sinf(a), z};
-    }
+// 2D gradient noise, roughly in [-1, 1].
+pub f32 perlin(f32 x, f32 y)
+{
+    f32 fx = libc.floorf(x);
+    f32 fy = libc.floorf(y);
+    i32 ix = cast(i32) fx;
+    i32 iy = cast(i32) fy;
+    f32 dx = x - fx;
+    f32 dy = y - fy;
+    f32 u = dx * dx * dx * (dx * (dx * 6.0f - 15.0f) + 10.0f);
+    f32 v = dy * dy * dy * (dy * (dy * 6.0f - 15.0f) + 10.0f);
+    f32 n00 = noise_grad(noise_hash(ix, iy), dx, dy);
+    f32 n10 = noise_grad(noise_hash(ix + 1, iy), dx - 1.0f, dy);
+    f32 n01 = noise_grad(noise_hash(ix, iy + 1), dx, dy - 1.0f);
+    f32 n11 = noise_grad(noise_hash(ix + 1, iy + 1), dx - 1.0f, dy - 1.0f);
+    return lerp(lerp(n00, n10, u), lerp(n01, n11, u), v);
+}
 
-    // Uniformly distributed point inside a circle around the origin.
-    pub Vec2 rng_in_circle(Rng* r, f32 radius)
+// Layered perlin noise for terrain and clouds, roughly in [-1, 1].
+pub f32 fbm(f32 x, f32 y, i32 octaves)
+{
+    f32 sum = 0.0f;
+    f32 amplitude = 0.5f;
+    f32 frequency = 1.0f;
+    f32 total = 0.0f;
+    for i32 i = 0; i < octaves; i++
     {
-        return scale(rng_unit_vec2(r), radius * Libc.sqrtf(rng_f32(r)));
+        sum += perlin(x * frequency, y * frequency) * amplitude;
+        total += amplitude;
+        amplitude *= 0.5f;
+        frequency *= 2.0f;
     }
-
-    u32 noise_hash(i32 x, i32 y)
-    {
-        u32 h = cast(u32) x * 374761393 + cast(u32) y * 668265263;
-        h = (h ^ (h >> 13)) * 1274126177;
-        return h ^ (h >> 16);
-    }
-
-    f32 noise_grad(u32 h, f32 x, f32 y)
-    {
-        u32 g = h & 7;
-        if g == 0 { return x + y; }
-        if g == 1 { return -x + y; }
-        if g == 2 { return x - y; }
-        if g == 3 { return -x - y; }
-        if g == 4 { return x; }
-        if g == 5 { return -x; }
-        if g == 6 { return y; }
-        return -y;
-    }
-
-    // 2D gradient noise, roughly in [-1, 1].
-    pub f32 perlin(f32 x, f32 y)
-    {
-        f32 fx = Libc.floorf(x);
-        f32 fy = Libc.floorf(y);
-        i32 ix = cast(i32) fx;
-        i32 iy = cast(i32) fy;
-        f32 dx = x - fx;
-        f32 dy = y - fy;
-        f32 u = dx * dx * dx * (dx * (dx * 6.0f - 15.0f) + 10.0f);
-        f32 v = dy * dy * dy * (dy * (dy * 6.0f - 15.0f) + 10.0f);
-        f32 n00 = noise_grad(noise_hash(ix, iy), dx, dy);
-        f32 n10 = noise_grad(noise_hash(ix + 1, iy), dx - 1.0f, dy);
-        f32 n01 = noise_grad(noise_hash(ix, iy + 1), dx, dy - 1.0f);
-        f32 n11 = noise_grad(noise_hash(ix + 1, iy + 1), dx - 1.0f, dy - 1.0f);
-        return lerp(lerp(n00, n10, u), lerp(n01, n11, u), v);
-    }
-
-    // Layered perlin noise for terrain and clouds, roughly in [-1, 1].
-    pub f32 fbm(f32 x, f32 y, i32 octaves)
-    {
-        f32 sum = 0.0f;
-        f32 amplitude = 0.5f;
-        f32 frequency = 1.0f;
-        f32 total = 0.0f;
-        for i32 i = 0; i < octaves; i++
-        {
-            sum += perlin(x * frequency, y * frequency) * amplitude;
-            total += amplitude;
-            amplitude *= 0.5f;
-            frequency *= 2.0f;
-        }
-        if total == 0.0f { return 0.0f; }
-        return sum / total;
-    }
+    if total == 0.0f { return 0.0f; }
+    return sum / total;
 }

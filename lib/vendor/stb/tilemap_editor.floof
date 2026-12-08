@@ -1,64 +1,60 @@
+module stb_tilemap_editor;
+
 require "stb";
 require "m" @feat(POSIX);
 
-namespace Stb
-{
-    namespace TilemapEditor
-    {
-        pub const i32 STBTE_PROP_none = 0;
-        pub const i32 STBTE_PROP_int = 1;
-        pub const i32 STBTE_PROP_float = 2;
-        pub const i32 STBTE_PROP_bool = 3;
-        pub const i32 STBTE_PROP_disabled = 4;
-        pub const i32 STBTE_EMPTY = -1;
+pub const i32 STBTE_PROP_none = 0;
+pub const i32 STBTE_PROP_int = 1;
+pub const i32 STBTE_PROP_float = 2;
+pub const i32 STBTE_PROP_bool = 3;
+pub const i32 STBTE_PROP_disabled = 4;
+pub const i32 STBTE_EMPTY = -1;
 
-        pub struct stbte_tilemap { }
+pub struct stbte_tilemap { }
 
-        pub const i32 STBTE_drawmode_deemphasize = -1;
-        pub const i32 STBTE_drawmode_normal = 0;
-        pub const i32 STBTE_drawmode_emphasize = 1;
-        pub extern "C" stbte_tilemap* stbte_create_map(i32 map_x, i32 map_y, i32 map_layers, i32 spacing_x, i32 spacing_y, i32 max_tiles);
-        pub extern "C" stbte_define_tile(stbte_tilemap* tm, u16 id, u32 layermask, const char* category);
-        pub extern "C" stbte_set_display(i32 x0, i32 y0, i32 x1, i32 y1);
-        pub extern "C" stbte_draw(stbte_tilemap* tm);
-        pub extern "C" stbte_tick(stbte_tilemap* tm, f32 time_in_seconds_since_last_frame);
-        pub extern "C" stbte_mouse_sdl(stbte_tilemap* tm, const void* sdl_event, f32 xscale, f32 yscale, i32 xoffset, i32 yoffset);
-        pub extern "C" stbte_mouse_move(stbte_tilemap* tm, i32 x, i32 y, i32 shifted, i32 scrollkey);
-        pub extern "C" stbte_mouse_button(stbte_tilemap* tm, i32 x, i32 y, i32 right, i32 down, i32 shifted, i32 scrollkey);
-        pub extern "C" stbte_mouse_wheel(stbte_tilemap* tm, i32 x, i32 y, i32 vscroll);
-        pub typename stbte_action = i32;
-        pub const stbte_action STBTE_tool_select = 0;
-        pub const stbte_action STBTE_tool_brush = 1;
-        pub const stbte_action STBTE_tool_erase = 2;
-        pub const stbte_action STBTE_tool_rectangle = 3;
-        pub const stbte_action STBTE_tool_eyedropper = 4;
-        pub const stbte_action STBTE_tool_link = 5;
-        pub const stbte_action STBTE_act_toggle_grid = 6;
-        pub const stbte_action STBTE_act_toggle_links = 7;
-        pub const stbte_action STBTE_act_undo = 8;
-        pub const stbte_action STBTE_act_redo = 9;
-        pub const stbte_action STBTE_act_cut = 10;
-        pub const stbte_action STBTE_act_copy = 11;
-        pub const stbte_action STBTE_act_paste = 12;
-        pub const stbte_action STBTE_scroll_left = 13;
-        pub const stbte_action STBTE_scroll_right = 14;
-        pub const stbte_action STBTE_scroll_up = 15;
-        pub const stbte_action STBTE_scroll_down = 16;
-        pub extern "C" stbte_get_dimensions(stbte_tilemap* tm, i32* max_x, i32* max_y);
-        pub extern "C" i16* stbte_get_tile(stbte_tilemap* tm, i32 x, i32 y);
-        pub extern "C" f32* stbte_get_properties(stbte_tilemap* tm, i32 x, i32 y);
-        pub extern "C" stbte_get_link(stbte_tilemap* tm, i32 x, i32 y, i32* destx, i32* desty);
-        pub extern "C" stbte_set_dimensions(stbte_tilemap* tm, i32 max_x, i32 max_y);
-        pub extern "C" stbte_clear_map(stbte_tilemap* tm);
-        pub extern "C" stbte_set_tile(stbte_tilemap* tm, i32 x, i32 y, i32 layer, i16 tile);
-        pub extern "C" stbte_set_property(stbte_tilemap* tm, i32 x, i32 y, i32 n, f32 val);
-        pub extern "C" stbte_set_link(stbte_tilemap* tm, i32 x, i32 y, i32 destx, i32 desty);
-        pub extern "C" stbte_set_background_tile(stbte_tilemap* tm, i16 id);
-        pub extern "C" stbte_set_sidewidths(i32 left, i32 right);
-        pub extern "C" stbte_set_spacing(stbte_tilemap* tm, i32 spacing_x, i32 spacing_y, i32 palette_spacing_x, i32 palette_spacing_y);
-        pub extern "C" stbte_set_layername(stbte_tilemap* tm, i32 layer, const char* layername);
-        pub typename stbte_draw_rect_callback = void (i32, i32, i32, i32, u32);
-        pub typename stbte_draw_tile_callback = void (i32, i32, u16, i32, f32*);
-        pub extern "C" stbte_set_draw_callbacks(stbte_draw_rect_callback draw_rect, stbte_draw_tile_callback draw_tile);
-    }
-}
+pub const i32 STBTE_drawmode_deemphasize = -1;
+pub const i32 STBTE_drawmode_normal = 0;
+pub const i32 STBTE_drawmode_emphasize = 1;
+pub extern "C" stbte_tilemap* stbte_create_map(i32 map_x, i32 map_y, i32 map_layers, i32 spacing_x, i32 spacing_y, i32 max_tiles);
+pub extern "C" stbte_define_tile(stbte_tilemap* tm, u16 id, u32 layermask, const char* category);
+pub extern "C" stbte_set_display(i32 x0, i32 y0, i32 x1, i32 y1);
+pub extern "C" stbte_draw(stbte_tilemap* tm);
+pub extern "C" stbte_tick(stbte_tilemap* tm, f32 time_in_seconds_since_last_frame);
+pub extern "C" stbte_mouse_sdl(stbte_tilemap* tm, const void* sdl_event, f32 xscale, f32 yscale, i32 xoffset, i32 yoffset);
+pub extern "C" stbte_mouse_move(stbte_tilemap* tm, i32 x, i32 y, i32 shifted, i32 scrollkey);
+pub extern "C" stbte_mouse_button(stbte_tilemap* tm, i32 x, i32 y, i32 right, i32 down, i32 shifted, i32 scrollkey);
+pub extern "C" stbte_mouse_wheel(stbte_tilemap* tm, i32 x, i32 y, i32 vscroll);
+pub typename stbte_action = i32;
+pub const stbte_action STBTE_tool_select = 0;
+pub const stbte_action STBTE_tool_brush = 1;
+pub const stbte_action STBTE_tool_erase = 2;
+pub const stbte_action STBTE_tool_rectangle = 3;
+pub const stbte_action STBTE_tool_eyedropper = 4;
+pub const stbte_action STBTE_tool_link = 5;
+pub const stbte_action STBTE_act_toggle_grid = 6;
+pub const stbte_action STBTE_act_toggle_links = 7;
+pub const stbte_action STBTE_act_undo = 8;
+pub const stbte_action STBTE_act_redo = 9;
+pub const stbte_action STBTE_act_cut = 10;
+pub const stbte_action STBTE_act_copy = 11;
+pub const stbte_action STBTE_act_paste = 12;
+pub const stbte_action STBTE_scroll_left = 13;
+pub const stbte_action STBTE_scroll_right = 14;
+pub const stbte_action STBTE_scroll_up = 15;
+pub const stbte_action STBTE_scroll_down = 16;
+pub extern "C" stbte_get_dimensions(stbte_tilemap* tm, i32* max_x, i32* max_y);
+pub extern "C" i16* stbte_get_tile(stbte_tilemap* tm, i32 x, i32 y);
+pub extern "C" f32* stbte_get_properties(stbte_tilemap* tm, i32 x, i32 y);
+pub extern "C" stbte_get_link(stbte_tilemap* tm, i32 x, i32 y, i32* destx, i32* desty);
+pub extern "C" stbte_set_dimensions(stbte_tilemap* tm, i32 max_x, i32 max_y);
+pub extern "C" stbte_clear_map(stbte_tilemap* tm);
+pub extern "C" stbte_set_tile(stbte_tilemap* tm, i32 x, i32 y, i32 layer, i16 tile);
+pub extern "C" stbte_set_property(stbte_tilemap* tm, i32 x, i32 y, i32 n, f32 val);
+pub extern "C" stbte_set_link(stbte_tilemap* tm, i32 x, i32 y, i32 destx, i32 desty);
+pub extern "C" stbte_set_background_tile(stbte_tilemap* tm, i16 id);
+pub extern "C" stbte_set_sidewidths(i32 left, i32 right);
+pub extern "C" stbte_set_spacing(stbte_tilemap* tm, i32 spacing_x, i32 spacing_y, i32 palette_spacing_x, i32 palette_spacing_y);
+pub extern "C" stbte_set_layername(stbte_tilemap* tm, i32 layer, const char* layername);
+pub typename stbte_draw_rect_callback = void (i32, i32, i32, i32, u32);
+pub typename stbte_draw_tile_callback = void (i32, i32, u16, i32, f32*);
+pub extern "C" stbte_set_draw_callbacks(stbte_draw_rect_callback draw_rect, stbte_draw_tile_callback draw_tile);

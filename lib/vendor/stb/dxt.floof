@@ -1,16 +1,12 @@
+module stb_dxt;
+
 require "stb";
 require "m" @feat(POSIX);
 
-namespace Stb
-{
-    namespace Dxt
-    {
-        pub const i32 STB_DXT_NORMAL = 0;
-        pub const i32 STB_DXT_DITHER = 1;
-        pub const i32 STB_DXT_HIGHQUAL = 2;
+pub const i32 STB_DXT_NORMAL = 0;
+pub const i32 STB_DXT_DITHER = 1;
+pub const i32 STB_DXT_HIGHQUAL = 2;
 
-        pub extern "C" stb_compress_dxt_block(u8* dest, const u8* src_rgba_four_bytes_per_pixel, i32 alpha, i32 mode);
-        pub extern "C" stb_compress_bc4_block(u8* dest, const u8* src_r_one_byte_per_pixel);
-        pub extern "C" stb_compress_bc5_block(u8* dest, const u8* src_rg_two_byte_per_pixel);
-    }
-}
+pub extern "C" stb_compress_dxt_block(u8* dest, const u8* src_rgba_four_bytes_per_pixel, i32 alpha, i32 mode);
+pub extern "C" stb_compress_bc4_block(u8* dest, const u8* src_r_one_byte_per_pixel);
+pub extern "C" stb_compress_bc5_block(u8* dest, const u8* src_rg_two_byte_per_pixel);

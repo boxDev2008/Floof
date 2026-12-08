@@ -1,14 +1,10 @@
+module stb_leakcheck;
+
 require "stb";
 require "m" @feat(POSIX);
 
-namespace Stb
-{
-    namespace Leakcheck
-    {
-        pub extern "C" void* stb_leakcheck_malloc(usize sz, const char* file, i32 line);
-        pub extern "C" void* stb_leakcheck_calloc(usize nelem, usize sz, const char* file, i32 line);
-        pub extern "C" void* stb_leakcheck_realloc(void* ptr, usize sz, const char* file, i32 line);
-        pub extern "C" stb_leakcheck_free(void* ptr);
-        pub extern "C" stb_leakcheck_dumpmem();
-    }
-}
+pub extern "C" void* stb_leakcheck_malloc(usize sz, const char* file, i32 line);
+pub extern "C" void* stb_leakcheck_calloc(usize nelem, usize sz, const char* file, i32 line);
+pub extern "C" void* stb_leakcheck_realloc(void* ptr, usize sz, const char* file, i32 line);
+pub extern "C" stb_leakcheck_free(void* ptr);
+pub extern "C" stb_leakcheck_dumpmem();

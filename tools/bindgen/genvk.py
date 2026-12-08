@@ -40,7 +40,7 @@ EXTERNAL = {
 SIZES = {"void": (0, 1), "char": (1, 1), "f32": (4, 4), "f64": (8, 8), "i8": (1, 1), "u8": (1, 1),
          "i16": (2, 2), "u16": (2, 2), "i32": (4, 4), "u32": (4, 4), "i64": (8, 8), "u64": (8, 8), "usize": (8, 8)}
 RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "cast", "sizeof",
-            "typeof", "true", "false", "null", "using", "namespace", "struct", "enum", "pub", "extern", "packed",
+            "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern", "packed",
             "typename", "attrdef", "require", "const", "free", "any", "typeid"}
 
 
@@ -338,7 +338,8 @@ header_version = next(int(re.search(r"(\d+)\s*$", "".join(t.itertext()).strip())
                       if t.get("category") == "define" and t.find("name") is not None
                       and t.find("name").text == "VK_HEADER_VERSION")
 
-out = ['require "vulkan" @feat(POSIX);', 'require "vulkan-1" @feat(WIN32);', "", "namespace Vulkan", "{"]
+out = ["module vulkan;", "", 'require "vulkan" @feat(POSIX);', 'require "vulkan-1" @feat(WIN32);', ""]
+HEADER_LINES = len(out)
 emit = out.append
 
 emit(f"    pub const u32 VK_HEADER_VERSION = {header_version};")
@@ -479,7 +480,9 @@ for n in sorted(command_feat, key=command_order.index):
     if n in exported:
         externs.append(f"    pub extern \"C\" {'' if ret == 'void' else ret + ' '}{n}({plist}){feat(command_feat[n])};")
 
-out += pfns + [""] + externs + ["}"]
+out += pfns + [""] + externs
+body = "\n".join(out[HEADER_LINES:]).split("\n")
+out = out[:HEADER_LINES] + [l[4:] if l.startswith("    ") else l for l in body]
 open(args.out, "w").write("\n".join(out) + "\n")
 
 if args.sizes:
@@ -487,7 +490,8 @@ if args.sizes:
     c = ["#include <stdio.h>", "#include <vulkan/vulkan.h>", "int main(void) {"]
     c += [f'  printf("{n} %zu\\n", sizeof({n}));' for n in plain]
     open(args.sizes + ".c", "w").write("\n".join(c + ["  return 0; }"]) + "\n")
-    fl = ["using vendor.vulkan;", "pub i32 main()", "{"] + [f'    println("{n} {{}}", sizeof(Vulkan.{n}));' for n in plain]
+    fl = ["module main;", "", "using vulkan as *;", "", "pub i32 main()", "{"] \
+        + [f'    println("{n} {{}}", sizeof({n}));' for n in plain]
     open(args.sizes + ".floof", "w").write("\n".join(fl + ["    return 0;", "}"]) + "\n")
 
 print(f"{args.out}: {len(struct_names)} structs/unions, {len(externs)} externs, {len(pfns)} PFN types, "

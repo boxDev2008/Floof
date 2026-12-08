@@ -8,13 +8,13 @@ offsets and sizes measured by compiling a probe for each target: unions become t
 bitfields are packed into whole integers, and a struct whose layout cannot be reproduced becomes an
 opaque block of the right size and alignment. #define constants are evaluated by a compiled probe.
 
-    python3 genc.py /usr/include/raylib.h --namespace Raylib --out raylib.floof --require 'require "raylib";'
+    python3 genc.py /usr/include/raylib.h --module raylib --out raylib.floof --require 'require "raylib";'
 """
 import argparse, json, os, re, shutil, struct, subprocess, sys, tempfile
 
 ap = argparse.ArgumentParser()
 ap.add_argument("headers", nargs="+")
-ap.add_argument("--namespace", required=True)
+ap.add_argument("--module", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--require", action="append", default=[], help="a require line, e.g. 'require \"raylib\";'")
 ap.add_argument("--define", action="append", default=[], help="preprocessor define used when reading the headers")
@@ -26,7 +26,7 @@ ap.add_argument("--macro-skip", default="", help="comma separated #defines to le
 ap.add_argument("--skip", default="", help="regex of declaration names to leave out")
 ap.add_argument("--enum-style", choices=["enum", "const"], default="enum",
                 help="'enum': Floof enums; 'const': a typename plus C-style constants")
-ap.add_argument("--extra", help="Floof source appended inside the namespace")
+ap.add_argument("--extra", help="Floof source appended to the module")
 ap.add_argument("--targets", default="posix,win32")
 ap.add_argument("--sizes", help="also write <prefix>.c and <prefix>.floof that print every struct's size")
 args = ap.parse_args()
@@ -43,7 +43,7 @@ TARGETS = {
 }
 
 RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "cast", "sizeof",
-            "typeof", "true", "false", "null", "using", "namespace", "struct", "enum", "pub", "extern", "packed",
+            "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern", "packed",
             "typename", "attrdef", "require", "const", "free", "any", "typeid"}
 FLOOF_BUILTINS = {"void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "ssize",
                   "f32", "f64", "typeid", "any"}
@@ -800,13 +800,8 @@ if args.extra:
     content += [""] + ["    " + l if l.strip() else "" for l in open(args.extra).read().rstrip().split("\n")]
 while content and content[-1] == "":
     content.pop()
-# A dotted namespace such as Stb.Ds becomes nested blocks
-levels = args.namespace.split(".")
-out = list(args.require) + ([""] if args.require else [])
-for depth, part in enumerate(levels):
-    out += ["    " * depth + f"namespace {part}", "    " * depth + "{"]
-out += [("    " * (len(levels) - 1) + l) if l else "" for l in "\n".join(content).split("\n")]
-out += ["    " * depth + "}" for depth in reversed(range(len(levels)))]
+out = [f"module {args.module};", ""] + list(args.require) + ([""] if args.require else [])
+out += [l[4:] if l.startswith("    ") else l for l in "\n".join(content).split("\n")]
 open(args.out, "w").write("\n".join(out) + "\n")
 
 all_skipped = sorted(set(s for t in targets for s in results[t.name][1]))
@@ -820,7 +815,8 @@ if args.sizes:
             + [wrapper_source(), "int main(void) {"]
         c += [f'  printf("{p.name} %zu\\n", sizeof({p.root_ctype}));' for p in plans]
         open(args.sizes + suffix + ".c", "w").write("\n".join(c + ["  return 0; }"]) + "\n")
-        fl = ["pub i32 main()", "{"] + [f'    println("{p.name} {{}}", sizeof({args.namespace}.{p.name}));' for p in plans]
+        fl = ["module main;", "", f"using {args.module} as *;", "", "pub i32 main()", "{"] \
+            + [f'    println("{p.name} {{}}", sizeof({p.name}));' for p in plans]
         open(args.sizes + suffix + ".floof", "w").write("\n".join(fl + ["    return 0;", "}"]) + "\n")
 
 print(f"{args.out}: {sum(1 for k in order if k[0] == 'struct')} structs ({len(opaque)} opaque), "
