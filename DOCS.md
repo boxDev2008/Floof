@@ -1,0 +1,890 @@
+# Learn Floof
+
+Floof is a small compiled language that feels like C, with some modern additions: modules, generics, overloading, `match` and easy printing. This guide teaches it through complete programs you can copy, build and run.
+
+Every example below is a full `src/main.floof` and shows what it prints.
+
+---
+
+## 1. Your first program
+
+Create a project and run it:
+
+```sh
+floof new hello
+floof buildrun hello
+```
+
+That creates `hello/build.toml` and `hello/src/main.floof`:
+
+```c
+pub i32 main()
+{
+    println("Hello Floof!");
+    return 0;
+}
+```
+
+```
+Hello Floof!
+```
+
+`floof build` only compiles. `floof run` runs the last build. `floof buildrun` does both.
+
+---
+
+## 2. Variables and printing
+
+```c
+pub i32 main()
+{
+    i32 apples = 12;
+    f32 price = 0.35;
+    bool on_sale = true;
+    const char* shop = "Floof Market";
+
+    f32 total = apples * price;
+    if on_sale
+    {
+        total = total * 0.8;
+    }
+
+    println("{} apples from {} cost {}", apples, shop, total);
+    return 0;
+}
+```
+
+```
+12 apples from Floof Market cost 3.36
+```
+
+A variable is declared as `type name = value;`, like in C. You always write the type.
+
+`println` replaces each `{}` with the next argument, whatever its type. `print` does the same without the newline. To print a literal brace, write `{{` or `}}`.
+
+The types you'll use most:
+
+```c
+bool   char   i8  i16  i32  i64   u8  u16  u32  u64   usize  ssize   f32  f64
+```
+
+Text is `const char*`, a C string.
+
+---
+
+## 3. Loops and conditions
+
+`if`, `while` and `for` take no parentheses around the condition, but the body always needs `{ }`.
+
+```c
+pub i32 main()
+{
+    for i32 i = 1; i <= 15; i++
+    {
+        if i % 15 == 0 { println("FizzBuzz"); continue; }
+        if i % 3 == 0  { println("Fizz");     continue; }
+        if i % 5 == 0  { println("Buzz");     continue; }
+        println("{}", i);
+    }
+
+    i32 n = 27;
+    i32 steps = 0;
+    while n != 1
+    {
+        if n % 2 == 0 { n = n / 2; }
+        else { n = 3 * n + 1; }
+        steps++;
+    }
+    println("27 reaches 1 after {} steps", steps);
+    return 0;
+}
+```
+
+```
+1
+2
+Fizz
+...
+14
+FizzBuzz
+27 reaches 1 after 111 steps
+```
+
+There's also `do { ... } while cond;`, along with `break` and `continue`.
+
+> **Note:** there is no `else if` yet. Put the next `if` inside the `else { }` block, or use `match` (section 6).
+
+---
+
+## 4. Functions
+
+```c
+f32 area(f32 radius)
+{
+    return 3.14159 * radius * radius;
+}
+
+f32 area(f32 width, f32 height)
+{
+    return width * height;
+}
+
+greet(const char* name, const char* greeting = "Hello")
+{
+    println("{}, {}!", greeting, name);
+}
+
+pub i32 main()
+{
+    println("circle: {}", area(2.0f));
+    println("rectangle: {}", area(3.0f, 4.0f));
+
+    greet("Floof");
+    greet("Floof", "Good morning");
+    return 0;
+}
+```
+
+```
+circle: 12.56636
+rectangle: 12
+Hello, Floof!
+Good morning, Floof!
+```
+
+This shows the main features of functions:
+
+- The **return type** goes before the name. If you leave it out (like `greet`), the function returns nothing. Writing `void` also works.
+- Several functions can share a name if their parameters differ. This is **overloading**, as with the two `area` functions.
+- A parameter can have a **default value**.
+- `pub` makes a function visible to other files. `main` should be `pub`.
+
+### Passing functions around
+
+A function type is written as the return type followed by the parameter types, so `i32 (i32, i32)` is "takes two `i32`s, returns an `i32`". `typename` gives a type a shorter name:
+
+```c
+typename Op = i32 (i32, i32);
+
+i32 add(i32 a, i32 b) { return a + b; }
+i32 mul(i32 a, i32 b) { return a * b; }
+
+i32 fold(i32* values, i32 count, i32 start, Op op)
+{
+    i32 acc = start;
+    for i32 i = 0; i < count; i++ { acc = op(acc, values[i]); }
+    return acc;
+}
+
+pub i32 main()
+{
+    i32[4] values = [1, 2, 3, 4];
+    println("sum {}", fold(values, 4, 0, add));
+    println("product {}", fold(values, 4, 1, mul));
+    return 0;
+}
+```
+
+```
+sum 10
+product 24
+```
+
+Arrays are written as `type[size] name`. With `i32[] values = [...]`, the size is counted for you.
+
+---
+
+## 5. Structs
+
+```c
+struct Vec2
+{
+    f32 x;
+    f32 y;
+}
+
+struct Player
+{
+    const char* name;
+    Vec2 pos;
+    i32 health = 100;
+    i32 coins;
+}
+
+Vec2 add(Vec2 a, Vec2 b)
+{
+    return { a.x + b.x, a.y + b.y };
+}
+
+move(Player* p, Vec2 delta)
+{
+    p.pos = add(p.pos, delta);
+}
+
+pub i32 main()
+{
+    Player hero = Player{ name: "Hero", pos: { 0, 0 } };
+    println("{} starts at ({}, {}) with {} health", hero.name, hero.pos.x, hero.pos.y, hero.health);
+
+    move(&hero, { 3, 1 });
+    move(&hero, Vec2{ 1, 1 });
+    hero.coins += 5;
+
+    println("{} is now at ({}, {}) with {} coins", hero.name, hero.pos.x, hero.pos.y, hero.coins);
+    return 0;
+}
+```
+
+```
+Hero starts at (0, 0) with 100 health
+Hero is now at (4, 2) with 5 coins
+```
+
+What to notice:
+
+- Fields can have **defaults** (`health = 100`). Fields with no default start at zero.
+- You can fill a struct **in order** (`Vec2{ 1, 1 }`) or **by name** (`Player{ name: "Hero" }`).
+- If Floof already knows the type, you can skip the name and write just `{ 3, 1 }`.
+- Use `.` on pointers too: `p.pos` works when `p` is a `Player*`. Floof has no `->`.
+
+---
+
+## 6. Enums and match
+
+```c
+enum Shape { Circle, Square, Triangle }
+
+struct Thing
+{
+    Shape shape;
+    f32 size;
+}
+
+f32 area(Thing t)
+{
+    match t.shape
+    {
+        Shape.Circle   { return 3.14159 * t.size * t.size; }
+        Shape.Square   { return t.size * t.size; }
+        Shape.Triangle { return t.size * t.size * 0.433; }
+    }
+    return 0;
+}
+
+const char* name(Shape s)
+{
+    match s
+    {
+        Shape.Circle { return "circle"; }
+        Shape.Square { return "square"; }
+        else         { return "triangle"; }
+    }
+    return "";
+}
+
+pub i32 main()
+{
+    Thing[] things = [
+        Thing{ Shape.Circle, 1 },
+        Thing{ Shape.Square, 2 },
+        Thing{ Shape.Triangle, 3 }
+    ];
+
+    for i32 i = 0; i < 3; i++
+    {
+        println("{} of size {} has area {}", name(things[i].shape), things[i].size, area(things[i]));
+    }
+    return 0;
+}
+```
+
+```
+circle of size 1 has area 3.14159
+square of size 2 has area 4
+triangle of size 3 has area 3.897
+```
+
+Enum values are always written with the enum's name: `Shape.Circle`. You can give them numbers and pick the underlying integer type:
+
+```c
+enum Key : u16 { Space = 32, Escape = 256, Enter }   // Enter is 257
+```
+
+`match` runs exactly one block. Cases don't fall through, and `else` catches anything left over. It works on enums, integers and characters, and also on types (section 9).
+
+---
+
+## 7. Pointers and memory
+
+Floof manages memory by hand, like C, with two keywords: `new` allocates and `free` releases.
+
+```c
+struct Node
+{
+    i32 value;
+    Node* next;
+}
+
+Node* push_front(Node* head, i32 value)
+{
+    Node* node = new Node;
+    node.value = value;
+    node.next = head;
+    return node;
+}
+
+pub i32 main()
+{
+    Node* list = null;
+    for i32 i = 1; i <= 5; i++
+    {
+        list = push_front(list, i * 10);
+    }
+
+    for Node* n = list; n != null; n = n.next
+    {
+        print("{} ", n.value);
+    }
+    println("");
+
+    while list != null
+    {
+        Node* next = list.next;
+        free list;
+        list = next;
+    }
+
+    i32* squares = new i32[8];
+    for i32 i = 0; i < 8; i++ { squares[i] = i * i; }
+    println("7 squared is {}", squares[7]);
+    free squares;
+    return 0;
+}
+```
+
+```
+50 40 30 20 10
+7 squared is 49
+```
+
+- `new T` gives you one zeroed `T`, with the struct's field defaults applied.
+- `new T[n]` gives you `n` of them.
+- `free ptr;` releases memory from `new`, from `malloc`, or from any standard library function that says "Release with `free`".
+- `&x` takes an address and `*p` dereferences, just like C.
+
+---
+
+## 8. Generics
+
+Write a function or struct once and use it with any type:
+
+```c
+struct Stack<T>
+{
+    T[16] items;
+    i32 count;
+}
+
+push<T>(Stack<T>* s, T value)
+{
+    s.items[s.count] = value;
+    s.count++;
+}
+
+T pop<T>(Stack<T>* s)
+{
+    s.count--;
+    return s.items[s.count];
+}
+
+T biggest<T: numeric>(T a, T b)
+{
+    return a > b ? a : b;
+}
+
+pub i32 main()
+{
+    Stack<i32> numbers = { count: 0 };
+    push(&numbers, 1);
+    push(&numbers, 2);
+    push(&numbers, 3);
+    println("popped {}", pop(&numbers));
+
+    Stack<const char*> words = { count: 0 };
+    push(&words, "hello");
+    push(&words, "world");
+    println("popped {}", pop(&words));
+
+    println("{} {}", biggest(3, 9), biggest(2.5f, 1.5f));
+    return 0;
+}
+```
+
+```
+popped 3
+popped world
+9 2.5
+```
+
+Floof usually works out `T` from the arguments. If it can't, write it yourself: `pop<i32>(&numbers)`.
+
+`<T: numeric>` is a **constraint**: `biggest` only accepts number types. The built-in groups are `integer`, `signed`, `unsigned`, `float`, `numeric` and `pointer`. You can also list exact types with `|`, as in `<T: i32 | f32>`.
+
+---
+
+## 9. Any number of arguments
+
+```c
+i32 sum(..i32 numbers)
+{
+    i32 total = 0;
+    for usize i = 0; i < numbers.len; i++
+    {
+        total += numbers[i];
+    }
+    return total;
+}
+
+log(const char* level, const char* fmt, ..any args)
+{
+    print("[{}] ", level);
+    println(fmt, ..args);
+}
+
+describe(any value)
+{
+    match typeof(value)
+    {
+        i32  { println("an i32: {}", cast(i32) value); }
+        f32  { println("an f32: {}", cast(f32) value); }
+        bool { println("a bool: {}", cast(bool) value); }
+        else { println("something else"); }
+    }
+}
+
+pub i32 main()
+{
+    println("sum = {}", sum(1, 2, 3, 4));
+    log("info", "loaded {} files in {} ms", 12, 3.5f);
+    log("warn", "disk is {}% full", 91);
+
+    describe(42);
+    describe(1.5f);
+    describe(true);
+    describe("text");
+    return 0;
+}
+```
+
+```
+sum = 10
+[info] loaded 12 files in 3.5 ms
+[warn] disk is 91% full
+an i32: 42
+an f32: 1.5
+a bool: true
+something else
+```
+
+- `..i32 numbers` takes any number of `i32`s. Inside the function, `numbers.len` is the count and `numbers[i]` is each value.
+- `..any args` accepts values of any type. This is how `println` itself works.
+- `..args` passes them all on to another function, as `log` does with `println`.
+- An `any` remembers its type: `typeof(value)` tells you which one, and `cast(T) value` gets the value back.
+
+---
+
+## 10. Lists, maps and strings
+
+The `core` library has the basics you'll want in every program.
+
+```c
+using core.containers;
+using core.string;
+using namespace Containers;
+
+pub i32 main()
+{
+    const char*[] words = ["cat", "dog", "cat", "bird", "dog", "cat"];
+
+    HashMap<const char*, i32> counts = hash_map_new<const char*, i32>();
+    for usize i = 0; i < 6; i++
+    {
+        i32* count = hash_map_get(&counts, words[i]);
+        if count == null { hash_map_set(&counts, words[i], 1); }
+        else { *count += 1; }
+    }
+
+    usize it = 0;
+    const char* word;
+    i32 count;
+    while hash_map_next<const char*, i32>(&counts, &it, &word, &count)
+    {
+        println("{}: {}", word, count);
+    }
+    hash_map_free(&counts);
+
+    List<i32> evens = list_new<i32>();
+    for i32 i = 0; i < 10; i += 2 { list_push(&evens, i); }
+    println("{} evens, the last is {}", evens.size, evens.data[evens.size - 1]);
+    list_free(&evens);
+
+    String.Builder b = String.builder_make();
+    String.write_string(&b, "evens:");
+    for i32 i = 0; i < 10; i += 2 { String.write_format(&b, " {}", i); }
+    println(String.to_cstring(&b));
+    String.builder_destroy(&b);
+
+    char* msg = String.format("{} + {} = {}", 2, 3, 5);
+    println(msg);
+    free msg;
+    return 0;
+}
+```
+
+```
+bird: 1
+cat: 3
+dog: 2
+5 evens, the last is 8
+evens: 0 2 4 6 8
+2 + 3 = 5
+```
+
+A `HashMap` has no fixed order, so the words may print in a different order. If you need sorted keys, use `Map` instead.
+
+| You want | Use |
+|---|---|
+| A growable array | `List<T>`: `list_push`, `list_pop`, `list_insert`, `list_remove_at`, and `list.data[i]` to read or write |
+| Key → value lookup | `HashMap<K, V>`: `hash_map_set`, `hash_map_get`, `hash_map_remove`, `hash_map_next` |
+| Key → value, sorted | `Map<K, V>`: the same functions with a `map_` prefix |
+| Text helpers | `String.equal`, `has_prefix`, `contains`, `index`, `clone`, `format` |
+| Build up a string | `String.Builder` with `write_string`, `write_int`, `write_format`, ... |
+| Files and folders | `FileSystem.read_file`, `write_file`, `exists`, `dir_open`, `path_join`, ... (`using core.filesystem;`) |
+| Vectors, matrices, random numbers | `Math.Vec2`, `Vec3`, `Mat4`, `Rng`, `lerp`, `clamp`, ... (`using core.math;`) |
+
+---
+
+## 11. Splitting code into files
+
+Every `.floof` file in `src/` is a **module**, named after its path: `src/animals/cat.floof` is the module `animals.cat`.
+
+**`src/util.floof`**
+
+```c
+pub banner(const char* title)
+{
+    println("=== {} ===", title);
+}
+
+i32 secret() { return 42; }      // no `pub`: only this file can use it
+```
+
+**`src/animals/cat.floof`**: the whole file is inside the `Animals` namespace
+
+```c
+namespace Animals;
+
+pub struct Cat
+{
+    const char* name;
+    i32 lives = 9;
+}
+
+pub speak(Cat c)
+{
+    println("{} says meow ({} lives left)", c.name, c.lives);
+}
+```
+
+**`src/animals/dog.floof`**: the same namespace, written as a block
+
+```c
+namespace Animals
+{
+    pub struct Dog
+    {
+        const char* name;
+        bool good = true;
+    }
+
+    pub speak(Dog d)
+    {
+        println("{} says woof", d.name);
+    }
+}
+```
+
+**`src/main.floof`**
+
+```c
+using util;
+
+pub i32 main()
+{
+    banner("The Zoo");
+
+    Animals.Cat tom = { name: "Tom" };
+    Animals.Dog rex = { name: "Rex" };
+    Animals.speak(tom);
+    Animals.speak(rex);
+
+    using namespace Animals;
+    Cat kitty = Cat{ name: "Kitty", lives: 3 };
+    speak(kitty);
+    return 0;
+}
+```
+
+```
+=== The Zoo ===
+Tom says meow (9 lives left)
+Rex says woof
+Kitty says meow (3 lives left)
+```
+
+How it fits together:
+
+- `using util;` imports a module, which gives you its `pub` functions and types (`banner`).
+- Things without `pub` stay private to their file.
+- A **namespace** groups names, like `Animals.Cat`. It can be spread across many files, as `Animals` is here.
+- `pub` names inside a namespace can be used from anywhere by their full name, without a `using`.
+- `using namespace Animals;` lets you drop the `Animals.` prefix, either for a whole file or from that point to the end of the block.
+- `pub using some.module;` re-exports a module to whoever imports yours.
+
+---
+
+## 12. Calling C
+
+You can declare any C function with `extern` and call it:
+
+```c
+extern i32 puts(const char* s);
+extern i32 printf(const char* fmt, ...);
+extern i32 abs(i32 x);
+
+pub i32 main()
+{
+    puts("straight from libc");
+    printf("%d + %d = %d\n", 2, 2, 4);
+    printf("abs(-7) = %d\n", abs(-7));
+    return 0;
+}
+```
+
+```
+straight from libc
+2 + 2 = 4
+abs(-7) = 7
+```
+
+- If the C function passes or returns **structs by value**, write `extern "C"`. That makes Floof use the C rules for structs.
+- To link a C library, add `require "name";` at the top of the file. Floof passes it to the linker as `-lname`, but only if that file is actually used.
+
+```c
+require "sqlite3";
+```
+
+The standard library already declares most of libc for you, inside `namespace Libc`:
+
+```c
+using libc.string;
+usize n = Libc.strlen("hello");
+```
+
+---
+
+## 13. Making a game with raylib
+
+The `vendor` library has ready-made bindings for **raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui** and the **stb** libraries. Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:
+
+```c
+using vendor.raylib;
+using core.containers;
+using namespace Raylib;
+using namespace Containers;
+
+struct Ball
+{
+    Vector2 pos;
+    Vector2 vel;
+    f32 radius;
+    Color color;
+}
+
+spawn(List<Ball>* balls, Vector2 at)
+{
+    Ball ball = {
+        pos: at,
+        vel: { cast(f32) GetRandomValue(-300, 300), cast(f32) GetRandomValue(-500, -200) },
+        radius: cast(f32) GetRandomValue(8, 24),
+        color: ColorFromHSV(cast(f32) GetRandomValue(0, 360), 0.7, 0.95)
+    };
+    list_push(balls, ball);
+}
+
+update(Ball* b, f32 dt)
+{
+    b.vel.y += 900 * dt;
+    b.pos.x += b.vel.x * dt;
+    b.pos.y += b.vel.y * dt;
+
+    f32 floor = cast(f32) GetScreenHeight() - b.radius;
+    if b.pos.y > floor
+    {
+        b.pos.y = floor;
+        b.vel.y = -b.vel.y * 0.8;
+    }
+    if b.pos.x < b.radius || b.pos.x > cast(f32) GetScreenWidth() - b.radius
+    {
+        b.vel.x = -b.vel.x;
+    }
+}
+
+pub i32 main()
+{
+    InitWindow(800, 600, "Floof balls");
+    SetTargetFPS(60);
+
+    List<Ball> balls = list_new<Ball>();
+
+    while !WindowShouldClose()
+    {
+        if IsMouseButtonDown(MouseButton.MOUSE_BUTTON_LEFT)
+        {
+            spawn(&balls, GetMousePosition());
+        }
+
+        f32 dt = GetFrameTime();
+        for usize i = 0; i < balls.size; i++
+        {
+            update(&balls.data[i], dt);
+        }
+
+        BeginDrawing();
+        ClearBackground(Color{ 24, 24, 32, 255 });
+        for usize i = 0; i < balls.size; i++
+        {
+            Ball b = balls.data[i];
+            DrawCircleV(b.pos, b.radius, b.color);
+        }
+        DrawText("Hold the left mouse button", 20, 20, 20, RAYWHITE);
+        EndDrawing();
+    }
+
+    list_free(&balls);
+    CloseWindow();
+    return 0;
+}
+```
+
+raylib itself must be installed on your system (for example `pacman -S raylib` or `apt install libraylib-dev`). Box2D, miniaudio, ImGui and stb are built by `tools/thirdparty/build.sh`.
+
+---
+
+## 14. Windows, Linux and build flags
+
+Add `@feat(...)` after a declaration to keep it only on certain platforms or builds:
+
+```c
+const char* os_name() @feat(LINUX) { return "Linux"; }
+const char* os_name() @feat(WIN32) { return "Windows"; }
+
+trace(const char* msg) @feat(VERBOSE) { println("trace: {}", msg); }
+trace(const char* msg) @feat(QUIET) { }
+
+pub i32 main()
+{
+    println("running on {}", os_name());
+    return 0;
+}
+```
+
+```
+running on Linux
+```
+
+These flags are set for you, based on the target and build: `LINUX`, `WIN32`, `DARWIN`, `POSIX`, `X86_64`, `AARCH64`, `ARCH_64_BIT`, `LITTLE_ENDIAN`, and `DEBUG` (when `debug = true`). You can add your own in `build.toml` (`flags = ["VERBOSE"]`) or on the command line:
+
+```sh
+floof buildrun mygame -D VERBOSE
+```
+
+### Other attributes
+
+```c
+struct Particle @align(16) { f32 x; f32 y; }     // align to 16 bytes
+f32 sq(f32 x) @inline { return x * x; }          // always inline
+crash() @noreturn { Libc.exit(1); }              // never returns
+packed struct Header { u8 tag; u32 size; }       // no padding: 5 bytes
+
+attrdef @hot = @inline;                          // make your own attribute
+f32 cube(f32 x) @hot { return x * x * x; }
+```
+
+---
+
+## 15. Project settings
+
+`build.toml` is created by `floof new`:
+
+```toml
+[project]
+name = "hello"            # name of the executable in build/
+
+[build]
+debug = false             # true: debug info, and the DEBUG flag is set
+flags = []                # your own @feat flags
+
+[linker]
+stdlib = ["libc", "core", "vendor"]   # which standard library parts to use
+library_paths = []                    # extra folders to search for C libraries
+```
+
+Floof only compiles the library files your program actually uses, so keeping all three parts enabled costs nothing.
+
+The compiler finds its standard library in the `lib/` folder next to it, or in `$FLOOF_HOME/lib`.
+
+For editor support, run `floof lsp` as a language server. `extensions/floof-lang-syntax` contains a VS Code extension.
+
+---
+
+## Cheat sheet
+
+```c
+// declarations
+i32 x = 5;                          const f32 PI = 3.14;
+i32[4] arr = [1, 2, 3, 4];          i32[] inferred = [1, 2, 3];
+Vec2* p = new Vec2;                 free p;
+typename Id = u32;                  typename Callback = void (i32 code);
+
+// functions
+i32 add(i32 a, i32 b = 1) { ... }   // the return type comes first
+log(const char* fmt, ..any args)    // no return type means void
+T first<T>(T* items) { ... }        // generic
+
+// types and data
+struct Vec2 { f32 x; f32 y = 0; }   Vec2 v = { x: 1 };
+enum Dir { Up, Down }               Dir d = Dir.Up;
+
+// expressions
+cast(f32) count      sizeof(Vec2)      typeof(x) == i32      a > b ? a : b
+
+// control flow
+if x > 0 { } else { }
+while running { }
+do { } while again;
+for i32 i = 0; i < n; i++ { }
+match value { 1 { } 2 { } else { } }
+```
+
+## Things to watch out for
+
+These are rough edges in the current compiler:
+
+- **No `else if`.** Nest the `if` inside `else { }`.
+- **Hex numbers ending in a letter** are read wrong (`0x1F` becomes `1`). Write them in decimal for now.
+- **No `|=`, `&=`, `^=`, `<<=` or `>>=`.** Write `flags = flags | BIT;`.
+- **Supported escapes** are only `\n \t \r \\ \' \" \0`.
+- **`const char* s` makes `s` itself const**, so `s += 1` is an error. Walk the string with an index instead.
+- **Fixed arrays can't be passed by value** to functions. Pass a pointer and a count.
+- **Bitwise operators** (`&`, `|`, `^`) bind looser than comparisons, so write `(x & MASK) == 0` with parentheses.
