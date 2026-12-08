@@ -57,7 +57,7 @@ pub i32 main()
 - **Variadic printing**: `println("{} + {} = {}", a, b, a + b)` works with any type
 - **C interop**: declare an `extern` and call it, with no glue code needed
 - **Platform flags**: `@feat(LINUX)`, `@feat(WIN32)` and your own build flags
-- **Batteries included**: ready-made bindings for raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui and stb
+- **Batteries included**: ready-made bindings for raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui, stb and Magma (mgapp, mgfx)
 - **Editor support**: a built-in language server (`floof lsp`) and a VS Code extension
 
 ## Platform support

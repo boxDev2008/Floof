@@ -28,6 +28,8 @@ ap.add_argument("--enum-style", choices=["enum", "const"], default="enum",
                 help="'enum': Floof enums; 'const': a typename plus C-style constants")
 ap.add_argument("--extra", help="Floof source appended to the module")
 ap.add_argument("--targets", default="posix,win32")
+ap.add_argument("--pascal-types", action="store_true",
+                help="rename the declared structs and typenames to PascalCase (mgfx_init_info -> MgfxInitInfo)")
 ap.add_argument("--sizes", help="also write <prefix>.c and <prefix>.floof that print every struct's size")
 args = ap.parse_args()
 
@@ -341,10 +343,20 @@ class RecordPlan:
     def plan_members(self, rec):
         fields = record_fields(rec)
         if rec.get("tagUsed") == "union":
-            choices = [f for f in fields if f.get("name") and not f.get("isBitfield") and not is_anonymous_type(f)]
+            choices = [f for f in fields if f.get("name") and not f.get("isBitfield")]
             if not choices:
-                raise Unsupported("union without plain named members")
-            return [("union", choices)]
+                raise Unsupported("union without named members")
+            types = {}
+            for f in choices:
+                if is_anonymous_type(f):
+                    if re.search(r"\[\d+\]$", f["type"]["qualType"]):
+                        raise Unsupported("union member array of anonymous type")
+                    sub = anon_record_of(self.t, f, rec)
+                    nested = RecordPlan(self.t, sub, f"{self.name}_{f['name']}", self.root_ctype,
+                                        self.member_path(f["name"]))
+                    self.nested.append(nested)
+                    types[f["name"]] = nested.name
+            return [("union", choices, types)]
         items = []
         group = None
         for f in fields:
@@ -361,10 +373,7 @@ class RecordPlan:
                 continue
             group = None
             if not name:
-                sub = anon_record_of(self.t, f, rec)
-                if sub.get("tagUsed") == "union":
-                    raise Unsupported("anonymous union member")
-                items += self.plan_members(sub)
+                items += self.plan_members(anon_record_of(self.t, f, rec))
                 continue
             if is_anonymous_type(f):
                 sub = anon_record_of(self.t, f, rec)
@@ -440,9 +449,9 @@ def resolve_plan(plan, values):
                 lines.append(f"{ftype} {ident(item[2])}")
             elif item[0] == "union":
                 sizes = [(next(it), next(it), c) for c in item[1]]
-                size, align, chosen = max(sizes, key=lambda s: (s[0], s[1]))
+                size, align, chosen = max(sizes, key=lambda s: (s[0], s[2]["name"] not in item[2], s[1]))
                 try:
-                    ftype = plan.t.type_of(chosen)
+                    ftype = item[2].get(chosen["name"]) or plan.t.type_of(chosen)
                 except Unsupported:
                     ok = False
                     continue
@@ -802,6 +811,24 @@ while content and content[-1] == "":
     content.pop()
 out = [f"module {args.module};", ""] + list(args.require) + ([""] if args.require else [])
 out += [l[4:] if l.startswith("    ") else l for l in "\n".join(content).split("\n")]
+
+
+def pascal(name):
+    return "".join(p[:1].upper() + p[1:] for p in name.split("_") if p)
+
+
+renames = {}
+if args.pascal_types:
+    text = "\n".join(out)
+    declared = set(re.findall(r"^pub (?:struct|typename|enum) (\w+)", text, re.M))
+    renames = {n: pascal(n) for n in declared if pascal(n) != n}
+    others = set(re.findall(r"\b\w+\b", text)) - declared
+    clash = [n for n in renames.values() if n in others or list(renames.values()).count(n) > 1]
+    if clash:
+        sys.exit("--pascal-types: names clash: " + ", ".join(sorted(set(clash))))
+    if renames:
+        pattern = re.compile(r"\b(" + "|".join(map(re.escape, sorted(renames, key=len, reverse=True))) + r")\b")
+        out = [pattern.sub(lambda m: renames[m.group(1)], l) for l in out]
 open(args.out, "w").write("\n".join(out) + "\n")
 
 all_skipped = sorted(set(s for t in targets for s in results[t.name][1]))
@@ -816,7 +843,7 @@ if args.sizes:
         c += [f'  printf("{p.name} %zu\\n", sizeof({p.root_ctype}));' for p in plans]
         open(args.sizes + suffix + ".c", "w").write("\n".join(c + ["  return 0; }"]) + "\n")
         fl = ["module main;", "", f"using {args.module} as *;", "", "pub i32 main()", "{"] \
-            + [f'    println("{p.name} {{}}", sizeof({p.name}));' for p in plans]
+            + [f'    println("{p.name} {{}}", sizeof({renames.get(p.name, p.name)}));' for p in plans]
         open(args.sizes + suffix + ".floof", "w").write("\n".join(fl + ["    return 0;", "}"]) + "\n")
 
 print(f"{args.out}: {sum(1 for k in order if k[0] == 'struct')} structs ({len(opaque)} opaque), "

@@ -1087,7 +1087,8 @@ pub struct ImGuiTextBuffer
 
 pub struct ImGuiStoragePair
 {
-    u64[2] opaque;
+    ImGuiID key;
+    void* val_p;
 }
 
 pub struct ImVector_ImGuiStoragePair
@@ -1775,7 +1776,8 @@ pub struct ImGuiColorMod
 
 pub struct ImGuiStyleMod
 {
-    u32[3] opaque;
+    ImGuiStyleVar VarIdx;
+    i32[2] BackupInt;
 }
 
 pub struct ImGuiDataTypeStorage
@@ -2184,7 +2186,11 @@ pub struct ImGuiInputEventAppFocused
 
 pub struct ImGuiInputEvent
 {
-    u32[7] opaque;
+    ImGuiInputEventType Type;
+    ImGuiInputSource Source;
+    ImU32 EventId;
+    ImGuiInputEventMousePos MousePos;
+    bool AddedByTestEngine;
 }
 
 pub typename ImGuiKeyRoutingIndex = ImS16;

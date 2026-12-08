@@ -1,0 +1,346 @@
+module mgfx;
+
+require "mgfx";
+require "vulkan" @feat(LINUX);
+require "EGL" @feat(LINUX);
+require "vulkan-1" @feat(WIN32);
+require "opengl32" @feat(WIN32);
+require "gdi32" @feat(WIN32);
+require "dxgi" @feat(WIN32);
+require "d3d11" @feat(WIN32);
+require "d3dcompiler" @feat(WIN32);
+require "dxguid" @feat(WIN32);
+
+pub const i32 MGFX_MAX_BINDABLE_SHADER_RESOURCES = 16;
+pub const i32 MGFX_MAX_BINDABLE_UNIFORMS = 4;
+pub const i32 MGFX_MAX_COLOR_ATTACHMENTS = 8;
+pub const i32 MGFX_MAX_VERTEX_ATTRIBUTES = 8;
+pub const i32 MGFX_MAX_MIPMAPS = 8;
+pub const i32 MGFX_MAX_DEVICE_ALLOCATIONS = 8192;
+pub const i32 MGFX_MAX_UNIFORM_UPDATE_SIZE = 65536;
+pub const i32 MGFX_MAX_SCRATCH_BUFFER_SIZE = 4194304;
+
+pub typename MgfxRendererType = u32;
+pub const i32 MGFX_RENDERER_VULKAN = 0;
+pub const i32 MGFX_RENDERER_OPENGL @feat(POSIX) = 1;
+pub const i32 MGFX_RENDERER_OPENGL @feat(WIN32) = 2;
+pub typename MgfxShaderLang = u32;
+pub const i32 MGFX_SHADER_LANG_GLSL430 = 0;
+pub const i32 MGFX_SHADER_LANG_GLSL300ES = 1;
+pub const i32 MGFX_SHADER_LANG_HLSL5 = 2;
+pub const i32 MGFX_SHADER_LANG_SPIRV = 3;
+pub const i32 MGFX_SHADER_LANG_MSL = 4;
+pub typename MgfxIndexType = u32;
+pub const i32 MGFX_INDEX_TYPE_UINT16 = 0;
+pub const i32 MGFX_INDEX_TYPE_UINT32 = 1;
+pub typename MgfxBufferUsage = u32;
+pub const i32 MGFX_BUFFER_USAGE_INDEX = 0;
+pub const i32 MGFX_BUFFER_USAGE_VERTEX = 1;
+pub const i32 MGFX_BUFFER_USAGE_STORAGE = 2;
+pub typename MgfxMemory = u32;
+pub const i32 MGFX_MEMORY_DEVICE = 0;
+pub const i32 MGFX_MEMORY_SHARED = 1;
+pub struct MgfxBufferCreateInfo
+{
+    void* data;
+    usize size;
+    MgfxBufferUsage usage;
+    MgfxMemory memory;
+}
+
+pub typename MgfxBuffer = void*;
+pub typename MgfxFormat = u32;
+pub const i32 MGFX_FORMAT_NONE = 0;
+pub const i32 MGFX_FORMAT_R8_UNORM = 1;
+pub const i32 MGFX_FORMAT_RG8_UNORM = 2;
+pub const i32 MGFX_FORMAT_RGB8_UNORM = 3;
+pub const i32 MGFX_FORMAT_RGB8_SRGB = 4;
+pub const i32 MGFX_FORMAT_RGBA8_UNORM = 5;
+pub const i32 MGFX_FORMAT_RGBA8_SRGB = 6;
+pub const i32 MGFX_FORMAT_BGRA8_UNORM = 7;
+pub const i32 MGFX_FORMAT_BGRA8_SRGB = 8;
+pub const i32 MGFX_FORMAT_R16_SFLOAT = 9;
+pub const i32 MGFX_FORMAT_RG16_SFLOAT = 10;
+pub const i32 MGFX_FORMAT_RGB16_SFLOAT = 11;
+pub const i32 MGFX_FORMAT_RGBA16_SFLOAT = 12;
+pub const i32 MGFX_FORMAT_R32_SFLOAT = 13;
+pub const i32 MGFX_FORMAT_RG32_SFLOAT = 14;
+pub const i32 MGFX_FORMAT_RGBA32_SFLOAT = 15;
+pub const i32 MGFX_FORMAT_R32_UINT = 16;
+pub const i32 MGFX_FORMAT_R32_SINT = 17;
+pub const i32 MGFX_FORMAT_RGB32_SFLOAT = 18;
+pub const i32 MGFX_FORMAT_DEPTH = 19;
+pub const i32 MGFX_FORMAT_DEPTH_STENCIL = 20;
+pub typename MgfxImageType = u32;
+pub const i32 MGFX_IMAGE_TYPE_2D = 0;
+pub const i32 MGFX_IMAGE_TYPE_2D_ARRAY = 1;
+pub const i32 MGFX_IMAGE_TYPE_3D = 2;
+pub const i32 MGFX_IMAGE_TYPE_CUBE = 3;
+pub typename MgfxImageUsage = u32;
+pub const i32 MGFX_IMAGE_USAGE_SAMPLED = 1;
+pub const i32 MGFX_IMAGE_USAGE_COLOR_ATTACHMENT = 2;
+pub const i32 MGFX_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT = 4;
+pub const i32 MGFX_IMAGE_USAGE_STORAGE = 8;
+pub typename MgfxSamplerFilter = u32;
+pub const i32 MGFX_SAMPLER_FILTER_NEAREST = 0;
+pub const i32 MGFX_SAMPLER_FILTER_LINEAR = 1;
+pub typename MgfxSamplerAddressMode = u32;
+pub const i32 MGFX_SAMPLER_ADDRESS_MODE_REPEAT = 0;
+pub const i32 MGFX_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT = 1;
+pub const i32 MGFX_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE = 2;
+pub const i32 MGFX_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER = 3;
+pub struct MgfxSamplerCreateInfo
+{
+    MgfxSamplerFilter mag_filter;
+    MgfxSamplerFilter min_filter;
+    MgfxSamplerFilter mip_filter;
+    MgfxSamplerAddressMode address_mode_u;
+    MgfxSamplerAddressMode address_mode_v;
+    MgfxSamplerAddressMode address_mode_w;
+}
+
+pub typename MgfxSampler = void*;
+pub typename MgfxAccess = u32;
+pub const i32 MGFX_ACCESS_READ_WRITE = 0;
+pub const i32 MGFX_ACCESS_READ_ONLY = 1;
+pub const i32 MGFX_ACCESS_WRITE_ONLY = 2;
+pub typename MgfxMsaa = u32;
+pub const i32 MGFX_MSAA_NONE = 0;
+pub const i32 MGFX_MSAA_X2 = 2;
+pub const i32 MGFX_MSAA_X4 = 4;
+pub const i32 MGFX_MSAA_X8 = 8;
+pub const i32 MGFX_MSAA_X16 = 16;
+pub typename MgfxSubimage = void*;
+pub struct MgfxImageCreateInfo
+{
+    MgfxSubimage[8] subimages;
+    MgfxFormat format;
+    MgfxImageType type;
+    MgfxImageUsage usage;
+    MgfxMemory memory;
+    MgfxMsaa msaa;
+    u32 width;
+    u32 height;
+    u32 depth;
+    u32 mip_count;
+}
+
+pub struct MgfxImageUpdateInfo
+{
+    MgfxSubimage[8] subimages;
+}
+
+pub typename MgfxImage = void*;
+pub struct MgfxColor
+{
+    f32 r;
+    f32 g;
+    f32 b;
+    f32 a;
+}
+
+pub struct MgfxPassInfo
+{
+    MgfxImage[8] color_images;
+    MgfxImage[8] resolve_images;
+    MgfxImage depth_stencil_image;
+    MgfxColor clear;
+}
+
+pub typename MgfxPrimitiveTopology = u32;
+pub const i32 MGFX_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST = 0;
+pub const i32 MGFX_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP = 1;
+pub const i32 MGFX_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN = 2;
+pub const i32 MGFX_PRIMITIVE_TOPOLOGY_LINE_LIST = 3;
+pub const i32 MGFX_PRIMITIVE_TOPOLOGY_LINE_STRIP = 4;
+pub const i32 MGFX_PRIMITIVE_TOPOLOGY_POINT_LIST = 5;
+pub typename MgfxCullMode = u32;
+pub const i32 MGFX_CULL_MODE_NONE = 0;
+pub const i32 MGFX_CULL_MODE_FRONT = 1;
+pub const i32 MGFX_CULL_MODE_BACK = 2;
+pub typename MgfxFrontFace = u32;
+pub const i32 MGFX_FRONT_FACE_CCW = 0;
+pub const i32 MGFX_FRONT_FACE_CW = 1;
+pub typename MgfxBlendFactor = u32;
+pub const i32 MGFX_BLEND_FACTOR_ZERO = 0;
+pub const i32 MGFX_BLEND_FACTOR_ONE = 1;
+pub const i32 MGFX_BLEND_FACTOR_SRC_COLOR = 2;
+pub const i32 MGFX_BLEND_FACTOR_ONE_MINUS_SRC_COLOR = 3;
+pub const i32 MGFX_BLEND_FACTOR_DST_COLOR = 4;
+pub const i32 MGFX_BLEND_FACTOR_ONE_MINUS_DST_COLOR = 5;
+pub const i32 MGFX_BLEND_FACTOR_SRC_ALPHA = 6;
+pub const i32 MGFX_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA = 7;
+pub const i32 MGFX_BLEND_FACTOR_DST_ALPHA = 8;
+pub const i32 MGFX_BLEND_FACTOR_ONE_MINUS_DST_ALPHA = 9;
+pub const i32 MGFX_BLEND_FACTOR_CONSTANT_COLOR = 10;
+pub const i32 MGFX_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR = 11;
+pub const i32 MGFX_BLEND_FACTOR_CONSTANT_ALPHA = 12;
+pub const i32 MGFX_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA = 13;
+pub const i32 MGFX_BLEND_FACTOR_SRC_ALPHA_SATURATE = 14;
+pub const i32 MGFX_BLEND_FACTOR_SRC1_COLOR = 15;
+pub const i32 MGFX_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR = 16;
+pub const i32 MGFX_BLEND_FACTOR_SRC1_ALPHA = 17;
+pub const i32 MGFX_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA = 18;
+pub typename MgfxBlendOp = u32;
+pub const i32 MGFX_BLEND_OP_ADD = 0;
+pub const i32 MGFX_BLEND_OP_SUBTRACT = 1;
+pub const i32 MGFX_BLEND_OP_REVERSE_SUBTRACT = 2;
+pub const i32 MGFX_BLEND_OP_MIN = 3;
+pub const i32 MGFX_BLEND_OP_MAX = 4;
+pub const i32 MGFX_BLEND_OP_ZERO = 5;
+pub const i32 MGFX_BLEND_OP_SRC = 6;
+pub const i32 MGFX_BLEND_OP_DST = 7;
+pub const i32 MGFX_BLEND_OP_INVERT = 8;
+pub const i32 MGFX_BLEND_OP_RED = 9;
+pub struct MgfxColorBlend
+{
+    MgfxBlendFactor src_color_blend_factor;
+    MgfxBlendFactor dst_color_blend_factor;
+    MgfxBlendOp color_blend_op;
+    MgfxBlendFactor src_alpha_blend_factor;
+    MgfxBlendFactor dst_alpha_blend_factor;
+    MgfxBlendOp alpha_blend_op;
+    bool blend_enabled;
+}
+
+pub typename MgfxCompareOp = u32;
+pub const i32 MGFX_COMPARE_OP_NEVER = 0;
+pub const i32 MGFX_COMPARE_OP_LESS = 1;
+pub const i32 MGFX_COMPARE_OP_EQUAL = 2;
+pub const i32 MGFX_COMPARE_OP_LESS_OR_EQUAL = 3;
+pub const i32 MGFX_COMPARE_OP_GREATER = 4;
+pub const i32 MGFX_COMPARE_OP_NOT_EQUAL = 5;
+pub const i32 MGFX_COMPARE_OP_GREATER_OR_EQUAL = 6;
+pub const i32 MGFX_COMPARE_OP_ALWAYS = 7;
+pub struct MgfxDepthStencilState
+{
+    MgfxCompareOp depth_compare_op;
+    MgfxFormat format;
+    bool depth_write_enabled;
+    bool stencil_test_enabled;
+}
+
+pub typename MgfxVertexFormat = u32;
+pub const i32 MGFX_VERTEX_FORMAT_NONE = 0;
+pub const i32 MGFX_VERTEX_FORMAT_UINT = 1;
+pub const i32 MGFX_VERTEX_FORMAT_INT = 2;
+pub const i32 MGFX_VERTEX_FORMAT_FLOAT = 3;
+pub const i32 MGFX_VERTEX_FORMAT_UINT2 = 4;
+pub const i32 MGFX_VERTEX_FORMAT_INT2 = 5;
+pub const i32 MGFX_VERTEX_FORMAT_FLOAT2 = 6;
+pub const i32 MGFX_VERTEX_FORMAT_UINT3 = 7;
+pub const i32 MGFX_VERTEX_FORMAT_INT3 = 8;
+pub const i32 MGFX_VERTEX_FORMAT_FLOAT3 = 9;
+pub const i32 MGFX_VERTEX_FORMAT_UINT4 = 10;
+pub const i32 MGFX_VERTEX_FORMAT_INT4 = 11;
+pub const i32 MGFX_VERTEX_FORMAT_FLOAT4 = 12;
+pub const i32 MGFX_VERTEX_FORMAT_UBYTE4 = 13;
+pub const i32 MGFX_VERTEX_FORMAT_BYTE4 = 14;
+pub const i32 MGFX_VERTEX_FORMAT_UBYTE4N = 15;
+pub const i32 MGFX_VERTEX_FORMAT_BYTE4N = 16;
+pub struct MgfxShaderSource
+{
+    void* code;
+    usize size;
+}
+
+pub typename MgfxShaderResourceType = u8;
+pub const i32 MGFX_SHADER_RESOURCE_TYPE_SAMPLED_IMAGE = 0;
+pub const i32 MGFX_SHADER_RESOURCE_TYPE_STORAGE_IMAGE = 1;
+pub const i32 MGFX_SHADER_RESOURCE_TYPE_STORAGE_BUFFER = 2;
+pub typename MgfxShaderStageFlags = u8;
+pub const i32 MGFX_SHADER_STAGE_VERTEX = 1;
+pub const i32 MGFX_SHADER_STAGE_FRAGMENT = 2;
+pub const i32 MGFX_SHADER_STAGE_COMPUTE = 4;
+pub struct MgfxShaderUniformBlocks
+{
+    const char* name;
+    i32 binding;
+    u32 size;
+    MgfxShaderStageFlags stages;
+    u8 msl_buffer;
+}
+
+pub struct MgfxShaderResources
+{
+    const char* name;
+    i32 binding;
+    MgfxShaderResourceType type;
+    MgfxShaderStageFlags stages;
+    u8 msl_buffer;
+    u8 msl_texture;
+    u8 msl_sampler;
+}
+
+pub struct MgfxShader
+{
+    MgfxShaderUniformBlocks[4] uniform_blocks;
+    MgfxShaderResources[16] resources;
+    u32[3] group_size;
+    MgfxShaderSource vertex;
+    MgfxShaderSource fragment;
+    MgfxShaderSource compute;
+}
+
+pub struct MgfxPipelineCreateInfo
+{
+    MgfxShader shader;
+    MgfxVertexFormat[8] vertex_layout;
+    MgfxPrimitiveTopology primitive_topology;
+    MgfxCullMode cull_mode;
+    MgfxFrontFace front_face;
+    MgfxColorBlend color_blend;
+    MgfxDepthStencilState depth_stencil;
+    MgfxFormat[8] color_formats;
+    MgfxMsaa msaa;
+}
+
+pub typename MgfxPipeline = void*;
+pub struct MgfxInitInfo
+{
+    void* primary_handle;
+    void* secondary_handle;
+    MgfxRendererType type;
+    MgfxMsaa msaa;
+    i32 width;
+    i32 height;
+    bool vsync;
+}
+
+pub typename MgfxResult = u8;
+pub const i32 MGFX_RESULT_SUCCESS = 0;
+pub const i32 MGFX_RESULT_FAILURE = 1;
+pub extern "C" mgfx_init(const MgfxInitInfo* init_info);
+pub extern "C" mgfx_shutdown();
+pub extern "C" MgfxResult mgfx_begin();
+pub extern "C" mgfx_end();
+pub extern "C" mgfx_viewport(i32 x, i32 y, u32 width, u32 height);
+pub extern "C" mgfx_scissor(i32 x, i32 y, u32 width, u32 height);
+pub extern "C" mgfx_draw(u32 vertex_count, u32 first_vertex);
+pub extern "C" mgfx_draw_indexed(u32 index_count, u32 first_index, i32 vertex_offset);
+pub extern "C" mgfx_draw_instanced(u32 vertex_count, u32 first_vertex, u32 instance_count, u32 first_instance);
+pub extern "C" mgfx_draw_indexed_instanced(u32 index_count, u32 first_index, i32 vertex_offset, u32 instance_count, u32 first_instance);
+pub extern "C" mgfx_dispatch(u32 group_count_x, u32 group_count_y, u32 group_count_z);
+pub extern "C" mgfx_resize(u32 width, u32 height);
+pub extern "C" mgfx_vsync(bool vsync);
+pub extern "C" mgfx_bind_pass(const MgfxPassInfo* pass);
+pub extern "C" MgfxPipeline mgfx_create_pipeline(const MgfxPipelineCreateInfo* create_info);
+pub extern "C" mgfx_destroy_pipeline(MgfxPipeline pipeline);
+pub extern "C" mgfx_bind_pipeline(MgfxPipeline pipeline);
+pub extern "C" MgfxBuffer mgfx_create_buffer(const MgfxBufferCreateInfo* create_info);
+pub extern "C" mgfx_destroy_buffer(MgfxBuffer buffer);
+pub extern "C" mgfx_update_buffer(MgfxBuffer buffer, usize offset, usize size, void* data);
+pub extern "C" mgfx_bind_vertex_buffer(MgfxBuffer buffer);
+pub extern "C" mgfx_bind_index_buffer(MgfxBuffer buffer, MgfxIndexType index_type);
+pub extern "C" mgfx_bind_storage_buffer(MgfxBuffer buffer, u32 binding);
+pub extern "C" mgfx_bind_uniforms(u32 binding, usize size, void* data);
+pub extern "C" MgfxImage mgfx_create_image(const MgfxImageCreateInfo* create_info);
+pub extern "C" mgfx_destroy_image(MgfxImage image);
+pub extern "C" mgfx_update_image(MgfxImage image, const MgfxImageUpdateInfo* update_info);
+pub extern "C" mgfx_bind_sampled_image(MgfxImage image, MgfxSampler sampler, u32 binding);
+pub extern "C" mgfx_bind_storage_image(MgfxImage image, MgfxAccess access, u32 binding);
+pub extern "C" MgfxSampler mgfx_create_sampler(const MgfxSamplerCreateInfo* create_info);
+pub extern "C" mgfx_destroy_sampler(MgfxSampler sampler);
+pub extern "C" MgfxRendererType mgfx_get_renderer_type();
+pub extern "C" MgfxShaderLang mgfx_get_shader_lang();
+pub const i32 MGFX_RENDERER_D3D11 @feat(WIN32) = 1;

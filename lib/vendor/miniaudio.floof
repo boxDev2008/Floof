@@ -1525,17 +1525,265 @@ pub const ma_job_type MA_JOB_TYPE_RESOURCE_MANAGER_PAGE_DATA_STREAM = 9;
 pub const ma_job_type MA_JOB_TYPE_RESOURCE_MANAGER_SEEK_DATA_STREAM = 10;
 pub const ma_job_type MA_JOB_TYPE_DEVICE_AAUDIO_REROUTE = 11;
 pub const ma_job_type MA_JOB_TYPE_COUNT = 12;
-pub struct ma_job_toc
+pub struct ma_job_toc_breakup @feat(POSIX)
+{
+    ma_uint16 code;
+    ma_uint16 slot;
+    ma_uint32 refcount;
+}
+
+pub struct ma_job_toc @feat(POSIX)
 {
     ma_uint64 allocation;
 }
 
-pub struct ma_job_data
+pub struct ma_job_data_custom @feat(POSIX)
 {
-    u64[10] opaque;
+    ma_job_proc proc;
+    ma_uintptr data0;
+    ma_uintptr data1;
 }
 
-pub struct ma_job
+pub struct ma_job_data_resourceManager_loadDataBufferNode @feat(POSIX)
+{
+    void* pResourceManager;
+    void* pDataBufferNode;
+    char* pFilePath;
+    i32* pFilePathW;
+    ma_uint32 flags;
+    ma_async_notification* pInitNotification;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pInitFence;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_freeDataBufferNode @feat(POSIX)
+{
+    void* pResourceManager;
+    void* pDataBufferNode;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_pageDataBufferNode @feat(POSIX)
+{
+    void* pResourceManager;
+    void* pDataBufferNode;
+    void* pDecoder;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_loadDataBuffer @feat(POSIX)
+{
+    void* pDataBuffer;
+    ma_async_notification* pInitNotification;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pInitFence;
+    ma_fence* pDoneFence;
+    ma_uint64 rangeBegInPCMFrames;
+    ma_uint64 rangeEndInPCMFrames;
+    ma_uint64 loopPointBegInPCMFrames;
+    ma_uint64 loopPointEndInPCMFrames;
+    ma_uint32 isLooping;
+}
+
+pub struct ma_job_data_resourceManager_freeDataBuffer @feat(POSIX)
+{
+    void* pDataBuffer;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_loadDataStream @feat(POSIX)
+{
+    void* pDataStream;
+    char* pFilePath;
+    i32* pFilePathW;
+    ma_uint64 initialSeekPoint;
+    ma_async_notification* pInitNotification;
+    ma_fence* pInitFence;
+}
+
+pub struct ma_job_data_resourceManager_freeDataStream @feat(POSIX)
+{
+    void* pDataStream;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_pageDataStream @feat(POSIX)
+{
+    void* pDataStream;
+    ma_uint32 pageIndex;
+}
+
+pub struct ma_job_data_resourceManager_seekDataStream @feat(POSIX)
+{
+    void* pDataStream;
+    ma_uint64 frameIndex;
+}
+
+pub struct ma_job_data_resourceManager @feat(POSIX)
+{
+    ma_job_data_resourceManager_loadDataBuffer loadDataBuffer;
+}
+
+pub struct ma_job_data_device_aaudio_reroute @feat(POSIX)
+{
+    void* pDevice;
+    ma_uint32 deviceType;
+}
+
+pub struct ma_job_data_device_aaudio @feat(POSIX)
+{
+    ma_job_data_device_aaudio_reroute reroute;
+}
+
+pub struct ma_job_data_device @feat(POSIX)
+{
+    ma_job_data_device_aaudio aaudio;
+}
+
+pub struct ma_job_data @feat(POSIX)
+{
+    ma_job_data_resourceManager resourceManager;
+}
+
+pub struct ma_job @feat(POSIX)
+{
+    ma_job_toc toc;
+    ma_uint64 next;
+    ma_uint32 order;
+    ma_job_data data;
+}
+
+pub struct ma_job_toc_breakup @feat(WIN32)
+{
+    ma_uint16 code;
+    ma_uint16 slot;
+    ma_uint32 refcount;
+}
+
+pub struct ma_job_toc @feat(WIN32)
+{
+    ma_uint64 allocation;
+}
+
+pub struct ma_job_data_custom @feat(WIN32)
+{
+    ma_job_proc proc;
+    ma_uintptr data0;
+    ma_uintptr data1;
+}
+
+pub struct ma_job_data_resourceManager_loadDataBufferNode @feat(WIN32)
+{
+    void* pResourceManager;
+    void* pDataBufferNode;
+    char* pFilePath;
+    u16* pFilePathW;
+    ma_uint32 flags;
+    ma_async_notification* pInitNotification;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pInitFence;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_freeDataBufferNode @feat(WIN32)
+{
+    void* pResourceManager;
+    void* pDataBufferNode;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_pageDataBufferNode @feat(WIN32)
+{
+    void* pResourceManager;
+    void* pDataBufferNode;
+    void* pDecoder;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_loadDataBuffer @feat(WIN32)
+{
+    void* pDataBuffer;
+    ma_async_notification* pInitNotification;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pInitFence;
+    ma_fence* pDoneFence;
+    ma_uint64 rangeBegInPCMFrames;
+    ma_uint64 rangeEndInPCMFrames;
+    ma_uint64 loopPointBegInPCMFrames;
+    ma_uint64 loopPointEndInPCMFrames;
+    ma_uint32 isLooping;
+}
+
+pub struct ma_job_data_resourceManager_freeDataBuffer @feat(WIN32)
+{
+    void* pDataBuffer;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_loadDataStream @feat(WIN32)
+{
+    void* pDataStream;
+    char* pFilePath;
+    u16* pFilePathW;
+    ma_uint64 initialSeekPoint;
+    ma_async_notification* pInitNotification;
+    ma_fence* pInitFence;
+}
+
+pub struct ma_job_data_resourceManager_freeDataStream @feat(WIN32)
+{
+    void* pDataStream;
+    ma_async_notification* pDoneNotification;
+    ma_fence* pDoneFence;
+}
+
+pub struct ma_job_data_resourceManager_pageDataStream @feat(WIN32)
+{
+    void* pDataStream;
+    ma_uint32 pageIndex;
+}
+
+pub struct ma_job_data_resourceManager_seekDataStream @feat(WIN32)
+{
+    void* pDataStream;
+    ma_uint64 frameIndex;
+}
+
+pub struct ma_job_data_resourceManager @feat(WIN32)
+{
+    ma_job_data_resourceManager_loadDataBuffer loadDataBuffer;
+}
+
+pub struct ma_job_data_device_aaudio_reroute @feat(WIN32)
+{
+    void* pDevice;
+    ma_uint32 deviceType;
+}
+
+pub struct ma_job_data_device_aaudio @feat(WIN32)
+{
+    ma_job_data_device_aaudio_reroute reroute;
+}
+
+pub struct ma_job_data_device @feat(WIN32)
+{
+    ma_job_data_device_aaudio aaudio;
+}
+
+pub struct ma_job_data @feat(WIN32)
+{
+    ma_job_data_resourceManager resourceManager;
+}
+
+pub struct ma_job @feat(WIN32)
 {
     ma_job_toc toc;
     ma_uint64 next;
@@ -1627,9 +1875,29 @@ pub const ma_device_notification_type ma_device_notification_type_rerouted = 2;
 pub const ma_device_notification_type ma_device_notification_type_interruption_began = 3;
 pub const ma_device_notification_type ma_device_notification_type_interruption_ended = 4;
 pub const ma_device_notification_type ma_device_notification_type_unlocked = 5;
+pub struct ma_device_notification_data_started
+{
+    i32 _unused;
+}
+
+pub struct ma_device_notification_data_stopped
+{
+    i32 _unused;
+}
+
+pub struct ma_device_notification_data_rerouted
+{
+    i32 _unused;
+}
+
+pub struct ma_device_notification_data_interruption
+{
+    i32 _unused;
+}
+
 pub struct ma_device_notification_data
 {
-    u32[1] opaque;
+    ma_device_notification_data_started started;
 }
 
 pub struct ma_device_notification
@@ -1726,6 +1994,11 @@ pub const ma_aaudio_allowed_capture_policy ma_aaudio_allow_capture_by_none = 3;
 pub struct ma_timer
 {
     ma_int64 counter;
+}
+
+pub struct ma_device_id_custom @align(8)
+{
+    char[256] s;
 }
 
 pub struct ma_device_id @align(8)
@@ -1926,9 +2199,28 @@ pub struct ma_context_config
     ma_backend_callbacks custom;
 }
 
+pub struct ma_context_command__wasapi_data_quit
+{
+    i32 _unused;
+}
+
+pub struct ma_context_command__wasapi_data_createAudioClient
+{
+    ma_device_type deviceType;
+    void* pAudioClient;
+    void** ppAudioClientService;
+    ma_result* pResult;
+}
+
+pub struct ma_context_command__wasapi_data_releaseAudioClient
+{
+    ma_device* pDevice;
+    ma_device_type deviceType;
+}
+
 pub struct ma_context_command__wasapi_data
 {
-    u64[4] opaque;
+    ma_context_command__wasapi_data_createAudioClient createAudioClient;
 }
 
 pub struct ma_context_command__wasapi
@@ -1938,14 +2230,316 @@ pub struct ma_context_command__wasapi
     ma_context_command__wasapi_data data;
 }
 
+pub struct ma_context_alsa @feat(POSIX)
+{
+    ma_handle asoundSO;
+    ma_proc snd_pcm_open;
+    ma_proc snd_pcm_close;
+    ma_proc snd_pcm_hw_params_sizeof;
+    ma_proc snd_pcm_hw_params_any;
+    ma_proc snd_pcm_hw_params_set_format;
+    ma_proc snd_pcm_hw_params_set_format_first;
+    ma_proc snd_pcm_hw_params_get_format_mask;
+    ma_proc snd_pcm_hw_params_set_channels;
+    ma_proc snd_pcm_hw_params_set_channels_near;
+    ma_proc snd_pcm_hw_params_set_channels_minmax;
+    ma_proc snd_pcm_hw_params_set_rate_resample;
+    ma_proc snd_pcm_hw_params_set_rate;
+    ma_proc snd_pcm_hw_params_set_rate_near;
+    ma_proc snd_pcm_hw_params_set_rate_minmax;
+    ma_proc snd_pcm_hw_params_set_buffer_size_near;
+    ma_proc snd_pcm_hw_params_set_periods_near;
+    ma_proc snd_pcm_hw_params_set_access;
+    ma_proc snd_pcm_hw_params_get_format;
+    ma_proc snd_pcm_hw_params_get_channels;
+    ma_proc snd_pcm_hw_params_get_channels_min;
+    ma_proc snd_pcm_hw_params_get_channels_max;
+    ma_proc snd_pcm_hw_params_get_rate;
+    ma_proc snd_pcm_hw_params_get_rate_min;
+    ma_proc snd_pcm_hw_params_get_rate_max;
+    ma_proc snd_pcm_hw_params_get_buffer_size;
+    ma_proc snd_pcm_hw_params_get_periods;
+    ma_proc snd_pcm_hw_params_get_access;
+    ma_proc snd_pcm_hw_params_test_format;
+    ma_proc snd_pcm_hw_params_test_channels;
+    ma_proc snd_pcm_hw_params_test_rate;
+    ma_proc snd_pcm_hw_params;
+    ma_proc snd_pcm_sw_params_sizeof;
+    ma_proc snd_pcm_sw_params_current;
+    ma_proc snd_pcm_sw_params_get_boundary;
+    ma_proc snd_pcm_sw_params_set_avail_min;
+    ma_proc snd_pcm_sw_params_set_start_threshold;
+    ma_proc snd_pcm_sw_params_set_stop_threshold;
+    ma_proc snd_pcm_sw_params;
+    ma_proc snd_pcm_format_mask_sizeof;
+    ma_proc snd_pcm_format_mask_test;
+    ma_proc snd_pcm_get_chmap;
+    ma_proc snd_pcm_state;
+    ma_proc snd_pcm_prepare;
+    ma_proc snd_pcm_start;
+    ma_proc snd_pcm_drop;
+    ma_proc snd_pcm_drain;
+    ma_proc snd_pcm_reset;
+    ma_proc snd_device_name_hint;
+    ma_proc snd_device_name_get_hint;
+    ma_proc snd_card_get_index;
+    ma_proc snd_device_name_free_hint;
+    ma_proc snd_pcm_mmap_begin;
+    ma_proc snd_pcm_mmap_commit;
+    ma_proc snd_pcm_recover;
+    ma_proc snd_pcm_readi;
+    ma_proc snd_pcm_writei;
+    ma_proc snd_pcm_avail;
+    ma_proc snd_pcm_avail_update;
+    ma_proc snd_pcm_wait;
+    ma_proc snd_pcm_nonblock;
+    ma_proc snd_pcm_info;
+    ma_proc snd_pcm_info_sizeof;
+    ma_proc snd_pcm_info_get_name;
+    ma_proc snd_pcm_poll_descriptors;
+    ma_proc snd_pcm_poll_descriptors_count;
+    ma_proc snd_pcm_poll_descriptors_revents;
+    ma_proc snd_config_update_free_global;
+    ma_mutex internalDeviceEnumLock;
+    ma_bool32 useVerboseDeviceEnumeration;
+}
+
+pub struct ma_context_pulse @feat(POSIX)
+{
+    ma_handle pulseSO;
+    ma_proc pa_mainloop_new;
+    ma_proc pa_mainloop_free;
+    ma_proc pa_mainloop_quit;
+    ma_proc pa_mainloop_get_api;
+    ma_proc pa_mainloop_iterate;
+    ma_proc pa_mainloop_wakeup;
+    ma_proc pa_threaded_mainloop_new;
+    ma_proc pa_threaded_mainloop_free;
+    ma_proc pa_threaded_mainloop_start;
+    ma_proc pa_threaded_mainloop_stop;
+    ma_proc pa_threaded_mainloop_lock;
+    ma_proc pa_threaded_mainloop_unlock;
+    ma_proc pa_threaded_mainloop_wait;
+    ma_proc pa_threaded_mainloop_signal;
+    ma_proc pa_threaded_mainloop_accept;
+    ma_proc pa_threaded_mainloop_get_retval;
+    ma_proc pa_threaded_mainloop_get_api;
+    ma_proc pa_threaded_mainloop_in_thread;
+    ma_proc pa_threaded_mainloop_set_name;
+    ma_proc pa_context_new;
+    ma_proc pa_context_unref;
+    ma_proc pa_context_connect;
+    ma_proc pa_context_disconnect;
+    ma_proc pa_context_set_state_callback;
+    ma_proc pa_context_get_state;
+    ma_proc pa_context_get_sink_info_list;
+    ma_proc pa_context_get_source_info_list;
+    ma_proc pa_context_get_sink_info_by_name;
+    ma_proc pa_context_get_source_info_by_name;
+    ma_proc pa_operation_unref;
+    ma_proc pa_operation_get_state;
+    ma_proc pa_channel_map_init_extend;
+    ma_proc pa_channel_map_valid;
+    ma_proc pa_channel_map_compatible;
+    ma_proc pa_stream_new;
+    ma_proc pa_stream_unref;
+    ma_proc pa_stream_connect_playback;
+    ma_proc pa_stream_connect_record;
+    ma_proc pa_stream_disconnect;
+    ma_proc pa_stream_get_state;
+    ma_proc pa_stream_get_sample_spec;
+    ma_proc pa_stream_get_channel_map;
+    ma_proc pa_stream_get_buffer_attr;
+    ma_proc pa_stream_set_buffer_attr;
+    ma_proc pa_stream_get_device_name;
+    ma_proc pa_stream_set_write_callback;
+    ma_proc pa_stream_set_read_callback;
+    ma_proc pa_stream_set_suspended_callback;
+    ma_proc pa_stream_set_moved_callback;
+    ma_proc pa_stream_is_suspended;
+    ma_proc pa_stream_flush;
+    ma_proc pa_stream_drain;
+    ma_proc pa_stream_is_corked;
+    ma_proc pa_stream_cork;
+    ma_proc pa_stream_trigger;
+    ma_proc pa_stream_begin_write;
+    ma_proc pa_stream_write;
+    ma_proc pa_stream_peek;
+    ma_proc pa_stream_drop;
+    ma_proc pa_stream_writable_size;
+    ma_proc pa_stream_readable_size;
+    ma_ptr pMainLoop;
+    ma_ptr pPulseContext;
+    char* pApplicationName;
+    char* pServerName;
+}
+
+pub struct ma_context_jack @feat(POSIX)
+{
+    ma_handle jackSO;
+    ma_proc jack_client_open;
+    ma_proc jack_client_close;
+    ma_proc jack_client_name_size;
+    ma_proc jack_set_process_callback;
+    ma_proc jack_set_buffer_size_callback;
+    ma_proc jack_on_shutdown;
+    ma_proc jack_get_sample_rate;
+    ma_proc jack_get_buffer_size;
+    ma_proc jack_get_ports;
+    ma_proc jack_activate;
+    ma_proc jack_deactivate;
+    ma_proc jack_connect;
+    ma_proc jack_port_register;
+    ma_proc jack_port_name;
+    ma_proc jack_port_get_buffer;
+    ma_proc jack_free;
+    char* pClientName;
+    ma_bool32 tryStartServer;
+}
+
+pub struct ma_context_null_backend @feat(POSIX)
+{
+    i32 _unused;
+}
+
+pub struct ma_context_posix @feat(POSIX)
+{
+    i32 _unused;
+}
+
 pub struct ma_context @feat(POSIX)
 {
-    u64[128] opaque;
+    ma_backend_callbacks callbacks;
+    ma_backend backend;
+    ma_log* pLog;
+    ma_log log;
+    ma_thread_priority threadPriority;
+    usize threadStackSize;
+    void* pUserData;
+    ma_allocation_callbacks allocationCallbacks;
+    ma_mutex deviceEnumLock;
+    ma_mutex deviceInfoLock;
+    ma_uint32 deviceInfoCapacity;
+    ma_uint32 playbackDeviceInfoCount;
+    ma_uint32 captureDeviceInfoCount;
+    ma_device_info* pDeviceInfos;
+    ma_context_alsa alsa;
+    i32 _unused;
+}
+
+pub struct ma_context_wasapi @feat(WIN32)
+{
+    ma_thread commandThread;
+    ma_mutex commandLock;
+    ma_semaphore commandSem;
+    ma_uint32 commandIndex;
+    ma_uint32 commandCount;
+    ma_context_command__wasapi[4] commands;
+    ma_handle hAvrt;
+    ma_proc AvSetMmThreadCharacteristicsA;
+    ma_proc AvRevertMmThreadcharacteristics;
+    ma_handle hMMDevapi;
+    ma_proc ActivateAudioInterfaceAsync;
+}
+
+pub struct ma_context_dsound @feat(WIN32)
+{
+    ma_handle hWnd;
+    ma_handle hDSoundDLL;
+    ma_proc DirectSoundCreate;
+    ma_proc DirectSoundEnumerateA;
+    ma_proc DirectSoundCaptureCreate;
+    ma_proc DirectSoundCaptureEnumerateA;
+}
+
+pub struct ma_context_winmm @feat(WIN32)
+{
+    ma_handle hWinMM;
+    ma_proc waveOutGetNumDevs;
+    ma_proc waveOutGetDevCapsA;
+    ma_proc waveOutOpen;
+    ma_proc waveOutClose;
+    ma_proc waveOutPrepareHeader;
+    ma_proc waveOutUnprepareHeader;
+    ma_proc waveOutWrite;
+    ma_proc waveOutReset;
+    ma_proc waveInGetNumDevs;
+    ma_proc waveInGetDevCapsA;
+    ma_proc waveInOpen;
+    ma_proc waveInClose;
+    ma_proc waveInPrepareHeader;
+    ma_proc waveInUnprepareHeader;
+    ma_proc waveInAddBuffer;
+    ma_proc waveInStart;
+    ma_proc waveInReset;
+}
+
+pub struct ma_context_jack @feat(WIN32)
+{
+    ma_handle jackSO;
+    ma_proc jack_client_open;
+    ma_proc jack_client_close;
+    ma_proc jack_client_name_size;
+    ma_proc jack_set_process_callback;
+    ma_proc jack_set_buffer_size_callback;
+    ma_proc jack_on_shutdown;
+    ma_proc jack_get_sample_rate;
+    ma_proc jack_get_buffer_size;
+    ma_proc jack_get_ports;
+    ma_proc jack_activate;
+    ma_proc jack_deactivate;
+    ma_proc jack_connect;
+    ma_proc jack_port_register;
+    ma_proc jack_port_name;
+    ma_proc jack_port_get_buffer;
+    ma_proc jack_free;
+    char* pClientName;
+    ma_bool32 tryStartServer;
+}
+
+pub struct ma_context_null_backend @feat(WIN32)
+{
+    i32 _unused;
+}
+
+pub struct ma_context_win32 @feat(WIN32)
+{
+    ma_handle hOle32DLL;
+    ma_proc CoInitialize;
+    ma_proc CoInitializeEx;
+    ma_proc CoUninitialize;
+    ma_proc CoCreateInstance;
+    ma_proc CoTaskMemFree;
+    ma_proc PropVariantClear;
+    ma_proc StringFromGUID2;
+    ma_handle hUser32DLL;
+    ma_proc GetForegroundWindow;
+    ma_proc GetDesktopWindow;
+    ma_handle hAdvapi32DLL;
+    ma_proc RegOpenKeyExA;
+    ma_proc RegCloseKey;
+    ma_proc RegQueryValueExA;
+    i32 CoInitializeResult;
 }
 
 pub struct ma_context @feat(WIN32)
 {
-    u64[90] opaque;
+    ma_backend_callbacks callbacks;
+    ma_backend backend;
+    ma_log* pLog;
+    ma_log log;
+    ma_thread_priority threadPriority;
+    usize threadStackSize;
+    void* pUserData;
+    ma_allocation_callbacks allocationCallbacks;
+    ma_mutex deviceEnumLock;
+    ma_mutex deviceInfoLock;
+    ma_uint32 deviceInfoCapacity;
+    ma_uint32 playbackDeviceInfoCount;
+    ma_uint32 captureDeviceInfoCount;
+    ma_device_info* pDeviceInfos;
+    ma_context_wasapi wasapi;
+    ma_context_win32 win32;
 }
 
 pub struct ma_device_resampling_linear @feat(POSIX)
@@ -2011,9 +2605,81 @@ pub struct ma_device_capture @feat(POSIX)
     ma_uint32 intermediaryBufferLen;
 }
 
+pub struct ma_device_alsa @feat(POSIX)
+{
+    ma_ptr pPCMPlayback;
+    ma_ptr pPCMCapture;
+    void* pPollDescriptorsPlayback;
+    void* pPollDescriptorsCapture;
+    i32 pollDescriptorCountPlayback;
+    i32 pollDescriptorCountCapture;
+    i32 wakeupfdPlayback;
+    i32 wakeupfdCapture;
+    ma_bool8 isUsingMMapPlayback;
+    ma_bool8 isUsingMMapCapture;
+}
+
+pub struct ma_device_pulse @feat(POSIX)
+{
+    ma_ptr pMainLoop;
+    ma_ptr pPulseContext;
+    ma_ptr pStreamPlayback;
+    ma_ptr pStreamCapture;
+}
+
+pub struct ma_device_jack @feat(POSIX)
+{
+    ma_ptr pClient;
+    ma_ptr* ppPortsPlayback;
+    ma_ptr* ppPortsCapture;
+    f32* pIntermediaryBufferPlayback;
+    f32* pIntermediaryBufferCapture;
+}
+
+pub struct ma_device_null_device @feat(POSIX)
+{
+    ma_thread deviceThread;
+    ma_event operationEvent;
+    ma_event operationCompletionEvent;
+    ma_semaphore operationSemaphore;
+    ma_uint32 operation;
+    ma_result operationResult;
+    ma_timer timer;
+    f64 priorRunTime;
+    ma_uint32 currentPeriodFramesRemainingPlayback;
+    ma_uint32 currentPeriodFramesRemainingCapture;
+    ma_uint64 lastProcessedFramePlayback;
+    ma_uint64 lastProcessedFrameCapture;
+    ma_atomic_bool32 isStarted;
+}
+
 pub struct ma_device @feat(POSIX)
 {
-    u64[472] opaque;
+    ma_context* pContext;
+    ma_device_type type;
+    ma_uint32 sampleRate;
+    ma_atomic_device_state state;
+    ma_device_data_proc onData;
+    ma_device_notification_proc onNotification;
+    ma_stop_proc onStop;
+    void* pUserData;
+    ma_mutex startStopLock;
+    ma_event wakeupEvent;
+    ma_event startEvent;
+    ma_event stopEvent;
+    ma_thread thread;
+    ma_result workResult;
+    ma_bool8 isOwnerOfContext;
+    ma_bool8 noPreSilencedOutputBuffer;
+    ma_bool8 noClip;
+    ma_bool8 noDisableDenormals;
+    ma_bool8 noFixedSizedCallback;
+    ma_atomic_float masterVolumeFactor;
+    ma_duplex_rb duplexRB;
+    ma_device_resampling resampling;
+    ma_device_playback playback;
+    ma_device_capture capture;
+    ma_device_null_device null_device;
 }
 
 pub struct ma_device_resampling_linear @feat(WIN32)
@@ -2079,9 +2745,126 @@ pub struct ma_device_capture @feat(WIN32)
     ma_uint32 intermediaryBufferLen;
 }
 
+pub struct ma_device_wasapi @feat(WIN32)
+{
+    ma_ptr pAudioClientPlayback;
+    ma_ptr pAudioClientCapture;
+    ma_ptr pRenderClient;
+    ma_ptr pCaptureClient;
+    ma_ptr pDeviceEnumerator;
+    ma_IMMNotificationClient notificationClient;
+    ma_handle hEventPlayback;
+    ma_handle hEventCapture;
+    ma_uint32 actualBufferSizeInFramesPlayback;
+    ma_uint32 actualBufferSizeInFramesCapture;
+    ma_uint32 originalPeriodSizeInFrames;
+    ma_uint32 originalPeriodSizeInMilliseconds;
+    ma_uint32 originalPeriods;
+    ma_performance_profile originalPerformanceProfile;
+    ma_uint32 periodSizeInFramesPlayback;
+    ma_uint32 periodSizeInFramesCapture;
+    void* pMappedBufferCapture;
+    ma_uint32 mappedBufferCaptureCap;
+    ma_uint32 mappedBufferCaptureLen;
+    void* pMappedBufferPlayback;
+    ma_uint32 mappedBufferPlaybackCap;
+    ma_uint32 mappedBufferPlaybackLen;
+    ma_atomic_bool32 isStartedCapture;
+    ma_atomic_bool32 isStartedPlayback;
+    ma_uint32 loopbackProcessID;
+    ma_bool8 loopbackProcessExclude;
+    ma_bool8 noAutoConvertSRC;
+    ma_bool8 noDefaultQualitySRC;
+    ma_bool8 noHardwareOffloading;
+    ma_bool8 allowCaptureAutoStreamRouting;
+    ma_bool8 allowPlaybackAutoStreamRouting;
+    ma_bool8 isDetachedPlayback;
+    ma_bool8 isDetachedCapture;
+    ma_wasapi_usage usage;
+    void* hAvrtHandle;
+    ma_mutex rerouteLock;
+}
+
+pub struct ma_device_dsound @feat(WIN32)
+{
+    ma_ptr pPlayback;
+    ma_ptr pPlaybackPrimaryBuffer;
+    ma_ptr pPlaybackBuffer;
+    ma_ptr pCapture;
+    ma_ptr pCaptureBuffer;
+}
+
+pub struct ma_device_winmm @feat(WIN32)
+{
+    ma_handle hDevicePlayback;
+    ma_handle hDeviceCapture;
+    ma_handle hEventPlayback;
+    ma_handle hEventCapture;
+    ma_uint32 fragmentSizeInFrames;
+    ma_uint32 iNextHeaderPlayback;
+    ma_uint32 iNextHeaderCapture;
+    ma_uint32 headerFramesConsumedPlayback;
+    ma_uint32 headerFramesConsumedCapture;
+    ma_uint8* pWAVEHDRPlayback;
+    ma_uint8* pWAVEHDRCapture;
+    ma_uint8* pIntermediaryBufferPlayback;
+    ma_uint8* pIntermediaryBufferCapture;
+    ma_uint8* _pHeapData;
+}
+
+pub struct ma_device_jack @feat(WIN32)
+{
+    ma_ptr pClient;
+    ma_ptr* ppPortsPlayback;
+    ma_ptr* ppPortsCapture;
+    f32* pIntermediaryBufferPlayback;
+    f32* pIntermediaryBufferCapture;
+}
+
+pub struct ma_device_null_device @feat(WIN32)
+{
+    ma_thread deviceThread;
+    ma_event operationEvent;
+    ma_event operationCompletionEvent;
+    ma_semaphore operationSemaphore;
+    ma_uint32 operation;
+    ma_result operationResult;
+    ma_timer timer;
+    f64 priorRunTime;
+    ma_uint32 currentPeriodFramesRemainingPlayback;
+    ma_uint32 currentPeriodFramesRemainingCapture;
+    ma_uint64 lastProcessedFramePlayback;
+    ma_uint64 lastProcessedFrameCapture;
+    ma_atomic_bool32 isStarted;
+}
+
 pub struct ma_device @feat(WIN32)
 {
-    u64[414] opaque;
+    ma_context* pContext;
+    ma_device_type type;
+    ma_uint32 sampleRate;
+    ma_atomic_device_state state;
+    ma_device_data_proc onData;
+    ma_device_notification_proc onNotification;
+    ma_stop_proc onStop;
+    void* pUserData;
+    ma_mutex startStopLock;
+    ma_event wakeupEvent;
+    ma_event startEvent;
+    ma_event stopEvent;
+    ma_thread thread;
+    ma_result workResult;
+    ma_bool8 isOwnerOfContext;
+    ma_bool8 noPreSilencedOutputBuffer;
+    ma_bool8 noClip;
+    ma_bool8 noDisableDenormals;
+    ma_bool8 noFixedSizedCallback;
+    ma_atomic_float masterVolumeFactor;
+    ma_duplex_rb duplexRB;
+    ma_device_resampling resampling;
+    ma_device_playback playback;
+    ma_device_capture capture;
+    ma_device_wasapi wasapi;
 }
 
 pub extern "C" ma_context_config ma_context_config_init();
@@ -2270,9 +3053,22 @@ pub struct ma_decoder_config
     void* pCustomBackendUserData;
 }
 
+pub struct ma_decoder_data_vfs
+{
+    ma_vfs* pVFS;
+    ma_vfs_file file;
+}
+
+pub struct ma_decoder_data_memory
+{
+    const ma_uint8* pData;
+    usize dataSize;
+    usize currentReadPos;
+}
+
 pub struct ma_decoder_data
 {
-    u64[3] opaque;
+    ma_decoder_data_memory memory;
 }
 
 pub struct ma_decoder
@@ -2333,9 +3129,15 @@ pub struct ma_encoder_config
 }
 
 pub extern "C" ma_encoder_config ma_encoder_config_init(ma_encoding_format encodingFormat, ma_format format, ma_uint32 channels, ma_uint32 sampleRate);
+pub struct ma_encoder_data_vfs
+{
+    ma_vfs* pVFS;
+    ma_vfs_file file;
+}
+
 pub struct ma_encoder_data
 {
-    u64[2] opaque;
+    ma_encoder_data_vfs vfs;
 }
 
 pub struct ma_encoder
@@ -2432,9 +3234,21 @@ pub struct ma_noise_config
 }
 
 pub extern "C" ma_noise_config ma_noise_config_init(ma_format format, ma_uint32 channels, ma_noise_type type, ma_int32 seed, f64 amplitude);
+pub struct ma_noise_state_pink
+{
+    f64** bin;
+    f64* accumulation;
+    ma_uint32* counter;
+}
+
+pub struct ma_noise_state_brownian
+{
+    f64* accumulation;
+}
+
 pub struct ma_noise_state
 {
-    u64[3] opaque;
+    ma_noise_state_pink pink;
 }
 
 pub struct ma_noise
@@ -2512,9 +3326,32 @@ pub const ma_resource_manager_data_supply_type ma_resource_manager_data_supply_t
 pub const ma_resource_manager_data_supply_type ma_resource_manager_data_supply_type_encoded = 1;
 pub const ma_resource_manager_data_supply_type ma_resource_manager_data_supply_type_decoded = 2;
 pub const ma_resource_manager_data_supply_type ma_resource_manager_data_supply_type_decoded_paged = 3;
+pub struct ma_resource_manager_data_supply_backend_encoded
+{
+    const void* pData;
+    usize sizeInBytes;
+}
+
+pub struct ma_resource_manager_data_supply_backend_decoded
+{
+    const void* pData;
+    ma_uint64 totalFrameCount;
+    ma_uint64 decodedFrameCount;
+    ma_format format;
+    ma_uint32 channels;
+    ma_uint32 sampleRate;
+}
+
+pub struct ma_resource_manager_data_supply_backend_decodedPaged
+{
+    ma_paged_audio_buffer_data data;
+    ma_uint64 decodedFrameCount;
+    ma_uint32 sampleRate;
+}
+
 pub struct ma_resource_manager_data_supply_backend
 {
-    u64[7] opaque;
+    ma_resource_manager_data_supply_backend_decodedPaged decodedPaged;
 }
 
 pub struct ma_resource_manager_data_supply

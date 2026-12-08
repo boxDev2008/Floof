@@ -730,7 +730,7 @@ usize n = libc.strlen("hello");
 
 ## 13. Making a game with raylib
 
-The `vendor` library has ready-made bindings for **raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui** and the **stb** libraries. Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:
+The `vendor` library has ready-made bindings for **raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui**, the **stb** libraries and **Magma** (`mgapp` for windows and input, `mgfx` for graphics). Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:
 
 ```rust
 module main;

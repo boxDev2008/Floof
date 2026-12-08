@@ -85,3 +85,19 @@ if [ -d "$THIRD/stb" ]; then
     stb include "$THIRD/stb/stb_include.h"
     stb sprintf "$THIRD/stb_sprintf/stb_sprintf.h" --macro-skip STBSP__PUBLICDEC,STBSP__PUBLICDEF,STBSP__ATTRIBUTE_FORMAT
 fi
+
+if [ -d "$THIRD/magma" ]; then
+    mkdir -p "$OUT/magma"
+    python3 "$HERE/genc.py" "$THIRD/magma/mgapp.h" --module mgapp --out "$OUT/magma/mgapp.floof" \
+        --require 'require "mgapp";' --require 'require "X11" @feat(LINUX);' --require 'require "Xcursor" @feat(LINUX);' \
+        --require 'require "user32" @feat(WIN32);' --require 'require "shell32" @feat(WIN32);' \
+        --require 'require "imm32" @feat(WIN32);' --require 'require "gdi32" @feat(WIN32);' \
+        --enum-style const --pascal-types --macro-skip MGAPP_API
+    python3 "$HERE/genc.py" "$THIRD/magma/mgfx.h" --define MGFX_ALL --module mgfx --out "$OUT/magma/mgfx.floof" \
+        --require 'require "mgfx";' --require 'require "vulkan" @feat(LINUX);' --require 'require "EGL" @feat(LINUX);' \
+        --require 'require "vulkan-1" @feat(WIN32);' --require 'require "opengl32" @feat(WIN32);' \
+        --require 'require "gdi32" @feat(WIN32);' --require 'require "dxgi" @feat(WIN32);' \
+        --require 'require "d3d11" @feat(WIN32);' --require 'require "d3dcompiler" @feat(WIN32);' \
+        --require 'require "dxguid" @feat(WIN32);' \
+        --enum-style const --pascal-types --macro-skip MGFX_API,MGFX_ALL,MGFX_VULKAN,MGFX_OPENGL,MGFX_D3D11,MGFX_METAL
+fi
