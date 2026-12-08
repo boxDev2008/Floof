@@ -2029,7 +2029,7 @@ private:
         if (!decls.empty())
         {
             for (size_t i = 0; i < decls.size() && i < 4; i++)
-                md += (i ? "\n---\n" : "") + HoverText(*decls[i]);
+                md += (i ? "\n\n---\n\n" : "") + HoverText(*decls[i]);
             if (decls.size() > 4) md += "\n\n*+" + std::to_string(decls.size() - 4) + " more overloads*";
         }
         else if (TokType(f, ti - 1) == '@' && BuiltinAttributes().count(tok.value))

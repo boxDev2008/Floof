@@ -330,6 +330,7 @@ struct RequireDecl : ASTNode {
 struct AliasDecl : ASTNode {
     std::string name;
     std::unique_ptr<TypeNode> target;
+    AttributeList attributes;
     const NamespaceScope* ns = nullptr;
     bool is_pub = false;
 };
@@ -595,6 +596,7 @@ public:
         FilterItems(module.procs);
         FilterItems(module.requires_);
         FilterItems(module.globals);
+        FilterItems(module.aliases);
     }
 
 private:
@@ -1103,6 +1105,7 @@ public:
                 alias->ns = m_ns;
                 Expect(TokenType_Identifier, "Expected alias name after '='");
                 alias->name = m_last.value;
+                alias->attributes = ParseAttributeList();
                 Expect('=', "Expected '=' after type in alias declaration");
                 alias->target = ParseType();
                 Expect(';', "Expected ';' after type alias declaration");

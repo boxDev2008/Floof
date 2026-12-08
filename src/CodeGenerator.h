@@ -986,6 +986,13 @@ private:
         Error("Invalid constant expression for global variable", node->line);
     }
 
+    static Constant* FoldCast(Instruction::CastOps op, Constant* value, Type* type)
+    {
+        if (Constant* folded = llvm::ConstantFoldCastInstruction(op, value, type))
+            return folded;
+        return ConstantExpr::getCast(op, value, type);
+    }
+
     Constant* ConstantCast(Constant* value, const TypeInfo& fromType, const TypeInfo& toType, uint32_t line = 0)
     {
         if (fromType == toType)
@@ -1001,7 +1008,7 @@ private:
         {
             if (fromType.pointeeType == toType.pointeeType)
                 return value;
-            return llvm::ConstantFoldCastInstruction(llvm::Instruction::BitCast, value, toLLVMType);
+            return FoldCast(llvm::Instruction::BitCast, value, toLLVMType);
         }
         
         if (fromLLVMType->isIntegerTy() && toLLVMType->isIntegerTy())
@@ -1012,12 +1019,12 @@ private:
             if (fromBits < toBits)
             {
                 return (fromBits == 1 || fromType.isUnsigned)
-                    ? llvm::ConstantFoldCastInstruction(llvm::Instruction::ZExt, value, toLLVMType)
-                    : llvm::ConstantFoldCastInstruction(llvm::Instruction::SExt, value, toLLVMType);
+                    ? FoldCast(llvm::Instruction::ZExt, value, toLLVMType)
+                    : FoldCast(llvm::Instruction::SExt, value, toLLVMType);
             }
             else if (fromBits > toBits)
             {
-                return llvm::ConstantFoldCastInstruction(llvm::Instruction::Trunc, value, toLLVMType);
+                return FoldCast(llvm::Instruction::Trunc, value, toLLVMType);
             }
             return value;
         }
@@ -1028,31 +1035,37 @@ private:
             unsigned toBits = toLLVMType->getPrimitiveSizeInBits();
             
             if (fromBits < toBits)
-                return llvm::ConstantFoldCastInstruction(llvm::Instruction::FPExt, value, toLLVMType);
+                return FoldCast(llvm::Instruction::FPExt, value, toLLVMType);
             else if (fromBits > toBits)
-                return llvm::ConstantFoldCastInstruction(llvm::Instruction::FPTrunc, value, toLLVMType);
+                return FoldCast(llvm::Instruction::FPTrunc, value, toLLVMType);
             return value;
         }
         
         if (fromLLVMType->isIntegerTy() && toLLVMType->isFloatingPointTy())
         {
             return (fromLLVMType->isIntegerTy(1) || fromType.isUnsigned)
-                ? llvm::ConstantFoldCastInstruction(llvm::Instruction::UIToFP, value, toLLVMType)
-                : llvm::ConstantFoldCastInstruction(llvm::Instruction::SIToFP, value, toLLVMType);
+                ? FoldCast(llvm::Instruction::UIToFP, value, toLLVMType)
+                : FoldCast(llvm::Instruction::SIToFP, value, toLLVMType);
         }
         
         if (fromLLVMType->isFloatingPointTy() && toLLVMType->isIntegerTy())
         {
             return toType.isUnsigned
-                ? llvm::ConstantFoldCastInstruction(llvm::Instruction::FPToUI, value, toLLVMType)
-                : llvm::ConstantFoldCastInstruction(llvm::Instruction::FPToSI, value, toLLVMType);
+                ? FoldCast(llvm::Instruction::FPToUI, value, toLLVMType)
+                : FoldCast(llvm::Instruction::FPToSI, value, toLLVMType);
         }
 
         if (fromLLVMType->isIntegerTy() && toLLVMType->isPointerTy())
-            return llvm::ConstantFoldCastInstruction(llvm::Instruction::IntToPtr, value, toLLVMType);
+        {
+            Type* intPtr = m_module->getDataLayout().getIntPtrType(toLLVMType);
+            unsigned bits = fromLLVMType->getIntegerBitWidth();
+            if (bits < intPtr->getIntegerBitWidth())
+                value = FoldCast(fromType.isUnsigned || bits == 1 ? Instruction::ZExt : Instruction::SExt, value, intPtr);
+            return FoldCast(Instruction::IntToPtr, value, toLLVMType);
+        }
 
         if (fromLLVMType->isPointerTy() && toLLVMType->isIntegerTy())
-            return llvm::ConstantFoldCastInstruction(llvm::Instruction::PtrToInt, value, toLLVMType);
+            return FoldCast(llvm::Instruction::PtrToInt, value, toLLVMType);
         
         Error("Cannot cast between incompatible types in constant expression", line);
     }
@@ -4174,8 +4187,12 @@ private:
         Type* fromType = value.type.llvmType;
         Type* toType = targetType.llvmType;
 
-        if ((targetType.functionInfo && !value.type.functionInfo))
+        if (targetType.functionInfo && !value.type.functionInfo)
+        {
+            if (isa<ConstantPointerNull>(value.value))
+                return TypedValue(value.value, targetType);
             Error("Cannot assign non-function pointer to function pointer", line);
+        }
 
         if ((fromType->isStructTy() || fromType->isArrayTy()) && fromType == toType)
             return TypedValue(value.value, targetType);
@@ -4236,7 +4253,14 @@ private:
         }
 
         if (fromType->isIntegerTy() && toType->isPointerTy())
-            return TypedValue(m_builder.CreateIntToPtr(value.value, toType), targetType);
+        {
+            // C semantics: a signed integer is sign-extended to pointer width first
+            Type* intPtr = m_module->getDataLayout().getIntPtrType(toType);
+            Value* wide = value.type.isUnsigned || fromType->isIntegerTy(1)
+                ? m_builder.CreateZExtOrTrunc(value.value, intPtr)
+                : m_builder.CreateSExtOrTrunc(value.value, intPtr);
+            return TypedValue(m_builder.CreateIntToPtr(wide, toType), targetType);
+        }
 
         if (fromType->isPointerTy() && toType->isIntegerTy())
             return TypedValue(m_builder.CreatePtrToInt(value.value, toType), targetType);

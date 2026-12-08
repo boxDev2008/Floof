@@ -314,7 +314,8 @@ static void link(const std::string& objectFiles, const BuildConfig& cfg, const f
     std::string cmd = "clang -o " + (projectDir / "build" / exe).string() + " " + objectFiles;
     if (cfg.isDebug) cmd += " -g -O0";
     for (const auto& l : requiredLibraries)  cmd += " -l" + l;
-    for (const auto& p : cfg.libraryPaths)   cmd += " -L" + p;
+    for (const auto& p : cfg.libraryPaths)
+        cmd += " -L" + (fs::path(p).is_absolute() ? fs::path(p) : projectDir / p).string();
 
     std::cout << C::DIM << "  └─ " << C::RESET << "Linking...";
     auto t0 = Clock::now();

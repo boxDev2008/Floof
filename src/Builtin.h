@@ -11,7 +11,13 @@ extern f64 strtod(const char* str, char** end);
 write_float(f64 value, bool is_f32)
 {
     char[32] buf;
+    f64 mag = value < 0.0 ? -value : value;
     i32 precision = 1;
+    while precision < 17 && mag >= 10.0
+    {
+        mag = mag / 10.0;
+        precision += 1;
+    }
     while precision <= 17
     {
         snprintf(buf, 32, "%.*g", precision, value);
