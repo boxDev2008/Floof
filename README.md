@@ -1,1 +1,128 @@
-Yet another language that tries to be the modern c equivalent
+<p align="center">
+  <img src="content/logo.svg" alt="Floof logo" width="160">
+</p>
+
+<h1 align="center">Floof</h1>
+
+<p align="center">
+  Yet another language that tries to be the modern C equivalent.
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a>
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms: Linux | Windows">
+  <img src="https://img.shields.io/badge/arch-x86__64-lightgrey.svg" alt="Architecture: x86_64">
+  <img src="https://img.shields.io/badge/written%20in-C%2B%2B20-00599C.svg?logo=cplusplus&logoColor=white" alt="Written in C++20">
+  <img src="https://img.shields.io/badge/backend-LLVM-262D3A.svg?logo=llvm&logoColor=white" alt="Backend: LLVM">
+  <img src="https://img.shields.io/badge/language-Floof-B48CFF.svg" alt="Language: Floof">
+</p>
+
+---
+
+Floof is a small compiled language that feels like C, with some modern additions: modules, generics, overloading, `match` and easy printing. It compiles to native code through LLVM and calls C libraries directly.
+
+```c
+using core.containers;
+using namespace Containers;
+
+struct Point
+{
+    f32 x;
+    f32 y;
+}
+
+pub i32 main()
+{
+    List<Point> points = list_new<Point>();
+    list_push(&points, Point{ x: 1.0, y: 2.0 });
+    list_push(&points, Point{ x: 3.5, y: -1.0 });
+
+    for usize i = 0; i < points.size; i++
+    {
+        println("point {}: ({}, {})", i, points.data[i].x, points.data[i].y);
+    }
+
+    list_free(&points);
+    return 0;
+}
+```
+
+## Features
+
+- **C-like syntax**: `Type name = value;`, pointers and structs work the way you expect
+- **Modules**: `using core.math;`, no headers
+- **Generics and overloading** for functions and structs
+- **`match`** on enums
+- **Variadic printing**: `println("{} + {} = {}", a, b, a + b)` works with any type
+- **C interop**: declare an `extern` and call it, with no glue code needed
+- **Platform flags**: `@feat(LINUX)`, `@feat(WIN32)` and your own build flags
+- **Batteries included**: ready-made bindings for raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui and stb
+- **Editor support**: a built-in language server (`floof lsp`) and a VS Code extension
+
+## Platform support
+
+| Platform | Architecture | Status    |
+| -------- | ------------ | --------- |
+| Linux    | x86_64       | Supported |
+| Windows  | x86_64       | Supported |
+| macOS    | —            | Untested  |
+
+## Building
+
+You need **clang** and **LLVM**.
+
+**Linux**
+
+```sh
+./build.sh Release        # or Debug
+```
+
+**Windows** (set `LLVM_DIR` to your LLVM install first)
+
+```bat
+build.bat Release
+```
+
+The compiler is written to `bin/<Config>-<OS>-x64/`. It looks for its standard library in the `lib/` folder next to it, or in `$FLOOF_HOME/lib`.
+
+## Quick start
+
+```sh
+floof new hello
+floof buildrun hello
+```
+
+| Command          | What it does               |
+| ---------------- | -------------------------- |
+| `floof new`      | Create a new project       |
+| `floof build`    | Compile the project        |
+| `floof run`      | Run the last build         |
+| `floof buildrun` | Build, then run            |
+| `floof lsp`      | Start the language server  |
+
+## Learn
+
+[**DOCS.md**](DOCS.md) teaches the whole language through complete programs, from "Hello Floof!" to a small raylib game.
+
+## Editor support
+
+[`extensions/floof-lang-syntax`](extensions/floof-lang-syntax) is a VS Code extension that adds:
+
+- syntax highlighting
+- a file icon for `.floof` files
+- language server features: diagnostics, completion, hover, go to definition, references and rename
+
+## Project layout
+
+```
+src/         the compiler (C++)
+lib/core/    standard library: containers, strings, math, hashing, filesystem
+lib/libc/    C standard library bindings
+lib/vendor/  third-party library bindings
+tools/       binding generator and third-party build scripts
+extensions/  VS Code extension
+```
+
+## License
+
+Floof is licensed under the [Apache License 2.0](LICENSE).
