@@ -1,0 +1,1378 @@
+require "raylib";
+
+namespace Raylib
+{
+    pub const i32 RAYLIB_VERSION_MAJOR = 6;
+    pub const i32 RAYLIB_VERSION_MINOR = 2;
+    pub const i32 RAYLIB_VERSION_PATCH = 0;
+    pub const char* RAYLIB_VERSION = "6.2";
+    pub const f32 PI = 3.1415927410125732;
+    pub const f32 DEG2RAD = 0.01745329238474369;
+    pub const f32 RAD2DEG = 57.2957763671875;
+    pub const Color LIGHTGRAY = Color{200, 200, 200, 255};
+    pub const Color GRAY = Color{130, 130, 130, 255};
+    pub const Color DARKGRAY = Color{80, 80, 80, 255};
+    pub const Color YELLOW = Color{253, 249, 0, 255};
+    pub const Color GOLD = Color{255, 203, 0, 255};
+    pub const Color ORANGE = Color{255, 161, 0, 255};
+    pub const Color PINK = Color{255, 109, 194, 255};
+    pub const Color RED = Color{230, 41, 55, 255};
+    pub const Color MAROON = Color{190, 33, 55, 255};
+    pub const Color GREEN = Color{0, 228, 48, 255};
+    pub const Color LIME = Color{0, 158, 47, 255};
+    pub const Color DARKGREEN = Color{0, 117, 44, 255};
+    pub const Color SKYBLUE = Color{102, 191, 255, 255};
+    pub const Color BLUE = Color{0, 121, 241, 255};
+    pub const Color DARKBLUE = Color{0, 82, 172, 255};
+    pub const Color PURPLE = Color{200, 122, 255, 255};
+    pub const Color VIOLET = Color{135, 60, 190, 255};
+    pub const Color DARKPURPLE = Color{112, 31, 126, 255};
+    pub const Color BEIGE = Color{211, 176, 131, 255};
+    pub const Color BROWN = Color{127, 106, 79, 255};
+    pub const Color DARKBROWN = Color{76, 63, 47, 255};
+    pub const Color WHITE = Color{255, 255, 255, 255};
+    pub const Color BLACK = Color{0, 0, 0, 255};
+    pub const Color BLANK = Color{0, 0, 0, 0};
+    pub const Color MAGENTA = Color{255, 0, 255, 255};
+    pub const Color RAYWHITE = Color{245, 245, 245, 255};
+    pub const i32 MOUSE_LEFT_BUTTON = 0;
+    pub const i32 MOUSE_RIGHT_BUTTON = 1;
+    pub const i32 MOUSE_MIDDLE_BUTTON = 2;
+    pub const i32 MATERIAL_MAP_DIFFUSE = 0;
+    pub const i32 MATERIAL_MAP_SPECULAR = 1;
+    pub const i32 SHADER_LOC_MAP_DIFFUSE = 15;
+    pub const i32 SHADER_LOC_MAP_SPECULAR = 16;
+
+    pub struct Vector2
+    {
+        f32 x,
+        f32 y
+    }
+
+    pub struct Vector3
+    {
+        f32 x,
+        f32 y,
+        f32 z
+    }
+
+    pub struct Vector4
+    {
+        f32 x,
+        f32 y,
+        f32 z,
+        f32 w
+    }
+
+    pub typename Quaternion = Vector4;
+    pub struct Matrix
+    {
+        f32 m0,
+        f32 m4,
+        f32 m8,
+        f32 m12,
+        f32 m1,
+        f32 m5,
+        f32 m9,
+        f32 m13,
+        f32 m2,
+        f32 m6,
+        f32 m10,
+        f32 m14,
+        f32 m3,
+        f32 m7,
+        f32 m11,
+        f32 m15
+    }
+
+    pub struct Color
+    {
+        u8 r,
+        u8 g,
+        u8 b,
+        u8 a
+    }
+
+    pub struct Rectangle
+    {
+        f32 x,
+        f32 y,
+        f32 width,
+        f32 height
+    }
+
+    pub struct Image
+    {
+        void* data,
+        i32 width,
+        i32 height,
+        i32 mipmaps,
+        i32 format
+    }
+
+    pub struct Texture
+    {
+        u32 id,
+        i32 width,
+        i32 height,
+        i32 mipmaps,
+        i32 format
+    }
+
+    pub typename Texture2D = Texture;
+    pub typename TextureCubemap = Texture;
+    pub struct RenderTexture
+    {
+        u32 id,
+        Texture texture,
+        Texture depth
+    }
+
+    pub typename RenderTexture2D = RenderTexture;
+    pub struct NPatchInfo
+    {
+        Rectangle source,
+        i32 left,
+        i32 top,
+        i32 right,
+        i32 bottom,
+        i32 layout
+    }
+
+    pub struct GlyphInfo
+    {
+        i32 value,
+        i32 offsetX,
+        i32 offsetY,
+        i32 advanceX,
+        Image image
+    }
+
+    pub struct Font
+    {
+        i32 baseSize,
+        i32 glyphCount,
+        i32 glyphPadding,
+        Texture2D texture,
+        Rectangle* recs,
+        GlyphInfo* glyphs
+    }
+
+    pub struct Camera3D
+    {
+        Vector3 position,
+        Vector3 target,
+        Vector3 up,
+        f32 fovy,
+        i32 projection
+    }
+
+    pub typename Camera = Camera3D;
+    pub struct Camera2D
+    {
+        Vector2 offset,
+        Vector2 target,
+        f32 rotation,
+        f32 zoom
+    }
+
+    pub struct Mesh
+    {
+        i32 vertexCount,
+        i32 triangleCount,
+        f32* vertices,
+        f32* texcoords,
+        f32* texcoords2,
+        f32* normals,
+        f32* tangents,
+        u8* colors,
+        u16* indices,
+        i32 boneCount,
+        u8* boneIndices,
+        f32* boneWeights,
+        f32* animVertices,
+        f32* animNormals,
+        u32 vaoId,
+        u32* vboId
+    }
+
+    pub struct Shader
+    {
+        u32 id,
+        i32* locs
+    }
+
+    pub struct MaterialMap
+    {
+        Texture2D texture,
+        Color color,
+        f32 value
+    }
+
+    pub struct Material
+    {
+        Shader shader,
+        MaterialMap* maps,
+        f32[4] params
+    }
+
+    pub struct Transform
+    {
+        Vector3 translation,
+        Quaternion rotation,
+        Vector3 scale
+    }
+
+    pub typename ModelAnimPose = Transform*;
+    pub struct BoneInfo
+    {
+        char[32] name,
+        i32 parent
+    }
+
+    pub struct ModelSkeleton
+    {
+        u32 boneCount,
+        BoneInfo* bones,
+        ModelAnimPose bindPose
+    }
+
+    pub struct Model
+    {
+        Matrix transform,
+        i32 meshCount,
+        i32 materialCount,
+        Mesh* meshes,
+        Material* materials,
+        i32* meshMaterial,
+        ModelSkeleton skeleton,
+        ModelAnimPose currentPose,
+        Matrix* boneMatrices
+    }
+
+    pub struct ModelAnimation
+    {
+        char[32] name,
+        u32 boneCount,
+        i32 keyframeCount,
+        ModelAnimPose* keyframePoses
+    }
+
+    pub struct Ray
+    {
+        Vector3 position,
+        Vector3 direction
+    }
+
+    pub struct RayCollision
+    {
+        bool hit,
+        f32 distance,
+        Vector3 point,
+        Vector3 normal
+    }
+
+    pub struct BoundingBox
+    {
+        Vector3 min,
+        Vector3 max
+    }
+
+    pub struct Wave
+    {
+        u32 frameCount,
+        u32 sampleRate,
+        u32 sampleSize,
+        u32 channels,
+        void* data
+    }
+
+    pub struct rAudioBuffer { }
+
+    pub struct rAudioProcessor { }
+
+    pub struct AudioStream
+    {
+        rAudioBuffer* buffer,
+        rAudioProcessor* processor,
+        u32 sampleRate,
+        u32 sampleSize,
+        u32 channels
+    }
+
+    pub struct Sound
+    {
+        AudioStream stream,
+        u32 frameCount
+    }
+
+    pub struct Music
+    {
+        AudioStream stream,
+        u32 frameCount,
+        bool looping,
+        i32 ctxType,
+        void* ctxData
+    }
+
+    pub struct VrDeviceInfo
+    {
+        i32 hResolution,
+        i32 vResolution,
+        f32 hScreenSize,
+        f32 vScreenSize,
+        f32 eyeToScreenDistance,
+        f32 lensSeparationDistance,
+        f32 interpupillaryDistance,
+        f32[4] lensDistortionValues,
+        f32[4] chromaAbCorrection
+    }
+
+    pub struct VrStereoConfig
+    {
+        Matrix[2] projection,
+        Matrix[2] viewOffset,
+        f32[2] leftLensCenter,
+        f32[2] rightLensCenter,
+        f32[2] leftScreenCenter,
+        f32[2] rightScreenCenter,
+        f32[2] scale,
+        f32[2] scaleIn
+    }
+
+    pub struct FilePathList
+    {
+        u32 count,
+        char** paths
+    }
+
+    pub struct AutomationEvent
+    {
+        u32 frame,
+        u32 type,
+        i32[4] params
+    }
+
+    pub struct AutomationEventList
+    {
+        u32 capacity,
+        u32 count,
+        AutomationEvent* events
+    }
+
+    pub enum ConfigFlags : i32
+    {
+        FLAG_VSYNC_HINT = 64,
+        FLAG_FULLSCREEN_MODE = 2,
+        FLAG_WINDOW_RESIZABLE = 4,
+        FLAG_WINDOW_UNDECORATED = 8,
+        FLAG_WINDOW_HIDDEN = 128,
+        FLAG_WINDOW_MINIMIZED = 512,
+        FLAG_WINDOW_MAXIMIZED = 1024,
+        FLAG_WINDOW_UNFOCUSED = 2048,
+        FLAG_WINDOW_TOPMOST = 4096,
+        FLAG_WINDOW_ALWAYS_RUN = 256,
+        FLAG_WINDOW_TRANSPARENT = 16,
+        FLAG_WINDOW_HIGHDPI = 8192,
+        FLAG_WINDOW_MOUSE_PASSTHROUGH = 16384,
+        FLAG_BORDERLESS_WINDOWED_MODE = 32768,
+        FLAG_MSAA_4X_HINT = 32,
+        FLAG_INTERLACED_HINT = 65536
+    }
+
+    pub enum TraceLogLevel : i32
+    {
+        LOG_ALL = 0,
+        LOG_TRACE = 1,
+        LOG_DEBUG = 2,
+        LOG_INFO = 3,
+        LOG_WARNING = 4,
+        LOG_ERROR = 5,
+        LOG_FATAL = 6,
+        LOG_NONE = 7
+    }
+
+    pub enum KeyboardKey : i32
+    {
+        KEY_NULL = 0,
+        KEY_APOSTROPHE = 39,
+        KEY_COMMA = 44,
+        KEY_MINUS = 45,
+        KEY_PERIOD = 46,
+        KEY_SLASH = 47,
+        KEY_ZERO = 48,
+        KEY_ONE = 49,
+        KEY_TWO = 50,
+        KEY_THREE = 51,
+        KEY_FOUR = 52,
+        KEY_FIVE = 53,
+        KEY_SIX = 54,
+        KEY_SEVEN = 55,
+        KEY_EIGHT = 56,
+        KEY_NINE = 57,
+        KEY_SEMICOLON = 59,
+        KEY_EQUAL = 61,
+        KEY_A = 65,
+        KEY_B = 66,
+        KEY_C = 67,
+        KEY_D = 68,
+        KEY_E = 69,
+        KEY_F = 70,
+        KEY_G = 71,
+        KEY_H = 72,
+        KEY_I = 73,
+        KEY_J = 74,
+        KEY_K = 75,
+        KEY_L = 76,
+        KEY_M = 77,
+        KEY_N = 78,
+        KEY_O = 79,
+        KEY_P = 80,
+        KEY_Q = 81,
+        KEY_R = 82,
+        KEY_S = 83,
+        KEY_T = 84,
+        KEY_U = 85,
+        KEY_V = 86,
+        KEY_W = 87,
+        KEY_X = 88,
+        KEY_Y = 89,
+        KEY_Z = 90,
+        KEY_LEFT_BRACKET = 91,
+        KEY_BACKSLASH = 92,
+        KEY_RIGHT_BRACKET = 93,
+        KEY_GRAVE = 96,
+        KEY_SPACE = 32,
+        KEY_ESCAPE = 256,
+        KEY_ENTER = 257,
+        KEY_TAB = 258,
+        KEY_BACKSPACE = 259,
+        KEY_INSERT = 260,
+        KEY_DELETE = 261,
+        KEY_RIGHT = 262,
+        KEY_LEFT = 263,
+        KEY_DOWN = 264,
+        KEY_UP = 265,
+        KEY_PAGE_UP = 266,
+        KEY_PAGE_DOWN = 267,
+        KEY_HOME = 268,
+        KEY_END = 269,
+        KEY_CAPS_LOCK = 280,
+        KEY_SCROLL_LOCK = 281,
+        KEY_NUM_LOCK = 282,
+        KEY_PRINT_SCREEN = 283,
+        KEY_PAUSE = 284,
+        KEY_F1 = 290,
+        KEY_F2 = 291,
+        KEY_F3 = 292,
+        KEY_F4 = 293,
+        KEY_F5 = 294,
+        KEY_F6 = 295,
+        KEY_F7 = 296,
+        KEY_F8 = 297,
+        KEY_F9 = 298,
+        KEY_F10 = 299,
+        KEY_F11 = 300,
+        KEY_F12 = 301,
+        KEY_LEFT_SHIFT = 340,
+        KEY_LEFT_CONTROL = 341,
+        KEY_LEFT_ALT = 342,
+        KEY_LEFT_SUPER = 343,
+        KEY_RIGHT_SHIFT = 344,
+        KEY_RIGHT_CONTROL = 345,
+        KEY_RIGHT_ALT = 346,
+        KEY_RIGHT_SUPER = 347,
+        KEY_KB_MENU = 348,
+        KEY_KP_0 = 320,
+        KEY_KP_1 = 321,
+        KEY_KP_2 = 322,
+        KEY_KP_3 = 323,
+        KEY_KP_4 = 324,
+        KEY_KP_5 = 325,
+        KEY_KP_6 = 326,
+        KEY_KP_7 = 327,
+        KEY_KP_8 = 328,
+        KEY_KP_9 = 329,
+        KEY_KP_DECIMAL = 330,
+        KEY_KP_DIVIDE = 331,
+        KEY_KP_MULTIPLY = 332,
+        KEY_KP_SUBTRACT = 333,
+        KEY_KP_ADD = 334,
+        KEY_KP_ENTER = 335,
+        KEY_KP_EQUAL = 336,
+        KEY_BACK = 4,
+        KEY_MENU = 5,
+        KEY_VOLUME_UP = 24,
+        KEY_VOLUME_DOWN = 25
+    }
+
+    pub enum MouseButton : i32
+    {
+        MOUSE_BUTTON_LEFT = 0,
+        MOUSE_BUTTON_RIGHT = 1,
+        MOUSE_BUTTON_MIDDLE = 2,
+        MOUSE_BUTTON_SIDE = 3,
+        MOUSE_BUTTON_EXTRA = 4,
+        MOUSE_BUTTON_FORWARD = 5,
+        MOUSE_BUTTON_BACK = 6
+    }
+
+    pub enum MouseCursor : i32
+    {
+        MOUSE_CURSOR_DEFAULT = 0,
+        MOUSE_CURSOR_ARROW = 1,
+        MOUSE_CURSOR_IBEAM = 2,
+        MOUSE_CURSOR_CROSSHAIR = 3,
+        MOUSE_CURSOR_POINTING_HAND = 4,
+        MOUSE_CURSOR_RESIZE_EW = 5,
+        MOUSE_CURSOR_RESIZE_NS = 6,
+        MOUSE_CURSOR_RESIZE_NWSE = 7,
+        MOUSE_CURSOR_RESIZE_NESW = 8,
+        MOUSE_CURSOR_RESIZE_ALL = 9,
+        MOUSE_CURSOR_NOT_ALLOWED = 10
+    }
+
+    pub enum GamepadButton : i32
+    {
+        GAMEPAD_BUTTON_UNKNOWN = 0,
+        GAMEPAD_BUTTON_LEFT_FACE_UP = 1,
+        GAMEPAD_BUTTON_LEFT_FACE_RIGHT = 2,
+        GAMEPAD_BUTTON_LEFT_FACE_DOWN = 3,
+        GAMEPAD_BUTTON_LEFT_FACE_LEFT = 4,
+        GAMEPAD_BUTTON_RIGHT_FACE_UP = 5,
+        GAMEPAD_BUTTON_RIGHT_FACE_RIGHT = 6,
+        GAMEPAD_BUTTON_RIGHT_FACE_DOWN = 7,
+        GAMEPAD_BUTTON_RIGHT_FACE_LEFT = 8,
+        GAMEPAD_BUTTON_LEFT_TRIGGER_1 = 9,
+        GAMEPAD_BUTTON_LEFT_TRIGGER_2 = 10,
+        GAMEPAD_BUTTON_RIGHT_TRIGGER_1 = 11,
+        GAMEPAD_BUTTON_RIGHT_TRIGGER_2 = 12,
+        GAMEPAD_BUTTON_MIDDLE_LEFT = 13,
+        GAMEPAD_BUTTON_MIDDLE = 14,
+        GAMEPAD_BUTTON_MIDDLE_RIGHT = 15,
+        GAMEPAD_BUTTON_LEFT_THUMB = 16,
+        GAMEPAD_BUTTON_RIGHT_THUMB = 17
+    }
+
+    pub enum GamepadAxis : i32
+    {
+        GAMEPAD_AXIS_LEFT_X = 0,
+        GAMEPAD_AXIS_LEFT_Y = 1,
+        GAMEPAD_AXIS_RIGHT_X = 2,
+        GAMEPAD_AXIS_RIGHT_Y = 3,
+        GAMEPAD_AXIS_LEFT_TRIGGER = 4,
+        GAMEPAD_AXIS_RIGHT_TRIGGER = 5
+    }
+
+    pub enum MaterialMapIndex : i32
+    {
+        MATERIAL_MAP_ALBEDO = 0,
+        MATERIAL_MAP_METALNESS = 1,
+        MATERIAL_MAP_NORMAL = 2,
+        MATERIAL_MAP_ROUGHNESS = 3,
+        MATERIAL_MAP_OCCLUSION = 4,
+        MATERIAL_MAP_EMISSION = 5,
+        MATERIAL_MAP_HEIGHT = 6,
+        MATERIAL_MAP_CUBEMAP = 7,
+        MATERIAL_MAP_IRRADIANCE = 8,
+        MATERIAL_MAP_PREFILTER = 9,
+        MATERIAL_MAP_BRDF = 10
+    }
+
+    pub enum ShaderLocationIndex : i32
+    {
+        SHADER_LOC_VERTEX_POSITION = 0,
+        SHADER_LOC_VERTEX_TEXCOORD01 = 1,
+        SHADER_LOC_VERTEX_TEXCOORD02 = 2,
+        SHADER_LOC_VERTEX_NORMAL = 3,
+        SHADER_LOC_VERTEX_TANGENT = 4,
+        SHADER_LOC_VERTEX_COLOR = 5,
+        SHADER_LOC_MATRIX_MVP = 6,
+        SHADER_LOC_MATRIX_VIEW = 7,
+        SHADER_LOC_MATRIX_PROJECTION = 8,
+        SHADER_LOC_MATRIX_MODEL = 9,
+        SHADER_LOC_MATRIX_NORMAL = 10,
+        SHADER_LOC_VECTOR_VIEW = 11,
+        SHADER_LOC_COLOR_DIFFUSE = 12,
+        SHADER_LOC_COLOR_SPECULAR = 13,
+        SHADER_LOC_COLOR_AMBIENT = 14,
+        SHADER_LOC_MAP_ALBEDO = 15,
+        SHADER_LOC_MAP_METALNESS = 16,
+        SHADER_LOC_MAP_NORMAL = 17,
+        SHADER_LOC_MAP_ROUGHNESS = 18,
+        SHADER_LOC_MAP_OCCLUSION = 19,
+        SHADER_LOC_MAP_EMISSION = 20,
+        SHADER_LOC_MAP_HEIGHT = 21,
+        SHADER_LOC_MAP_CUBEMAP = 22,
+        SHADER_LOC_MAP_IRRADIANCE = 23,
+        SHADER_LOC_MAP_PREFILTER = 24,
+        SHADER_LOC_MAP_BRDF = 25,
+        SHADER_LOC_VERTEX_BONEIDS = 26,
+        SHADER_LOC_VERTEX_BONEWEIGHTS = 27,
+        SHADER_LOC_MATRIX_BONETRANSFORMS = 28,
+        SHADER_LOC_VERTEX_INSTANCETRANSFORM = 29
+    }
+
+    pub enum ShaderUniformDataType : i32
+    {
+        SHADER_UNIFORM_FLOAT = 0,
+        SHADER_UNIFORM_VEC2 = 1,
+        SHADER_UNIFORM_VEC3 = 2,
+        SHADER_UNIFORM_VEC4 = 3,
+        SHADER_UNIFORM_INT = 4,
+        SHADER_UNIFORM_IVEC2 = 5,
+        SHADER_UNIFORM_IVEC3 = 6,
+        SHADER_UNIFORM_IVEC4 = 7,
+        SHADER_UNIFORM_UINT = 8,
+        SHADER_UNIFORM_UIVEC2 = 9,
+        SHADER_UNIFORM_UIVEC3 = 10,
+        SHADER_UNIFORM_UIVEC4 = 11,
+        SHADER_UNIFORM_SAMPLER2D = 12
+    }
+
+    pub enum ShaderAttributeDataType : i32
+    {
+        SHADER_ATTRIB_FLOAT = 0,
+        SHADER_ATTRIB_VEC2 = 1,
+        SHADER_ATTRIB_VEC3 = 2,
+        SHADER_ATTRIB_VEC4 = 3
+    }
+
+    pub enum PixelFormat : i32
+    {
+        PIXELFORMAT_UNCOMPRESSED_GRAYSCALE = 1,
+        PIXELFORMAT_UNCOMPRESSED_GRAY_ALPHA = 2,
+        PIXELFORMAT_UNCOMPRESSED_R5G6B5 = 3,
+        PIXELFORMAT_UNCOMPRESSED_R8G8B8 = 4,
+        PIXELFORMAT_UNCOMPRESSED_R5G5B5A1 = 5,
+        PIXELFORMAT_UNCOMPRESSED_R4G4B4A4 = 6,
+        PIXELFORMAT_UNCOMPRESSED_R8G8B8A8 = 7,
+        PIXELFORMAT_UNCOMPRESSED_R32 = 8,
+        PIXELFORMAT_UNCOMPRESSED_R32G32B32 = 9,
+        PIXELFORMAT_UNCOMPRESSED_R32G32B32A32 = 10,
+        PIXELFORMAT_UNCOMPRESSED_R16 = 11,
+        PIXELFORMAT_UNCOMPRESSED_R16G16B16 = 12,
+        PIXELFORMAT_UNCOMPRESSED_R16G16B16A16 = 13,
+        PIXELFORMAT_COMPRESSED_DXT1_RGB = 14,
+        PIXELFORMAT_COMPRESSED_DXT1_RGBA = 15,
+        PIXELFORMAT_COMPRESSED_DXT3_RGBA = 16,
+        PIXELFORMAT_COMPRESSED_DXT5_RGBA = 17,
+        PIXELFORMAT_COMPRESSED_ETC1_RGB = 18,
+        PIXELFORMAT_COMPRESSED_ETC2_RGB = 19,
+        PIXELFORMAT_COMPRESSED_ETC2_EAC_RGBA = 20,
+        PIXELFORMAT_COMPRESSED_PVRT_RGB = 21,
+        PIXELFORMAT_COMPRESSED_PVRT_RGBA = 22,
+        PIXELFORMAT_COMPRESSED_ASTC_4x4_RGBA = 23,
+        PIXELFORMAT_COMPRESSED_ASTC_8x8_RGBA = 24
+    }
+
+    pub enum TextureFilter : i32
+    {
+        TEXTURE_FILTER_POINT = 0,
+        TEXTURE_FILTER_BILINEAR = 1,
+        TEXTURE_FILTER_TRILINEAR = 2,
+        TEXTURE_FILTER_ANISOTROPIC_4X = 3,
+        TEXTURE_FILTER_ANISOTROPIC_8X = 4,
+        TEXTURE_FILTER_ANISOTROPIC_16X = 5
+    }
+
+    pub enum TextureWrap : i32
+    {
+        TEXTURE_WRAP_REPEAT = 0,
+        TEXTURE_WRAP_CLAMP = 1,
+        TEXTURE_WRAP_MIRROR_REPEAT = 2,
+        TEXTURE_WRAP_MIRROR_CLAMP = 3
+    }
+
+    pub enum CubemapLayout : i32
+    {
+        CUBEMAP_LAYOUT_AUTO_DETECT = 0,
+        CUBEMAP_LAYOUT_LINE_VERTICAL = 1,
+        CUBEMAP_LAYOUT_LINE_HORIZONTAL = 2,
+        CUBEMAP_LAYOUT_CROSS_THREE_BY_FOUR = 3,
+        CUBEMAP_LAYOUT_CROSS_FOUR_BY_THREE = 4
+    }
+
+    pub enum FontType : i32
+    {
+        FONT_DEFAULT = 0,
+        FONT_BITMAP = 1,
+        FONT_SDF = 2
+    }
+
+    pub enum BlendMode : i32
+    {
+        BLEND_ALPHA = 0,
+        BLEND_ADDITIVE = 1,
+        BLEND_MULTIPLIED = 2,
+        BLEND_ADD_COLORS = 3,
+        BLEND_SUBTRACT_COLORS = 4,
+        BLEND_ALPHA_PREMULTIPLY = 5,
+        BLEND_CUSTOM = 6,
+        BLEND_CUSTOM_SEPARATE = 7
+    }
+
+    pub enum Gesture : i32
+    {
+        GESTURE_NONE = 0,
+        GESTURE_TAP = 1,
+        GESTURE_DOUBLETAP = 2,
+        GESTURE_HOLD = 4,
+        GESTURE_DRAG = 8,
+        GESTURE_SWIPE_RIGHT = 16,
+        GESTURE_SWIPE_LEFT = 32,
+        GESTURE_SWIPE_UP = 64,
+        GESTURE_SWIPE_DOWN = 128,
+        GESTURE_PINCH_IN = 256,
+        GESTURE_PINCH_OUT = 512
+    }
+
+    pub enum CameraMode : i32
+    {
+        CAMERA_CUSTOM = 0,
+        CAMERA_FREE = 1,
+        CAMERA_ORBITAL = 2,
+        CAMERA_FIRST_PERSON = 3,
+        CAMERA_THIRD_PERSON = 4
+    }
+
+    pub enum CameraProjection : i32
+    {
+        CAMERA_PERSPECTIVE = 0,
+        CAMERA_ORTHOGRAPHIC = 1
+    }
+
+    pub enum NPatchLayout : i32
+    {
+        NPATCH_NINE_PATCH = 0,
+        NPATCH_THREE_PATCH_VERTICAL = 1,
+        NPATCH_THREE_PATCH_HORIZONTAL = 2
+    }
+
+    pub typename TraceLogCallback = (i32, const char*, void*);
+    pub typename LoadFileDataCallback = (const char*, i32*) -> u8*;
+    pub typename SaveFileDataCallback = (const char*, const void*, i32) -> bool;
+    pub typename LoadFileTextCallback = (const char*) -> char*;
+    pub typename SaveFileTextCallback = (const char*, const char*) -> bool;
+    pub extern "C" InitWindow(i32 width, i32 height, const char* title);
+    pub extern "C" CloseWindow();
+    pub extern "C" bool WindowShouldClose();
+    pub extern "C" bool IsWindowReady();
+    pub extern "C" bool IsWindowFullscreen();
+    pub extern "C" bool IsWindowHidden();
+    pub extern "C" bool IsWindowMinimized();
+    pub extern "C" bool IsWindowMaximized();
+    pub extern "C" bool IsWindowFocused();
+    pub extern "C" bool IsWindowResized();
+    pub extern "C" bool IsWindowState(u32 flag);
+    pub extern "C" SetWindowState(u32 flags);
+    pub extern "C" ClearWindowState(u32 flags);
+    pub extern "C" ToggleFullscreen();
+    pub extern "C" ToggleBorderlessWindowed();
+    pub extern "C" MaximizeWindow();
+    pub extern "C" MinimizeWindow();
+    pub extern "C" RestoreWindow();
+    pub extern "C" SetWindowIcon(Image image);
+    pub extern "C" SetWindowIcons(Image* images, i32 count);
+    pub extern "C" SetWindowTitle(const char* title);
+    pub extern "C" SetWindowPosition(i32 x, i32 y);
+    pub extern "C" SetWindowMonitor(i32 monitor);
+    pub extern "C" SetWindowMinSize(i32 width, i32 height);
+    pub extern "C" SetWindowMaxSize(i32 width, i32 height);
+    pub extern "C" SetWindowSize(i32 width, i32 height);
+    pub extern "C" SetWindowOpacity(f32 opacity);
+    pub extern "C" SetWindowFocused();
+    pub extern "C" void* GetWindowHandle();
+    pub extern "C" i32 GetScreenWidth();
+    pub extern "C" i32 GetScreenHeight();
+    pub extern "C" i32 GetRenderWidth();
+    pub extern "C" i32 GetRenderHeight();
+    pub extern "C" i32 GetMonitorCount();
+    pub extern "C" i32 GetCurrentMonitor();
+    pub extern "C" Vector2 GetMonitorPosition(i32 monitor);
+    pub extern "C" i32 GetMonitorWidth(i32 monitor);
+    pub extern "C" i32 GetMonitorHeight(i32 monitor);
+    pub extern "C" i32 GetMonitorPhysicalWidth(i32 monitor);
+    pub extern "C" i32 GetMonitorPhysicalHeight(i32 monitor);
+    pub extern "C" i32 GetMonitorRefreshRate(i32 monitor);
+    pub extern "C" Vector2 GetWindowPosition();
+    pub extern "C" Vector2 GetWindowScaleDPI();
+    pub extern "C" const char* GetMonitorName(i32 monitor);
+    pub extern "C" SetClipboardText(const char* text);
+    pub extern "C" const char* GetClipboardText();
+    pub extern "C" Image GetClipboardImage();
+    pub extern "C" EnableEventWaiting();
+    pub extern "C" DisableEventWaiting();
+    pub extern "C" ShowCursor();
+    pub extern "C" HideCursor();
+    pub extern "C" bool IsCursorHidden();
+    pub extern "C" EnableCursor();
+    pub extern "C" DisableCursor();
+    pub extern "C" bool IsCursorOnScreen();
+    pub extern "C" ClearBackground(Color color);
+    pub extern "C" BeginDrawing();
+    pub extern "C" EndDrawing();
+    pub extern "C" BeginMode2D(Camera2D camera);
+    pub extern "C" EndMode2D();
+    pub extern "C" BeginMode3D(Camera3D camera);
+    pub extern "C" EndMode3D();
+    pub extern "C" BeginTextureMode(RenderTexture2D target);
+    pub extern "C" EndTextureMode();
+    pub extern "C" BeginShaderMode(Shader shader);
+    pub extern "C" EndShaderMode();
+    pub extern "C" BeginBlendMode(i32 mode);
+    pub extern "C" EndBlendMode();
+    pub extern "C" BeginScissorMode(i32 x, i32 y, i32 width, i32 height);
+    pub extern "C" EndScissorMode();
+    pub extern "C" BeginVrStereoMode(VrStereoConfig config);
+    pub extern "C" EndVrStereoMode();
+    pub extern "C" VrStereoConfig LoadVrStereoConfig(VrDeviceInfo device);
+    pub extern "C" UnloadVrStereoConfig(VrStereoConfig config);
+    pub extern "C" Shader LoadShader(const char* vsFileName, const char* fsFileName);
+    pub extern "C" Shader LoadShaderFromMemory(const char* vsCode, const char* fsCode);
+    pub extern "C" bool IsShaderValid(Shader shader);
+    pub extern "C" i32 GetShaderLocation(Shader shader, const char* uniformName);
+    pub extern "C" i32 GetShaderLocationAttrib(Shader shader, const char* attribName);
+    pub extern "C" SetShaderValue(Shader shader, i32 locIndex, const void* value, i32 uniformType);
+    pub extern "C" SetShaderValueV(Shader shader, i32 locIndex, const void* value, i32 uniformType, i32 count);
+    pub extern "C" SetShaderValueMatrix(Shader shader, i32 locIndex, Matrix mat);
+    pub extern "C" SetShaderValueTexture(Shader shader, i32 locIndex, Texture2D texture);
+    pub extern "C" UnloadShader(Shader shader);
+    pub extern "C" Ray GetScreenToWorldRay(Vector2 position, Camera camera);
+    pub extern "C" Ray GetScreenToWorldRayEx(Vector2 position, Camera camera, i32 width, i32 height);
+    pub extern "C" Vector2 GetWorldToScreen(Vector3 position, Camera camera);
+    pub extern "C" Vector2 GetWorldToScreenEx(Vector3 position, Camera camera, i32 width, i32 height);
+    pub extern "C" Vector2 GetWorldToScreen2D(Vector2 position, Camera2D camera);
+    pub extern "C" Vector2 GetScreenToWorld2D(Vector2 position, Camera2D camera);
+    pub extern "C" Matrix GetCameraMatrix(Camera camera);
+    pub extern "C" Matrix GetCameraMatrix2D(Camera2D camera);
+    pub extern "C" SetTargetFPS(i32 fps);
+    pub extern "C" f32 GetFrameTime();
+    pub extern "C" f64 GetTime();
+    pub extern "C" i32 GetFPS();
+    pub extern "C" SwapScreenBuffer();
+    pub extern "C" PollInputEvents();
+    pub extern "C" WaitTime(f64 seconds);
+    pub extern "C" SetRandomSeed(u32 seed);
+    pub extern "C" i32 GetRandomValue(i32 min, i32 max);
+    pub extern "C" i32* LoadRandomSequence(u32 count, i32 min, i32 max);
+    pub extern "C" UnloadRandomSequence(i32* sequence);
+    pub extern "C" TakeScreenshot(const char* fileName);
+    pub extern "C" SetConfigFlags(u32 flags);
+    pub extern "C" OpenURL(const char* url);
+    pub extern "C" SetTraceLogLevel(i32 logLevel);
+    pub extern "C" TraceLog(i32 logLevel, const char* text, ...);
+    pub extern "C" SetTraceLogCallback(TraceLogCallback callback);
+    pub extern "C" void* MemAlloc(u32 size);
+    pub extern "C" void* MemRealloc(void* ptr, u32 size);
+    pub extern "C" MemFree(void* ptr);
+    pub extern "C" u8* LoadFileData(const char* fileName, i32* dataSize);
+    pub extern "C" UnloadFileData(u8* data);
+    pub extern "C" bool SaveFileData(const char* fileName, const void* data, i32 dataSize);
+    pub extern "C" bool ExportDataAsCode(const u8* data, i32 dataSize, const char* fileName);
+    pub extern "C" char* LoadFileText(const char* fileName);
+    pub extern "C" UnloadFileText(char* text);
+    pub extern "C" bool SaveFileText(const char* fileName, const char* text);
+    pub extern "C" SetLoadFileDataCallback(LoadFileDataCallback callback);
+    pub extern "C" SetSaveFileDataCallback(SaveFileDataCallback callback);
+    pub extern "C" SetLoadFileTextCallback(LoadFileTextCallback callback);
+    pub extern "C" SetSaveFileTextCallback(SaveFileTextCallback callback);
+    pub extern "C" i32 FileRename(const char* fileName, const char* fileRename);
+    pub extern "C" i32 FileRemove(const char* fileName);
+    pub extern "C" i32 FileCopy(const char* srcPath, const char* dstPath);
+    pub extern "C" i32 FileMove(const char* srcPath, const char* dstPath);
+    pub extern "C" i32 FileTextReplace(const char* fileName, const char* search, const char* replacement);
+    pub extern "C" i32 FileTextFindIndex(const char* fileName, const char* search);
+    pub extern "C" bool FileExists(const char* fileName);
+    pub extern "C" bool DirectoryExists(const char* dirPath);
+    pub extern "C" bool IsFileExtension(const char* fileName, const char* ext);
+    pub extern "C" bool IsFileHidden(const char* filePath);
+    pub extern "C" i32 GetFileLength(const char* fileName);
+    pub extern "C" i64 GetFileModTime(const char* fileName) @feat(POSIX);
+    pub extern "C" i32 GetFileModTime(const char* fileName) @feat(WIN32);
+    pub extern "C" const char* GetFileExtension(const char* fileName);
+    pub extern "C" const char* GetFileName(const char* filePath);
+    pub extern "C" const char* GetFileNameWithoutExt(const char* filePath);
+    pub extern "C" const char* GetDirectoryPath(const char* filePath);
+    pub extern "C" const char* GetPrevDirectoryPath(const char* dirPath);
+    pub extern "C" const char* GetWorkingDirectory();
+    pub extern "C" const char* GetApplicationDirectory();
+    pub extern "C" i32 MakeDirectory(const char* dirPath);
+    pub extern "C" i32 ChangeDirectory(const char* dirPath);
+    pub extern "C" bool IsPathFile(const char* path);
+    pub extern "C" bool IsPathDirectory(const char* path);
+    pub extern "C" bool IsPathAbsolute(const char* path);
+    pub extern "C" bool IsFileNameValid(const char* fileName);
+    pub extern "C" FilePathList LoadDirectoryFiles(const char* dirPath);
+    pub extern "C" FilePathList LoadDirectoryFilesEx(const char* basePath, const char* filter, bool scanSubdirs);
+    pub extern "C" UnloadDirectoryFiles(FilePathList files);
+    pub extern "C" bool IsFileDropped();
+    pub extern "C" FilePathList LoadDroppedFiles();
+    pub extern "C" UnloadDroppedFiles(FilePathList files);
+    pub extern "C" u32 GetDirectoryFileCount(const char* dirPath);
+    pub extern "C" u32 GetDirectoryFileCountEx(const char* basePath, const char* filter, bool scanSubdirs);
+    pub extern "C" u8* CompressData(const u8* data, i32 dataSize, i32* compDataSize);
+    pub extern "C" u8* DecompressData(const u8* compData, i32 compDataSize, i32* dataSize);
+    pub extern "C" char* EncodeDataBase64(const u8* data, i32 dataSize, i32* outputSize);
+    pub extern "C" u8* DecodeDataBase64(const char* text, i32* outputSize);
+    pub extern "C" u32 ComputeCRC32(const u8* data, i32 dataSize);
+    pub extern "C" u32* ComputeMD5(const u8* data, i32 dataSize);
+    pub extern "C" u32* ComputeSHA1(const u8* data, i32 dataSize);
+    pub extern "C" u32* ComputeSHA256(const u8* data, i32 dataSize);
+    pub extern "C" AutomationEventList LoadAutomationEventList(const char* fileName);
+    pub extern "C" UnloadAutomationEventList(AutomationEventList list);
+    pub extern "C" bool ExportAutomationEventList(AutomationEventList list, const char* fileName);
+    pub extern "C" SetAutomationEventList(AutomationEventList* list);
+    pub extern "C" SetAutomationEventBaseFrame(i32 frame);
+    pub extern "C" StartAutomationEventRecording();
+    pub extern "C" StopAutomationEventRecording();
+    pub extern "C" PlayAutomationEvent(AutomationEvent event);
+    pub extern "C" bool IsKeyPressed(i32 key);
+    pub extern "C" bool IsKeyPressedRepeat(i32 key);
+    pub extern "C" bool IsKeyDown(i32 key);
+    pub extern "C" bool IsKeyReleased(i32 key);
+    pub extern "C" bool IsKeyUp(i32 key);
+    pub extern "C" i32 GetKeyPressed();
+    pub extern "C" i32 GetCharPressed();
+    pub extern "C" const char* GetKeyName(i32 key);
+    pub extern "C" SetExitKey(i32 key);
+    pub extern "C" bool IsGamepadAvailable(i32 gamepad);
+    pub extern "C" const char* GetGamepadName(i32 gamepad);
+    pub extern "C" bool IsGamepadButtonPressed(i32 gamepad, i32 button);
+    pub extern "C" bool IsGamepadButtonDown(i32 gamepad, i32 button);
+    pub extern "C" bool IsGamepadButtonReleased(i32 gamepad, i32 button);
+    pub extern "C" bool IsGamepadButtonUp(i32 gamepad, i32 button);
+    pub extern "C" i32 GetGamepadButtonPressed();
+    pub extern "C" i32 GetGamepadAxisCount(i32 gamepad);
+    pub extern "C" f32 GetGamepadAxisMovement(i32 gamepad, i32 axis);
+    pub extern "C" i32 SetGamepadMappings(const char* mappings);
+    pub extern "C" SetGamepadVibration(i32 gamepad, f32 leftMotor, f32 rightMotor, f32 duration);
+    pub extern "C" bool IsMouseButtonPressed(i32 button);
+    pub extern "C" bool IsMouseButtonDown(i32 button);
+    pub extern "C" bool IsMouseButtonReleased(i32 button);
+    pub extern "C" bool IsMouseButtonUp(i32 button);
+    pub extern "C" i32 GetMouseX();
+    pub extern "C" i32 GetMouseY();
+    pub extern "C" Vector2 GetMousePosition();
+    pub extern "C" Vector2 GetMouseDelta();
+    pub extern "C" SetMousePosition(i32 x, i32 y);
+    pub extern "C" SetMouseOffset(i32 offsetX, i32 offsetY);
+    pub extern "C" SetMouseScale(f32 scaleX, f32 scaleY);
+    pub extern "C" f32 GetMouseWheelMove();
+    pub extern "C" Vector2 GetMouseWheelMoveV();
+    pub extern "C" SetMouseCursor(i32 cursor);
+    pub extern "C" i32 GetTouchX();
+    pub extern "C" i32 GetTouchY();
+    pub extern "C" Vector2 GetTouchPosition(i32 index);
+    pub extern "C" i32 GetTouchPointId(i32 index);
+    pub extern "C" i32 GetTouchPointCount();
+    pub extern "C" SetGesturesEnabled(u32 flags);
+    pub extern "C" bool IsGestureDetected(u32 gesture);
+    pub extern "C" i32 GetGestureDetected();
+    pub extern "C" f32 GetGestureHoldDuration();
+    pub extern "C" Vector2 GetGestureDragVector();
+    pub extern "C" f32 GetGestureDragAngle();
+    pub extern "C" Vector2 GetGesturePinchVector();
+    pub extern "C" f32 GetGesturePinchAngle();
+    pub extern "C" UpdateCamera(Camera* camera, i32 mode);
+    pub extern "C" UpdateCameraPro(Camera* camera, Vector3 movement, Vector3 rotation, f32 zoom);
+    pub extern "C" SetShapesTexture(Texture2D texture, Rectangle rec);
+    pub extern "C" Texture2D GetShapesTexture();
+    pub extern "C" Rectangle GetShapesTextureRectangle();
+    pub extern "C" DrawPixel(i32 posX, i32 posY, Color color);
+    pub extern "C" DrawPixelV(Vector2 position, Color color);
+    pub extern "C" DrawLine(i32 startPosX, i32 startPosY, i32 endPosX, i32 endPosY, Color color);
+    pub extern "C" DrawLineV(Vector2 startPos, Vector2 endPos, Color color);
+    pub extern "C" DrawLineEx(Vector2 startPos, Vector2 endPos, f32 thick, Color color);
+    pub extern "C" DrawLineStrip(const Vector2* points, i32 pointCount, Color color);
+    pub extern "C" DrawLineBezier(Vector2 startPos, Vector2 endPos, f32 thick, Color color);
+    pub extern "C" DrawLineDashed(Vector2 startPos, Vector2 endPos, i32 dashSize, i32 spaceSize, Color color);
+    pub extern "C" DrawTriangle(Vector2 v1, Vector2 v2, Vector2 v3, Color color);
+    pub extern "C" DrawTriangleGradient(Vector2 v1, Vector2 v2, Vector2 v3, Color c1, Color c2, Color c3);
+    pub extern "C" DrawTriangleLines(Vector2 v1, Vector2 v2, Vector2 v3, Color color);
+    pub extern "C" DrawTriangleLinesEx(Vector2 v1, Vector2 v2, Vector2 v3, f32 thick, Color color);
+    pub extern "C" DrawTriangleFan(const Vector2* points, i32 pointCount, Color color);
+    pub extern "C" DrawTriangleStrip(const Vector2* points, i32 pointCount, Color color);
+    pub extern "C" DrawRectangle(i32 posX, i32 posY, i32 width, i32 height, Color color);
+    pub extern "C" DrawRectangleV(Vector2 position, Vector2 size, Color color);
+    pub extern "C" DrawRectangleRec(Rectangle rec, Color color);
+    pub extern "C" DrawRectanglePro(Rectangle rec, Vector2 origin, f32 rotation, Color color);
+    pub extern "C" DrawRectangleGradientV(i32 posX, i32 posY, i32 width, i32 height, Color top, Color bottom);
+    pub extern "C" DrawRectangleGradientH(i32 posX, i32 posY, i32 width, i32 height, Color left, Color right);
+    pub extern "C" DrawRectangleGradientEx(Rectangle rec, Color col1, Color col2, Color col3, Color col4);
+    pub extern "C" DrawRectangleLines(i32 posX, i32 posY, i32 width, i32 height, Color color);
+    pub extern "C" DrawRectangleLinesEx(Rectangle rec, f32 thick, Color color);
+    pub extern "C" DrawRectangleRounded(Rectangle rec, f32 roundness, i32 segments, Color color);
+    pub extern "C" DrawRectangleRoundedLines(Rectangle rec, f32 roundness, i32 segments, Color color);
+    pub extern "C" DrawRectangleRoundedLinesEx(Rectangle rec, f32 roundness, i32 segments, f32 thick, Color color);
+    pub extern "C" DrawPoly(Vector2 center, i32 sides, f32 radius, f32 rotation, Color color);
+    pub extern "C" DrawPolyLines(Vector2 center, i32 sides, f32 radius, f32 rotation, Color color);
+    pub extern "C" DrawPolyLinesEx(Vector2 center, i32 sides, f32 radius, f32 rotation, f32 thick, Color color);
+    pub extern "C" DrawCircle(i32 centerX, i32 centerY, f32 radius, Color color);
+    pub extern "C" DrawCircleV(Vector2 center, f32 radius, Color color);
+    pub extern "C" DrawCircleGradient(Vector2 center, f32 radius, Color inner, Color outer);
+    pub extern "C" DrawCircleSector(Vector2 center, f32 radius, f32 startAngle, f32 endAngle, i32 segments, Color color);
+    pub extern "C" DrawCircleSectorLines(Vector2 center, f32 radius, f32 startAngle, f32 endAngle, i32 segments, Color color);
+    pub extern "C" DrawCircleSectorLinesEx(Vector2 center, f32 radius, f32 startAngle, f32 endAngle, i32 segments, f32 thick, Color color);
+    pub extern "C" DrawCircleLines(i32 centerX, i32 centerY, f32 radius, Color color);
+    pub extern "C" DrawCircleLinesV(Vector2 center, f32 radius, Color color);
+    pub extern "C" DrawCircleLinesEx(Vector2 center, f32 radius, f32 thick, Color color);
+    pub extern "C" DrawEllipse(i32 centerX, i32 centerY, f32 radiusH, f32 radiusV, Color color);
+    pub extern "C" DrawEllipseV(Vector2 center, f32 radiusH, f32 radiusV, Color color);
+    pub extern "C" DrawEllipseLines(i32 centerX, i32 centerY, f32 radiusH, f32 radiusV, Color color);
+    pub extern "C" DrawEllipseLinesV(Vector2 center, f32 radiusH, f32 radiusV, Color color);
+    pub extern "C" DrawEllipseLinesEx(Vector2 center, f32 radiusH, f32 radiusV, f32 thick, Color color);
+    pub extern "C" DrawRing(Vector2 center, f32 innerRadius, f32 outerRadius, f32 startAngle, f32 endAngle, i32 segments, Color color);
+    pub extern "C" DrawRingLines(Vector2 center, f32 innerRadius, f32 outerRadius, f32 startAngle, f32 endAngle, i32 segments, Color color);
+    pub extern "C" DrawRingLinesEx(Vector2 center, f32 innerRadius, f32 outerRadius, f32 startAngle, f32 endAngle, i32 segments, f32 thick, Color color);
+    pub extern "C" DrawSplineLinear(const Vector2* points, i32 pointCount, f32 thick, Color color);
+    pub extern "C" DrawSplineBasis(const Vector2* points, i32 pointCount, f32 thick, Color color);
+    pub extern "C" DrawSplineCatmullRom(const Vector2* points, i32 pointCount, f32 thick, Color color);
+    pub extern "C" DrawSplineBezierQuadratic(const Vector2* points, i32 pointCount, f32 thick, Color color);
+    pub extern "C" DrawSplineBezierCubic(const Vector2* points, i32 pointCount, f32 thick, Color color);
+    pub extern "C" DrawSplineSegmentLinear(Vector2 p1, Vector2 p2, f32 thick, Color color);
+    pub extern "C" DrawSplineSegmentBasis(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, f32 thick, Color color);
+    pub extern "C" DrawSplineSegmentCatmullRom(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, f32 thick, Color color);
+    pub extern "C" DrawSplineSegmentBezierQuadratic(Vector2 p1, Vector2 c2, Vector2 p3, f32 thick, Color color);
+    pub extern "C" DrawSplineSegmentBezierCubic(Vector2 p1, Vector2 c2, Vector2 c3, Vector2 p4, f32 thick, Color color);
+    pub extern "C" Vector2 GetSplinePointLinear(Vector2 startPos, Vector2 endPos, f32 t);
+    pub extern "C" Vector2 GetSplinePointBasis(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, f32 t);
+    pub extern "C" Vector2 GetSplinePointCatmullRom(Vector2 p1, Vector2 p2, Vector2 p3, Vector2 p4, f32 t);
+    pub extern "C" Vector2 GetSplinePointBezierQuadratic(Vector2 p1, Vector2 c2, Vector2 p3, f32 t);
+    pub extern "C" Vector2 GetSplinePointBezierCubic(Vector2 p1, Vector2 c2, Vector2 c3, Vector2 p4, f32 t);
+    pub extern "C" bool CheckCollisionRecs(Rectangle rec1, Rectangle rec2);
+    pub extern "C" bool CheckCollisionCircles(Vector2 center1, f32 radius1, Vector2 center2, f32 radius2);
+    pub extern "C" bool CheckCollisionCircleRec(Vector2 center, f32 radius, Rectangle rec);
+    pub extern "C" bool CheckCollisionCircleLine(Vector2 center, f32 radius, Vector2 p1, Vector2 p2);
+    pub extern "C" bool CheckCollisionPointRec(Vector2 point, Rectangle rec);
+    pub extern "C" bool CheckCollisionPointCircle(Vector2 point, Vector2 center, f32 radius);
+    pub extern "C" bool CheckCollisionPointTriangle(Vector2 point, Vector2 p1, Vector2 p2, Vector2 p3);
+    pub extern "C" bool CheckCollisionPointLine(Vector2 point, Vector2 p1, Vector2 p2, i32 threshold);
+    pub extern "C" bool CheckCollisionPointPoly(Vector2 point, const Vector2* points, i32 pointCount);
+    pub extern "C" bool CheckCollisionLines(Vector2 startPos1, Vector2 endPos1, Vector2 startPos2, Vector2 endPos2, Vector2* collisionPoint);
+    pub extern "C" Rectangle GetCollisionRec(Rectangle rec1, Rectangle rec2);
+    pub extern "C" Image LoadImage(const char* fileName);
+    pub extern "C" Image LoadImageRaw(const char* fileName, i32 width, i32 height, i32 format, i32 headerSize);
+    pub extern "C" Image LoadImageAnim(const char* fileName, i32* frames);
+    pub extern "C" Image LoadImageAnimFromMemory(const char* fileType, const u8* fileData, i32 dataSize, i32* frames);
+    pub extern "C" Image LoadImageFromMemory(const char* fileType, const u8* fileData, i32 dataSize);
+    pub extern "C" Image LoadImageFromTexture(Texture2D texture);
+    pub extern "C" Image LoadImageFromScreen();
+    pub extern "C" bool IsImageValid(Image image);
+    pub extern "C" UnloadImage(Image image);
+    pub extern "C" bool ExportImage(Image image, const char* fileName);
+    pub extern "C" u8* ExportImageToMemory(Image image, const char* fileType, i32* fileSize);
+    pub extern "C" bool ExportImageAsCode(Image image, const char* fileName);
+    pub extern "C" Image GenImageColor(i32 width, i32 height, Color color);
+    pub extern "C" Image GenImageGradientLinear(i32 width, i32 height, i32 direction, Color start, Color end);
+    pub extern "C" Image GenImageGradientRadial(i32 width, i32 height, f32 density, Color inner, Color outer);
+    pub extern "C" Image GenImageGradientSquare(i32 width, i32 height, f32 density, Color inner, Color outer);
+    pub extern "C" Image GenImageChecked(i32 width, i32 height, i32 checksX, i32 checksY, Color col1, Color col2);
+    pub extern "C" Image GenImageWhiteNoise(i32 width, i32 height, f32 factor);
+    pub extern "C" Image GenImagePerlinNoise(i32 width, i32 height, i32 offsetX, i32 offsetY, f32 scale);
+    pub extern "C" Image GenImageCellular(i32 width, i32 height, i32 tileSize);
+    pub extern "C" Image GenImageText(i32 width, i32 height, const char* text);
+    pub extern "C" Image ImageCopy(Image image);
+    pub extern "C" Image ImageFromImage(Image image, Rectangle rec);
+    pub extern "C" Image ImageFromChannel(Image image, i32 selectedChannel);
+    pub extern "C" Image ImageText(const char* text, i32 fontSize, Color color);
+    pub extern "C" Image ImageTextEx(Font font, const char* text, f32 fontSize, f32 spacing, Color tint);
+    pub extern "C" ImageFormat(Image* image, i32 newFormat);
+    pub extern "C" ImageToPOT(Image* image, Color fill);
+    pub extern "C" ImageCrop(Image* image, Rectangle crop);
+    pub extern "C" ImageAlphaCrop(Image* image, f32 threshold);
+    pub extern "C" ImageAlphaClear(Image* image, Color color, f32 threshold);
+    pub extern "C" ImageAlphaMask(Image* image, Image alphaMask);
+    pub extern "C" ImageAlphaPremultiply(Image* image);
+    pub extern "C" ImageBlurGaussian(Image* image, i32 blurSize);
+    pub extern "C" ImageKernelConvolution(Image* image, const f32* kernel, i32 kernelSize);
+    pub extern "C" ImageResize(Image* image, i32 newWidth, i32 newHeight);
+    pub extern "C" ImageResizeNN(Image* image, i32 newWidth, i32 newHeight);
+    pub extern "C" ImageResizeCanvas(Image* image, i32 newWidth, i32 newHeight, i32 offsetX, i32 offsetY, Color fill);
+    pub extern "C" ImageMipmaps(Image* image);
+    pub extern "C" ImageDither(Image* image, i32 rBpp, i32 gBpp, i32 bBpp, i32 aBpp);
+    pub extern "C" ImageFlipVertical(Image* image);
+    pub extern "C" ImageFlipHorizontal(Image* image);
+    pub extern "C" ImageRotate(Image* image, i32 degrees);
+    pub extern "C" ImageRotateCW(Image* image);
+    pub extern "C" ImageRotateCCW(Image* image);
+    pub extern "C" ImageColorTint(Image* image, Color color);
+    pub extern "C" ImageColorInvert(Image* image);
+    pub extern "C" ImageColorGrayscale(Image* image);
+    pub extern "C" ImageColorContrast(Image* image, i32 contrast);
+    pub extern "C" ImageColorBrightness(Image* image, i32 brightness);
+    pub extern "C" ImageColorReplace(Image* image, Color color, Color replace);
+    pub extern "C" Color* LoadImageColors(Image image);
+    pub extern "C" Color* LoadImagePalette(Image image, i32 maxPaletteSize, i32* colorCount);
+    pub extern "C" UnloadImageColors(Color* colors);
+    pub extern "C" UnloadImagePalette(Color* colors);
+    pub extern "C" Rectangle GetImageAlphaBorder(Image image, f32 threshold);
+    pub extern "C" Color GetImageColor(Image image, i32 x, i32 y);
+    pub extern "C" ImageClearBackground(Image* dst, Color color);
+    pub extern "C" ImageDrawPixel(Image* dst, i32 posX, i32 posY, Color color);
+    pub extern "C" ImageDrawPixelV(Image* dst, Vector2 position, Color color);
+    pub extern "C" ImageDrawLine(Image* dst, i32 startPosX, i32 startPosY, i32 endPosX, i32 endPosY, Color color);
+    pub extern "C" ImageDrawLineV(Image* dst, Vector2 start, Vector2 end, Color color);
+    pub extern "C" ImageDrawLineEx(Image* dst, Vector2 start, Vector2 end, i32 thick, Color color);
+    pub extern "C" ImageDrawLineStrip(Image* dst, const Vector2* points, i32 pointCount, Color color);
+    pub extern "C" ImageDrawTriangle(Image* dst, Vector2 v1, Vector2 v2, Vector2 v3, Color color);
+    pub extern "C" ImageDrawTriangleGradient(Image* dst, Vector2 v1, Vector2 v2, Vector2 v3, Color c1, Color c2, Color c3);
+    pub extern "C" ImageDrawTriangleLines(Image* dst, Vector2 v1, Vector2 v2, Vector2 v3, Color color);
+    pub extern "C" ImageDrawTriangleFan(Image* dst, const Vector2* points, i32 pointCount, Color color);
+    pub extern "C" ImageDrawTriangleStrip(Image* dst, const Vector2* points, i32 pointCount, Color color);
+    pub extern "C" ImageDrawRectangle(Image* dst, i32 posX, i32 posY, i32 width, i32 height, Color color);
+    pub extern "C" ImageDrawRectangleV(Image* dst, Vector2 position, Vector2 size, Color color);
+    pub extern "C" ImageDrawRectangleRec(Image* dst, Rectangle rec, Color color);
+    pub extern "C" ImageDrawRectanglePro(Image* dst, Rectangle rec, Vector2 origin, f32 rotation, Color color);
+    pub extern "C" ImageDrawRectangleLines(Image* dst, i32 posX, i32 posY, i32 width, i32 height, Color color);
+    pub extern "C" ImageDrawRectangleLinesEx(Image* dst, Rectangle rec, i32 thick, Color color);
+    pub extern "C" ImageDrawRectangleGradientEx(Image* dst, Rectangle rec, Color col1, Color col2, Color col3, Color col4);
+    pub extern "C" ImageDrawCircle(Image* dst, i32 centerX, i32 centerY, i32 radius, Color color);
+    pub extern "C" ImageDrawCircleV(Image* dst, Vector2 center, i32 radius, Color color);
+    pub extern "C" ImageDrawCircleLines(Image* dst, i32 centerX, i32 centerY, i32 radius, Color color);
+    pub extern "C" ImageDrawCircleLinesV(Image* dst, Vector2 center, i32 radius, Color color);
+    pub extern "C" ImageDrawCircleGradient(Image* dst, Vector2 center, f32 radius, Color inner, Color outer);
+    pub extern "C" ImageDrawImage(Image* dst, Image src, i32 posX, i32 posY, Color tint);
+    pub extern "C" ImageDrawImageEx(Image* dst, Image src, Vector2 position, f32 rotation, f32 scale, Color tint);
+    pub extern "C" ImageDrawImageRec(Image* dst, Image src, Rectangle srcRec, Vector2 position, Color tint);
+    pub extern "C" ImageDrawImagePro(Image* dst, Image src, Rectangle srcRec, Rectangle dstRec, Vector2 origin, f32 rotation, Color tint);
+    pub extern "C" ImageDrawText(Image* dst, const char* text, i32 posX, i32 posY, i32 fontSize, Color color);
+    pub extern "C" ImageDrawTextEx(Image* dst, Font font, const char* text, Vector2 position, f32 fontSize, f32 spacing, Color tint);
+    pub extern "C" ImageDrawTextPro(Image* dst, Font font, const char* text, Vector2 position, Vector2 origin, f32 rotation, f32 fontSize, f32 spacing, Color tint);
+    pub extern "C" Texture2D LoadTexture(const char* fileName);
+    pub extern "C" Texture2D LoadTextureFromImage(Image image);
+    pub extern "C" TextureCubemap LoadTextureCubemap(Image image, i32 layout);
+    pub extern "C" RenderTexture2D LoadRenderTexture(i32 width, i32 height);
+    pub extern "C" RenderTexture2D LoadRenderTextureEx(i32 width, i32 height, i32 format);
+    pub extern "C" bool IsTextureValid(Texture2D texture);
+    pub extern "C" UnloadTexture(Texture2D texture);
+    pub extern "C" bool IsRenderTextureValid(RenderTexture2D target);
+    pub extern "C" UnloadRenderTexture(RenderTexture2D target);
+    pub extern "C" UpdateTexture(Texture2D texture, const void* pixels);
+    pub extern "C" UpdateTextureRec(Texture2D texture, Rectangle rec, const void* pixels);
+    pub extern "C" GenTextureMipmaps(Texture2D* texture);
+    pub extern "C" SetTextureFilter(Texture2D texture, i32 filter);
+    pub extern "C" SetTextureWrap(Texture2D texture, i32 wrap);
+    pub extern "C" DrawTexture(Texture2D texture, i32 posX, i32 posY, Color tint);
+    pub extern "C" DrawTextureV(Texture2D texture, Vector2 position, Color tint);
+    pub extern "C" DrawTextureEx(Texture2D texture, Vector2 position, f32 rotation, f32 scale, Color tint);
+    pub extern "C" DrawTextureRec(Texture2D texture, Rectangle rec, Vector2 position, Color tint);
+    pub extern "C" DrawTexturePro(Texture2D texture, Rectangle srcrec, Rectangle dstrec, Vector2 origin, f32 rotation, Color tint);
+    pub extern "C" DrawTextureNPatch(Texture2D texture, NPatchInfo nPatchInfo, Rectangle dstrec, Vector2 origin, f32 rotation, Color tint);
+    pub extern "C" bool ColorIsEqual(Color col1, Color col2);
+    pub extern "C" Color Fade(Color color, f32 alpha);
+    pub extern "C" i32 ColorToInt(Color color);
+    pub extern "C" Vector4 ColorNormalize(Color color);
+    pub extern "C" Color ColorFromNormalized(Vector4 normalized);
+    pub extern "C" Vector3 ColorToHSV(Color color);
+    pub extern "C" Color ColorFromHSV(f32 hue, f32 saturation, f32 value);
+    pub extern "C" Color ColorTint(Color color, Color tint);
+    pub extern "C" Color ColorBrightness(Color color, f32 factor);
+    pub extern "C" Color ColorContrast(Color color, f32 contrast);
+    pub extern "C" Color ColorAlpha(Color color, f32 alpha);
+    pub extern "C" Color ColorAlphaBlend(Color dst, Color src, Color tint);
+    pub extern "C" Color ColorLerp(Color color1, Color color2, f32 factor);
+    pub extern "C" Color GetColor(u32 hexValue);
+    pub extern "C" Color GetPixelColor(const void* srcPtr, i32 format);
+    pub extern "C" SetPixelColor(void* dstPtr, Color color, i32 format);
+    pub extern "C" i32 GetPixelDataSize(i32 width, i32 height, i32 format);
+    pub extern "C" Font GetFontDefault();
+    pub extern "C" Font LoadFont(const char* fileName);
+    pub extern "C" Font LoadFontEx(const char* fileName, i32 fontSize, const i32* codepoints, i32 codepointCount);
+    pub extern "C" Font LoadFontFromImage(Image image, Color key, i32 firstChar);
+    pub extern "C" Font LoadFontFromMemory(const char* fileType, const u8* fileData, i32 dataSize, i32 fontSize, const i32* codepoints, i32 codepointCount);
+    pub extern "C" bool IsFontValid(Font font);
+    pub extern "C" GlyphInfo* LoadFontData(const u8* fileData, i32 dataSize, i32 fontSize, const i32* codepoints, i32 codepointCount, i32 type, i32* glyphCount);
+    pub extern "C" Image GenImageFontAtlas(const GlyphInfo* glyphs, Rectangle** glyphRecs, i32 glyphCount, i32 fontSize, i32 padding, i32 packMethod);
+    pub extern "C" UnloadFontData(GlyphInfo* glyphs, i32 glyphCount);
+    pub extern "C" UnloadFont(Font font);
+    pub extern "C" bool ExportFontAsCode(Font font, const char* fileName);
+    pub extern "C" DrawFPS(i32 posX, i32 posY);
+    pub extern "C" DrawText(const char* text, i32 posX, i32 posY, i32 fontSize, Color color);
+    pub extern "C" DrawTextEx(Font font, const char* text, Vector2 position, f32 fontSize, f32 spacing, Color tint);
+    pub extern "C" DrawTextPro(Font font, const char* text, Vector2 position, Vector2 origin, f32 rotation, f32 fontSize, f32 spacing, Color tint);
+    pub extern "C" DrawTextCodepoint(Font font, i32 codepoint, Vector2 position, f32 fontSize, Color tint);
+    pub extern "C" DrawTextCodepoints(Font font, const i32* codepoints, i32 codepointCount, Vector2 position, f32 fontSize, f32 spacing, Color tint);
+    pub extern "C" SetTextLineSpacing(i32 spacing);
+    pub extern "C" i32 MeasureText(const char* text, i32 fontSize);
+    pub extern "C" Vector2 MeasureTextEx(Font font, const char* text, f32 fontSize, f32 spacing);
+    pub extern "C" Vector2 MeasureTextCodepoints(Font font, const i32* codepoints, i32 length, f32 fontSize, f32 spacing);
+    pub extern "C" i32 GetGlyphIndex(Font font, i32 codepoint);
+    pub extern "C" GlyphInfo GetGlyphInfo(Font font, i32 codepoint);
+    pub extern "C" Rectangle GetGlyphAtlasRec(Font font, i32 codepoint);
+    pub extern "C" char* LoadUTF8(const i32* codepoints, i32 length);
+    pub extern "C" UnloadUTF8(char* text);
+    pub extern "C" i32* LoadCodepoints(const char* text, i32* count);
+    pub extern "C" UnloadCodepoints(i32* codepoints);
+    pub extern "C" i32 GetCodepointCount(const char* text);
+    pub extern "C" i32 GetCodepoint(const char* text, i32* codepointSize);
+    pub extern "C" i32 GetCodepointNext(const char* text, i32* codepointSize);
+    pub extern "C" i32 GetCodepointPrevious(const char* text, i32* codepointSize);
+    pub extern "C" const char* CodepointToUTF8(i32 codepoint, i32* utf8Size);
+    pub extern "C" char** LoadTextLines(const char* text, i32* count);
+    pub extern "C" UnloadTextLines(char** text, i32 lineCount);
+    pub extern "C" i32 TextCopy(char* dst, const char* src);
+    pub extern "C" bool TextIsEqual(const char* text1, const char* text2);
+    pub extern "C" u32 TextLength(const char* text);
+    pub extern "C" const char* TextFormat(const char* text, ...);
+    pub extern "C" const char* TextSubtext(const char* text, i32 position, i32 length);
+    pub extern "C" const char* TextRemoveSpaces(const char* text);
+    pub extern "C" char* GetTextBetween(const char* text, const char* begin, const char* end);
+    pub extern "C" char* TextReplace(const char* text, const char* search, const char* replacement);
+    pub extern "C" char* TextReplaceAlloc(const char* text, const char* search, const char* replacement);
+    pub extern "C" char* TextReplaceBetween(const char* text, const char* begin, const char* end, const char* replacement);
+    pub extern "C" char* TextReplaceBetweenAlloc(const char* text, const char* begin, const char* end, const char* replacement);
+    pub extern "C" char* TextInsert(const char* text, const char* insert, i32 position);
+    pub extern "C" char* TextInsertAlloc(const char* text, const char* insert, i32 position);
+    pub extern "C" char* TextJoin(char** textList, i32 count, const char* delimiter);
+    pub extern "C" char** TextSplit(const char* text, char delimiter, i32* count);
+    pub extern "C" TextAppend(char* text, const char* append, i32* position);
+    pub extern "C" i32 TextFindIndex(const char* text, const char* search);
+    pub extern "C" char* TextToUpper(const char* text);
+    pub extern "C" char* TextToLower(const char* text);
+    pub extern "C" char* TextToPascal(const char* text);
+    pub extern "C" char* TextToSnake(const char* text);
+    pub extern "C" char* TextToCamel(const char* text);
+    pub extern "C" i32 TextToInteger(const char* text);
+    pub extern "C" f32 TextToFloat(const char* text);
+    pub extern "C" DrawLine3D(Vector3 startPos, Vector3 endPos, Color color);
+    pub extern "C" DrawPoint3D(Vector3 position, Color color);
+    pub extern "C" DrawCircle3D(Vector3 center, f32 radius, Vector3 rotationAxis, f32 rotationAngle, Color color);
+    pub extern "C" DrawTriangle3D(Vector3 v1, Vector3 v2, Vector3 v3, Color color);
+    pub extern "C" DrawTriangleStrip3D(const Vector3* points, i32 pointCount, Color color);
+    pub extern "C" DrawCube(Vector3 position, f32 width, f32 height, f32 length, Color color);
+    pub extern "C" DrawCubeV(Vector3 position, Vector3 size, Color color);
+    pub extern "C" DrawCubeWires(Vector3 position, f32 width, f32 height, f32 length, Color color);
+    pub extern "C" DrawCubeWiresV(Vector3 position, Vector3 size, Color color);
+    pub extern "C" DrawSphere(Vector3 centerPos, f32 radius, Color color);
+    pub extern "C" DrawSphereEx(Vector3 centerPos, f32 radius, i32 rings, i32 slices, Color color);
+    pub extern "C" DrawSphereWires(Vector3 centerPos, f32 radius, i32 rings, i32 slices, Color color);
+    pub extern "C" DrawCylinder(Vector3 position, f32 radiusTop, f32 radiusBottom, f32 height, i32 sides, Color color);
+    pub extern "C" DrawCylinderEx(Vector3 startPos, Vector3 endPos, f32 startRadius, f32 endRadius, i32 sides, Color color);
+    pub extern "C" DrawCylinderWires(Vector3 position, f32 radiusTop, f32 radiusBottom, f32 height, i32 sides, Color color);
+    pub extern "C" DrawCylinderWiresEx(Vector3 startPos, Vector3 endPos, f32 startRadius, f32 endRadius, i32 sides, Color color);
+    pub extern "C" DrawCapsule(Vector3 startPos, Vector3 endPos, f32 radius, i32 rings, i32 slices, Color color);
+    pub extern "C" DrawCapsuleWires(Vector3 startPos, Vector3 endPos, f32 radius, i32 rings, i32 slices, Color color);
+    pub extern "C" DrawPlane(Vector3 centerPos, Vector2 size, Color color);
+    pub extern "C" DrawRay(Ray ray, Color color);
+    pub extern "C" DrawGrid(i32 slices, f32 spacing);
+    pub extern "C" Model LoadModel(const char* fileName);
+    pub extern "C" Model LoadModelFromMesh(Mesh mesh);
+    pub extern "C" bool IsModelValid(Model model);
+    pub extern "C" UnloadModel(Model model);
+    pub extern "C" BoundingBox GetModelBoundingBox(Model model);
+    pub extern "C" DrawModel(Model model, Vector3 position, f32 scale, Color tint);
+    pub extern "C" DrawModelEx(Model model, Vector3 position, Vector3 rotationAxis, f32 rotationAngle, Vector3 scale, Color tint);
+    pub extern "C" DrawModelWires(Model model, Vector3 position, f32 scale, Color tint);
+    pub extern "C" DrawModelWiresEx(Model model, Vector3 position, Vector3 rotationAxis, f32 rotationAngle, Vector3 scale, Color tint);
+    pub extern "C" DrawBoundingBox(BoundingBox box, Color color);
+    pub extern "C" DrawBillboard(Camera camera, Texture2D texture, Vector3 position, f32 scale, Color tint);
+    pub extern "C" DrawBillboardRec(Camera camera, Texture2D texture, Rectangle rec, Vector3 position, Vector2 size, Color tint);
+    pub extern "C" DrawBillboardPro(Camera camera, Texture2D texture, Rectangle rec, Vector3 position, Vector3 up, Vector2 size, Vector2 origin, f32 rotation, Color tint);
+    pub extern "C" UploadMesh(Mesh* mesh, bool dynamic);
+    pub extern "C" UpdateMeshBuffer(Mesh mesh, i32 index, const void* data, i32 dataSize, i32 offset);
+    pub extern "C" UnloadMesh(Mesh mesh);
+    pub extern "C" DrawMesh(Mesh mesh, Material material, Matrix transform);
+    pub extern "C" DrawMeshInstanced(Mesh mesh, Material material, const Matrix* transforms, i32 instances);
+    pub extern "C" BoundingBox GetMeshBoundingBox(Mesh mesh);
+    pub extern "C" GenMeshTangents(Mesh* mesh);
+    pub extern "C" bool ExportMesh(Mesh mesh, const char* fileName);
+    pub extern "C" bool ExportMeshAsCode(Mesh mesh, const char* fileName);
+    pub extern "C" Mesh GenMeshPoly(i32 sides, f32 radius);
+    pub extern "C" Mesh GenMeshPlane(f32 width, f32 length, i32 resX, i32 resZ);
+    pub extern "C" Mesh GenMeshCube(f32 width, f32 height, f32 length);
+    pub extern "C" Mesh GenMeshSphere(f32 radius, i32 rings, i32 slices);
+    pub extern "C" Mesh GenMeshHemiSphere(f32 radius, i32 rings, i32 slices);
+    pub extern "C" Mesh GenMeshCylinder(f32 radius, f32 height, i32 slices);
+    pub extern "C" Mesh GenMeshCone(f32 radius, f32 height, i32 slices);
+    pub extern "C" Mesh GenMeshTorus(f32 radius, f32 size, i32 radSeg, i32 sides);
+    pub extern "C" Mesh GenMeshKnot(f32 radius, f32 size, i32 radSeg, i32 sides);
+    pub extern "C" Mesh GenMeshHeightmap(Image heightmap, Vector3 size);
+    pub extern "C" Mesh GenMeshCubicmap(Image cubicmap, Vector3 cubeSize);
+    pub extern "C" Material* LoadMaterials(const char* fileName, i32* materialCount);
+    pub extern "C" Material LoadMaterialDefault();
+    pub extern "C" bool IsMaterialValid(Material material);
+    pub extern "C" UnloadMaterial(Material material);
+    pub extern "C" SetMaterialTexture(Material* material, i32 mapType, Texture2D texture);
+    pub extern "C" SetModelMeshMaterial(Model* model, i32 meshId, i32 materialId);
+    pub extern "C" ModelAnimation* LoadModelAnimations(const char* fileName, i32* animCount);
+    pub extern "C" UpdateModelAnimation(Model model, ModelAnimation anim, f32 frame);
+    pub extern "C" UpdateModelAnimationEx(Model model, ModelAnimation animA, f32 frameA, ModelAnimation animB, f32 frameB, f32 blend);
+    pub extern "C" UnloadModelAnimations(ModelAnimation* animations, i32 animCount);
+    pub extern "C" bool IsModelAnimationValid(Model model, ModelAnimation anim);
+    pub extern "C" bool CheckCollisionSpheres(Vector3 center1, f32 radius1, Vector3 center2, f32 radius2);
+    pub extern "C" bool CheckCollisionBoxes(BoundingBox box1, BoundingBox box2);
+    pub extern "C" bool CheckCollisionBoxSphere(BoundingBox box, Vector3 center, f32 radius);
+    pub extern "C" RayCollision GetRayCollisionSphere(Ray ray, Vector3 center, f32 radius);
+    pub extern "C" RayCollision GetRayCollisionBox(Ray ray, BoundingBox box);
+    pub extern "C" RayCollision GetRayCollisionMesh(Ray ray, Mesh mesh, Matrix transform);
+    pub extern "C" RayCollision GetRayCollisionTriangle(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3);
+    pub extern "C" RayCollision GetRayCollisionQuad(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4);
+    pub typename AudioCallback = (void*, u32);
+    pub extern "C" InitAudioDevice();
+    pub extern "C" CloseAudioDevice();
+    pub extern "C" bool IsAudioDeviceReady();
+    pub extern "C" SetMasterVolume(f32 volume);
+    pub extern "C" f32 GetMasterVolume();
+    pub extern "C" Wave LoadWave(const char* fileName);
+    pub extern "C" Wave LoadWaveFromMemory(const char* fileType, const u8* fileData, i32 dataSize);
+    pub extern "C" bool IsWaveValid(Wave wave);
+    pub extern "C" Sound LoadSound(const char* fileName);
+    pub extern "C" Sound LoadSoundFromWave(Wave wave);
+    pub extern "C" Sound LoadSoundAlias(Sound source);
+    pub extern "C" bool IsSoundValid(Sound sound);
+    pub extern "C" UpdateSound(Sound sound, const void* data, i32 frameCount);
+    pub extern "C" UnloadWave(Wave wave);
+    pub extern "C" UnloadSound(Sound sound);
+    pub extern "C" UnloadSoundAlias(Sound alias);
+    pub extern "C" bool ExportWave(Wave wave, const char* fileName);
+    pub extern "C" bool ExportWaveAsCode(Wave wave, const char* fileName);
+    pub extern "C" PlaySound(Sound sound);
+    pub extern "C" StopSound(Sound sound);
+    pub extern "C" PauseSound(Sound sound);
+    pub extern "C" ResumeSound(Sound sound);
+    pub extern "C" bool IsSoundPlaying(Sound sound);
+    pub extern "C" SetSoundVolume(Sound sound, f32 volume);
+    pub extern "C" SetSoundPitch(Sound sound, f32 pitch);
+    pub extern "C" SetSoundPan(Sound sound, f32 pan);
+    pub extern "C" Wave WaveCopy(Wave wave);
+    pub extern "C" WaveCrop(Wave* wave, i32 initFrame, i32 finalFrame);
+    pub extern "C" WaveFormat(Wave* wave, i32 sampleRate, i32 sampleSize, i32 channels);
+    pub extern "C" f32* LoadWaveSamples(Wave wave);
+    pub extern "C" UnloadWaveSamples(f32* samples);
+    pub extern "C" Music LoadMusicStream(const char* fileName);
+    pub extern "C" Music LoadMusicStreamFromMemory(const char* fileType, const u8* data, i32 dataSize);
+    pub extern "C" bool IsMusicValid(Music music);
+    pub extern "C" UnloadMusicStream(Music music);
+    pub extern "C" PlayMusicStream(Music music);
+    pub extern "C" bool IsMusicStreamPlaying(Music music);
+    pub extern "C" UpdateMusicStream(Music music);
+    pub extern "C" StopMusicStream(Music music);
+    pub extern "C" PauseMusicStream(Music music);
+    pub extern "C" ResumeMusicStream(Music music);
+    pub extern "C" SeekMusicStream(Music music, f32 position);
+    pub extern "C" SetMusicVolume(Music music, f32 volume);
+    pub extern "C" SetMusicPitch(Music music, f32 pitch);
+    pub extern "C" SetMusicPan(Music music, f32 pan);
+    pub extern "C" f32 GetMusicTimeLength(Music music);
+    pub extern "C" f32 GetMusicTimePlayed(Music music);
+    pub extern "C" AudioStream LoadAudioStream(u32 sampleRate, u32 sampleSize, u32 channels);
+    pub extern "C" bool IsAudioStreamValid(AudioStream stream);
+    pub extern "C" UnloadAudioStream(AudioStream stream);
+    pub extern "C" UpdateAudioStream(AudioStream stream, const void* data, i32 frameCount);
+    pub extern "C" bool IsAudioStreamProcessed(AudioStream stream);
+    pub extern "C" PlayAudioStream(AudioStream stream);
+    pub extern "C" PauseAudioStream(AudioStream stream);
+    pub extern "C" ResumeAudioStream(AudioStream stream);
+    pub extern "C" bool IsAudioStreamPlaying(AudioStream stream);
+    pub extern "C" StopAudioStream(AudioStream stream);
+    pub extern "C" SetAudioStreamVolume(AudioStream stream, f32 volume);
+    pub extern "C" SetAudioStreamPitch(AudioStream stream, f32 pitch);
+    pub extern "C" SetAudioStreamPan(AudioStream stream, f32 pan);
+    pub extern "C" SetAudioStreamBufferSizeDefault(i32 size);
+    pub extern "C" SetAudioStreamCallback(AudioStream stream, AudioCallback callback);
+    pub extern "C" AttachAudioStreamProcessor(AudioStream stream, AudioCallback processor);
+    pub extern "C" DetachAudioStreamProcessor(AudioStream stream, AudioCallback processor);
+    pub extern "C" AttachAudioMixedProcessor(AudioCallback processor);
+    pub extern "C" DetachAudioMixedProcessor(AudioCallback processor);
+}

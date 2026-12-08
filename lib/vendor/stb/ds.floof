@@ -1,0 +1,56 @@
+require "stb";
+require "m" @feat(POSIX);
+
+namespace Stb
+{
+    namespace Ds
+    {
+        pub const u32 STBDS_STRING_ARENA_BLOCKSIZE_MIN = 512;
+        pub const u32 STBDS_STRING_ARENA_BLOCKSIZE_MAX = 1048576;
+        pub const i32 STBDS_HM_BINARY = 0;
+        pub const i32 STBDS_HM_STRING = 1;
+
+        pub extern "C" stbds_rand_seed(usize seed);
+        pub extern "C" usize stbds_hash_bytes(void* p, usize len, usize seed);
+        pub extern "C" usize stbds_hash_string(char* str, usize seed);
+        pub extern "C" char* stbds_stralloc(stbds_string_arena* a, char* str);
+        pub extern "C" stbds_strreset(stbds_string_arena* a);
+        pub extern "C" stbds_unit_tests();
+        pub extern "C" void* stbds_arrgrowf(void* a, usize elemsize, usize addlen, usize min_cap);
+        pub extern "C" stbds_arrfreef(void* a);
+        pub extern "C" stbds_hmfree_func(void* p, usize elemsize);
+        pub extern "C" void* stbds_hmget_key(void* a, usize elemsize, const void* key, usize keysize, i32 mode);
+        pub extern "C" void* stbds_hmget_key_ts(void* a, usize elemsize, const void* key, usize keysize, ssize* temp, i32 mode);
+        pub extern "C" void* stbds_hmput_default(void* a, usize elemsize);
+        pub extern "C" void* stbds_hmput_key(void* a, usize elemsize, const void* key, usize keysize, i32 mode);
+        pub extern "C" void* stbds_hmdel_key(void* a, usize elemsize, const void* key, usize keysize, usize keyoffset, i32 mode);
+        pub extern "C" void* stbds_shmode_func(usize elemsize, i32 mode);
+        pub extern "C" void* stbds_hminit_impl(void* a, usize elemsize);
+        pub struct stbds_array_header
+        {
+            usize length,
+            usize capacity,
+            void* hash_table,
+            ssize temp
+        }
+
+        pub struct stbds_string_block
+        {
+            stbds_string_block* next,
+            char[1048576] storage
+        }
+
+        pub struct stbds_string_arena
+        {
+            stbds_string_block* storage,
+            usize remaining,
+            u8 block,
+            u8 mode
+        }
+
+        pub const i32 STBDS_SH_NONE = 0;
+        pub const i32 STBDS_SH_DEFAULT = 1;
+        pub const i32 STBDS_SH_STRDUP = 2;
+        pub const i32 STBDS_SH_ARENA = 3;
+    }
+}

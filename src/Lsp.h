@@ -3,6 +3,7 @@
 #include "Parser.h"
 #include "CodeGenerator.h"
 #include "Json.h"
+#include "Stdlib.h"
 
 #include <toml++/toml.hpp>
 
@@ -397,11 +398,19 @@ struct SourceFile
     }
 };
 
+struct SourceRoot
+{
+    fs::path dir;
+    fs::path base;
+};
+
 struct Project
 {
     fs::path root;
     fs::path src;
     bool hasToml = false;
+    bool isStdlib = false;
+    std::vector<SourceRoot> roots;
     std::set<std::string> flags;
     std::map<std::string, std::unique_ptr<SourceFile>> files;
     std::set<std::string> publishedPaths;
@@ -763,6 +772,42 @@ private:
         return rel;
     }
 
+    static std::string ModuleNameIn(const Project& p, const fs::path& file)
+    {
+        for (const auto& r : p.roots)
+            if (stdlib::Contains(r.dir, file)) return ModuleNameFor(r.base, file);
+        return ModuleNameFor(p.src, file);
+    }
+
+    static bool InProject(const Project& p, const fs::path& file)
+    {
+        for (const auto& r : p.roots)
+            if (stdlib::Contains(r.dir, file)) return true;
+        return stdlib::Contains(p.src, file);
+    }
+
+    // Standard library files belong to the project that opened them, or to a project of their own
+    Project* StdlibProjectFor(const std::string& path)
+    {
+        for (auto& [key, proj] : m_projects)
+            if (!proj->isStdlib && proj->files.count(path)) return proj.get();
+
+        const fs::path root = stdlib::Root();
+        std::string key = "stdlib:" + root.lexically_normal().string();
+        auto it = m_projects.find(key);
+        if (it != m_projects.end()) return it->second.get();
+
+        auto proj = std::make_unique<Project>();
+        proj->root = root;
+        proj->src = root;
+        proj->isStdlib = true;
+        Project* p = proj.get();
+        m_projects[key] = std::move(proj);
+        LoadConfig(*p);
+        Rescan(*p);
+        return p;
+    }
+
     Project* ProjectFor(const std::string& path)
     {
         fs::path file = fs::path(path);
@@ -785,6 +830,9 @@ private:
             }
             if (dir == dir.parent_path()) break;
         }
+
+        if (!hasToml && stdlib::Contains(stdlib::Root(), file))
+            return StdlibProjectFor(file.lexically_normal().string());
 
         if (!hasToml)
         {
@@ -811,29 +859,65 @@ private:
     void LoadConfig(Project& p)
     {
         p.flags = m_targetFlags;
-        if (!p.hasToml) return;
-        try
+        p.roots.clear();
+        std::vector<std::string> libs = stdlib::DefaultSelection();
+
+        if (p.hasToml)
         {
-            auto tbl = toml::parse_file((p.root / "build.toml").string());
-            if (tbl["build"]["debug"].value_or(false))
-                p.flags.insert("DEBUG");
-            if (auto flags = tbl["build"]["flags"].as_array())
-                for (const auto& v : *flags)
-                    if (auto s = v.as_string()) p.flags.insert(s->get());
+            p.roots.push_back({p.src, p.src});
+            try
+            {
+                auto tbl = toml::parse_file((p.root / "build.toml").string());
+                if (tbl["build"]["debug"].value_or(false))
+                    p.flags.insert("DEBUG");
+                if (auto flags = tbl["build"]["flags"].as_array())
+                    for (const auto& v : *flags)
+                        if (auto s = v.as_string()) p.flags.insert(s->get());
+                if (auto arr = tbl["linker"]["stdlib"].as_array())
+                {
+                    libs.clear();
+                    for (const auto& v : *arr)
+                        if (auto s = v.as_string()) libs.push_back(s->get());
+                }
+                libs = stdlib::Normalize(libs);
+            }
+            catch (const std::exception& e)
+            {
+                Log(std::string("Could not read build.toml: ") + e.what());
+            }
         }
-        catch (const std::exception& e)
-        {
-            Log(std::string("Could not read build.toml: ") + e.what());
-        }
+        else if (!p.isStdlib) return;
+
+        const fs::path root = stdlib::Root();
+        if (root.empty()) return;
+        for (const auto& name : libs)
+            if (stdlib::Find(name)) p.roots.push_back({root / name, root});
     }
 
     void Rescan(Project& p)
     {
-        if (!p.hasToml) return;
+        if (!p.hasToml && !p.isStdlib) return;
 
         std::set<std::string> seen;
+        for (const auto& root : p.roots)
+            ScanRoot(p, root, seen);
+
+        for (auto it = p.files.begin(); it != p.files.end();)
+        {
+            if (!seen.count(it->first) && !it->second->open)
+                it = p.files.erase(it);
+            else
+            {
+                if (!seen.count(it->first)) it->second->onDisk = false;
+                ++it;
+            }
+        }
+    }
+
+    void ScanRoot(Project& p, const SourceRoot& root, std::set<std::string>& seen)
+    {
         std::error_code ec;
-        for (auto it = fs::recursive_directory_iterator(p.src, fs::directory_options::skip_permission_denied, ec);
+        for (auto it = fs::recursive_directory_iterator(root.dir, fs::directory_options::skip_permission_denied, ec);
              !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
         {
             if (!it->is_regular_file() || it->path().extension() != ".floof") continue;
@@ -845,12 +929,13 @@ private:
             {
                 slot = std::make_unique<SourceFile>();
                 slot->path = path;
-                slot->module = ModuleNameFor(p.src, it->path());
+                slot->module = ModuleNameFor(root.base, it->path());
             }
             slot->onDisk = true;
             if (slot->open) continue;
 
-            auto mtime = fs::last_write_time(it->path(), ec);
+            std::error_code timeErr;
+            auto mtime = fs::last_write_time(it->path(), timeErr);
             if (mtime != slot->mtime)
             {
                 std::string text = ReadFile(it->path());
@@ -860,17 +945,6 @@ private:
                     slot->gen++;
                 }
                 slot->mtime = mtime;
-            }
-        }
-
-        for (auto it = p.files.begin(); it != p.files.end();)
-        {
-            if (!seen.count(it->first) && !it->second->open)
-                it = p.files.erase(it);
-            else
-            {
-                if (!seen.count(it->first)) it->second->onDisk = false;
-                ++it;
             }
         }
     }
@@ -891,7 +965,7 @@ private:
 
         auto f = std::make_unique<SourceFile>();
         f->path = path;
-        f->module = ModuleNameFor(p->src, fs::path(path));
+        f->module = ModuleNameIn(*p, fs::path(path));
         f->text = ReadFile(path);
         f->onDisk = fs::exists(path);
         SourceFile* raw = f.get();
@@ -941,7 +1015,7 @@ private:
         SourceFile* f = FileFor(p["textDocument"]["uri"].asString(), &proj);
         if (f == m_builtin.get()) return;
         f->open = false;
-        if (proj->hasToml && f->onDisk)
+        if ((proj->hasToml || proj->isStdlib) && f->onDisk)
         {
             f->mtime = {};
             Rescan(*proj);
@@ -973,7 +1047,7 @@ private:
             {
                 bool inProject = fs::path(path).filename() == "build.toml"
                     ? fs::path(path).parent_path() == proj->root
-                    : fs::relative(path, proj->src).generic_string().rfind("..", 0) != 0;
+                    : InProject(*proj, path);
                 if (!inProject) continue;
                 if (fs::path(path).filename() == "build.toml") LoadConfig(*proj);
                 Rescan(*proj);

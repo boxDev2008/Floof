@@ -1,0 +1,33 @@
+require "stb";
+require "m" @feat(POSIX);
+
+namespace Stb
+{
+    namespace Hexwave
+    {
+        pub const i32 STB_HEXWAVE_MAX_BLEP_LENGTH = 64;
+
+        pub extern "C" hexwave_init(i32 width, i32 oversample, f32* user_buffer);
+        pub extern "C" hexwave_shutdown(f32* user_buffer);
+        pub extern "C" hexwave_create(HexWave* hex, i32 reflect, f32 peak_time, f32 half_height, f32 zero_wait);
+        pub extern "C" hexwave_change(HexWave* hex, i32 reflect, f32 peak_time, f32 half_height, f32 zero_wait);
+        pub extern "C" hexwave_generate_samples(f32* output, i32 num_samples, HexWave* hex, f32 freq);
+        pub struct HexWaveParameters
+        {
+            i32 reflect,
+            f32 peak_time,
+            f32 zero_wait,
+            f32 half_height
+        }
+
+        pub struct HexWave
+        {
+            f32 t,
+            f32 prev_dt,
+            HexWaveParameters current,
+            HexWaveParameters pending,
+            i32 have_pending,
+            f32[64] buffer
+        }
+    }
+}

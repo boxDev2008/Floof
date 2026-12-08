@@ -1,0 +1,23 @@
+namespace Libc
+{
+    pub extern "C" i32 printf(const char* fmt, ...);
+    pub extern "C" i32 snprintf(char* buf, usize size, const char* fmt, ...);
+    pub extern "C" i32 putchar(i32 c);
+    pub extern "C" i32 puts(const char* s);
+
+    pub const i32 SEEK_SET = 0;
+    pub const i32 SEEK_CUR = 1;
+    pub const i32 SEEK_END = 2;
+
+    pub extern "C" void* fopen(const char* path, const char* mode);
+    pub extern "C" i32 fclose(void* file);
+    pub extern "C" usize fread(void* buf, usize size, usize count, void* file);
+    pub extern "C" usize fwrite(const void* buf, usize size, usize count, void* file);
+    pub extern "C" i32 fseek(void* file, i64 offset, i32 whence) @feat(POSIX);
+    pub extern "C" i64 ftell(void* file) @feat(POSIX);
+    pub extern "C" i32 _fseeki64(void* file, i64 offset, i32 whence) @feat(WIN32);
+    pub extern "C" i64 _ftelli64(void* file) @feat(WIN32);
+    pub extern "C" void* _wfopen(const u16* path, const u16* mode) @feat(WIN32);
+    pub extern "C" i32 fflush(void* file);
+    pub extern "C" i32 rename(const char* from, const char* to);
+}

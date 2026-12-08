@@ -240,6 +240,9 @@ class Target:
         """Floof type for a C function pointer spelling such as 'int (*)(void *, char **)'."""
         if qual in USER_MAP:
             return USER_MAP[qual]
+        array_pointer = re.fullmatch(r"([^()]*)\(\*\)(?:\[\d+\])+", qual.strip())
+        if array_pointer:
+            return self.floof_type(array_pointer.group(1) + "*")
         depth = 0
         for i, ch in enumerate(qual):
             if qual.startswith("(*)", i) and depth == 0:
@@ -676,9 +679,24 @@ for a in ACCEPT:
 header_text = "".join(open(f).read() for f in dict.fromkeys(macro_files))
 skipped_macros = set(filter(None, args.macro_skip.split(",")))
 emitted_names = {k[1] for k in order}
+
+
+def defined_macros():
+    """Names still #defined after the headers are read, which leaves out implementation-only macros."""
+    tmp = tempfile.mkdtemp()
+    try:
+        src = os.path.join(tmp, "defines.c")
+        open(src, "w").write(wrapper_source())
+        r = subprocess.run(clang_cmd(primary.name) + ["-E", "-dM", src], capture_output=True, text=True, check=True)
+        return {m.group(1) for m in re.finditer(r"^#define (\w+)", r.stdout, re.M)}
+    finally:
+        shutil.rmtree(tmp)
+
+
+still_defined = defined_macros()
 macros = list(dict.fromkeys(
     m.group(1) for m in re.finditer(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z]\w*)[ \t]+\S", header_text, re.M)
-    if m.group(1) not in skipped_macros and m.group(1) not in emitted_names))
+    if m.group(1) not in skipped_macros and m.group(1) not in emitted_names and m.group(1) in still_defined))
 
 record_names = [p.name for p in results[primary.name][2] if not p.opaque_forced and p.lines
                 and all(l.startswith("u8 ") for l in p.lines)]
@@ -690,7 +708,7 @@ def run_probe(make, items, name_of):
     try:
         for _ in range(400):
             open(src, "w").write(make(items))
-            r = subprocess.run(["clang", "-std=c11", "-w"] + DEFINES + INCLUDES + [src, "-o", exe],
+            r = subprocess.run(["clang", "-std=c11", "-w", "-ferror-limit=0"] + DEFINES + INCLUDES + [src, "-o", exe],
                                capture_output=True, text=True)
             if r.returncode == 0:
                 return subprocess.run([exe], capture_output=True, text=True, check=True).stdout
@@ -777,13 +795,18 @@ if macros:
             raw = rest.split()
             consts.append(f"    pub const {sname} {name} = {sname}{{{', '.join(raw)}}};")
 
-out = list(args.require) + ([""] if args.require else []) + [f"namespace {args.namespace}", "{"]
 content = (consts + [""] if consts else []) + merged
 if args.extra:
     content += [""] + ["    " + l if l.strip() else "" for l in open(args.extra).read().rstrip().split("\n")]
 while content and content[-1] == "":
     content.pop()
-out += content + ["}"]
+# A dotted namespace such as Stb.Ds becomes nested blocks
+levels = args.namespace.split(".")
+out = list(args.require) + ([""] if args.require else [])
+for depth, part in enumerate(levels):
+    out += ["    " * depth + f"namespace {part}", "    " * depth + "{"]
+out += [("    " * (len(levels) - 1) + l) if l else "" for l in "\n".join(content).split("\n")]
+out += ["    " * depth + "}" for depth in reversed(range(len(levels)))]
 open(args.out, "w").write("\n".join(out) + "\n")
 
 all_skipped = sorted(set(s for t in targets for s in results[t.name][1]))

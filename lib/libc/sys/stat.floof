@@ -1,0 +1,5 @@
+namespace Libc
+{
+    pub extern "C" i32 stat(const char* path, void* buf) @feat(POSIX);
+    pub extern "C" i32 mkdir(const char* path, u32 mode) @feat(POSIX);
+}

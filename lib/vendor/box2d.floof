@@ -1,0 +1,1538 @@
+require "box2d";
+require "m" @feat(POSIX);
+
+namespace Box2D
+{
+    pub const i32 B2_NULL_INDEX = -1;
+    pub const i32 B2_ENABLE_VALIDATION = 0;
+    pub const i32 B2_VERSION_MAJOR = 3;
+    pub const i32 B2_VERSION_MINOR = 2;
+    pub const i32 B2_VERSION_REVISION = 0;
+    pub const i32 B2_HASH_INIT = 5381;
+    pub const i32 B2_MAX_POLYGON_VERTICES = 8;
+    pub const i32 B2_MAX_WORKERS = 32;
+    pub const i32 B2_MAX_TASKS = 256;
+    pub const i32 B2_GRAPH_COLOR_COUNT = 24;
+    pub const i32 B2_MAX_WORLDS = 128;
+    pub const i32 B2_NAME_LENGTH = 10;
+    pub const f32 B2_MAX_ROTATION = 0.7853981852531433;
+    pub const f32 B2_CONTACT_RECYCLE_COS_ANGLE = 0.9800000190734863;
+    pub const f32 B2_AABB_MARGIN_FRACTION = 0.125;
+    pub const f32 B2_TIME_TO_SLEEP = 0.5;
+    pub const i32 B2_MAX_RESTITUTION_ITERATIONS = 63;
+    pub const f32 B2_PI = 3.1415927410125732;
+    pub const i32 B2_DEFAULT_CATEGORY_BITS = 1;
+    pub const u64 B2_DEFAULT_MASK_BITS = ((cast(u64) 4294967295 << 32) | 4294967295);
+
+    pub typename b2AllocCallbackFcn = (usize, i32) -> void*;
+    pub typename b2FreeCallbackFcn = (void*, usize);
+    pub typename b2AssertCallbackFcn = (const char*, const char*, i32) -> i32;
+    pub typename b2LogCallbackFcn = (const char*);
+    pub extern "C" b2SetAllocator(b2AllocCallbackFcn allocFcn, b2FreeCallbackFcn freeFcn);
+    pub extern "C" usize b2GetByteCount();
+    pub extern "C" b2SetAssertCallback(b2AssertCallbackFcn assertFcn);
+    pub extern "C" b2SetLogCallback(b2LogCallbackFcn logFcn);
+    pub struct b2Version
+    {
+        i32 major,
+        i32 minor,
+        i32 revision
+    }
+
+    pub extern "C" b2Version b2GetVersion();
+    pub extern "C" bool b2IsDoublePrecision();
+    pub extern "C" bool b2IsAVX2Available();
+    pub extern "C" i32 b2InternalAssert(const char* condition, const char* fileName, i32 lineNumber);
+    pub extern "C" u64 b2GetTicks();
+    pub extern "C" f32 b2GetMilliseconds(u64 ticks);
+    pub extern "C" f32 b2GetMillisecondsAndReset(u64* ticks);
+    pub extern "C" b2Yield();
+    pub extern "C" u32 b2Hash(u32 hash, const u8* data, i32 count);
+    pub struct b2Vec2
+    {
+        f32 x,
+        f32 y
+    }
+
+    pub struct b2CosSin
+    {
+        f32 cosine,
+        f32 sine
+    }
+
+    pub struct b2Rot
+    {
+        f32 c,
+        f32 s
+    }
+
+    pub struct b2Transform
+    {
+        b2Vec2 p,
+        b2Rot q
+    }
+
+    pub typename b2Pos = b2Vec2;
+    pub typename b2WorldTransform = b2Transform;
+    pub struct b2Mat22
+    {
+        b2Vec2 cx,
+        b2Vec2 cy
+    }
+
+    pub struct b2AABB
+    {
+        b2Vec2 lowerBound,
+        b2Vec2 upperBound
+    }
+
+    pub struct b2Plane
+    {
+        b2Vec2 normal,
+        f32 offset
+    }
+
+    pub struct b2RayCastInput
+    {
+        b2Vec2 origin,
+        b2Vec2 translation,
+        f32 maxFraction
+    }
+
+    pub struct b2ShapeProxy
+    {
+        b2Vec2[8] points,
+        i32 count,
+        f32 radius
+    }
+
+    pub struct b2ShapeCastInput
+    {
+        b2ShapeProxy proxy,
+        b2Vec2 translation,
+        f32 maxFraction,
+        bool canEncroach
+    }
+
+    pub struct b2CastOutput
+    {
+        b2Vec2 normal,
+        b2Vec2 point,
+        f32 fraction,
+        i32 iterations,
+        bool hit
+    }
+
+    pub typename b2WorldCastOutput = b2CastOutput;
+    pub struct b2MassData
+    {
+        f32 mass,
+        b2Vec2 center,
+        f32 rotationalInertia
+    }
+
+    pub struct b2Circle
+    {
+        b2Vec2 center,
+        f32 radius
+    }
+
+    pub struct b2Capsule
+    {
+        b2Vec2 center1,
+        b2Vec2 center2,
+        f32 radius
+    }
+
+    pub struct b2Polygon
+    {
+        b2Vec2[8] vertices,
+        b2Vec2[8] normals,
+        b2Vec2 centroid,
+        f32 radius,
+        i32 count
+    }
+
+    pub struct b2Segment
+    {
+        b2Vec2 point1,
+        b2Vec2 point2
+    }
+
+    pub struct b2ChainSegment
+    {
+        b2Vec2 ghost1,
+        b2Segment segment,
+        b2Vec2 ghost2,
+        i32 chainId
+    }
+
+    pub extern "C" bool b2IsValidRay(const b2RayCastInput* input);
+    pub extern "C" b2Polygon b2MakePolygon(const b2Hull* hull, f32 radius);
+    pub extern "C" b2Polygon b2MakeOffsetPolygon(const b2Hull* hull, b2Vec2 position, b2Rot rotation);
+    pub extern "C" b2Polygon b2MakeOffsetRoundedPolygon(const b2Hull* hull, b2Vec2 position, b2Rot rotation, f32 radius);
+    pub extern "C" b2Polygon b2MakeSquare(f32 halfWidth);
+    pub extern "C" b2Polygon b2MakeBox(f32 halfWidth, f32 halfHeight);
+    pub extern "C" b2Polygon b2MakeRoundedBox(f32 halfWidth, f32 halfHeight, f32 radius);
+    pub extern "C" b2Polygon b2MakeOffsetBox(f32 halfWidth, f32 halfHeight, b2Vec2 center, b2Rot rotation);
+    pub extern "C" b2Polygon b2MakeOffsetRoundedBox(f32 halfWidth, f32 halfHeight, b2Vec2 center, b2Rot rotation, f32 radius);
+    pub extern "C" b2Polygon b2TransformPolygon(b2Transform transform, const b2Polygon* polygon);
+    pub extern "C" b2MassData b2ComputeCircleMass(const b2Circle* shape, f32 density);
+    pub extern "C" b2MassData b2ComputeCapsuleMass(const b2Capsule* shape, f32 density);
+    pub extern "C" b2MassData b2ComputePolygonMass(const b2Polygon* shape, f32 density);
+    pub extern "C" b2AABB b2ComputeCircleBounds(const b2Circle* shape, b2WorldTransform transform);
+    pub extern "C" b2AABB b2ComputeCapsuleBounds(const b2Capsule* shape, b2WorldTransform transform);
+    pub extern "C" b2AABB b2ComputePolygonBounds(const b2Polygon* shape, b2WorldTransform transform);
+    pub extern "C" b2AABB b2ComputeSegmentBounds(const b2Segment* shape, b2WorldTransform transform);
+    pub extern "C" bool b2PointInCircle(const b2Circle* shape, b2Vec2 point);
+    pub extern "C" bool b2PointInCapsule(const b2Capsule* shape, b2Vec2 point);
+    pub extern "C" bool b2PointInPolygon(const b2Polygon* shape, b2Vec2 point);
+    pub extern "C" b2CastOutput b2CastRayCircle(const b2Circle* shape, const b2RayCastInput* input);
+    pub extern "C" b2CastOutput b2CastRayCapsule(const b2Capsule* shape, const b2RayCastInput* input);
+    pub extern "C" b2CastOutput b2CastRaySegment(const b2Segment* shape, const b2RayCastInput* input, bool oneSided);
+    pub extern "C" b2CastOutput b2CastRayPolygon(const b2Polygon* shape, const b2RayCastInput* input);
+    pub extern "C" b2CastOutput b2CastShapeCircle(const b2Circle* shape, const b2ShapeCastInput* input);
+    pub extern "C" b2CastOutput b2CastShapeCapsule(const b2Capsule* shape, const b2ShapeCastInput* input);
+    pub extern "C" b2CastOutput b2CastShapeSegment(const b2Segment* shape, const b2ShapeCastInput* input);
+    pub extern "C" b2CastOutput b2CastShapePolygon(const b2Polygon* shape, const b2ShapeCastInput* input);
+    pub struct b2Hull
+    {
+        b2Vec2[8] points,
+        i32 count
+    }
+
+    pub extern "C" b2Hull b2ComputeHull(const b2Vec2* points, i32 count);
+    pub extern "C" bool b2ValidateHull(const b2Hull* hull);
+    pub struct b2SegmentDistanceResult
+    {
+        b2Vec2 closest1,
+        b2Vec2 closest2,
+        f32 fraction1,
+        f32 fraction2,
+        f32 distanceSquared
+    }
+
+    pub extern "C" b2SegmentDistanceResult b2ComputeSegmentDistance(b2Vec2 p1, b2Vec2 q1, b2Vec2 p2, b2Vec2 q2);
+    pub struct b2SimplexCache
+    {
+        u16 count,
+        u8[3] indexA,
+        u8[3] indexB
+    }
+
+    pub struct b2DistanceInput
+    {
+        b2ShapeProxy proxyA,
+        b2ShapeProxy proxyB,
+        b2Transform transform,
+        bool useRadii
+    }
+
+    pub struct b2DistanceOutput
+    {
+        b2Vec2 pointA,
+        b2Vec2 pointB,
+        b2Vec2 normal,
+        f32 distance,
+        i32 iterations,
+        i32 simplexCount
+    }
+
+    pub struct b2SimplexVertex
+    {
+        b2Vec2 wA,
+        b2Vec2 wB,
+        b2Vec2 w,
+        f32 a,
+        i32 indexA,
+        i32 indexB
+    }
+
+    pub struct b2Simplex
+    {
+        b2SimplexVertex v1,
+        b2SimplexVertex v2,
+        b2SimplexVertex v3,
+        i32 count
+    }
+
+    pub extern "C" b2DistanceOutput b2ComputeShapeDistance(const b2DistanceInput* input, b2SimplexCache* cache, b2Simplex* simplexes, i32 simplexCapacity);
+    pub struct b2ShapeCastPairInput
+    {
+        b2ShapeProxy proxyA,
+        b2ShapeProxy proxyB,
+        b2Transform transform,
+        b2Vec2 translationB,
+        f32 maxFraction,
+        bool canEncroach
+    }
+
+    pub extern "C" b2CastOutput b2CastShape(const b2ShapeCastPairInput* input);
+    pub extern "C" b2ShapeProxy b2MakeProxy(const b2Vec2* points, i32 count, f32 radius);
+    pub extern "C" b2ShapeProxy b2MakeOffsetProxy(const b2Vec2* points, i32 count, f32 radius, b2Vec2 position, b2Rot rotation);
+    pub struct b2Sweep
+    {
+        b2Vec2 localCenter,
+        b2Vec2 c1,
+        b2Vec2 c2,
+        b2Rot q1,
+        b2Rot q2
+    }
+
+    pub extern "C" b2Transform b2GetSweepTransform(const b2Sweep* sweep, f32 time);
+    pub struct b2TOIInput
+    {
+        b2ShapeProxy proxyA,
+        b2ShapeProxy proxyB,
+        b2Sweep sweepA,
+        b2Sweep sweepB,
+        f32 maxFraction
+    }
+
+    pub typename b2TOIState = i32;
+    pub const b2TOIState b2_toiStateUnknown = 0;
+    pub const b2TOIState b2_toiStateFailed = 1;
+    pub const b2TOIState b2_toiStateOverlapped = 2;
+    pub const b2TOIState b2_toiStateHit = 3;
+    pub const b2TOIState b2_toiStateSeparated = 4;
+    pub struct b2TOIOutput
+    {
+        b2TOIState state,
+        b2Vec2 point,
+        b2Vec2 normal,
+        f32 fraction
+    }
+
+    pub extern "C" b2TOIOutput b2ComputeTimeOfImpact(const b2TOIInput* input);
+    pub struct b2ManifoldPoint
+    {
+        b2Vec2 anchorA,
+        b2Vec2 anchorB,
+        f32 separation,
+        f32 normalImpulse,
+        f32 tangentImpulse,
+        f32 totalNormalImpulse,
+        f32 normalVelocity,
+        f32 baseSeparation,
+        u16 id,
+        bool persisted
+    }
+
+    pub struct b2Manifold
+    {
+        b2Vec2 normal,
+        f32 rollingImpulse,
+        b2ManifoldPoint[2] points,
+        i32 pointCount
+    }
+
+    pub struct b2LocalManifoldPoint
+    {
+        b2Vec2 point,
+        f32 separation,
+        u16 id
+    }
+
+    pub struct b2LocalManifold
+    {
+        b2Vec2 normal,
+        b2LocalManifoldPoint[2] points,
+        i32 pointCount
+    }
+
+    pub extern "C" b2LocalManifold b2CollideCircles(const b2Circle* circleA, const b2Circle* circleB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollideCapsuleAndCircle(const b2Capsule* capsuleA, const b2Circle* circleB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollideSegmentAndCircle(const b2Segment* segmentA, const b2Circle* circleB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollidePolygonAndCircle(const b2Polygon* polygonA, const b2Circle* circleB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollideCapsules(const b2Capsule* capsuleA, const b2Capsule* capsuleB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollideSegmentAndCapsule(const b2Segment* segmentA, const b2Capsule* capsuleB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollidePolygonAndCapsule(const b2Polygon* polygonA, const b2Capsule* capsuleB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollidePolygons(const b2Polygon* polygonA, const b2Polygon* polygonB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollideSegmentAndPolygon(const b2Segment* segmentA, const b2Polygon* polygonB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollideChainSegmentAndCircle(const b2ChainSegment* segmentA, const b2Circle* circleB, b2Transform xf);
+    pub extern "C" b2LocalManifold b2CollideChainSegmentAndCapsule(const b2ChainSegment* segmentA, const b2Capsule* capsuleB, b2Transform xf, b2SimplexCache* cache);
+    pub extern "C" b2LocalManifold b2CollideChainSegmentAndPolygon(const b2ChainSegment* segmentA, const b2Polygon* polygonB, b2Transform xf, b2SimplexCache* cache);
+    pub struct b2DynamicTree { }
+
+    pub struct b2TreeStats
+    {
+        i32 nodeVisits,
+        i32 leafVisits
+    }
+
+    pub extern "C" b2DynamicTree* b2CreateDynamicTree(i32 proxyCapacity);
+    pub extern "C" b2DestroyDynamicTree(b2DynamicTree* tree);
+    pub extern "C" i32 b2CreateTreeProxy(b2DynamicTree* tree, b2AABB aabb, u64 categoryBits, u64 userData);
+    pub extern "C" b2DestroyTreeProxy(b2DynamicTree* tree, i32 proxyId);
+    pub extern "C" b2DynamicTree_MoveProxy(b2DynamicTree* tree, i32 proxyId, b2AABB aabb);
+    pub extern "C" b2DynamicTree_SetCategoryBits(b2DynamicTree* tree, i32 proxyId, u64 categoryBits);
+    pub extern "C" u64 b2DynamicTree_GetCategoryBits(b2DynamicTree* tree, i32 proxyId);
+    pub typename b2TreeQueryCallbackFcn = (i32, u64, void*) -> bool;
+    pub extern "C" b2TreeStats b2DynamicTree_OverlapAABB(const b2DynamicTree* tree, b2AABB aabb, u64 maskBits, b2TreeQueryCallbackFcn callback, void* context);
+    pub extern "C" b2TreeStats b2DynamicTree_OverlapAABBAll(const b2DynamicTree* tree, b2AABB aabb, b2TreeQueryCallbackFcn callback, void* context);
+    pub typename b2TreeRayCastCallbackFcn = (const b2RayCastInput*, i32, u64, void*) -> f32;
+    pub extern "C" b2TreeStats b2DynamicTree_CastRay(const b2DynamicTree* tree, const b2RayCastInput* input, u64 maskBits, b2TreeRayCastCallbackFcn callback, void* context);
+    pub struct b2BoxCastInput
+    {
+        b2AABB box,
+        b2Vec2 translation,
+        f32 maxFraction
+    }
+
+    pub typename b2TreeBoxCastCallbackFcn = (const b2BoxCastInput*, i32, u64, void*) -> f32;
+    pub extern "C" b2TreeStats b2DynamicTree_CastBox(const b2DynamicTree* tree, const b2BoxCastInput* input, u64 maskBits, b2TreeBoxCastCallbackFcn callback, void* context);
+    pub extern "C" i32 b2DynamicTree_GetHeight(const b2DynamicTree* tree);
+    pub extern "C" f32 b2DynamicTree_GetAreaRatio(const b2DynamicTree* tree);
+    pub extern "C" b2AABB b2DynamicTree_GetRootBounds(const b2DynamicTree* tree);
+    pub extern "C" i32 b2DynamicTree_GetProxyCount(const b2DynamicTree* tree);
+    pub extern "C" usize b2DynamicTree_GetByteCount(const b2DynamicTree* tree);
+    pub extern "C" u64 b2DynamicTree_GetUserData(const b2DynamicTree* tree, i32 proxyId);
+    pub extern "C" b2AABB b2DynamicTree_GetProxyBounds(const b2DynamicTree* tree, i32 proxyId);
+    pub extern "C" b2DynamicTree_Validate(const b2DynamicTree* tree);
+    pub struct b2PlaneResult
+    {
+        b2Plane plane,
+        b2Vec2 point,
+        bool hit
+    }
+
+    pub struct b2CollisionPlane
+    {
+        b2Plane plane,
+        f32 pushLimit,
+        f32 push,
+        bool clipVelocity
+    }
+
+    pub struct b2PlaneSolverResult
+    {
+        b2Vec2 delta,
+        i32 iterationCount
+    }
+
+    pub extern "C" b2PlaneSolverResult b2SolvePlanes(b2Vec2 targetDelta, b2CollisionPlane* planes, i32 count);
+    pub extern "C" b2Vec2 b2ClipVector(b2Vec2 vector, const b2CollisionPlane* planes, i32 count);
+    pub extern "C" bool b2IsValidFloat(f32 a);
+    pub extern "C" bool b2IsValidVec2(b2Vec2 v);
+    pub extern "C" bool b2IsValidRot(b2Rot q);
+    pub extern "C" bool b2IsValidTransform(b2Transform t);
+    pub extern "C" bool b2IsValidAABB(b2AABB aabb);
+    pub extern "C" bool b2IsValidPlane(b2Plane a);
+    pub extern "C" bool b2IsValidPos(b2Pos p);
+    pub extern "C" bool b2IsValidWorldTransform(b2WorldTransform t);
+    pub extern "C" f32 b2Atan2(f32 y, f32 x);
+    pub extern "C" b2CosSin b2ComputeCosSin(f32 radians);
+    pub extern "C" b2Rot b2ComputeRotationBetweenUnitVectors(b2Vec2 v1, b2Vec2 v2);
+    pub extern "C" b2SetLengthUnitsPerMeter(f32 lengthUnits);
+    pub extern "C" f32 b2GetLengthUnitsPerMeter();
+    pub struct b2WorldId
+    {
+        u16 index1,
+        u16 generation
+    }
+
+    pub struct b2BodyId
+    {
+        i32 index1,
+        u16 world0,
+        u16 generation
+    }
+
+    pub struct b2ShapeId
+    {
+        i32 index1,
+        u16 world0,
+        u16 generation
+    }
+
+    pub struct b2ChainId
+    {
+        i32 index1,
+        u16 world0,
+        u16 generation
+    }
+
+    pub struct b2JointId
+    {
+        i32 index1,
+        u16 world0,
+        u16 generation
+    }
+
+    pub struct b2ContactId
+    {
+        i32 index1,
+        u16 world0,
+        i16 padding,
+        u32 generation
+    }
+
+    pub typename b2TaskCallbackFcn = (void*);
+    pub typename b2EnqueueTaskCallbackFcn = (b2TaskCallbackFcn, void*, void*) -> void*;
+    pub typename b2FinishTaskCallbackFcn = (void*, void*);
+    pub typename b2FrictionCallbackFcn = (f32, u64, f32, u64) -> f32;
+    pub typename b2RestitutionCallbackFcn = (f32, u64, f32, u64) -> f32;
+    pub struct b2RayResult
+    {
+        b2ShapeId shapeId,
+        b2Pos point,
+        b2Vec2 normal,
+        f32 fraction,
+        i32 nodeVisits,
+        i32 leafVisits,
+        bool hit
+    }
+
+    pub struct b2Capacity
+    {
+        i32 staticShapeCount,
+        i32 dynamicShapeCount,
+        i32 staticBodyCount,
+        i32 dynamicBodyCount,
+        i32 contactCount,
+        i32 arenaByteCount
+    }
+
+    pub struct b2WorldDef
+    {
+        b2Vec2 gravity,
+        f32 restitutionThreshold,
+        i32 restitutionIterations,
+        bool enableRestitutionPropagation,
+        f32 hitEventThreshold,
+        f32 contactHertz,
+        f32 contactDampingRatio,
+        f32 contactSpeed,
+        f32 maximumLinearSpeed,
+        b2FrictionCallbackFcn frictionCallback,
+        b2RestitutionCallbackFcn restitutionCallback,
+        bool enableSleep,
+        bool enableContinuous,
+        i32 workerCount,
+        b2EnqueueTaskCallbackFcn enqueueTask,
+        b2FinishTaskCallbackFcn finishTask,
+        void* userTaskContext,
+        void* userData,
+        b2Capacity capacity,
+        i32 internalValue
+    }
+
+    pub extern "C" b2WorldDef b2DefaultWorldDef();
+    pub typename b2BodyType = i32;
+    pub const b2BodyType b2_staticBody = 0;
+    pub const b2BodyType b2_kinematicBody = 1;
+    pub const b2BodyType b2_dynamicBody = 2;
+    pub const b2BodyType b2_bodyTypeCount = 3;
+    pub struct b2MotionLocks
+    {
+        bool linearX,
+        bool linearY,
+        bool angularZ
+    }
+
+    pub struct b2BodyDef
+    {
+        b2BodyType type,
+        b2Pos position,
+        b2Rot rotation,
+        b2Vec2 linearVelocity,
+        f32 angularVelocity,
+        f32 linearDamping,
+        f32 angularDamping,
+        f32 gravityScale,
+        f32 sleepThreshold,
+        f32 safetyFactor,
+        const char* name,
+        void* userData,
+        b2MotionLocks motionLocks,
+        bool enableSleep,
+        bool isAwake,
+        bool isBullet,
+        bool isEnabled,
+        bool allowFastRotation,
+        bool enableContactRecycling,
+        i32 internalValue
+    }
+
+    pub extern "C" b2BodyDef b2DefaultBodyDef();
+    pub struct b2Filter
+    {
+        u64 categoryBits,
+        u64 maskBits,
+        i32 groupIndex
+    }
+
+    pub extern "C" b2Filter b2DefaultFilter();
+    pub struct b2QueryFilter
+    {
+        u64 categoryBits,
+        u64 maskBits
+    }
+
+    pub extern "C" b2QueryFilter b2DefaultQueryFilter();
+    pub typename b2ShapeType = i32;
+    pub const b2ShapeType b2_circleShape = 0;
+    pub const b2ShapeType b2_capsuleShape = 1;
+    pub const b2ShapeType b2_segmentShape = 2;
+    pub const b2ShapeType b2_polygonShape = 3;
+    pub const b2ShapeType b2_chainSegmentShape = 4;
+    pub const b2ShapeType b2_shapeTypeCount = 5;
+    pub struct b2SurfaceMaterial
+    {
+        f32 friction,
+        f32 restitution,
+        f32 rollingResistance,
+        f32 tangentSpeed,
+        u64 userMaterialId,
+        u32 customColor
+    }
+
+    pub extern "C" b2SurfaceMaterial b2DefaultSurfaceMaterial();
+    pub struct b2ShapeDef
+    {
+        void* userData,
+        b2SurfaceMaterial material,
+        f32 density,
+        b2Filter filter,
+        bool enableCustomFiltering,
+        bool isSensor,
+        bool enableSensorEvents,
+        bool enableContactEvents,
+        bool enableHitEvents,
+        bool enablePreSolveEvents,
+        bool invokeContactCreation,
+        bool updateBodyMass,
+        i32 internalValue
+    }
+
+    pub extern "C" b2ShapeDef b2DefaultShapeDef();
+    pub struct b2ChainDef
+    {
+        void* userData,
+        const b2Vec2* points,
+        i32 pointCount,
+        b2Vec2 ghost1,
+        b2Vec2 ghost2,
+        const b2SurfaceMaterial* materials,
+        i32 materialCount,
+        b2Filter filter,
+        bool isLoop,
+        bool enableSensorEvents,
+        i32 internalValue
+    }
+
+    pub extern "C" b2ChainDef b2DefaultChainDef();
+    pub struct b2Profile
+    {
+        f32 step,
+        f32 pairs,
+        f32 collide,
+        f32 solve,
+        f32 solverSetup,
+        f32 constraints,
+        f32 prepareConstraints,
+        f32 integrateVelocities,
+        f32 warmStart,
+        f32 solveImpulses,
+        f32 integratePositions,
+        f32 relaxImpulses,
+        f32 restitution,
+        f32 storeImpulses,
+        f32 splitIslands,
+        f32 transforms,
+        f32 sensorHits,
+        f32 jointEvents,
+        f32 hitEvents,
+        f32 refit,
+        f32 bullets,
+        f32 sleepIslands,
+        f32 sensors
+    }
+
+    pub struct b2Counters
+    {
+        usize byteCount,
+        i32 bodyCount,
+        i32 shapeCount,
+        i32 contactCount,
+        i32 jointCount,
+        i32 islandCount,
+        i32 stackUsed,
+        i32 staticTreeHeight,
+        i32 treeHeight,
+        i32 taskCount,
+        i32[24] colorCounts,
+        i32 awakeContactCount,
+        i32 recycledContactCount
+    }
+
+    pub typename b2JointType = i32;
+    pub const b2JointType b2_distanceJoint = 0;
+    pub const b2JointType b2_filterJoint = 1;
+    pub const b2JointType b2_motorJoint = 2;
+    pub const b2JointType b2_moverJoint = 3;
+    pub const b2JointType b2_pogoJoint = 4;
+    pub const b2JointType b2_prismaticJoint = 5;
+    pub const b2JointType b2_revoluteJoint = 6;
+    pub const b2JointType b2_weldJoint = 7;
+    pub const b2JointType b2_wheelJoint = 8;
+    pub struct b2JointDef
+    {
+        void* userData,
+        b2BodyId bodyIdA,
+        b2BodyId bodyIdB,
+        b2Transform localFrameA,
+        b2Transform localFrameB,
+        f32 forceThreshold,
+        f32 torqueThreshold,
+        f32 constraintHertz,
+        f32 constraintDampingRatio,
+        f32 drawScale,
+        bool collideConnected
+    }
+
+    pub struct b2DistanceJointDef
+    {
+        b2JointDef base,
+        f32 length,
+        bool enableSpring,
+        f32 lowerSpringForce,
+        f32 upperSpringForce,
+        f32 hertz,
+        f32 dampingRatio,
+        bool enableLimit,
+        f32 minLength,
+        f32 maxLength,
+        bool enableMotor,
+        f32 maxMotorForce,
+        f32 motorSpeed,
+        i32 internalValue
+    }
+
+    pub extern "C" b2DistanceJointDef b2DefaultDistanceJointDef();
+    pub struct b2FilterJointDef
+    {
+        b2JointDef base,
+        i32 internalValue
+    }
+
+    pub extern "C" b2FilterJointDef b2DefaultFilterJointDef();
+    pub struct b2MotorJointDef
+    {
+        b2JointDef base,
+        b2Vec2 linearVelocity,
+        f32 maxVelocityForce,
+        f32 angularVelocity,
+        f32 maxVelocityTorque,
+        f32 linearHertz,
+        f32 linearDampingRatio,
+        f32 maxSpringForce,
+        f32 angularHertz,
+        f32 angularDampingRatio,
+        f32 maxSpringTorque,
+        i32 internalValue
+    }
+
+    pub extern "C" b2MotorJointDef b2DefaultMotorJointDef();
+    pub struct b2MoverJointDef
+    {
+        b2JointDef base,
+        b2Vec2 linearVelocity,
+        b2Vec2 maxVelocityForce,
+        i32 internalValue
+    }
+
+    pub extern "C" b2MoverJointDef b2DefaultMoverJointDef();
+    pub struct b2PogoJointDef
+    {
+        b2JointDef base,
+        b2Vec2 normal,
+        f32 hertz,
+        f32 dampingRatio,
+        f32 restLength,
+        f32 maxTensionForce,
+        f32 maxCompressionForce,
+        f32 impulse,
+        f32 velocity,
+        i32 internalValue
+    }
+
+    pub extern "C" b2PogoJointDef b2DefaultPogoJointDef();
+    pub struct b2PrismaticJointDef
+    {
+        b2JointDef base,
+        bool enableSpring,
+        f32 hertz,
+        f32 dampingRatio,
+        f32 targetTranslation,
+        bool enableLimit,
+        f32 lowerTranslation,
+        f32 upperTranslation,
+        bool enableMotor,
+        f32 maxMotorForce,
+        f32 motorSpeed,
+        i32 internalValue
+    }
+
+    pub extern "C" b2PrismaticJointDef b2DefaultPrismaticJointDef();
+    pub struct b2RevoluteJointDef
+    {
+        b2JointDef base,
+        f32 targetAngle,
+        bool enableSpring,
+        f32 hertz,
+        f32 dampingRatio,
+        bool enableLimit,
+        f32 lowerAngle,
+        f32 upperAngle,
+        bool enableMotor,
+        f32 maxMotorTorque,
+        f32 motorSpeed,
+        i32 internalValue
+    }
+
+    pub extern "C" b2RevoluteJointDef b2DefaultRevoluteJointDef();
+    pub struct b2WeldJointDef
+    {
+        b2JointDef base,
+        f32 linearHertz,
+        f32 angularHertz,
+        f32 linearDampingRatio,
+        f32 angularDampingRatio,
+        i32 internalValue
+    }
+
+    pub extern "C" b2WeldJointDef b2DefaultWeldJointDef();
+    pub struct b2WheelJointDef
+    {
+        b2JointDef base,
+        bool enableSpring,
+        f32 hertz,
+        f32 dampingRatio,
+        bool enableLimit,
+        f32 lowerTranslation,
+        f32 upperTranslation,
+        bool enableMotor,
+        f32 maxMotorTorque,
+        f32 motorSpeed,
+        i32 internalValue
+    }
+
+    pub extern "C" b2WheelJointDef b2DefaultWheelJointDef();
+    pub struct b2ExplosionDef
+    {
+        u64 maskBits,
+        b2Pos position,
+        f32 radius,
+        f32 falloff,
+        f32 impulsePerLength
+    }
+
+    pub extern "C" b2ExplosionDef b2DefaultExplosionDef();
+    pub struct b2SensorBeginTouchEvent
+    {
+        b2ShapeId sensorShapeId,
+        b2ShapeId visitorShapeId
+    }
+
+    pub struct b2SensorEndTouchEvent
+    {
+        b2ShapeId sensorShapeId,
+        b2ShapeId visitorShapeId
+    }
+
+    pub struct b2SensorEvents
+    {
+        b2SensorBeginTouchEvent* beginEvents,
+        b2SensorEndTouchEvent* endEvents,
+        i32 beginCount,
+        i32 endCount
+    }
+
+    pub struct b2ContactBeginTouchEvent
+    {
+        b2ShapeId shapeIdA,
+        b2ShapeId shapeIdB,
+        b2ContactId contactId
+    }
+
+    pub struct b2ContactEndTouchEvent
+    {
+        b2ShapeId shapeIdA,
+        b2ShapeId shapeIdB,
+        b2ContactId contactId
+    }
+
+    pub struct b2ContactHitEvent
+    {
+        b2ShapeId shapeIdA,
+        b2ShapeId shapeIdB,
+        b2ContactId contactId,
+        b2Pos point,
+        b2Vec2 normal,
+        f32 approachSpeed
+    }
+
+    pub struct b2ContactEvents
+    {
+        b2ContactBeginTouchEvent* beginEvents,
+        b2ContactEndTouchEvent* endEvents,
+        b2ContactHitEvent* hitEvents,
+        i32 beginCount,
+        i32 endCount,
+        i32 hitCount
+    }
+
+    pub struct b2BodyMoveEvent
+    {
+        void* userData,
+        b2WorldTransform transform,
+        b2BodyId bodyId,
+        bool fellAsleep
+    }
+
+    pub struct b2BodyEvents
+    {
+        b2BodyMoveEvent* moveEvents,
+        i32 moveCount
+    }
+
+    pub struct b2JointEvent
+    {
+        b2JointId jointId,
+        void* userData
+    }
+
+    pub struct b2JointEvents
+    {
+        b2JointEvent* jointEvents,
+        i32 count
+    }
+
+    pub struct b2ContactData
+    {
+        b2ContactId contactId,
+        b2ShapeId shapeIdA,
+        b2ShapeId shapeIdB,
+        b2Manifold manifold
+    }
+
+    pub typename b2CustomFilterCallbackFcn = (b2ShapeId, b2ShapeId, void*) -> bool;
+    pub typename b2PreSolveCallbackFcn = (b2ShapeId, b2ShapeId, b2Manifold*, void*);
+    pub typename b2PreContinuousCallbackFcn = (b2ShapeId, b2ShapeId, b2Pos, b2Vec2, void*) -> bool;
+    pub typename b2OverlapResultCallbackFcn = (b2ShapeId, void*) -> bool;
+    pub typename b2CastResultCallbackFcn = (b2ShapeId, b2Pos, b2Vec2, f32, void*) -> f32;
+    pub typename b2PlaneResultCallbackFcn = (b2ShapeId, const b2PlaneResult*, void*) -> bool;
+    pub typename b2HexColor = i32;
+    pub const b2HexColor b2_colorAliceBlue = 15792383;
+    pub const b2HexColor b2_colorAntiqueWhite = 16444375;
+    pub const b2HexColor b2_colorAqua = 65535;
+    pub const b2HexColor b2_colorAquamarine = 8388564;
+    pub const b2HexColor b2_colorAzure = 15794175;
+    pub const b2HexColor b2_colorBeige = 16119260;
+    pub const b2HexColor b2_colorBisque = 16770244;
+    pub const b2HexColor b2_colorBlack = 0;
+    pub const b2HexColor b2_colorBlanchedAlmond = 16772045;
+    pub const b2HexColor b2_colorBlue = 255;
+    pub const b2HexColor b2_colorBlueViolet = 9055202;
+    pub const b2HexColor b2_colorBrown = 10824234;
+    pub const b2HexColor b2_colorBurlywood = 14596231;
+    pub const b2HexColor b2_colorCadetBlue = 6266528;
+    pub const b2HexColor b2_colorChartreuse = 8388352;
+    pub const b2HexColor b2_colorChocolate = 13789470;
+    pub const b2HexColor b2_colorCoral = 16744272;
+    pub const b2HexColor b2_colorCornflowerBlue = 6591981;
+    pub const b2HexColor b2_colorCornsilk = 16775388;
+    pub const b2HexColor b2_colorCrimson = 14423100;
+    pub const b2HexColor b2_colorCyan = 65535;
+    pub const b2HexColor b2_colorDarkBlue = 139;
+    pub const b2HexColor b2_colorDarkCyan = 35723;
+    pub const b2HexColor b2_colorDarkGoldenRod = 12092939;
+    pub const b2HexColor b2_colorDarkGray = 11119017;
+    pub const b2HexColor b2_colorDarkGreen = 25600;
+    pub const b2HexColor b2_colorDarkKhaki = 12433259;
+    pub const b2HexColor b2_colorDarkMagenta = 9109643;
+    pub const b2HexColor b2_colorDarkOliveGreen = 5597999;
+    pub const b2HexColor b2_colorDarkOrange = 16747520;
+    pub const b2HexColor b2_colorDarkOrchid = 10040012;
+    pub const b2HexColor b2_colorDarkRed = 9109504;
+    pub const b2HexColor b2_colorDarkSalmon = 15308410;
+    pub const b2HexColor b2_colorDarkSeaGreen = 9419919;
+    pub const b2HexColor b2_colorDarkSlateBlue = 4734347;
+    pub const b2HexColor b2_colorDarkSlateGray = 3100495;
+    pub const b2HexColor b2_colorDarkTurquoise = 52945;
+    pub const b2HexColor b2_colorDarkViolet = 9699539;
+    pub const b2HexColor b2_colorDeepPink = 16716947;
+    pub const b2HexColor b2_colorDeepSkyBlue = 49151;
+    pub const b2HexColor b2_colorDimGray = 6908265;
+    pub const b2HexColor b2_colorDodgerBlue = 2003199;
+    pub const b2HexColor b2_colorFireBrick = 11674146;
+    pub const b2HexColor b2_colorFloralWhite = 16775920;
+    pub const b2HexColor b2_colorForestGreen = 2263842;
+    pub const b2HexColor b2_colorFuchsia = 16711935;
+    pub const b2HexColor b2_colorGainsboro = 14474460;
+    pub const b2HexColor b2_colorGhostWhite = 16316671;
+    pub const b2HexColor b2_colorGold = 16766720;
+    pub const b2HexColor b2_colorGoldenRod = 14329120;
+    pub const b2HexColor b2_colorGray = 8421504;
+    pub const b2HexColor b2_colorGreen = 32768;
+    pub const b2HexColor b2_colorGreenYellow = 11403055;
+    pub const b2HexColor b2_colorHoneyDew = 15794160;
+    pub const b2HexColor b2_colorHotPink = 16738740;
+    pub const b2HexColor b2_colorIndianRed = 13458524;
+    pub const b2HexColor b2_colorIndigo = 4915330;
+    pub const b2HexColor b2_colorIvory = 16777200;
+    pub const b2HexColor b2_colorKhaki = 15787660;
+    pub const b2HexColor b2_colorLavender = 15132410;
+    pub const b2HexColor b2_colorLavenderBlush = 16773365;
+    pub const b2HexColor b2_colorLawnGreen = 8190976;
+    pub const b2HexColor b2_colorLemonChiffon = 16775885;
+    pub const b2HexColor b2_colorLightBlue = 11393254;
+    pub const b2HexColor b2_colorLightCoral = 15761536;
+    pub const b2HexColor b2_colorLightCyan = 14745599;
+    pub const b2HexColor b2_colorLightGoldenRodYellow = 16448210;
+    pub const b2HexColor b2_colorLightGray = 13882323;
+    pub const b2HexColor b2_colorLightGreen = 9498256;
+    pub const b2HexColor b2_colorLightPink = 16758465;
+    pub const b2HexColor b2_colorLightSalmon = 16752762;
+    pub const b2HexColor b2_colorLightSeaGreen = 2142890;
+    pub const b2HexColor b2_colorLightSkyBlue = 8900346;
+    pub const b2HexColor b2_colorLightSlateGray = 7833753;
+    pub const b2HexColor b2_colorLightSteelBlue = 11584734;
+    pub const b2HexColor b2_colorLightYellow = 16777184;
+    pub const b2HexColor b2_colorLime = 65280;
+    pub const b2HexColor b2_colorLimeGreen = 3329330;
+    pub const b2HexColor b2_colorLinen = 16445670;
+    pub const b2HexColor b2_colorMagenta = 16711935;
+    pub const b2HexColor b2_colorMaroon = 8388608;
+    pub const b2HexColor b2_colorMediumAquaMarine = 6737322;
+    pub const b2HexColor b2_colorMediumBlue = 205;
+    pub const b2HexColor b2_colorMediumOrchid = 12211667;
+    pub const b2HexColor b2_colorMediumPurple = 9662683;
+    pub const b2HexColor b2_colorMediumSeaGreen = 3978097;
+    pub const b2HexColor b2_colorMediumSlateBlue = 8087790;
+    pub const b2HexColor b2_colorMediumSpringGreen = 64154;
+    pub const b2HexColor b2_colorMediumTurquoise = 4772300;
+    pub const b2HexColor b2_colorMediumVioletRed = 13047173;
+    pub const b2HexColor b2_colorMidnightBlue = 1644912;
+    pub const b2HexColor b2_colorMintCream = 16121850;
+    pub const b2HexColor b2_colorMistyRose = 16770273;
+    pub const b2HexColor b2_colorMoccasin = 16770229;
+    pub const b2HexColor b2_colorNavajoWhite = 16768685;
+    pub const b2HexColor b2_colorNavy = 128;
+    pub const b2HexColor b2_colorOldLace = 16643558;
+    pub const b2HexColor b2_colorOlive = 8421376;
+    pub const b2HexColor b2_colorOliveDrab = 7048739;
+    pub const b2HexColor b2_colorOrange = 16753920;
+    pub const b2HexColor b2_colorOrangeRed = 16729344;
+    pub const b2HexColor b2_colorOrchid = 14315734;
+    pub const b2HexColor b2_colorPaleGoldenRod = 15657130;
+    pub const b2HexColor b2_colorPaleGreen = 10025880;
+    pub const b2HexColor b2_colorPaleTurquoise = 11529966;
+    pub const b2HexColor b2_colorPaleVioletRed = 14381203;
+    pub const b2HexColor b2_colorPapayaWhip = 16773077;
+    pub const b2HexColor b2_colorPeachPuff = 16767673;
+    pub const b2HexColor b2_colorPeru = 13468991;
+    pub const b2HexColor b2_colorPink = 16761035;
+    pub const b2HexColor b2_colorPlum = 14524637;
+    pub const b2HexColor b2_colorPowderBlue = 11591910;
+    pub const b2HexColor b2_colorPurple = 8388736;
+    pub const b2HexColor b2_colorRebeccaPurple = 6697881;
+    pub const b2HexColor b2_colorRed = 16711680;
+    pub const b2HexColor b2_colorRosyBrown = 12357519;
+    pub const b2HexColor b2_colorRoyalBlue = 4286945;
+    pub const b2HexColor b2_colorSaddleBrown = 9127187;
+    pub const b2HexColor b2_colorSalmon = 16416882;
+    pub const b2HexColor b2_colorSandyBrown = 16032864;
+    pub const b2HexColor b2_colorSeaGreen = 3050327;
+    pub const b2HexColor b2_colorSeaShell = 16774638;
+    pub const b2HexColor b2_colorSienna = 10506797;
+    pub const b2HexColor b2_colorSilver = 12632256;
+    pub const b2HexColor b2_colorSkyBlue = 8900331;
+    pub const b2HexColor b2_colorSlateBlue = 6970061;
+    pub const b2HexColor b2_colorSlateGray = 7372944;
+    pub const b2HexColor b2_colorSnow = 16775930;
+    pub const b2HexColor b2_colorSpringGreen = 65407;
+    pub const b2HexColor b2_colorSteelBlue = 4620980;
+    pub const b2HexColor b2_colorTan = 13808780;
+    pub const b2HexColor b2_colorTeal = 32896;
+    pub const b2HexColor b2_colorThistle = 14204888;
+    pub const b2HexColor b2_colorTomato = 16737095;
+    pub const b2HexColor b2_colorTurquoise = 4251856;
+    pub const b2HexColor b2_colorViolet = 15631086;
+    pub const b2HexColor b2_colorWheat = 16113331;
+    pub const b2HexColor b2_colorWhite = 16777215;
+    pub const b2HexColor b2_colorWhiteSmoke = 16119285;
+    pub const b2HexColor b2_colorYellow = 16776960;
+    pub const b2HexColor b2_colorYellowGreen = 10145074;
+    pub const b2HexColor b2_colorBox2DRed = 14430514;
+    pub const b2HexColor b2_colorBox2DBlue = 3190463;
+    pub const b2HexColor b2_colorBox2DGreen = 9226532;
+    pub const b2HexColor b2_colorBox2DYellow = 16772748;
+    pub extern "C" b2HexColor b2GetGraphColor(i32 index);
+    pub struct b2DebugDraw
+    {
+        (b2WorldTransform, const b2Vec2*, i32, b2HexColor, void*) DrawPolygonFcn,
+        (b2WorldTransform, const b2Vec2*, i32, f32, b2HexColor, void*) DrawSolidPolygonFcn,
+        (b2Pos, f32, b2HexColor, void*) DrawCircleFcn,
+        (b2WorldTransform, b2Vec2, f32, b2HexColor, void*) DrawSolidCircleFcn,
+        (b2Pos, b2Pos, f32, b2HexColor, void*) DrawSolidCapsuleFcn,
+        (b2Pos, b2Pos, b2HexColor, void*) DrawLineFcn,
+        (b2WorldTransform, void*) DrawTransformFcn,
+        (b2Pos, f32, b2HexColor, void*) DrawPointFcn,
+        (b2Pos, const char*, b2HexColor, void*) DrawStringFcn,
+        (b2AABB, b2HexColor, void*) DrawBoundsFcn,
+        b2AABB drawingBounds,
+        f32 forceScale,
+        f32 jointScale,
+        bool drawContacts,
+        bool drawAnchorA,
+        bool drawShapes,
+        bool drawChainNormals,
+        bool drawJoints,
+        bool drawJointExtras,
+        bool drawBounds,
+        bool drawMass,
+        bool drawBodyNames,
+        bool drawGraphColors,
+        bool drawContactFeatures,
+        bool drawContactNormals,
+        bool drawContactForces,
+        bool drawFrictionForces,
+        bool drawIslands,
+        void* context
+    }
+
+    pub extern "C" b2DebugDraw b2DefaultDebugDraw();
+    pub struct b2Replay { }
+
+    pub struct b2ReplayInfo
+    {
+        i32 frameCount,
+        i32 workerCount,
+        f32 timeStep,
+        i32 subStepCount,
+        f32 lengthScale,
+        b2AABB bounds
+    }
+
+    pub typename b2ReplayQueryType = i32;
+    pub const b2ReplayQueryType b2_replayQueryOverlapAABB = 0;
+    pub const b2ReplayQueryType b2_replayQueryOverlapShape = 1;
+    pub const b2ReplayQueryType b2_replayQueryCastRay = 2;
+    pub const b2ReplayQueryType b2_replayQueryCastShape = 3;
+    pub const b2ReplayQueryType b2_replayQueryCollideMover = 4;
+    pub const b2ReplayQueryType b2_replayQueryCastRayClosest = 5;
+    pub const b2ReplayQueryType b2_replayQueryCastMover = 6;
+    pub struct b2ReplayQueryInfo
+    {
+        b2ReplayQueryType type,
+        b2QueryFilter filter,
+        b2AABB aabb,
+        b2Pos origin,
+        b2Vec2 translation,
+        i32 hitCount
+    }
+
+    pub struct b2ReplayQueryHit
+    {
+        b2ShapeId shapeId,
+        b2Pos point,
+        b2Vec2 normal,
+        f32 fraction
+    }
+
+    pub extern "C" b2WorldId b2CreateWorld(const b2WorldDef* def);
+    pub extern "C" b2DestroyWorld(b2WorldId worldId);
+    pub extern "C" bool b2World_IsValid(b2WorldId id);
+    pub extern "C" b2World_Step(b2WorldId worldId, f32 timeStep, i32 subStepCount);
+    pub extern "C" b2World_Draw(b2WorldId worldId, b2DebugDraw* draw);
+    pub extern "C" b2AABB b2World_GetBounds(b2WorldId worldId);
+    pub extern "C" b2BodyEvents b2World_GetBodyEvents(b2WorldId worldId);
+    pub extern "C" b2SensorEvents b2World_GetSensorEvents(b2WorldId worldId);
+    pub extern "C" b2ContactEvents b2World_GetContactEvents(b2WorldId worldId);
+    pub extern "C" b2JointEvents b2World_GetJointEvents(b2WorldId worldId);
+    pub extern "C" b2TreeStats b2World_OverlapAABB(b2WorldId worldId, b2Pos origin, b2AABB aabb, b2QueryFilter filter, b2OverlapResultCallbackFcn fcn, void* context);
+    pub extern "C" b2TreeStats b2World_OverlapShape(b2WorldId worldId, b2Pos origin, const b2ShapeProxy* proxy, b2QueryFilter filter, b2OverlapResultCallbackFcn fcn, void* context);
+    pub extern "C" b2TreeStats b2World_CastRay(b2WorldId worldId, b2Pos origin, b2Vec2 translation, b2QueryFilter filter, b2CastResultCallbackFcn fcn, void* context);
+    pub extern "C" b2RayResult b2World_CastRayClosest(b2WorldId worldId, b2Pos origin, b2Vec2 translation, b2QueryFilter filter);
+    pub extern "C" b2TreeStats b2World_CastShape(b2WorldId worldId, b2Pos origin, const b2ShapeProxy* proxy, b2Vec2 translation, b2QueryFilter filter, b2CastResultCallbackFcn fcn, void* context);
+    pub extern "C" f32 b2World_CastMover(b2WorldId worldId, b2Pos origin, const b2Capsule* mover, b2Vec2 translation, b2QueryFilter filter);
+    pub extern "C" b2World_CollideMover(b2WorldId worldId, b2Pos origin, const b2Capsule* mover, b2QueryFilter filter, b2PlaneResultCallbackFcn fcn, void* context);
+    pub extern "C" b2World_EnableSleeping(b2WorldId worldId, bool flag);
+    pub extern "C" bool b2World_IsSleepingEnabled(b2WorldId worldId);
+    pub extern "C" b2World_EnableContinuous(b2WorldId worldId, bool flag);
+    pub extern "C" bool b2World_IsContinuousEnabled(b2WorldId worldId);
+    pub extern "C" b2World_SetRestitutionThreshold(b2WorldId worldId, f32 value);
+    pub extern "C" f32 b2World_GetRestitutionThreshold(b2WorldId worldId);
+    pub extern "C" b2World_SetRestitutionIterations(b2WorldId worldId, i32 iterations);
+    pub extern "C" i32 b2World_GetRestitutionIterations(b2WorldId worldId);
+    pub extern "C" b2World_EnableRestitutionPropagation(b2WorldId worldId, bool flag);
+    pub extern "C" bool b2World_IsRestitutionPropagationEnabled(b2WorldId worldId);
+    pub extern "C" b2World_SetHitEventThreshold(b2WorldId worldId, f32 value);
+    pub extern "C" f32 b2World_GetHitEventThreshold(b2WorldId worldId);
+    pub extern "C" b2World_SetCustomFilterCallback(b2WorldId worldId, b2CustomFilterCallbackFcn fcn, void* context);
+    pub extern "C" b2World_SetPreSolveCallback(b2WorldId worldId, b2PreSolveCallbackFcn preSolveFcn, b2PreContinuousCallbackFcn preContinuousFcn, void* context);
+    pub extern "C" b2World_SetGravity(b2WorldId worldId, b2Vec2 gravity);
+    pub extern "C" b2Vec2 b2World_GetGravity(b2WorldId worldId);
+    pub extern "C" b2World_Explode(b2WorldId worldId, const b2ExplosionDef* explosionDef);
+    pub extern "C" b2World_SetContactTuning(b2WorldId worldId, f32 hertz, f32 dampingRatio, f32 pushSpeed);
+    pub extern "C" b2World_GetContactTuning(b2WorldId worldId, f32* hertz, f32* dampingRatio, f32* pushSpeed);
+    pub extern "C" b2World_SetContactRecycleDistance(b2WorldId worldId, f32 recycleDistance);
+    pub extern "C" f32 b2World_GetContactRecycleDistance(b2WorldId worldId);
+    pub extern "C" b2World_SetMaxLinearSpeed(b2WorldId worldId, f32 maximumLinearSpeed);
+    pub extern "C" f32 b2World_GetMaxLinearSpeed(b2WorldId worldId);
+    pub extern "C" b2World_EnableWarmStarting(b2WorldId worldId, bool flag);
+    pub extern "C" bool b2World_IsWarmStartingEnabled(b2WorldId worldId);
+    pub extern "C" b2World_EnableSSE2Fallback(b2WorldId worldId, bool flag);
+    pub extern "C" i32 b2World_GetAwakeBodyCount(b2WorldId worldId);
+    pub extern "C" b2Profile b2World_GetProfile(b2WorldId worldId);
+    pub extern "C" b2Counters b2World_GetCounters(b2WorldId worldId);
+    pub extern "C" b2Capacity b2World_GetMaxCapacity(b2WorldId worldId);
+    pub extern "C" b2World_SetUserData(b2WorldId worldId, void* userData);
+    pub extern "C" void* b2World_GetUserData(b2WorldId worldId);
+    pub extern "C" b2World_SetFrictionCallback(b2WorldId worldId, b2FrictionCallbackFcn callback);
+    pub extern "C" b2World_SetRestitutionCallback(b2WorldId worldId, b2RestitutionCallbackFcn callback);
+    pub extern "C" b2World_SetWorkerCount(b2WorldId worldId, i32 count);
+    pub extern "C" i32 b2World_GetWorkerCount(b2WorldId worldId);
+    pub extern "C" b2World_DumpMemoryStats(b2WorldId worldId);
+    pub extern "C" b2World_RebuildStaticTree(b2WorldId worldId);
+    pub extern "C" u64 b2World_GetStateHash(b2WorldId worldId);
+    pub struct b2Recording { }
+
+    pub extern "C" b2Recording* b2CreateRecording(i32 byteCapacity);
+    pub extern "C" b2DestroyRecording(b2Recording* recording);
+    pub extern "C" const u8* b2Recording_GetData(const b2Recording* recording);
+    pub extern "C" i32 b2Recording_GetSize(const b2Recording* recording);
+    pub extern "C" b2World_StartRecording(b2WorldId worldId, b2Recording* recording);
+    pub extern "C" b2World_StopRecording(b2WorldId worldId);
+    pub extern "C" bool b2Recording_SaveToFile(const b2Recording* recording, const char* path);
+    pub extern "C" b2Recording* b2CreateRecordingFromFile(const char* path);
+    pub extern "C" i32 b2World_GetSnapshot(b2WorldId worldId, u8* image, i32 capacity);
+    pub extern "C" bool b2World_RestoreFromSnapshot(b2WorldId worldId, const u8* image, i32 size);
+    pub extern "C" b2WorldId b2CreateWorldFromSnapshot(const u8* image, i32 size, i32 workerCount);
+    pub extern "C" b2BodyId b2CreateBody(b2WorldId worldId, const b2BodyDef* def);
+    pub extern "C" b2DestroyBody(b2BodyId bodyId);
+    pub extern "C" bool b2Body_IsValid(b2BodyId id);
+    pub extern "C" b2BodyType b2Body_GetType(b2BodyId bodyId);
+    pub extern "C" b2Body_SetType(b2BodyId bodyId, b2BodyType type);
+    pub extern "C" b2Body_SetName(b2BodyId bodyId, const char* name);
+    pub extern "C" const char* b2Body_GetName(b2BodyId bodyId);
+    pub extern "C" b2Body_SetUserData(b2BodyId bodyId, void* userData);
+    pub extern "C" void* b2Body_GetUserData(b2BodyId bodyId);
+    pub extern "C" b2Pos b2Body_GetPosition(b2BodyId bodyId);
+    pub extern "C" b2Rot b2Body_GetRotation(b2BodyId bodyId);
+    pub extern "C" b2WorldTransform b2Body_GetTransform(b2BodyId bodyId);
+    pub extern "C" b2Body_SetTransform(b2BodyId bodyId, b2Pos position, b2Rot rotation);
+    pub extern "C" b2Vec2 b2Body_GetLocalPoint(b2BodyId bodyId, b2Pos worldPoint);
+    pub extern "C" b2Pos b2Body_GetWorldPoint(b2BodyId bodyId, b2Vec2 localPoint);
+    pub extern "C" b2Vec2 b2Body_GetLocalVector(b2BodyId bodyId, b2Vec2 worldVector);
+    pub extern "C" b2Vec2 b2Body_GetWorldVector(b2BodyId bodyId, b2Vec2 localVector);
+    pub extern "C" b2Vec2 b2Body_GetLinearVelocity(b2BodyId bodyId);
+    pub extern "C" f32 b2Body_GetAngularVelocity(b2BodyId bodyId);
+    pub extern "C" b2Body_SetLinearVelocity(b2BodyId bodyId, b2Vec2 linearVelocity);
+    pub extern "C" b2Body_SetAngularVelocity(b2BodyId bodyId, f32 angularVelocity);
+    pub extern "C" b2Body_SetTargetTransform(b2BodyId bodyId, b2WorldTransform target, f32 timeStep, bool wake);
+    pub extern "C" b2Vec2 b2Body_GetLocalPointVelocity(b2BodyId bodyId, b2Vec2 localPoint);
+    pub extern "C" b2Vec2 b2Body_GetWorldPointVelocity(b2BodyId bodyId, b2Pos worldPoint);
+    pub extern "C" b2Body_ApplyForce(b2BodyId bodyId, b2Vec2 force, b2Pos point, bool wake);
+    pub extern "C" b2Body_ApplyForceToCenter(b2BodyId bodyId, b2Vec2 force, bool wake);
+    pub extern "C" b2Body_ApplyTorque(b2BodyId bodyId, f32 torque, bool wake);
+    pub extern "C" b2Body_ClearForces(b2BodyId bodyId);
+    pub extern "C" b2Body_ApplyLinearImpulse(b2BodyId bodyId, b2Vec2 impulse, b2Pos point, bool wake);
+    pub extern "C" b2Body_ApplyLinearImpulseToCenter(b2BodyId bodyId, b2Vec2 impulse, bool wake);
+    pub extern "C" b2Body_ApplyAngularImpulse(b2BodyId bodyId, f32 impulse, bool wake);
+    pub extern "C" f32 b2Body_GetMass(b2BodyId bodyId);
+    pub extern "C" f32 b2Body_GetRotationalInertia(b2BodyId bodyId);
+    pub extern "C" b2Vec2 b2Body_GetLocalCenter(b2BodyId bodyId);
+    pub extern "C" b2Pos b2Body_GetWorldCenter(b2BodyId bodyId);
+    pub extern "C" b2Body_SetMassData(b2BodyId bodyId, b2MassData massData);
+    pub extern "C" b2MassData b2Body_GetMassData(b2BodyId bodyId);
+    pub extern "C" b2Body_UpdateMassFromShapes(b2BodyId bodyId);
+    pub extern "C" b2Body_SetLinearDamping(b2BodyId bodyId, f32 linearDamping);
+    pub extern "C" f32 b2Body_GetLinearDamping(b2BodyId bodyId);
+    pub extern "C" b2Body_SetAngularDamping(b2BodyId bodyId, f32 angularDamping);
+    pub extern "C" f32 b2Body_GetAngularDamping(b2BodyId bodyId);
+    pub extern "C" b2Body_SetGravityScale(b2BodyId bodyId, f32 gravityScale);
+    pub extern "C" f32 b2Body_GetGravityScale(b2BodyId bodyId);
+    pub extern "C" bool b2Body_IsAwake(b2BodyId bodyId);
+    pub extern "C" b2Body_SetAwake(b2BodyId bodyId, bool awake);
+    pub extern "C" b2Body_WakeTouching(b2BodyId bodyId);
+    pub extern "C" b2Body_EnableSleeping(b2BodyId bodyId, bool enableSleep);
+    pub extern "C" bool b2Body_IsSleepingEnabled(b2BodyId bodyId);
+    pub extern "C" b2Body_SetSleepThreshold(b2BodyId bodyId, f32 sleepThreshold);
+    pub extern "C" f32 b2Body_GetSleepThreshold(b2BodyId bodyId);
+    pub extern "C" b2Body_SetSafetyFactor(b2BodyId bodyId, f32 safetyFactor);
+    pub extern "C" f32 b2Body_GetSafetyFactor(b2BodyId bodyId);
+    pub extern "C" bool b2Body_IsEnabled(b2BodyId bodyId);
+    pub extern "C" b2Body_Disable(b2BodyId bodyId);
+    pub extern "C" b2Body_Enable(b2BodyId bodyId);
+    pub extern "C" b2Body_SetMotionLocks(b2BodyId bodyId, b2MotionLocks locks);
+    pub extern "C" b2MotionLocks b2Body_GetMotionLocks(b2BodyId bodyId);
+    pub extern "C" b2Body_SetBullet(b2BodyId bodyId, bool flag);
+    pub extern "C" bool b2Body_IsBullet(b2BodyId bodyId);
+    pub extern "C" b2Body_EnableContactRecycling(b2BodyId bodyId, bool flag);
+    pub extern "C" bool b2Body_IsContactRecyclingEnabled(b2BodyId bodyId);
+    pub extern "C" b2Body_EnableContactEvents(b2BodyId bodyId, bool flag);
+    pub extern "C" b2Body_EnableHitEvents(b2BodyId bodyId, bool flag);
+    pub extern "C" b2WorldId b2Body_GetWorld(b2BodyId bodyId);
+    pub extern "C" i32 b2Body_GetShapeCount(b2BodyId bodyId);
+    pub extern "C" i32 b2Body_GetShapes(b2BodyId bodyId, b2ShapeId* shapeArray, i32 capacity);
+    pub extern "C" i32 b2Body_GetJointCount(b2BodyId bodyId);
+    pub extern "C" i32 b2Body_GetJoints(b2BodyId bodyId, b2JointId* jointArray, i32 capacity);
+    pub extern "C" i32 b2Body_GetContactCapacity(b2BodyId bodyId);
+    pub extern "C" i32 b2Body_GetContactData(b2BodyId bodyId, b2ContactData* contactData, i32 capacity);
+    pub extern "C" b2AABB b2Body_ComputeBounds(b2BodyId bodyId);
+    pub extern "C" f32 b2Body_GetMinExtent(b2BodyId bodyId);
+    pub extern "C" f32 b2Body_GetMaxExtent(b2BodyId bodyId);
+    pub extern "C" f32 b2Body_GetMaxExtentFromOrigin(b2BodyId bodyId);
+    pub extern "C" b2ShapeId b2CreateCircleShape(b2BodyId bodyId, const b2ShapeDef* def, const b2Circle* circle);
+    pub extern "C" b2ShapeId b2CreateSegmentShape(b2BodyId bodyId, const b2ShapeDef* def, const b2Segment* segment);
+    pub extern "C" b2ShapeId b2CreateChainSegmentShape(b2BodyId bodyId, const b2ShapeDef* def, const b2ChainSegment* chainSegment);
+    pub extern "C" b2ShapeId b2CreateCapsuleShape(b2BodyId bodyId, const b2ShapeDef* def, const b2Capsule* capsule);
+    pub extern "C" b2ShapeId b2CreatePolygonShape(b2BodyId bodyId, const b2ShapeDef* def, const b2Polygon* polygon);
+    pub extern "C" b2DestroyShape(b2ShapeId shapeId, bool updateBodyMass);
+    pub extern "C" bool b2Shape_IsValid(b2ShapeId id);
+    pub extern "C" b2ShapeType b2Shape_GetType(b2ShapeId shapeId);
+    pub extern "C" b2BodyId b2Shape_GetBody(b2ShapeId shapeId);
+    pub extern "C" b2WorldId b2Shape_GetWorld(b2ShapeId shapeId);
+    pub extern "C" bool b2Shape_IsSensor(b2ShapeId shapeId);
+    pub extern "C" b2Shape_SetUserData(b2ShapeId shapeId, void* userData);
+    pub extern "C" void* b2Shape_GetUserData(b2ShapeId shapeId);
+    pub extern "C" b2Shape_SetDensity(b2ShapeId shapeId, f32 density, bool updateBodyMass);
+    pub extern "C" f32 b2Shape_GetDensity(b2ShapeId shapeId);
+    pub extern "C" b2Shape_SetFriction(b2ShapeId shapeId, f32 friction);
+    pub extern "C" f32 b2Shape_GetFriction(b2ShapeId shapeId);
+    pub extern "C" b2Shape_SetRestitution(b2ShapeId shapeId, f32 restitution);
+    pub extern "C" f32 b2Shape_GetRestitution(b2ShapeId shapeId);
+    pub extern "C" b2Shape_SetUserMaterial(b2ShapeId shapeId, u64 material);
+    pub extern "C" u64 b2Shape_GetUserMaterial(b2ShapeId shapeId);
+    pub extern "C" b2Shape_SetSurfaceMaterial(b2ShapeId shapeId, const b2SurfaceMaterial* surfaceMaterial);
+    pub extern "C" b2SurfaceMaterial b2Shape_GetSurfaceMaterial(b2ShapeId shapeId);
+    pub extern "C" b2Filter b2Shape_GetFilter(b2ShapeId shapeId);
+    pub extern "C" b2Shape_SetFilter(b2ShapeId shapeId, b2Filter filter);
+    pub extern "C" b2Shape_EnableSensorEvents(b2ShapeId shapeId, bool flag);
+    pub extern "C" bool b2Shape_AreSensorEventsEnabled(b2ShapeId shapeId);
+    pub extern "C" b2Shape_EnableContactEvents(b2ShapeId shapeId, bool flag);
+    pub extern "C" bool b2Shape_AreContactEventsEnabled(b2ShapeId shapeId);
+    pub extern "C" b2Shape_EnablePreSolveEvents(b2ShapeId shapeId, bool flag);
+    pub extern "C" bool b2Shape_ArePreSolveEventsEnabled(b2ShapeId shapeId);
+    pub extern "C" b2Shape_EnableHitEvents(b2ShapeId shapeId, bool flag);
+    pub extern "C" bool b2Shape_AreHitEventsEnabled(b2ShapeId shapeId);
+    pub extern "C" bool b2Shape_TestPoint(b2ShapeId shapeId, b2Pos point);
+    pub extern "C" b2WorldCastOutput b2Shape_CastRay(b2ShapeId shapeId, b2Pos origin, b2Vec2 translation);
+    pub extern "C" b2Circle b2Shape_GetCircle(b2ShapeId shapeId);
+    pub extern "C" b2Segment b2Shape_GetSegment(b2ShapeId shapeId);
+    pub extern "C" b2ChainSegment b2Shape_GetChainSegment(b2ShapeId shapeId);
+    pub extern "C" b2Capsule b2Shape_GetCapsule(b2ShapeId shapeId);
+    pub extern "C" b2Polygon b2Shape_GetPolygon(b2ShapeId shapeId);
+    pub extern "C" b2Shape_SetCircle(b2ShapeId shapeId, const b2Circle* circle);
+    pub extern "C" b2Shape_SetCapsule(b2ShapeId shapeId, const b2Capsule* capsule);
+    pub extern "C" b2Shape_SetSegment(b2ShapeId shapeId, const b2Segment* segment);
+    pub extern "C" b2Shape_SetPolygon(b2ShapeId shapeId, const b2Polygon* polygon);
+    pub extern "C" b2Shape_SetChainSegment(b2ShapeId shapeId, const b2ChainSegment* chainSegment);
+    pub extern "C" b2ChainId b2Shape_GetParentChain(b2ShapeId shapeId);
+    pub extern "C" i32 b2Shape_GetContactCapacity(b2ShapeId shapeId);
+    pub extern "C" i32 b2Shape_GetContactData(b2ShapeId shapeId, b2ContactData* contactData, i32 capacity);
+    pub extern "C" i32 b2Shape_GetSensorCapacity(b2ShapeId shapeId);
+    pub extern "C" i32 b2Shape_GetSensorData(b2ShapeId shapeId, b2ShapeId* visitorIds, i32 capacity);
+    pub extern "C" b2AABB b2Shape_GetBounds(b2ShapeId shapeId);
+    pub extern "C" b2MassData b2Shape_ComputeMassData(b2ShapeId shapeId);
+    pub extern "C" b2Pos b2Shape_GetClosestPoint(b2ShapeId shapeId, b2Pos target);
+    pub extern "C" b2Shape_ApplyWind(b2ShapeId shapeId, b2Vec2 wind, f32 drag, f32 lift, bool wake);
+    pub extern "C" b2ChainId b2CreateChain(b2BodyId bodyId, const b2ChainDef* def);
+    pub extern "C" b2DestroyChain(b2ChainId chainId);
+    pub extern "C" b2WorldId b2Chain_GetWorld(b2ChainId chainId);
+    pub extern "C" i32 b2Chain_GetSegmentCount(b2ChainId chainId);
+    pub extern "C" i32 b2Chain_GetSegments(b2ChainId chainId, b2ShapeId* segmentArray, i32 capacity);
+    pub extern "C" b2Chain_SetAllSurfaceMaterials(b2ChainId chainId, const b2SurfaceMaterial* material);
+    pub extern "C" b2Chain_SetSurfaceMaterial(b2ChainId chainId, const b2SurfaceMaterial* material, i32 segmentIndex);
+    pub extern "C" b2SurfaceMaterial b2Chain_GetSurfaceMaterial(b2ChainId chainId, i32 segmentIndex);
+    pub extern "C" bool b2Chain_IsValid(b2ChainId id);
+    pub extern "C" b2DestroyJoint(b2JointId jointId);
+    pub extern "C" bool b2Joint_IsValid(b2JointId id);
+    pub extern "C" b2JointType b2Joint_GetType(b2JointId jointId);
+    pub extern "C" b2BodyId b2Joint_GetBodyA(b2JointId jointId);
+    pub extern "C" b2BodyId b2Joint_GetBodyB(b2JointId jointId);
+    pub extern "C" b2WorldId b2Joint_GetWorld(b2JointId jointId);
+    pub extern "C" b2Joint_SetLocalFrameA(b2JointId jointId, b2Transform localFrame);
+    pub extern "C" b2Transform b2Joint_GetLocalFrameA(b2JointId jointId);
+    pub extern "C" b2Joint_SetLocalFrameB(b2JointId jointId, b2Transform localFrame);
+    pub extern "C" b2Transform b2Joint_GetLocalFrameB(b2JointId jointId);
+    pub extern "C" b2Joint_SetCollideConnected(b2JointId jointId, bool shouldCollide);
+    pub extern "C" bool b2Joint_GetCollideConnected(b2JointId jointId);
+    pub extern "C" b2Joint_SetUserData(b2JointId jointId, void* userData);
+    pub extern "C" void* b2Joint_GetUserData(b2JointId jointId);
+    pub extern "C" b2Joint_WakeBodies(b2JointId jointId);
+    pub extern "C" b2Vec2 b2Joint_GetConstraintForce(b2JointId jointId);
+    pub extern "C" f32 b2Joint_GetConstraintTorque(b2JointId jointId);
+    pub extern "C" f32 b2Joint_GetLinearSeparation(b2JointId jointId);
+    pub extern "C" f32 b2Joint_GetAngularSeparation(b2JointId jointId);
+    pub extern "C" b2Joint_SetConstraintTuning(b2JointId jointId, f32 hertz, f32 dampingRatio);
+    pub extern "C" b2Joint_GetConstraintTuning(b2JointId jointId, f32* hertz, f32* dampingRatio);
+    pub extern "C" b2Joint_SetForceThreshold(b2JointId jointId, f32 threshold);
+    pub extern "C" f32 b2Joint_GetForceThreshold(b2JointId jointId);
+    pub extern "C" b2Joint_SetTorqueThreshold(b2JointId jointId, f32 threshold);
+    pub extern "C" f32 b2Joint_GetTorqueThreshold(b2JointId jointId);
+    pub extern "C" b2JointId b2CreateDistanceJoint(b2WorldId worldId, const b2DistanceJointDef* def);
+    pub extern "C" b2DistanceJoint_SetRestLength(b2JointId jointId, f32 length);
+    pub extern "C" f32 b2DistanceJoint_GetRestLength(b2JointId jointId);
+    pub extern "C" b2DistanceJoint_EnableSpring(b2JointId jointId, bool enableSpring);
+    pub extern "C" bool b2DistanceJoint_IsSpringEnabled(b2JointId jointId);
+    pub extern "C" b2DistanceJoint_SetSpringForceRange(b2JointId jointId, f32 lowerForce, f32 upperForce);
+    pub extern "C" b2DistanceJoint_GetSpringForceRange(b2JointId jointId, f32* lowerForce, f32* upperForce);
+    pub extern "C" b2DistanceJoint_SetSpringHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" b2DistanceJoint_SetSpringDampingRatio(b2JointId jointId, f32 dampingRatio);
+    pub extern "C" f32 b2DistanceJoint_GetSpringHertz(b2JointId jointId);
+    pub extern "C" f32 b2DistanceJoint_GetSpringDampingRatio(b2JointId jointId);
+    pub extern "C" f32 b2DistanceJoint_GetSpringForce(b2JointId jointId);
+    pub extern "C" b2DistanceJoint_EnableLimit(b2JointId jointId, bool enableLimit);
+    pub extern "C" bool b2DistanceJoint_IsLimitEnabled(b2JointId jointId);
+    pub extern "C" b2DistanceJoint_SetLimits(b2JointId jointId, f32 minLength, f32 maxLength);
+    pub extern "C" f32 b2DistanceJoint_GetLowerLimit(b2JointId jointId);
+    pub extern "C" f32 b2DistanceJoint_GetUpperLimit(b2JointId jointId);
+    pub extern "C" f32 b2DistanceJoint_GetCurrentLength(b2JointId jointId);
+    pub extern "C" b2DistanceJoint_EnableMotor(b2JointId jointId, bool enableMotor);
+    pub extern "C" bool b2DistanceJoint_IsMotorEnabled(b2JointId jointId);
+    pub extern "C" b2DistanceJoint_SetTargetMotorSpeed(b2JointId jointId, f32 motorSpeed);
+    pub extern "C" f32 b2DistanceJoint_GetTargetMotorSpeed(b2JointId jointId);
+    pub extern "C" b2DistanceJoint_SetMaxMotorForce(b2JointId jointId, f32 force);
+    pub extern "C" f32 b2DistanceJoint_GetMaxMotorForce(b2JointId jointId);
+    pub extern "C" f32 b2DistanceJoint_GetCurrentMotorForce(b2JointId jointId);
+    pub extern "C" b2JointId b2CreateFilterJoint(b2WorldId worldId, const b2FilterJointDef* def);
+    pub extern "C" b2JointId b2CreateMotorJoint(b2WorldId worldId, const b2MotorJointDef* def);
+    pub extern "C" b2MotorJoint_SetLinearVelocity(b2JointId jointId, b2Vec2 velocity);
+    pub extern "C" b2Vec2 b2MotorJoint_GetLinearVelocity(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetAngularVelocity(b2JointId jointId, f32 velocity);
+    pub extern "C" f32 b2MotorJoint_GetAngularVelocity(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetMaxVelocityForce(b2JointId jointId, f32 maxForce);
+    pub extern "C" f32 b2MotorJoint_GetMaxVelocityForce(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetMaxVelocityTorque(b2JointId jointId, f32 maxTorque);
+    pub extern "C" f32 b2MotorJoint_GetMaxVelocityTorque(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetLinearHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" f32 b2MotorJoint_GetLinearHertz(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetLinearDampingRatio(b2JointId jointId, f32 damping);
+    pub extern "C" f32 b2MotorJoint_GetLinearDampingRatio(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetAngularHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" f32 b2MotorJoint_GetAngularHertz(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetAngularDampingRatio(b2JointId jointId, f32 damping);
+    pub extern "C" f32 b2MotorJoint_GetAngularDampingRatio(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetMaxSpringForce(b2JointId jointId, f32 maxForce);
+    pub extern "C" f32 b2MotorJoint_GetMaxSpringForce(b2JointId jointId);
+    pub extern "C" b2MotorJoint_SetMaxSpringTorque(b2JointId jointId, f32 maxTorque);
+    pub extern "C" f32 b2MotorJoint_GetMaxSpringTorque(b2JointId jointId);
+    pub extern "C" b2JointId b2CreateMoverJoint(b2WorldId worldId, const b2MoverJointDef* def);
+    pub extern "C" b2MoverJoint_SetLinearVelocity(b2JointId jointId, b2Vec2 velocity);
+    pub extern "C" b2Vec2 b2MoverJoint_GetLinearVelocity(b2JointId jointId);
+    pub extern "C" b2MoverJoint_SetMaxVelocityForce(b2JointId jointId, b2Vec2 maxForce);
+    pub extern "C" b2Vec2 b2MoverJoint_GetMaxVelocityForce(b2JointId jointId);
+    pub extern "C" b2JointId b2CreatePogoJoint(b2WorldId worldId, const b2PogoJointDef* def);
+    pub extern "C" b2PogoJoint_SetRestLength(b2JointId jointId, f32 length);
+    pub extern "C" f32 b2PogoJoint_GetRestLength(b2JointId jointId);
+    pub extern "C" b2PogoJoint_SetSpringHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" f32 b2PogoJoint_GetSpringHertz(b2JointId jointId);
+    pub extern "C" b2PogoJoint_SetSpringDampingRatio(b2JointId jointId, f32 dampingRatio);
+    pub extern "C" f32 b2PogoJoint_GetSpringDampingRatio(b2JointId jointId);
+    pub extern "C" f32 b2PogoJoint_GetCurrentLength(b2JointId jointId);
+    pub extern "C" f32 b2PogoJoint_GetCurrentSpeed(b2JointId jointId);
+    pub extern "C" f32 b2PogoJoint_GetImpulse(b2JointId jointId);
+    pub extern "C" b2JointId b2CreatePrismaticJoint(b2WorldId worldId, const b2PrismaticJointDef* def);
+    pub extern "C" b2PrismaticJoint_EnableSpring(b2JointId jointId, bool enableSpring);
+    pub extern "C" bool b2PrismaticJoint_IsSpringEnabled(b2JointId jointId);
+    pub extern "C" b2PrismaticJoint_SetSpringHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" f32 b2PrismaticJoint_GetSpringHertz(b2JointId jointId);
+    pub extern "C" b2PrismaticJoint_SetSpringDampingRatio(b2JointId jointId, f32 dampingRatio);
+    pub extern "C" f32 b2PrismaticJoint_GetSpringDampingRatio(b2JointId jointId);
+    pub extern "C" b2PrismaticJoint_SetTargetTranslation(b2JointId jointId, f32 translation);
+    pub extern "C" f32 b2PrismaticJoint_GetTargetTranslation(b2JointId jointId);
+    pub extern "C" b2PrismaticJoint_EnableLimit(b2JointId jointId, bool enableLimit);
+    pub extern "C" bool b2PrismaticJoint_IsLimitEnabled(b2JointId jointId);
+    pub extern "C" f32 b2PrismaticJoint_GetLowerLimit(b2JointId jointId);
+    pub extern "C" f32 b2PrismaticJoint_GetUpperLimit(b2JointId jointId);
+    pub extern "C" b2PrismaticJoint_SetLimits(b2JointId jointId, f32 lower, f32 upper);
+    pub extern "C" b2PrismaticJoint_EnableMotor(b2JointId jointId, bool enableMotor);
+    pub extern "C" bool b2PrismaticJoint_IsMotorEnabled(b2JointId jointId);
+    pub extern "C" b2PrismaticJoint_SetTargetMotorSpeed(b2JointId jointId, f32 motorSpeed);
+    pub extern "C" f32 b2PrismaticJoint_GetTargetMotorSpeed(b2JointId jointId);
+    pub extern "C" b2PrismaticJoint_SetMaxMotorForce(b2JointId jointId, f32 force);
+    pub extern "C" f32 b2PrismaticJoint_GetMaxMotorForce(b2JointId jointId);
+    pub extern "C" f32 b2PrismaticJoint_GetCurrentTranslation(b2JointId jointId);
+    pub extern "C" f32 b2PrismaticJoint_GetCurrentSpeed(b2JointId jointId);
+    pub extern "C" f32 b2PrismaticJoint_GetCurrentMotorForce(b2JointId jointId);
+    pub extern "C" b2JointId b2CreateRevoluteJoint(b2WorldId worldId, const b2RevoluteJointDef* def);
+    pub extern "C" b2RevoluteJoint_EnableSpring(b2JointId jointId, bool enableSpring);
+    pub extern "C" bool b2RevoluteJoint_IsSpringEnabled(b2JointId jointId);
+    pub extern "C" b2RevoluteJoint_SetSpringHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" f32 b2RevoluteJoint_GetSpringHertz(b2JointId jointId);
+    pub extern "C" b2RevoluteJoint_SetSpringDampingRatio(b2JointId jointId, f32 dampingRatio);
+    pub extern "C" f32 b2RevoluteJoint_GetSpringDampingRatio(b2JointId jointId);
+    pub extern "C" b2RevoluteJoint_SetTargetAngle(b2JointId jointId, f32 angle);
+    pub extern "C" f32 b2RevoluteJoint_GetTargetAngle(b2JointId jointId);
+    pub extern "C" b2RevoluteJoint_EnableLimit(b2JointId jointId, bool enableLimit);
+    pub extern "C" bool b2RevoluteJoint_IsLimitEnabled(b2JointId jointId);
+    pub extern "C" f32 b2RevoluteJoint_GetLowerLimit(b2JointId jointId);
+    pub extern "C" f32 b2RevoluteJoint_GetUpperLimit(b2JointId jointId);
+    pub extern "C" b2RevoluteJoint_SetLimits(b2JointId jointId, f32 lower, f32 upper);
+    pub extern "C" b2RevoluteJoint_EnableMotor(b2JointId jointId, bool enableMotor);
+    pub extern "C" bool b2RevoluteJoint_IsMotorEnabled(b2JointId jointId);
+    pub extern "C" b2RevoluteJoint_SetTargetMotorSpeed(b2JointId jointId, f32 motorSpeed);
+    pub extern "C" f32 b2RevoluteJoint_GetTargetMotorSpeed(b2JointId jointId);
+    pub extern "C" b2RevoluteJoint_SetMaxMotorTorque(b2JointId jointId, f32 torque);
+    pub extern "C" f32 b2RevoluteJoint_GetMaxMotorTorque(b2JointId jointId);
+    pub extern "C" f32 b2RevoluteJoint_GetCurrentAngle(b2JointId jointId);
+    pub extern "C" f32 b2RevoluteJoint_GetCurrentSpeed(b2JointId jointId);
+    pub extern "C" f32 b2RevoluteJoint_GetCurrentMotorTorque(b2JointId jointId);
+    pub extern "C" b2JointId b2CreateWeldJoint(b2WorldId worldId, const b2WeldJointDef* def);
+    pub extern "C" b2WeldJoint_SetLinearHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" f32 b2WeldJoint_GetLinearHertz(b2JointId jointId);
+    pub extern "C" b2WeldJoint_SetLinearDampingRatio(b2JointId jointId, f32 dampingRatio);
+    pub extern "C" f32 b2WeldJoint_GetLinearDampingRatio(b2JointId jointId);
+    pub extern "C" b2WeldJoint_SetAngularHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" f32 b2WeldJoint_GetAngularHertz(b2JointId jointId);
+    pub extern "C" b2WeldJoint_SetAngularDampingRatio(b2JointId jointId, f32 dampingRatio);
+    pub extern "C" f32 b2WeldJoint_GetAngularDampingRatio(b2JointId jointId);
+    pub extern "C" b2JointId b2CreateWheelJoint(b2WorldId worldId, const b2WheelJointDef* def);
+    pub extern "C" b2WheelJoint_EnableSpring(b2JointId jointId, bool enableSpring);
+    pub extern "C" bool b2WheelJoint_IsSpringEnabled(b2JointId jointId);
+    pub extern "C" b2WheelJoint_SetSpringHertz(b2JointId jointId, f32 hertz);
+    pub extern "C" f32 b2WheelJoint_GetSpringHertz(b2JointId jointId);
+    pub extern "C" b2WheelJoint_SetSpringDampingRatio(b2JointId jointId, f32 dampingRatio);
+    pub extern "C" f32 b2WheelJoint_GetSpringDampingRatio(b2JointId jointId);
+    pub extern "C" b2WheelJoint_EnableLimit(b2JointId jointId, bool enableLimit);
+    pub extern "C" bool b2WheelJoint_IsLimitEnabled(b2JointId jointId);
+    pub extern "C" f32 b2WheelJoint_GetLowerLimit(b2JointId jointId);
+    pub extern "C" f32 b2WheelJoint_GetUpperLimit(b2JointId jointId);
+    pub extern "C" b2WheelJoint_SetLimits(b2JointId jointId, f32 lower, f32 upper);
+    pub extern "C" b2WheelJoint_EnableMotor(b2JointId jointId, bool enableMotor);
+    pub extern "C" bool b2WheelJoint_IsMotorEnabled(b2JointId jointId);
+    pub extern "C" b2WheelJoint_SetTargetMotorSpeed(b2JointId jointId, f32 motorSpeed);
+    pub extern "C" f32 b2WheelJoint_GetTargetMotorSpeed(b2JointId jointId);
+    pub extern "C" b2WheelJoint_SetMaxMotorTorque(b2JointId jointId, f32 torque);
+    pub extern "C" f32 b2WheelJoint_GetMaxMotorTorque(b2JointId jointId);
+    pub extern "C" f32 b2WheelJoint_GetCurrentMotorTorque(b2JointId jointId);
+    pub extern "C" bool b2Contact_IsValid(b2ContactId id);
+    pub extern "C" b2ContactData b2Contact_GetData(b2ContactId contactId);
+    pub extern "C" bool b2ValidateRecording(const void* data, i32 size, i32 workerCount);
+    pub extern "C" b2Replay* b2CreateReplay(const void* data, i32 size, i32 workerCount);
+    pub extern "C" b2DestroyReplay(b2Replay* player);
+    pub extern "C" bool b2Replay_StepFrame(b2Replay* player);
+    pub extern "C" b2WorldId b2Replay_GetWorldId(const b2Replay* player);
+    pub extern "C" b2Replay_Restart(b2Replay* player);
+    pub extern "C" b2Replay_SeekFrame(b2Replay* player, i32 targetFrame);
+    pub extern "C" i32 b2Replay_GetFrame(const b2Replay* player);
+    pub extern "C" b2ReplayInfo b2Replay_GetInfo(const b2Replay* player);
+    pub extern "C" bool b2Replay_IsAtEnd(const b2Replay* player);
+    pub extern "C" bool b2Replay_HasDiverged(const b2Replay* player);
+    pub extern "C" i32 b2Replay_GetDivergeFrame(const b2Replay* player);
+    pub extern "C" b2Replay_SetKeyframePolicy(b2Replay* player, usize budgetBytes, i32 minIntervalFrames);
+    pub extern "C" usize b2Replay_GetKeyframeBudget(const b2Replay* player);
+    pub extern "C" i32 b2Replay_GetKeyframeMinInterval(const b2Replay* player);
+    pub extern "C" i32 b2Replay_GetKeyframeInterval(const b2Replay* player);
+    pub extern "C" usize b2Replay_GetKeyframeBytes(const b2Replay* player);
+    pub extern "C" b2Replay_DrawFrameQueries(b2Replay* player, b2DebugDraw* draw, i32 queryIndex);
+    pub extern "C" i32 b2Replay_GetFrameQueryCount(const b2Replay* player);
+    pub extern "C" b2ReplayQueryInfo b2Replay_GetFrameQuery(const b2Replay* player, i32 index);
+    pub extern "C" b2ReplayQueryHit b2Replay_GetFrameQueryHit(const b2Replay* player, i32 queryIndex, i32 hitIndex);
+    pub extern "C" i32 b2Replay_GetBodyCount(const b2Replay* player);
+    pub extern "C" b2BodyId b2Replay_GetBodyId(const b2Replay* player, i32 index);
+}

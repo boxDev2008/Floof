@@ -1,0 +1,81 @@
+require "stb";
+require "m" @feat(POSIX);
+
+namespace Stb
+{
+    namespace CLexer
+    {
+        pub struct stb_lexer @feat(POSIX)
+        {
+            char* input_stream,
+            char* eof,
+            char* parse_point,
+            char* string_storage,
+            i32 string_storage_len,
+            char* where_firstchar,
+            char* where_lastchar,
+            i64 token,
+            f64 real_number,
+            i64 int_number,
+            char* string,
+            i32 string_len
+        }
+
+        pub struct stb_lexer @feat(WIN32)
+        {
+            char* input_stream,
+            char* eof,
+            char* parse_point,
+            char* string_storage,
+            i32 string_storage_len,
+            char* where_firstchar,
+            char* where_lastchar,
+            i32 token,
+            f64 real_number,
+            i32 int_number,
+            char* string,
+            i32 string_len
+        }
+
+        pub struct stb_lex_location
+        {
+            i32 line_number,
+            i32 line_offset
+        }
+
+        pub extern "C" stb_c_lexer_init(stb_lexer* lexer, const char* input_stream, const char* input_stream_end, char* string_store, i32 store_length);
+        pub extern "C" i32 stb_c_lexer_get_token(stb_lexer* lexer);
+        pub extern "C" stb_c_lexer_get_location(const stb_lexer* lexer, const char* where, stb_lex_location* loc);
+        pub const i32 CLEX_eof = 256;
+        pub const i32 CLEX_parse_error = 257;
+        pub const i32 CLEX_intlit = 258;
+        pub const i32 CLEX_floatlit = 259;
+        pub const i32 CLEX_id = 260;
+        pub const i32 CLEX_dqstring = 261;
+        pub const i32 CLEX_sqstring = 262;
+        pub const i32 CLEX_charlit = 263;
+        pub const i32 CLEX_eq = 264;
+        pub const i32 CLEX_noteq = 265;
+        pub const i32 CLEX_lesseq = 266;
+        pub const i32 CLEX_greatereq = 267;
+        pub const i32 CLEX_andand = 268;
+        pub const i32 CLEX_oror = 269;
+        pub const i32 CLEX_shl = 270;
+        pub const i32 CLEX_shr = 271;
+        pub const i32 CLEX_plusplus = 272;
+        pub const i32 CLEX_minusminus = 273;
+        pub const i32 CLEX_pluseq = 274;
+        pub const i32 CLEX_minuseq = 275;
+        pub const i32 CLEX_muleq = 276;
+        pub const i32 CLEX_diveq = 277;
+        pub const i32 CLEX_modeq = 278;
+        pub const i32 CLEX_andeq = 279;
+        pub const i32 CLEX_oreq = 280;
+        pub const i32 CLEX_xoreq = 281;
+        pub const i32 CLEX_arrow = 282;
+        pub const i32 CLEX_eqarrow = 283;
+        pub const i32 CLEX_shleq = 284;
+        pub const i32 CLEX_shreq = 285;
+        pub const i32 CLEX_first_unused_token = 286;
+    }
+}

@@ -1,0 +1,263 @@
+using libc.string;
+using libc.stdlib;
+using libc.stdio;
+
+namespace String
+{
+    pub bool equal(const char* a, const char* b)
+    {
+        return Libc.strcmp(a, b) == 0;
+    }
+
+    pub bool has_prefix(const char* s, const char* prefix)
+    {
+        return Libc.strncmp(s, prefix, Libc.strlen(prefix)) == 0;
+    }
+
+    pub bool has_suffix(const char* s, const char* suffix)
+    {
+        usize n = Libc.strlen(s);
+        usize m = Libc.strlen(suffix);
+        return n >= m && Libc.memcmp(cast(const void*) (s + (n - m)), cast(const void*) suffix, m) == 0;
+    }
+
+    // Byte offset of the first occurrence of `substr`, or -1.
+    pub ssize index(const char* s, const char* substr)
+    {
+        char* found = Libc.strstr(s, substr);
+        if found == null { return -1; }
+        return cast(ssize) (found - s);
+    }
+
+    pub bool contains(const char* s, const char* substr)
+    {
+        return Libc.strstr(s, substr) != null;
+    }
+
+    // Allocates a copy of `s`. Release with `free`.
+    pub char* clone(const char* s)
+    {
+        usize n = Libc.strlen(s);
+        char* copy = cast(char*) Libc.malloc(n + 1);
+        Libc.memcpy(cast(void*) copy, cast(const void*) s, n + 1);
+        return copy;
+    }
+
+    // A growable byte buffer for building strings.
+    pub struct Builder
+    {
+        char* data,
+        usize len,
+        usize cap
+    }
+
+    pub Builder builder_make()
+    {
+        return Builder{null, 0, 0};
+    }
+
+    // A builder with room for `cap` bytes.
+    pub Builder builder_make(usize cap)
+    {
+        Builder b = builder_make();
+        builder_grow(&b, cap);
+        return b;
+    }
+
+    // Frees the builder's buffer.
+    pub builder_destroy(Builder* b)
+    {
+        Libc.free(cast(void*) b.data);
+        b.data = null;
+        b.len = 0;
+        b.cap = 0;
+    }
+
+    // Empties the builder, keeping its buffer.
+    pub builder_reset(Builder* b)
+    {
+        b.len = 0;
+    }
+
+    // Ensures room for at least `cap` bytes in total.
+    pub builder_grow(Builder* b, usize cap)
+    {
+        if cap <= b.cap { return; }
+        b.data = cast(char*) Libc.realloc(cast(void*) b.data, cap);
+        b.cap = cap;
+    }
+
+    reserve(Builder* b, usize extra)
+    {
+        usize need = b.len + extra;
+        if need <= b.cap { return; }
+        usize cap = b.cap == 0 ? 16 : b.cap * 2;
+        while cap < need { cap *= 2; }
+        builder_grow(b, cap);
+    }
+
+    // The contents as a NUL-terminated string owned by the builder.
+    pub const char* to_cstring(Builder* b)
+    {
+        reserve(b, 1);
+        b.data[b.len] = '\0';
+        return b.data;
+    }
+
+    pub write_byte(Builder* b, char c)
+    {
+        reserve(b, 1);
+        b.data[b.len] = c;
+        b.len++;
+    }
+
+    pub write_bytes(Builder* b, const char* bytes, usize n)
+    {
+        if n == 0 { return; }
+        reserve(b, n);
+        Libc.memcpy(cast(void*) (b.data + b.len), cast(const void*) bytes, n);
+        b.len += n;
+    }
+
+    pub write_string(Builder* b, const char* s)
+    {
+        write_bytes(b, s, Libc.strlen(s));
+    }
+
+    pub write_uint(Builder* b, u64 v)
+    {
+        char[20] digits;
+        usize i = 20;
+        while true
+        {
+            i--;
+            digits[i] = cast(char) (cast(u64) '0' + v % 10);
+            v = v / 10;
+            if v == 0 { break; }
+        }
+        write_bytes(b, cast(const char*) digits + i, 20 - i);
+    }
+
+    pub write_int(Builder* b, i64 v)
+    {
+        if v < 0
+        {
+            write_byte(b, '-');
+            write_uint(b, cast(u64) (-(v + 1)) + 1);
+            return;
+        }
+        write_uint(b, cast(u64) v);
+    }
+
+    // Digits before the decimal point, at least 1 and at most `limit`.
+    i32 integer_digits(f64 v, i32 limit)
+    {
+        f64 mag = v < 0.0 ? -v : v;
+        i32 digits = 1;
+        while digits < limit && mag >= 10.0
+        {
+            mag = mag / 10.0;
+            digits++;
+        }
+        return digits;
+    }
+
+    // The shortest text that reads back as the same value.
+    pub write_float(Builder* b, f64 v)
+    {
+        char[32] buf;
+        i32 n = 0;
+        for i32 precision = integer_digits(v, 17); precision <= 17; precision++
+        {
+            n = Libc.snprintf(buf, 32, "%.*g", precision, v);
+            if Libc.strtod(buf, null) == v { break; }
+        }
+        write_bytes(b, cast(const char*) buf, cast(usize) n);
+    }
+
+    write_f32(Builder* b, f32 v)
+    {
+        char[32] buf;
+        i32 n = 0;
+        for i32 precision = integer_digits(cast(f64) v, 9); precision <= 9; precision++
+        {
+            n = Libc.snprintf(buf, 32, "%.*g", precision, cast(f64) v);
+            if cast(f32) Libc.strtod(buf, null) == v { break; }
+        }
+        write_bytes(b, cast(const char*) buf, cast(usize) n);
+    }
+
+    write_any(Builder* b, any arg)
+    {
+        match typeof(arg)
+        {
+            bool
+            {
+                if cast(bool) arg { write_bytes(b, "true", 4); }
+                else { write_bytes(b, "false", 5); }
+            }
+            char { write_byte(b, cast(char) arg); }
+            i8 { write_int(b, cast(i64) cast(i8) arg); }
+            i16 { write_int(b, cast(i64) cast(i16) arg); }
+            i32 { write_int(b, cast(i64) cast(i32) arg); }
+            i64 { write_int(b, cast(i64) arg); }
+            u8 { write_uint(b, cast(u64) cast(u8) arg); }
+            u16 { write_uint(b, cast(u64) cast(u16) arg); }
+            u32 { write_uint(b, cast(u64) cast(u32) arg); }
+            u64 { write_uint(b, cast(u64) arg); }
+            f32 { write_f32(b, cast(f32) arg); }
+            f64 { write_float(b, cast(f64) arg); }
+            typeof(char*) { write_string(b, cast(char*) arg); }
+            else
+            {
+                if typeof(arg) >> 63 == 1
+                {
+                    char[24] buf;
+                    i32 n = Libc.snprintf(buf, 24, "%p", cast(void*) arg);
+                    write_bytes(b, cast(const char*) buf, cast(usize) n);
+                }
+                else { write_bytes(b, "{?}", 3); }
+            }
+        }
+    }
+
+    // Appends `fmt` with each `{}` replaced by the next argument.
+    pub write_format(Builder* b, const char* fmt, ..any args)
+    {
+        usize i = 0;
+        usize run = 0;
+        usize next = 0;
+        while fmt[i] != '\0'
+        {
+            char c = fmt[i];
+            if (c == '{' && fmt[i + 1] == '{') || (c == '}' && fmt[i + 1] == '}')
+            {
+                write_bytes(b, fmt + run, i - run + 1);
+                i += 2;
+                run = i;
+                continue;
+            }
+            if c == '{' && fmt[i + 1] == '}'
+            {
+                write_bytes(b, fmt + run, i - run);
+                if next < args.len { write_any(b, args[next]); }
+                else { write_bytes(b, "{}", 2); }
+                next++;
+                i += 2;
+                run = i;
+                continue;
+            }
+            i++;
+        }
+        write_bytes(b, fmt + run, i - run);
+    }
+
+    // Allocates a formatted string. Release with `free`.
+    pub char* format(const char* fmt, ..any args)
+    {
+        Builder b = builder_make();
+        write_format(&b, fmt, ..args);
+        to_cstring(&b);
+        return b.data;
+    }
+}

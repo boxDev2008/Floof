@@ -9,3 +9,6 @@ Makefile
 GNUmakefile
 node_modules
 *.vsix
+lib/build/
+tools/thirdparty/src/
+tools/thirdparty/.build/

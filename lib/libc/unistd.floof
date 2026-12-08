@@ -1,0 +1,13 @@
+namespace Libc
+{
+    pub const i32 F_OK = 0;
+    pub const i32 R_OK = 4;
+    pub const i32 W_OK = 2;
+    pub const i32 X_OK = 1;
+
+    pub extern "C" i32 access(const char* path, i32 mode) @feat(POSIX);
+    pub extern "C" i32 unlink(const char* path) @feat(POSIX);
+    pub extern "C" i32 rmdir(const char* path) @feat(POSIX);
+    pub extern "C" char* getcwd(char* buf, usize size) @feat(POSIX);
+    pub extern "C" i32 chdir(const char* path) @feat(POSIX);
+}

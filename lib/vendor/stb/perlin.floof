@@ -1,0 +1,16 @@
+require "stb";
+require "m" @feat(POSIX);
+
+namespace Stb
+{
+    namespace Perlin
+    {
+        pub extern "C" f32 stb_perlin_noise3(f32 x, f32 y, f32 z, i32 x_wrap, i32 y_wrap, i32 z_wrap);
+        pub extern "C" f32 stb_perlin_noise3_seed(f32 x, f32 y, f32 z, i32 x_wrap, i32 y_wrap, i32 z_wrap, i32 seed);
+        pub extern "C" f32 stb_perlin_noise3_wrap_nonpow2(f32 x, f32 y, f32 z, i32 x_wrap, i32 y_wrap, i32 z_wrap, u8 seed);
+        pub extern "C" f32 stb_perlin_noise3_derivatives(f32 x, f32 y, f32 z, i32 x_wrap, i32 y_wrap, i32 z_wrap, i32 seed, f32* dx, f32* dy, f32* dz);
+        pub extern "C" f32 stb_perlin_ridge_noise3(f32 x, f32 y, f32 z, f32 lacunarity, f32 gain, f32 offset, i32 octaves);
+        pub extern "C" f32 stb_perlin_fbm_noise3(f32 x, f32 y, f32 z, f32 lacunarity, f32 gain, i32 octaves);
+        pub extern "C" f32 stb_perlin_turbulence_noise3(f32 x, f32 y, f32 z, f32 lacunarity, f32 gain, i32 octaves);
+    }
+}

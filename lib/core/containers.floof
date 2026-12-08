@@ -1,0 +1,375 @@
+pub using libc.stdlib;
+pub using libc.string;
+pub using core.hash;
+
+namespace Containers
+{
+    // Ordering used by Map: negative, zero or positive. Add an overload inside `namespace Containers` for your own key types.
+    pub i32 compare<T: integer | float>(T a, T b)
+    {
+        if a < b { return -1; }
+        if a > b { return 1; }
+        return 0;
+    }
+
+    pub i32 compare(const char* a, const char* b)
+    {
+        return Libc.strcmp(a, b);
+    }
+
+    // A growable array. Elements are read and written through `data[i]`.
+    pub struct List<T>
+    {
+        T* data,
+        usize size,
+        usize cap
+    }
+
+    pub List<T> list_new<T>()
+    {
+        return List<T>{null, 0, 0};
+    }
+
+    // Ensures room for at least `cap` elements.
+    pub list_reserve<T>(List<T>* list, usize cap)
+    {
+        if cap <= list.cap { return; }
+        list.data = cast(T*) Libc.realloc(cast(void*) list.data, cap * sizeof(T));
+        list.cap = cap;
+    }
+
+    // Sets the size to `size`. New elements are zeroed.
+    pub list_resize<T>(List<T>* list, usize size)
+    {
+        list_reserve(list, size);
+        if size > list.size
+        {
+            Libc.memset(cast(void*) (list.data + list.size), 0, (size - list.size) * sizeof(T));
+        }
+        list.size = size;
+    }
+
+    pub list_push<T>(List<T>* list, T value)
+    {
+        if list.size == list.cap
+        {
+            list_reserve(list, list.cap == 0 ? 8 : list.cap * 2);
+        }
+        list.data[list.size] = value;
+        list.size++;
+    }
+
+    pub T list_pop<T>(List<T>* list)
+    {
+        list.size--;
+        return list.data[list.size];
+    }
+
+    // Inserts `value` at `index`, shifting later elements up.
+    pub list_insert<T>(List<T>* list, usize index, T value)
+    {
+        if list.size == list.cap
+        {
+            list_reserve(list, list.cap == 0 ? 8 : list.cap * 2);
+        }
+        Libc.memmove(cast(void*) (list.data + index + 1), cast(const void*) (list.data + index), (list.size - index) * sizeof(T));
+        list.data[index] = value;
+        list.size++;
+    }
+
+    // Removes the element at `index`, keeping the order of the rest.
+    pub T list_remove_at<T>(List<T>* list, usize index)
+    {
+        T value = list.data[index];
+        Libc.memmove(cast(void*) (list.data + index), cast(const void*) (list.data + index + 1), (list.size - index - 1) * sizeof(T));
+        list.size--;
+        return value;
+    }
+
+    // Removes the element at `index` by moving the last element into its place.
+    pub T list_swap_remove<T>(List<T>* list, usize index)
+    {
+        T value = list.data[index];
+        list.size--;
+        list.data[index] = list.data[list.size];
+        return value;
+    }
+
+    pub list_clear<T>(List<T>* list)
+    {
+        list.size = 0;
+    }
+
+    pub list_free<T>(List<T>* list)
+    {
+        Libc.free(cast(void*) list.data);
+        list.data = null;
+        list.size = 0;
+        list.cap = 0;
+    }
+
+    // An unordered hash table with open addressing.
+    pub struct HashMap<K, V>
+    {
+        K* keys,
+        V* values,
+        u8* states,
+        usize size,
+        usize used,
+        usize cap
+    }
+
+    pub HashMap<K, V> hash_map_new<K, V>()
+    {
+        return HashMap<K, V>{null, null, null, 0, 0, 0};
+    }
+
+    // Index of the slot holding `key`, or of the slot where it would be inserted.
+    pub usize hash_map_slot<K, V>(HashMap<K, V>* map, K key, bool* found)
+    {
+        usize mask = map.cap - 1;
+        usize i = cast(usize) Hash.hash(key) & mask;
+        usize insert_at = map.cap;
+        while map.states[i] != 0
+        {
+            if map.states[i] == 1
+            {
+                if Hash.equal(map.keys[i], key)
+                {
+                    *found = true;
+                    return i;
+                }
+            }
+            else
+            {
+                if insert_at == map.cap { insert_at = i; }
+            }
+            i = (i + 1) & mask;
+        }
+        *found = false;
+        return insert_at == map.cap ? i : insert_at;
+    }
+
+    // Reallocates to `cap` slots (a power of two) and reinserts every entry.
+    pub hash_map_rehash<K, V>(HashMap<K, V>* map, usize cap)
+    {
+        K* old_keys = map.keys;
+        V* old_values = map.values;
+        u8* old_states = map.states;
+        usize old_cap = map.cap;
+
+        map.keys = cast(K*) Libc.malloc(cap * sizeof(K));
+        map.values = cast(V*) Libc.malloc(cap * sizeof(V));
+        map.states = cast(u8*) Libc.calloc(cap, 1);
+        map.cap = cap;
+        map.used = map.size;
+
+        for usize i = 0; i < old_cap; i++
+        {
+            if old_states[i] == 1
+            {
+                bool found = false;
+                usize slot = hash_map_slot<K, V>(map, old_keys[i], &found);
+                map.keys[slot] = old_keys[i];
+                map.values[slot] = old_values[i];
+                map.states[slot] = 1;
+            }
+        }
+
+        Libc.free(cast(void*) old_keys);
+        Libc.free(cast(void*) old_values);
+        Libc.free(cast(void*) old_states);
+    }
+
+    // Inserts `key` or replaces its value.
+    pub hash_map_set<K, V>(HashMap<K, V>* map, K key, V value)
+    {
+        if (map.used + 1) * 4 > map.cap * 3
+        {
+            usize cap = map.cap == 0 ? 16 : map.cap;
+            if (map.size + 1) * 2 > cap { cap *= 2; }
+            hash_map_rehash(map, cap);
+        }
+
+        bool found = false;
+        usize slot = hash_map_slot(map, key, &found);
+        if !found
+        {
+            if map.states[slot] == 0 { map.used++; }
+            map.keys[slot] = key;
+            map.states[slot] = 1;
+            map.size++;
+        }
+        map.values[slot] = value;
+    }
+
+    // Pointer to the value stored for `key`, or null.
+    pub V* hash_map_get<K, V>(HashMap<K, V>* map, K key)
+    {
+        if map.size == 0 { return null; }
+        bool found = false;
+        usize slot = hash_map_slot(map, key, &found);
+        if !found { return null; }
+        return &map.values[slot];
+    }
+
+    pub bool hash_map_has<K, V>(HashMap<K, V>* map, K key)
+    {
+        return hash_map_get(map, key) != null;
+    }
+
+    // Removes `key`. Returns false if it was not present.
+    pub bool hash_map_remove<K, V>(HashMap<K, V>* map, K key)
+    {
+        if map.size == 0 { return false; }
+        bool found = false;
+        usize slot = hash_map_slot(map, key, &found);
+        if !found { return false; }
+        map.states[slot] = 2;
+        map.size--;
+        return true;
+    }
+
+    // Visits every entry: `usize it = 0; while hash_map_next(&map, &it, &key, &value) { ... }`
+    pub bool hash_map_next<K, V>(HashMap<K, V>* map, usize* it, K* key, V* value)
+    {
+        while *it < map.cap
+        {
+            usize i = *it;
+            *it = i + 1;
+            if map.states[i] == 1
+            {
+                *key = map.keys[i];
+                *value = map.values[i];
+                return true;
+            }
+        }
+        return false;
+    }
+
+    pub hash_map_clear<K, V>(HashMap<K, V>* map)
+    {
+        if map.cap > 0 { Libc.memset(cast(void*) map.states, 0, map.cap); }
+        map.size = 0;
+        map.used = 0;
+    }
+
+    pub hash_map_free<K, V>(HashMap<K, V>* map)
+    {
+        Libc.free(cast(void*) map.keys);
+        Libc.free(cast(void*) map.values);
+        Libc.free(cast(void*) map.states);
+        map.keys = null;
+        map.values = null;
+        map.states = null;
+        map.size = 0;
+        map.used = 0;
+        map.cap = 0;
+    }
+
+    // A map that keeps its keys sorted. Iterate in order with `keys[i]` and `values[i]`.
+    pub struct Map<K, V>
+    {
+        K* keys,
+        V* values,
+        usize size,
+        usize cap
+    }
+
+    pub Map<K, V> map_new<K, V>()
+    {
+        return Map<K, V>{null, null, 0, 0};
+    }
+
+    // Binary search: index of `key`, or of where it would be inserted.
+    pub usize map_search<K, V>(Map<K, V>* map, K key, bool* found)
+    {
+        usize lo = 0;
+        usize hi = map.size;
+        while lo < hi
+        {
+            usize mid = lo + (hi - lo) / 2;
+            i32 c = compare(map.keys[mid], key);
+            if c == 0
+            {
+                *found = true;
+                return mid;
+            }
+            if c < 0 { lo = mid + 1; }
+            else { hi = mid; }
+        }
+        *found = false;
+        return lo;
+    }
+
+    // Inserts `key` or replaces its value.
+    pub map_set<K, V>(Map<K, V>* map, K key, V value)
+    {
+        bool found = false;
+        usize i = map_search(map, key, &found);
+        if found
+        {
+            map.values[i] = value;
+            return;
+        }
+
+        if map.size == map.cap
+        {
+            map.cap = map.cap == 0 ? 8 : map.cap * 2;
+            map.keys = cast(K*) Libc.realloc(cast(void*) map.keys, map.cap * sizeof(K));
+            map.values = cast(V*) Libc.realloc(cast(void*) map.values, map.cap * sizeof(V));
+        }
+
+        usize tail = map.size - i;
+        Libc.memmove(cast(void*) (map.keys + i + 1), cast(const void*) (map.keys + i), tail * sizeof(K));
+        Libc.memmove(cast(void*) (map.values + i + 1), cast(const void*) (map.values + i), tail * sizeof(V));
+        map.keys[i] = key;
+        map.values[i] = value;
+        map.size++;
+    }
+
+    // Pointer to the value stored for `key`, or null.
+    pub V* map_get<K, V>(Map<K, V>* map, K key)
+    {
+        bool found = false;
+        usize i = map_search(map, key, &found);
+        if !found { return null; }
+        return &map.values[i];
+    }
+
+    pub bool map_has<K, V>(Map<K, V>* map, K key)
+    {
+        bool found = false;
+        map_search(map, key, &found);
+        return found;
+    }
+
+    // Removes `key`. Returns false if it was not present.
+    pub bool map_remove<K, V>(Map<K, V>* map, K key)
+    {
+        bool found = false;
+        usize i = map_search(map, key, &found);
+        if !found { return false; }
+
+        usize tail = map.size - i - 1;
+        Libc.memmove(cast(void*) (map.keys + i), cast(const void*) (map.keys + i + 1), tail * sizeof(K));
+        Libc.memmove(cast(void*) (map.values + i), cast(const void*) (map.values + i + 1), tail * sizeof(V));
+        map.size--;
+        return true;
+    }
+
+    pub map_clear<K, V>(Map<K, V>* map)
+    {
+        map.size = 0;
+    }
+
+    pub map_free<K, V>(Map<K, V>* map)
+    {
+        Libc.free(cast(void*) map.keys);
+        Libc.free(cast(void*) map.values);
+        map.keys = null;
+        map.values = null;
+        map.size = 0;
+        map.cap = 0;
+    }
+}

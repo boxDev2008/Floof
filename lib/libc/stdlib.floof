@@ -1,0 +1,9 @@
+namespace Libc
+{
+    pub extern "C" void* malloc(usize size);
+    pub extern "C" void* calloc(usize count, usize size);
+    pub extern "C" void* realloc(void* ptr, usize size);
+    pub extern "C" free(void* ptr);
+    pub extern "C" f64 strtod(const char* str, char** end);
+    pub extern "C" i64 strtoll(const char* str, char** end, i32 base);
+}

@@ -170,6 +170,16 @@ public:
 
     std::unique_ptr<Module> GetModule() { return std::move(m_module); }
 
+    // Modules whose functions or globals the generated code actually refers to; only these need to be linked
+    std::set<std::string> UsedModules() const
+    {
+        std::set<std::string> used;
+        for (const auto& [value, owners] : m_importOwners)
+            if (!value->use_empty())
+                used.insert(owners.begin(), owners.end());
+        return used;
+    }
+
 private:
     struct Scope
     {
@@ -187,6 +197,7 @@ private:
     }
 
     std::unordered_set<std::string> m_importedModules;
+    std::map<GlobalValue*, std::set<std::string>> m_importOwners;
     void ImportModuleRecursively(const std::string& moduleName, std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable)
     {
         if (m_importedModules.count(moduleName) > 0)
@@ -301,7 +312,7 @@ private:
             {
                 auto* decl = static_cast<const GlobalVarDecl*>(entry.decl);
                 RejectDuplicate(m_globals, decl->ns, decl->name, entry);
-                ImportGlobal(decl);
+                m_importOwners[ImportGlobal(decl)].insert(*entry.module);
                 break;
             }
             case DeclKind::Proc:
@@ -309,7 +320,7 @@ private:
                 auto* proc = static_cast<const ProcDecl*>(entry.decl);
                 if (proc->generic_params.empty())
                 {
-                    DeclareFunction(proc, GlobalValue::ExternalLinkage);
+                    m_importOwners[DeclareFunction(proc, GlobalValue::ExternalLinkage).function].insert(*entry.module);
                     break;
                 }
 
@@ -318,7 +329,7 @@ private:
                 if (m_privateExternsDeclared.insert(*entry.module).second)
                     for (const auto& other : m_moduleTable->at(*entry.module)->procs)
                         if (!other->is_pub && other->is_extern && m_importedDecls.insert(other.get()).second)
-                            DeclareFunction(other.get(), GlobalValue::ExternalLinkage);
+                            m_importOwners[DeclareFunction(other.get(), GlobalValue::ExternalLinkage).function].insert(*entry.module);
                 break;
             }
         }
@@ -332,7 +343,7 @@ private:
             Error("'" + key + "' is declared more than once (also in module '" + *entry.module + "')", entry.decl->line);
     }
 
-    void ImportGlobal(const GlobalVarDecl* decl)
+    GlobalValue* ImportGlobal(const GlobalVarDecl* decl)
     {
         NamespaceGuard guard(*this, decl->ns);
         std::string name = QualifyName(decl->ns, decl->name);
@@ -344,6 +355,7 @@ private:
         if (const AttributeNode* align = FindAttribute(decl->attributes, "align"))
             globalVar->setAlignment(Align(AttributeResolver::AlignValue(*align)));
         m_globals[name] = {type, globalVar, decl->type->is_const};
+        return globalVar;
     }
 
     struct NamespaceGuard
@@ -3725,11 +3737,8 @@ private:
 
         if (unary->op == '!')
         {
-            TypedValue operand = EvaluateRValue(unary->operand.get());
-            Value* cond = operand.type.llvmType->isFloatingPointTy()
-                ? m_builder.CreateFCmpUNE(operand.value, ConstantFP::get(operand.type.llvmType, 0.0))
-                : m_builder.CreateICmpNE(operand.value, ConstantInt::get(operand.type.llvmType, 0));
-            Value* result = m_builder.CreateNot(cond);
+            TypedValue cond = EnsureBooleanType(EvaluateRValue(unary->operand.get()), unary->line);
+            Value* result = m_builder.CreateNot(cond.value);
             return TypedValue(result, TypeInfo(m_builder.getInt1Ty(), false));
         }
         

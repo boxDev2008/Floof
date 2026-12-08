@@ -1,0 +1,21 @@
+require "stb";
+require "m" @feat(POSIX);
+
+namespace Stb
+{
+    namespace ConnectedComponents
+    {
+        pub const u32 STBCC_NULL_UNIQUE_ID = 4294967295;
+
+        pub struct stbcc_grid { }
+
+        pub extern "C" usize stbcc_grid_sizeof();
+        pub extern "C" stbcc_init_grid(stbcc_grid* g, u8* map, i32 w, i32 h);
+        pub extern "C" stbcc_update_grid(stbcc_grid* g, i32 x, i32 y, i32 solid);
+        pub extern "C" i32 stbcc_query_grid_node_connection(stbcc_grid* g, i32 x1, i32 y1, i32 x2, i32 y2);
+        pub extern "C" stbcc_update_batch_begin(stbcc_grid* g);
+        pub extern "C" stbcc_update_batch_end(stbcc_grid* g);
+        pub extern "C" i32 stbcc_query_grid_open(stbcc_grid* g, i32 x, i32 y);
+        pub extern "C" u32 stbcc_get_unique_id(stbcc_grid* g, i32 x, i32 y);
+    }
+}

@@ -1,0 +1,13 @@
+namespace Libc
+{
+    pub extern "C" usize strlen(const char* s);
+    pub extern "C" i32 strcmp(const char* a, const char* b);
+    pub extern "C" i32 strncmp(const char* a, const char* b, usize n);
+    pub extern "C" char* strchr(const char* s, i32 c);
+    pub extern "C" char* strrchr(const char* s, i32 c);
+    pub extern "C" char* strstr(const char* haystack, const char* needle);
+    pub extern "C" void* memcpy(void* dst, const void* src, usize n);
+    pub extern "C" void* memmove(void* dst, const void* src, usize n);
+    pub extern "C" i32 memcmp(const void* a, const void* b, usize n);
+    pub extern "C" void* memset(void* dst, i32 c, usize n);
+}

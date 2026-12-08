@@ -1,0 +1,39 @@
+using libc.string;
+
+namespace Hash
+{
+    // Hash used by HashMap. Add an overload inside `namespace Hash` for your own key types.
+    pub u64 hash<T: integer>(T x)
+    {
+        u64 golden = (cast(u64) 2654435769 << 32) | 2135587861;
+        u64 m1 = (cast(u64) 3210233709 << 32) | 484763065;
+        u64 m2 = (cast(u64) 2496678331 << 32) | 321982955;
+        u64 z = cast(u64) x + golden;
+        z = (z ^ (z >> 30)) * m1;
+        z = (z ^ (z >> 27)) * m2;
+        return z ^ (z >> 31);
+    }
+
+    pub u64 hash(const char* s)
+    {
+        u64 h = (cast(u64) 3421674724 << 32) | 2216829733;
+        usize i = 0;
+        while s[i] != '\0'
+        {
+            h = (h ^ cast(u64) cast(u8) s[i]) * 1099511628211;
+            i++;
+        }
+        return h;
+    }
+
+    // Equality used by HashMap. Add an overload inside `namespace Hash` for your own key types.
+    pub bool equal<T: integer | float>(T a, T b)
+    {
+        return a == b;
+    }
+
+    pub bool equal(const char* a, const char* b)
+    {
+        return Libc.strcmp(a, b) == 0;
+    }
+}

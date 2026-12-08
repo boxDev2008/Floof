@@ -1,0 +1,13 @@
+require "stb";
+require "m" @feat(POSIX);
+
+namespace Stb
+{
+    namespace Include
+    {
+        pub extern "C" char* stb_include_string(const char* str, const char* inject, const char* path_to_includes, const char* filename_for_line_directive, char* error);
+        pub extern "C" char* stb_include_strings(const char** strs, i32 count, const char* inject, const char* path_to_includes, const char* filename_for_line_directive, char* error);
+        pub extern "C" char* stb_include_file(const char* filename, const char* inject, const char* path_to_includes, char* error);
+        pub extern "C" stb_include_free(char* p);
+    }
+}

@@ -1,0 +1,13 @@
+require "stb";
+require "m" @feat(POSIX);
+
+namespace Stb
+{
+    namespace EasyFont
+    {
+        pub extern "C" i32 stb_easy_font_print(f32 x, f32 y, char* text, u8* color, void* vertex_buffer, i32 vbuf_size);
+        pub extern "C" i32 stb_easy_font_width(char* text);
+        pub extern "C" i32 stb_easy_font_height(char* text);
+        pub extern "C" stb_easy_font_spacing(f32 spacing);
+    }
+}

@@ -1,0 +1,27 @@
+namespace Libc
+{
+    pub const u32 CP_UTF8 = 65001;
+    pub const u32 INVALID_FILE_ATTRIBUTES = 4294967295;
+    pub const u32 FILE_ATTRIBUTE_READONLY = 1;
+    pub const u32 FILE_ATTRIBUTE_DIRECTORY = 16;
+    pub const u32 FILE_ATTRIBUTE_NORMAL = 128;
+    pub const u32 FILE_ATTRIBUTE_REPARSE_POINT = 1024;
+    pub const u32 MOVEFILE_REPLACE_EXISTING = 1;
+    pub const u32 MOVEFILE_COPY_ALLOWED = 2;
+
+    pub extern "C" i32 MultiByteToWideChar(u32 code_page, u32 flags, const char* str, i32 len, u16* out, i32 out_len) @feat(WIN32);
+    pub extern "C" i32 WideCharToMultiByte(u32 code_page, u32 flags, const u16* str, i32 len, char* out, i32 out_len, const char* default_char, i32* used_default) @feat(WIN32);
+
+    pub extern "C" u32 GetFileAttributesW(const u16* path) @feat(WIN32);
+    pub extern "C" i32 GetFileAttributesExW(const u16* path, i32 level, void* info) @feat(WIN32);
+    pub extern "C" i32 SetFileAttributesW(const u16* path, u32 attributes) @feat(WIN32);
+    pub extern "C" i32 CreateDirectoryW(const u16* path, void* security) @feat(WIN32);
+    pub extern "C" i32 RemoveDirectoryW(const u16* path) @feat(WIN32);
+    pub extern "C" i32 DeleteFileW(const u16* path) @feat(WIN32);
+    pub extern "C" i32 MoveFileExW(const u16* from, const u16* to, u32 flags) @feat(WIN32);
+    pub extern "C" void* FindFirstFileW(const u16* pattern, void* data) @feat(WIN32);
+    pub extern "C" i32 FindNextFileW(void* handle, void* data) @feat(WIN32);
+    pub extern "C" i32 FindClose(void* handle) @feat(WIN32);
+    pub extern "C" u32 GetCurrentDirectoryW(u32 len, u16* buf) @feat(WIN32);
+    pub extern "C" i32 SetCurrentDirectoryW(const u16* path) @feat(WIN32);
+}

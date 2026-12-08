@@ -1,0 +1,49 @@
+require "stb";
+require "m" @feat(POSIX);
+
+namespace Stb
+{
+    namespace HerringboneWangTile
+    {
+        pub extern "C" const char* stbhw_get_last_error();
+        pub extern "C" i32 stbhw_build_tileset_from_image(stbhw_tileset* ts, u8* pixels, i32 stride_in_bytes, i32 w, i32 h);
+        pub extern "C" stbhw_free_tileset(stbhw_tileset* ts);
+        pub extern "C" i32 stbhw_generate_image(stbhw_tileset* ts, i32** weighting, u8* pixels, i32 stride_in_bytes, i32 w, i32 h);
+        pub struct stbhw_tile
+        {
+            i8 a,
+            i8 b,
+            i8 c,
+            i8 d,
+            i8 e,
+            i8 f,
+            u8[1] pixels
+        }
+
+        pub struct stbhw_tileset
+        {
+            i32 is_corner,
+            i32[6] num_color,
+            i32 short_side_len,
+            stbhw_tile** h_tiles,
+            stbhw_tile** v_tiles,
+            i32 num_h_tiles,
+            i32 max_h_tiles,
+            i32 num_v_tiles,
+            i32 max_v_tiles
+        }
+
+        pub struct stbhw_config
+        {
+            i32 is_corner,
+            i32 short_side_len,
+            i32[6] num_color,
+            i32 num_vary_x,
+            i32 num_vary_y,
+            i32[4][4] corner_type_color_template
+        }
+
+        pub extern "C" stbhw_get_template_size(stbhw_config* c, i32* w, i32* h);
+        pub extern "C" i32 stbhw_make_template(stbhw_config* c, u8* data, i32 w, i32 h, i32 stride_in_bytes);
+    }
+}
