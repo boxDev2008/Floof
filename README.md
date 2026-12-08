@@ -9,12 +9,12 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" alt="License: Apache 2.0"></a>
-  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey.svg" alt="Platforms: Linux | Windows">
-  <img src="https://img.shields.io/badge/arch-x86__64-lightgrey.svg" alt="Architecture: x86_64">
-  <img src="https://img.shields.io/badge/written%20in-C%2B%2B20-00599C.svg?logo=cplusplus&logoColor=white" alt="Written in C++20">
-  <img src="https://img.shields.io/badge/backend-LLVM-262D3A.svg?logo=llvm&logoColor=white" alt="Backend: LLVM">
-  <img src="https://img.shields.io/badge/language-Floof-B48CFF.svg" alt="Language: Floof">
+  <img src="https://img.shields.io/badge/C%2B%2B20-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++20">
+  <img src="https://img.shields.io/badge/LLVM-262D3A?style=for-the-badge&logo=llvm&logoColor=white" alt="LLVM">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=for-the-badge" alt="License: Apache 2.0"></a>
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey?style=for-the-badge" alt="Platforms: Linux | Windows">
+  <img src="https://img.shields.io/badge/arch-x86__64-lightgrey?style=for-the-badge" alt="Architecture: x86_64">
+  <img src="https://img.shields.io/badge/language-Floof-B48CFF?style=for-the-badge" alt="Language: Floof">
 </p>
 
 ---
