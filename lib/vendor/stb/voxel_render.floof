@@ -48,12 +48,12 @@ namespace Stb
         pub const i32 STBVOX_UNIFORM_TYPE_vec4 = 4;
         pub struct stbvox_uniform_info
         {
-            i32 type,
-            i32 bytes_per_element,
-            i32 array_length,
-            char* name,
-            f32* default_value,
-            i32 use_tex_buffer
+            i32 type;
+            i32 bytes_per_element;
+            i32 array_length;
+            char* name;
+            f32* default_value;
+            i32 use_tex_buffer;
         }
 
         pub const i32 STBVOX_GEOM_empty = 0;
@@ -83,56 +83,56 @@ namespace Stb
         pub typename stbvox_block_type = u8;
         pub struct stbvox_rgb
         {
-            u8 r,
-            u8 g,
-            u8 b
+            u8 r;
+            u8 g;
+            u8 b;
         }
 
         pub struct stbvox_input_description
         {
-            u8 lighting_at_vertices,
-            stbvox_rgb* rgb,
-            u8* lighting,
-            stbvox_block_type* blocktype,
-            u8* geometry,
-            u8* block_geometry,
-            u8* block_tex1,
-            u8* block_tex1_face,
-            u8* tex2,
-            u8* block_tex2,
-            u8* block_tex2_face,
-            u8* color,
-            u8* block_color,
-            u8* block_color_face,
-            u8* block_texlerp,
-            u8* block_texlerp_face,
-            u8* block_vheight,
-            u8* selector,
-            u8* block_selector,
-            u8* side_texrot,
-            u8* block_side_texrot,
-            u8* overlay,
-            u8* overlay_tex1,
-            u8* overlay_tex2,
-            u8* overlay_color,
-            u8* overlay_side_texrot,
-            u8* rotate,
-            u8* tex2_for_tex1,
-            u8* tex2_replace,
-            u8* tex2_facemask,
-            u8* extended_color,
-            u8* ecolor_color,
-            u8* ecolor_facemask,
-            u8* color2,
-            u8* color2_facemask,
-            u8* color3,
-            u8* color3_facemask,
-            u8* texlerp_simple,
-            u8* texlerp,
-            u16* texlerp_vert3,
-            u16* texlerp_face3,
-            u8* vheight,
-            u8* packed_compact
+            u8 lighting_at_vertices;
+            stbvox_rgb* rgb;
+            u8* lighting;
+            stbvox_block_type* blocktype;
+            u8* geometry;
+            u8* block_geometry;
+            u8* block_tex1;
+            u8* block_tex1_face;
+            u8* tex2;
+            u8* block_tex2;
+            u8* block_tex2_face;
+            u8* color;
+            u8* block_color;
+            u8* block_color_face;
+            u8* block_texlerp;
+            u8* block_texlerp_face;
+            u8* block_vheight;
+            u8* selector;
+            u8* block_selector;
+            u8* side_texrot;
+            u8* block_side_texrot;
+            u8* overlay;
+            u8* overlay_tex1;
+            u8* overlay_tex2;
+            u8* overlay_color;
+            u8* overlay_side_texrot;
+            u8* rotate;
+            u8* tex2_for_tex1;
+            u8* tex2_replace;
+            u8* tex2_facemask;
+            u8* extended_color;
+            u8* ecolor_color;
+            u8* ecolor_facemask;
+            u8* color2;
+            u8* color2_facemask;
+            u8* color3;
+            u8* color3_facemask;
+            u8* texlerp_simple;
+            u8* texlerp;
+            u16* texlerp_vert3;
+            u16* texlerp_face3;
+            u8* vheight;
+            u8* packed_compact;
         }
 
         pub const i32 STBVOX_VERTEX_HEIGHT_0 = 0;
@@ -157,35 +157,35 @@ namespace Stb
         pub const i32 STBVOX_TEXLERP3_7_8 = 7;
         pub struct stbvox_mesh_maker
         {
-            stbvox_input_description input,
-            i32 cur_x,
-            i32 cur_y,
-            i32 cur_z,
-            i32 x0,
-            i32 y0,
-            i32 z0,
-            i32 x1,
-            i32 y1,
-            i32 z1,
-            i32 x_stride_in_bytes,
-            i32 y_stride_in_bytes,
-            i32 config_dirty,
-            i32 default_mesh,
-            u32 tags,
-            i32[6][4] cube_vertex_offset,
-            i32[6][4] vertex_gather_offset,
-            i32 pos_x,
-            i32 pos_y,
-            i32 pos_z,
-            i32 full,
-            char*[2][3] output_cur,
-            char*[2][3] output_end,
-            char*[2][3] output_buffer,
-            i32[2][3] output_len,
-            i32[2][3] output_size,
-            i32[2][3] output_step,
-            i32 num_mesh_slots,
-            f32[128][2] default_tex_scale
+            stbvox_input_description input;
+            i32 cur_x;
+            i32 cur_y;
+            i32 cur_z;
+            i32 x0;
+            i32 y0;
+            i32 z0;
+            i32 x1;
+            i32 y1;
+            i32 z1;
+            i32 x_stride_in_bytes;
+            i32 y_stride_in_bytes;
+            i32 config_dirty;
+            i32 default_mesh;
+            u32 tags;
+            i32[6][4] cube_vertex_offset;
+            i32[6][4] vertex_gather_offset;
+            i32 pos_x;
+            i32 pos_y;
+            i32 pos_z;
+            i32 full;
+            char*[2][3] output_cur;
+            char*[2][3] output_end;
+            char*[2][3] output_buffer;
+            i32[2][3] output_len;
+            i32[2][3] output_size;
+            i32[2][3] output_step;
+            i32 num_mesh_slots;
+            f32[128][2] default_tex_scale;
         }
     }
 }

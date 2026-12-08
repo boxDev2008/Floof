@@ -14,20 +14,20 @@ namespace Stb
         pub extern "C" hexwave_generate_samples(f32* output, i32 num_samples, HexWave* hex, f32 freq);
         pub struct HexWaveParameters
         {
-            i32 reflect,
-            f32 peak_time,
-            f32 zero_wait,
-            f32 half_height
+            i32 reflect;
+            f32 peak_time;
+            f32 zero_wait;
+            f32 half_height;
         }
 
         pub struct HexWave
         {
-            f32 t,
-            f32 prev_dt,
-            HexWaveParameters current,
-            HexWaveParameters pending,
-            i32 have_pending,
-            f32[64] buffer
+            f32 t;
+            f32 prev_dt;
+            HexWaveParameters current;
+            HexWaveParameters pending;
+            i32 have_pending;
+            f32[64] buffer;
         }
     }
 }

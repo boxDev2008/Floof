@@ -269,7 +269,7 @@ class Target:
             raise Unsupported("variadic function pointer: " + qual)
         ptypes = ", ".join(self.floof_type(x) for x in params)
         rtype = self.floof_type(ret)
-        return f"({ptypes})" + ("" if rtype == "void" else f" -> {rtype}")
+        return f"{rtype} ({ptypes})"
 
     def function_type(self, node):
         stack = [node]
@@ -283,7 +283,7 @@ class Target:
                     variadic = ", ..." if n.get("variadic") else ""
                     if variadic:
                         raise Unsupported("variadic function pointer")
-                    return f"({params})" + ("" if ret == "void" else f" -> {ret}")
+                    return f"{ret} ({params})"
                 if n.get("kind") == "FunctionNoProtoType":
                     raise Unsupported("function pointer without prototype")
                 stack += n.get("inner", [])
@@ -483,10 +483,10 @@ def render_plan(plan, feat):
         ub = int(unit[1:]) // 8
         attrs = f" @align({plan.align})" if plan.align > 8 else ""
         count = max(plan.size // ub, 1)
-        return out + [f"    pub struct {plan.name}{attrs}{feat_attr(feat)}", "    {", f"        {unit}[{count}] opaque", "    }", ""]
+        return out + [f"    pub struct {plan.name}{attrs}{feat_attr(feat)}", "    {", f"        {unit}[{count}] opaque;", "    }", ""]
     align_attr = f" @align({plan.extra_align})" if plan.extra_align else ""
     return out + [f"    pub struct {plan.name}{align_attr}{feat_attr(feat)}", "    {",
-                  ",\n".join("        " + l for l in plan.lines), "    }", ""]
+                  "\n".join("        " + l + ";" for l in plan.lines), "    }", ""]
 
 
 def enum_base(values, node):

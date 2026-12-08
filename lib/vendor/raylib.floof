@@ -45,246 +45,246 @@ namespace Raylib
 
     pub struct Vector2
     {
-        f32 x,
-        f32 y
+        f32 x;
+        f32 y;
     }
 
     pub struct Vector3
     {
-        f32 x,
-        f32 y,
-        f32 z
+        f32 x;
+        f32 y;
+        f32 z;
     }
 
     pub struct Vector4
     {
-        f32 x,
-        f32 y,
-        f32 z,
-        f32 w
+        f32 x;
+        f32 y;
+        f32 z;
+        f32 w;
     }
 
     pub typename Quaternion = Vector4;
     pub struct Matrix
     {
-        f32 m0,
-        f32 m4,
-        f32 m8,
-        f32 m12,
-        f32 m1,
-        f32 m5,
-        f32 m9,
-        f32 m13,
-        f32 m2,
-        f32 m6,
-        f32 m10,
-        f32 m14,
-        f32 m3,
-        f32 m7,
-        f32 m11,
-        f32 m15
+        f32 m0;
+        f32 m4;
+        f32 m8;
+        f32 m12;
+        f32 m1;
+        f32 m5;
+        f32 m9;
+        f32 m13;
+        f32 m2;
+        f32 m6;
+        f32 m10;
+        f32 m14;
+        f32 m3;
+        f32 m7;
+        f32 m11;
+        f32 m15;
     }
 
     pub struct Color
     {
-        u8 r,
-        u8 g,
-        u8 b,
-        u8 a
+        u8 r;
+        u8 g;
+        u8 b;
+        u8 a;
     }
 
     pub struct Rectangle
     {
-        f32 x,
-        f32 y,
-        f32 width,
-        f32 height
+        f32 x;
+        f32 y;
+        f32 width;
+        f32 height;
     }
 
     pub struct Image
     {
-        void* data,
-        i32 width,
-        i32 height,
-        i32 mipmaps,
-        i32 format
+        void* data;
+        i32 width;
+        i32 height;
+        i32 mipmaps;
+        i32 format;
     }
 
     pub struct Texture
     {
-        u32 id,
-        i32 width,
-        i32 height,
-        i32 mipmaps,
-        i32 format
+        u32 id;
+        i32 width;
+        i32 height;
+        i32 mipmaps;
+        i32 format;
     }
 
     pub typename Texture2D = Texture;
     pub typename TextureCubemap = Texture;
     pub struct RenderTexture
     {
-        u32 id,
-        Texture texture,
-        Texture depth
+        u32 id;
+        Texture texture;
+        Texture depth;
     }
 
     pub typename RenderTexture2D = RenderTexture;
     pub struct NPatchInfo
     {
-        Rectangle source,
-        i32 left,
-        i32 top,
-        i32 right,
-        i32 bottom,
-        i32 layout
+        Rectangle source;
+        i32 left;
+        i32 top;
+        i32 right;
+        i32 bottom;
+        i32 layout;
     }
 
     pub struct GlyphInfo
     {
-        i32 value,
-        i32 offsetX,
-        i32 offsetY,
-        i32 advanceX,
-        Image image
+        i32 value;
+        i32 offsetX;
+        i32 offsetY;
+        i32 advanceX;
+        Image image;
     }
 
     pub struct Font
     {
-        i32 baseSize,
-        i32 glyphCount,
-        i32 glyphPadding,
-        Texture2D texture,
-        Rectangle* recs,
-        GlyphInfo* glyphs
+        i32 baseSize;
+        i32 glyphCount;
+        i32 glyphPadding;
+        Texture2D texture;
+        Rectangle* recs;
+        GlyphInfo* glyphs;
     }
 
     pub struct Camera3D
     {
-        Vector3 position,
-        Vector3 target,
-        Vector3 up,
-        f32 fovy,
-        i32 projection
+        Vector3 position;
+        Vector3 target;
+        Vector3 up;
+        f32 fovy;
+        i32 projection;
     }
 
     pub typename Camera = Camera3D;
     pub struct Camera2D
     {
-        Vector2 offset,
-        Vector2 target,
-        f32 rotation,
-        f32 zoom
+        Vector2 offset;
+        Vector2 target;
+        f32 rotation;
+        f32 zoom;
     }
 
     pub struct Mesh
     {
-        i32 vertexCount,
-        i32 triangleCount,
-        f32* vertices,
-        f32* texcoords,
-        f32* texcoords2,
-        f32* normals,
-        f32* tangents,
-        u8* colors,
-        u16* indices,
-        i32 boneCount,
-        u8* boneIndices,
-        f32* boneWeights,
-        f32* animVertices,
-        f32* animNormals,
-        u32 vaoId,
-        u32* vboId
+        i32 vertexCount;
+        i32 triangleCount;
+        f32* vertices;
+        f32* texcoords;
+        f32* texcoords2;
+        f32* normals;
+        f32* tangents;
+        u8* colors;
+        u16* indices;
+        i32 boneCount;
+        u8* boneIndices;
+        f32* boneWeights;
+        f32* animVertices;
+        f32* animNormals;
+        u32 vaoId;
+        u32* vboId;
     }
 
     pub struct Shader
     {
-        u32 id,
-        i32* locs
+        u32 id;
+        i32* locs;
     }
 
     pub struct MaterialMap
     {
-        Texture2D texture,
-        Color color,
-        f32 value
+        Texture2D texture;
+        Color color;
+        f32 value;
     }
 
     pub struct Material
     {
-        Shader shader,
-        MaterialMap* maps,
-        f32[4] params
+        Shader shader;
+        MaterialMap* maps;
+        f32[4] params;
     }
 
     pub struct Transform
     {
-        Vector3 translation,
-        Quaternion rotation,
-        Vector3 scale
+        Vector3 translation;
+        Quaternion rotation;
+        Vector3 scale;
     }
 
     pub typename ModelAnimPose = Transform*;
     pub struct BoneInfo
     {
-        char[32] name,
-        i32 parent
+        char[32] name;
+        i32 parent;
     }
 
     pub struct ModelSkeleton
     {
-        u32 boneCount,
-        BoneInfo* bones,
-        ModelAnimPose bindPose
+        u32 boneCount;
+        BoneInfo* bones;
+        ModelAnimPose bindPose;
     }
 
     pub struct Model
     {
-        Matrix transform,
-        i32 meshCount,
-        i32 materialCount,
-        Mesh* meshes,
-        Material* materials,
-        i32* meshMaterial,
-        ModelSkeleton skeleton,
-        ModelAnimPose currentPose,
-        Matrix* boneMatrices
+        Matrix transform;
+        i32 meshCount;
+        i32 materialCount;
+        Mesh* meshes;
+        Material* materials;
+        i32* meshMaterial;
+        ModelSkeleton skeleton;
+        ModelAnimPose currentPose;
+        Matrix* boneMatrices;
     }
 
     pub struct ModelAnimation
     {
-        char[32] name,
-        u32 boneCount,
-        i32 keyframeCount,
-        ModelAnimPose* keyframePoses
+        char[32] name;
+        u32 boneCount;
+        i32 keyframeCount;
+        ModelAnimPose* keyframePoses;
     }
 
     pub struct Ray
     {
-        Vector3 position,
-        Vector3 direction
+        Vector3 position;
+        Vector3 direction;
     }
 
     pub struct RayCollision
     {
-        bool hit,
-        f32 distance,
-        Vector3 point,
-        Vector3 normal
+        bool hit;
+        f32 distance;
+        Vector3 point;
+        Vector3 normal;
     }
 
     pub struct BoundingBox
     {
-        Vector3 min,
-        Vector3 max
+        Vector3 min;
+        Vector3 max;
     }
 
     pub struct Wave
     {
-        u32 frameCount,
-        u32 sampleRate,
-        u32 sampleSize,
-        u32 channels,
-        void* data
+        u32 frameCount;
+        u32 sampleRate;
+        u32 sampleSize;
+        u32 channels;
+        void* data;
     }
 
     pub struct rAudioBuffer { }
@@ -293,71 +293,71 @@ namespace Raylib
 
     pub struct AudioStream
     {
-        rAudioBuffer* buffer,
-        rAudioProcessor* processor,
-        u32 sampleRate,
-        u32 sampleSize,
-        u32 channels
+        rAudioBuffer* buffer;
+        rAudioProcessor* processor;
+        u32 sampleRate;
+        u32 sampleSize;
+        u32 channels;
     }
 
     pub struct Sound
     {
-        AudioStream stream,
-        u32 frameCount
+        AudioStream stream;
+        u32 frameCount;
     }
 
     pub struct Music
     {
-        AudioStream stream,
-        u32 frameCount,
-        bool looping,
-        i32 ctxType,
-        void* ctxData
+        AudioStream stream;
+        u32 frameCount;
+        bool looping;
+        i32 ctxType;
+        void* ctxData;
     }
 
     pub struct VrDeviceInfo
     {
-        i32 hResolution,
-        i32 vResolution,
-        f32 hScreenSize,
-        f32 vScreenSize,
-        f32 eyeToScreenDistance,
-        f32 lensSeparationDistance,
-        f32 interpupillaryDistance,
-        f32[4] lensDistortionValues,
-        f32[4] chromaAbCorrection
+        i32 hResolution;
+        i32 vResolution;
+        f32 hScreenSize;
+        f32 vScreenSize;
+        f32 eyeToScreenDistance;
+        f32 lensSeparationDistance;
+        f32 interpupillaryDistance;
+        f32[4] lensDistortionValues;
+        f32[4] chromaAbCorrection;
     }
 
     pub struct VrStereoConfig
     {
-        Matrix[2] projection,
-        Matrix[2] viewOffset,
-        f32[2] leftLensCenter,
-        f32[2] rightLensCenter,
-        f32[2] leftScreenCenter,
-        f32[2] rightScreenCenter,
-        f32[2] scale,
-        f32[2] scaleIn
+        Matrix[2] projection;
+        Matrix[2] viewOffset;
+        f32[2] leftLensCenter;
+        f32[2] rightLensCenter;
+        f32[2] leftScreenCenter;
+        f32[2] rightScreenCenter;
+        f32[2] scale;
+        f32[2] scaleIn;
     }
 
     pub struct FilePathList
     {
-        u32 count,
-        char** paths
+        u32 count;
+        char** paths;
     }
 
     pub struct AutomationEvent
     {
-        u32 frame,
-        u32 type,
-        i32[4] params
+        u32 frame;
+        u32 type;
+        i32[4] params;
     }
 
     pub struct AutomationEventList
     {
-        u32 capacity,
-        u32 count,
-        AutomationEvent* events
+        u32 capacity;
+        u32 count;
+        AutomationEvent* events;
     }
 
     pub enum ConfigFlags : i32
@@ -749,11 +749,11 @@ namespace Raylib
         NPATCH_THREE_PATCH_HORIZONTAL = 2
     }
 
-    pub typename TraceLogCallback = (i32, const char*, void*);
-    pub typename LoadFileDataCallback = (const char*, i32*) -> u8*;
-    pub typename SaveFileDataCallback = (const char*, const void*, i32) -> bool;
-    pub typename LoadFileTextCallback = (const char*) -> char*;
-    pub typename SaveFileTextCallback = (const char*, const char*) -> bool;
+    pub typename TraceLogCallback = void (i32, const char*, void*);
+    pub typename LoadFileDataCallback = u8* (const char*, i32*);
+    pub typename SaveFileDataCallback = bool (const char*, const void*, i32);
+    pub typename LoadFileTextCallback = char* (const char*);
+    pub typename SaveFileTextCallback = bool (const char*, const char*);
     pub extern "C" InitWindow(i32 width, i32 height, const char* title);
     pub extern "C" CloseWindow();
     pub extern "C" bool WindowShouldClose();
@@ -1308,7 +1308,7 @@ namespace Raylib
     pub extern "C" RayCollision GetRayCollisionMesh(Ray ray, Mesh mesh, Matrix transform);
     pub extern "C" RayCollision GetRayCollisionTriangle(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3);
     pub extern "C" RayCollision GetRayCollisionQuad(Ray ray, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 p4);
-    pub typename AudioCallback = (void*, u32);
+    pub typename AudioCallback = void (void*, u32);
     pub extern "C" InitAudioDevice();
     pub extern "C" CloseAudioDevice();
     pub extern "C" bool IsAudioDeviceReady();

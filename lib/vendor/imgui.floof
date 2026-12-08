@@ -71,26 +71,26 @@ namespace Imgui
     pub typename ImWchar16 = u16;
     pub typename ImWchar = ImWchar16;
     pub typename ImGuiSelectionUserData = ImS64;
-    pub typename ImGuiInputTextCallback = (ImGuiInputTextCallbackData*) -> i32;
-    pub typename ImGuiSizeCallback = (ImGuiSizeCallbackData*);
-    pub typename ImGuiMemAllocFunc = (usize, void*) -> void*;
-    pub typename ImGuiMemFreeFunc = (void*, void*);
+    pub typename ImGuiInputTextCallback = i32 (ImGuiInputTextCallbackData*);
+    pub typename ImGuiSizeCallback = void (ImGuiSizeCallbackData*);
+    pub typename ImGuiMemAllocFunc = void* (usize, void*);
+    pub typename ImGuiMemFreeFunc = void (void*, void*);
     pub struct ImVec2_c { }
 
     pub struct ImVec2
     {
-        f32 x,
-        f32 y
+        f32 x;
+        f32 y;
     }
 
     pub struct ImVec4_c { }
 
     pub struct ImVec4
     {
-        f32 x,
-        f32 y,
-        f32 z,
-        f32 w
+        f32 x;
+        f32 y;
+        f32 z;
+        f32 w;
     }
 
     pub typename ImTextureID = ImU64;
@@ -98,8 +98,8 @@ namespace Imgui
 
     pub struct ImTextureRef
     {
-        ImTextureData* _TexData,
-        ImTextureID _TexID
+        ImTextureData* _TexData;
+        ImTextureID _TexID;
     }
 
     pub typename ImGuiWindowFlags_ = i32;
@@ -795,311 +795,311 @@ namespace Imgui
     pub const ImGuiTableBgTarget_ ImGuiTableBgTarget_CellBg = 3;
     pub struct ImGuiTableSortSpecs
     {
-        const ImGuiTableColumnSortSpecs* Specs,
-        i32 SpecsCount,
-        bool SpecsDirty
+        const ImGuiTableColumnSortSpecs* Specs;
+        i32 SpecsCount;
+        bool SpecsDirty;
     }
 
     pub struct ImGuiTableColumnSortSpecs
     {
-        ImGuiID ColumnUserID,
-        ImS16 ColumnIndex,
-        ImS16 SortOrder,
-        ImGuiSortDirection SortDirection
+        ImGuiID ColumnUserID;
+        ImS16 ColumnIndex;
+        ImS16 SortOrder;
+        ImGuiSortDirection SortDirection;
     }
 
     pub struct ImGuiStyle
     {
-        f32 FontSizeBase,
-        f32 FontScaleMain,
-        f32 FontScaleDpi,
-        f32 Alpha,
-        f32 DisabledAlpha,
-        ImVec2 WindowPadding,
-        f32 WindowRounding,
-        f32 WindowBorderSize,
-        f32 WindowBorderHoverPadding,
-        ImVec2 WindowMinSize,
-        ImVec2 WindowTitleAlign,
-        ImGuiDir WindowMenuButtonPosition,
-        f32 ChildRounding,
-        f32 ChildBorderSize,
-        f32 PopupRounding,
-        f32 PopupBorderSize,
-        ImVec2 FramePadding,
-        f32 FrameRounding,
-        f32 FrameBorderSize,
-        ImVec2 ItemSpacing,
-        ImVec2 ItemInnerSpacing,
-        ImVec2 CellPadding,
-        ImVec2 TouchExtraPadding,
-        f32 IndentSpacing,
-        f32 ColumnsMinSpacing,
-        f32 ScrollbarSize,
-        f32 ScrollbarRounding,
-        f32 ScrollbarPadding,
-        f32 GrabMinSize,
-        f32 GrabRounding,
-        f32 LogSliderDeadzone,
-        f32 ImageRounding,
-        f32 ImageBorderSize,
-        f32 TabRounding,
-        f32 TabBorderSize,
-        f32 TabMinWidthBase,
-        f32 TabMinWidthShrink,
-        f32 TabCloseButtonMinWidthSelected,
-        f32 TabCloseButtonMinWidthUnselected,
-        f32 TabBarBorderSize,
-        f32 TabBarOverlineSize,
-        f32 TableAngledHeadersAngle,
-        ImVec2 TableAngledHeadersTextAlign,
-        ImGuiTreeNodeFlags TreeLinesFlags,
-        f32 TreeLinesSize,
-        f32 TreeLinesRounding,
-        f32 MenuItemRounding,
-        f32 SelectableRounding,
-        f32 DragDropTargetRounding,
-        f32 DragDropTargetBorderSize,
-        f32 DragDropTargetPadding,
-        f32 ColorMarkerSize,
-        ImGuiDir ColorButtonPosition,
-        ImVec2 ButtonTextAlign,
-        ImVec2 SelectableTextAlign,
-        f32 InputTextCursorSize,
-        f32 SeparatorSize,
-        f32 SeparatorTextBorderSize,
-        ImVec2 SeparatorTextAlign,
-        ImVec2 SeparatorTextPadding,
-        ImVec2 DisplayWindowPadding,
-        ImVec2 DisplaySafeAreaPadding,
-        f32 MouseCursorScale,
-        bool AntiAliasedLines,
-        bool AntiAliasedLinesUseTex,
-        bool AntiAliasedFill,
-        f32 CurveTessellationTol,
-        f32 CircleTessellationMaxError,
-        ImVec4[61] Colors,
-        f32 HoverStationaryDelay,
-        f32 HoverDelayShort,
-        f32 HoverDelayNormal,
-        ImGuiHoveredFlags HoverFlagsForTooltipMouse,
-        ImGuiHoveredFlags HoverFlagsForTooltipNav,
-        f32 _MainScale,
-        f32 _NextFrameFontSizeBase
+        f32 FontSizeBase;
+        f32 FontScaleMain;
+        f32 FontScaleDpi;
+        f32 Alpha;
+        f32 DisabledAlpha;
+        ImVec2 WindowPadding;
+        f32 WindowRounding;
+        f32 WindowBorderSize;
+        f32 WindowBorderHoverPadding;
+        ImVec2 WindowMinSize;
+        ImVec2 WindowTitleAlign;
+        ImGuiDir WindowMenuButtonPosition;
+        f32 ChildRounding;
+        f32 ChildBorderSize;
+        f32 PopupRounding;
+        f32 PopupBorderSize;
+        ImVec2 FramePadding;
+        f32 FrameRounding;
+        f32 FrameBorderSize;
+        ImVec2 ItemSpacing;
+        ImVec2 ItemInnerSpacing;
+        ImVec2 CellPadding;
+        ImVec2 TouchExtraPadding;
+        f32 IndentSpacing;
+        f32 ColumnsMinSpacing;
+        f32 ScrollbarSize;
+        f32 ScrollbarRounding;
+        f32 ScrollbarPadding;
+        f32 GrabMinSize;
+        f32 GrabRounding;
+        f32 LogSliderDeadzone;
+        f32 ImageRounding;
+        f32 ImageBorderSize;
+        f32 TabRounding;
+        f32 TabBorderSize;
+        f32 TabMinWidthBase;
+        f32 TabMinWidthShrink;
+        f32 TabCloseButtonMinWidthSelected;
+        f32 TabCloseButtonMinWidthUnselected;
+        f32 TabBarBorderSize;
+        f32 TabBarOverlineSize;
+        f32 TableAngledHeadersAngle;
+        ImVec2 TableAngledHeadersTextAlign;
+        ImGuiTreeNodeFlags TreeLinesFlags;
+        f32 TreeLinesSize;
+        f32 TreeLinesRounding;
+        f32 MenuItemRounding;
+        f32 SelectableRounding;
+        f32 DragDropTargetRounding;
+        f32 DragDropTargetBorderSize;
+        f32 DragDropTargetPadding;
+        f32 ColorMarkerSize;
+        ImGuiDir ColorButtonPosition;
+        ImVec2 ButtonTextAlign;
+        ImVec2 SelectableTextAlign;
+        f32 InputTextCursorSize;
+        f32 SeparatorSize;
+        f32 SeparatorTextBorderSize;
+        ImVec2 SeparatorTextAlign;
+        ImVec2 SeparatorTextPadding;
+        ImVec2 DisplayWindowPadding;
+        ImVec2 DisplaySafeAreaPadding;
+        f32 MouseCursorScale;
+        bool AntiAliasedLines;
+        bool AntiAliasedLinesUseTex;
+        bool AntiAliasedFill;
+        f32 CurveTessellationTol;
+        f32 CircleTessellationMaxError;
+        ImVec4[61] Colors;
+        f32 HoverStationaryDelay;
+        f32 HoverDelayShort;
+        f32 HoverDelayNormal;
+        ImGuiHoveredFlags HoverFlagsForTooltipMouse;
+        ImGuiHoveredFlags HoverFlagsForTooltipNav;
+        f32 _MainScale;
+        f32 _NextFrameFontSizeBase;
     }
 
     pub struct ImGuiKeyData
     {
-        bool Down,
-        f32 DownDuration,
-        f32 DownDurationPrev,
-        f32 AnalogValue
+        bool Down;
+        f32 DownDuration;
+        f32 DownDurationPrev;
+        f32 AnalogValue;
     }
 
     pub struct ImVector_ImWchar
     {
-        i32 Size,
-        i32 Capacity,
-        ImWchar* Data
+        i32 Size;
+        i32 Capacity;
+        ImWchar* Data;
     }
 
     pub struct ImGuiIO
     {
-        ImGuiConfigFlags ConfigFlags,
-        ImGuiBackendFlags BackendFlags,
-        ImVec2 DisplaySize,
-        ImVec2 DisplayFramebufferScale,
-        f32 DeltaTime,
-        f32 IniSavingRate,
-        const char* IniFilename,
-        const char* LogFilename,
-        void* UserData,
-        ImFontAtlas* Fonts,
-        ImFont* FontDefault,
-        bool FontAllowUserScaling,
-        bool ConfigNavSwapGamepadButtons,
-        bool ConfigNavMoveSetMousePos,
-        bool ConfigNavCaptureKeyboard,
-        bool ConfigNavEscapeClearFocusItem,
-        bool ConfigNavEscapeClearFocusWindow,
-        bool ConfigNavCursorVisibleAuto,
-        bool ConfigNavCursorVisibleAlways,
-        bool ConfigMacOSXBehaviors,
-        bool ConfigInputTrickleEventQueue,
-        bool ConfigInputTextCursorBlink,
-        bool ConfigInputTextEnterKeepActive,
-        ImGuiColorEditFlags ConfigColorEditFlags,
-        bool ConfigDragClickToInputText,
-        bool ConfigWindowsResizeFromEdges,
-        bool ConfigWindowsMoveFromTitleBarOnly,
-        bool ConfigWindowsCopyContentsWithCtrlC,
-        bool ConfigScrollbarScrollByPage,
-        bool ConfigIniSettingsSaveLastUsedDate,
-        i32 ConfigIniSettingsAutoDiscardMonths,
-        bool ConfigDebugIniSettings,
-        bool MouseDrawCursor,
-        f32 ConfigMemoryCompactTimer,
-        f32 MouseDoubleClickTime,
-        f32 MouseDoubleClickMaxDist,
-        f32 MouseSingleClickDelay,
-        f32 MouseDragThreshold,
-        f32 KeyRepeatDelay,
-        f32 KeyRepeatRate,
-        bool ConfigErrorRecovery,
-        bool ConfigErrorRecoveryEnableAssert,
-        bool ConfigErrorRecoveryEnableDebugLog,
-        bool ConfigErrorRecoveryEnableTooltip,
-        bool ConfigDebugIsDebuggerPresent,
-        bool ConfigDebugHighlightIdConflicts,
-        bool ConfigDebugHighlightIdConflictsShowItemPicker,
-        bool ConfigDebugBeginReturnValueOnce,
-        bool ConfigDebugBeginReturnValueLoop,
-        bool ConfigDebugIgnoreFocusLoss,
-        const char* BackendPlatformName,
-        const char* BackendRendererName,
-        void* BackendPlatformUserData,
-        void* BackendRendererUserData,
-        void* BackendLanguageUserData,
-        bool WantCaptureMouse,
-        bool WantCaptureKeyboard,
-        bool WantTextInput,
-        bool WantSetMousePos,
-        bool WantSaveIniSettings,
-        bool NavActive,
-        bool NavVisible,
-        f32 Framerate,
-        i32 MetricsRenderVertices,
-        i32 MetricsRenderIndices,
-        i32 MetricsRenderWindows,
-        i32 MetricsActiveWindows,
-        ImVec2 MouseDelta,
-        ImGuiContext* Ctx,
-        ImVec2 MousePos,
-        bool[5] MouseDown,
-        f32 MouseWheel,
-        f32 MouseWheelH,
-        ImGuiMouseSource MouseSource,
-        bool KeyCtrl,
-        bool KeyShift,
-        bool KeyAlt,
-        bool KeySuper,
-        ImGuiKeyChord KeyMods,
-        ImGuiKeyData[155] KeysData,
-        bool WantCaptureMouseUnlessPopupClose,
-        ImVec2 MousePosPrev,
-        ImVec2[5] MouseClickedPos,
-        f64[5] MouseClickedTime,
-        bool[5] MouseClicked,
-        bool[5] MouseDoubleClicked,
-        ImU16[5] MouseClickedCount,
-        ImU16[5] MouseClickedLastCount,
-        bool[5] MouseReleased,
-        f64[5] MouseReleasedTime,
-        bool[5] MouseDownOwned,
-        bool[5] MouseDownOwnedUnlessPopupClose,
-        bool MouseWheelRequestAxisSwap,
-        bool MouseCtrlLeftAsRightClick,
-        f32[5] MouseDownDuration,
-        f32[5] MouseDownDurationPrev,
-        f32[5] MouseDragMaxDistanceSqr,
-        f32 PenPressure,
-        bool AppFocusLost,
-        bool AppAcceptingEvents,
-        ImWchar16 InputQueueSurrogate,
-        ImVector_ImWchar InputQueueCharacters
+        ImGuiConfigFlags ConfigFlags;
+        ImGuiBackendFlags BackendFlags;
+        ImVec2 DisplaySize;
+        ImVec2 DisplayFramebufferScale;
+        f32 DeltaTime;
+        f32 IniSavingRate;
+        const char* IniFilename;
+        const char* LogFilename;
+        void* UserData;
+        ImFontAtlas* Fonts;
+        ImFont* FontDefault;
+        bool FontAllowUserScaling;
+        bool ConfigNavSwapGamepadButtons;
+        bool ConfigNavMoveSetMousePos;
+        bool ConfigNavCaptureKeyboard;
+        bool ConfigNavEscapeClearFocusItem;
+        bool ConfigNavEscapeClearFocusWindow;
+        bool ConfigNavCursorVisibleAuto;
+        bool ConfigNavCursorVisibleAlways;
+        bool ConfigMacOSXBehaviors;
+        bool ConfigInputTrickleEventQueue;
+        bool ConfigInputTextCursorBlink;
+        bool ConfigInputTextEnterKeepActive;
+        ImGuiColorEditFlags ConfigColorEditFlags;
+        bool ConfigDragClickToInputText;
+        bool ConfigWindowsResizeFromEdges;
+        bool ConfigWindowsMoveFromTitleBarOnly;
+        bool ConfigWindowsCopyContentsWithCtrlC;
+        bool ConfigScrollbarScrollByPage;
+        bool ConfigIniSettingsSaveLastUsedDate;
+        i32 ConfigIniSettingsAutoDiscardMonths;
+        bool ConfigDebugIniSettings;
+        bool MouseDrawCursor;
+        f32 ConfigMemoryCompactTimer;
+        f32 MouseDoubleClickTime;
+        f32 MouseDoubleClickMaxDist;
+        f32 MouseSingleClickDelay;
+        f32 MouseDragThreshold;
+        f32 KeyRepeatDelay;
+        f32 KeyRepeatRate;
+        bool ConfigErrorRecovery;
+        bool ConfigErrorRecoveryEnableAssert;
+        bool ConfigErrorRecoveryEnableDebugLog;
+        bool ConfigErrorRecoveryEnableTooltip;
+        bool ConfigDebugIsDebuggerPresent;
+        bool ConfigDebugHighlightIdConflicts;
+        bool ConfigDebugHighlightIdConflictsShowItemPicker;
+        bool ConfigDebugBeginReturnValueOnce;
+        bool ConfigDebugBeginReturnValueLoop;
+        bool ConfigDebugIgnoreFocusLoss;
+        const char* BackendPlatformName;
+        const char* BackendRendererName;
+        void* BackendPlatformUserData;
+        void* BackendRendererUserData;
+        void* BackendLanguageUserData;
+        bool WantCaptureMouse;
+        bool WantCaptureKeyboard;
+        bool WantTextInput;
+        bool WantSetMousePos;
+        bool WantSaveIniSettings;
+        bool NavActive;
+        bool NavVisible;
+        f32 Framerate;
+        i32 MetricsRenderVertices;
+        i32 MetricsRenderIndices;
+        i32 MetricsRenderWindows;
+        i32 MetricsActiveWindows;
+        ImVec2 MouseDelta;
+        ImGuiContext* Ctx;
+        ImVec2 MousePos;
+        bool[5] MouseDown;
+        f32 MouseWheel;
+        f32 MouseWheelH;
+        ImGuiMouseSource MouseSource;
+        bool KeyCtrl;
+        bool KeyShift;
+        bool KeyAlt;
+        bool KeySuper;
+        ImGuiKeyChord KeyMods;
+        ImGuiKeyData[155] KeysData;
+        bool WantCaptureMouseUnlessPopupClose;
+        ImVec2 MousePosPrev;
+        ImVec2[5] MouseClickedPos;
+        f64[5] MouseClickedTime;
+        bool[5] MouseClicked;
+        bool[5] MouseDoubleClicked;
+        ImU16[5] MouseClickedCount;
+        ImU16[5] MouseClickedLastCount;
+        bool[5] MouseReleased;
+        f64[5] MouseReleasedTime;
+        bool[5] MouseDownOwned;
+        bool[5] MouseDownOwnedUnlessPopupClose;
+        bool MouseWheelRequestAxisSwap;
+        bool MouseCtrlLeftAsRightClick;
+        f32[5] MouseDownDuration;
+        f32[5] MouseDownDurationPrev;
+        f32[5] MouseDragMaxDistanceSqr;
+        f32 PenPressure;
+        bool AppFocusLost;
+        bool AppAcceptingEvents;
+        ImWchar16 InputQueueSurrogate;
+        ImVector_ImWchar InputQueueCharacters;
     }
 
     pub struct ImGuiInputTextCallbackData
     {
-        ImGuiContext* Ctx,
-        ImGuiInputTextFlags EventFlag,
-        ImGuiInputTextFlags Flags,
-        void* UserData,
-        ImGuiID ID,
-        ImGuiKey EventKey,
-        ImWchar EventChar,
-        bool EventActivated,
-        bool BufDirty,
-        char* Buf,
-        i32 BufTextLen,
-        i32 BufSize,
-        i32 CursorPos,
-        i32 SelectionStart,
-        i32 SelectionEnd
+        ImGuiContext* Ctx;
+        ImGuiInputTextFlags EventFlag;
+        ImGuiInputTextFlags Flags;
+        void* UserData;
+        ImGuiID ID;
+        ImGuiKey EventKey;
+        ImWchar EventChar;
+        bool EventActivated;
+        bool BufDirty;
+        char* Buf;
+        i32 BufTextLen;
+        i32 BufSize;
+        i32 CursorPos;
+        i32 SelectionStart;
+        i32 SelectionEnd;
     }
 
     pub struct ImGuiSizeCallbackData
     {
-        void* UserData,
-        ImVec2 Pos,
-        ImVec2 CurrentSize,
-        ImVec2 DesiredSize
+        void* UserData;
+        ImVec2 Pos;
+        ImVec2 CurrentSize;
+        ImVec2 DesiredSize;
     }
 
     pub struct ImGuiPayload
     {
-        void* Data,
-        i32 DataSize,
-        ImGuiID SourceId,
-        ImGuiID SourceParentId,
-        i32 DataFrameCount,
-        char[33] DataType,
-        bool Preview,
-        bool Delivery
+        void* Data;
+        i32 DataSize;
+        ImGuiID SourceId;
+        ImGuiID SourceParentId;
+        i32 DataFrameCount;
+        char[33] DataType;
+        bool Preview;
+        bool Delivery;
     }
 
     pub struct ImGuiOnceUponAFrame
     {
-        i32 RefFrame
+        i32 RefFrame;
     }
 
     pub struct ImGuiTextRange
     {
-        const char* b,
-        const char* e
+        const char* b;
+        const char* e;
     }
 
     pub struct ImVector_ImGuiTextRange
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTextRange* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTextRange* Data;
     }
 
     pub struct ImGuiTextFilter
     {
-        char[256] InputBuf,
-        ImVector_ImGuiTextRange Filters,
-        i32 CountGrep
+        char[256] InputBuf;
+        ImVector_ImGuiTextRange Filters;
+        i32 CountGrep;
     }
 
     pub struct ImVector_char
     {
-        i32 Size,
-        i32 Capacity,
-        char* Data
+        i32 Size;
+        i32 Capacity;
+        char* Data;
     }
 
     pub struct ImGuiTextBuffer
     {
-        ImVector_char Buf
+        ImVector_char Buf;
     }
 
     pub struct ImGuiStoragePair
     {
-        u64[2] opaque
+        u64[2] opaque;
     }
 
     pub struct ImVector_ImGuiStoragePair
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiStoragePair* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiStoragePair* Data;
     }
 
     pub struct ImGuiStorage
     {
-        ImVector_ImGuiStoragePair Data
+        ImVector_ImGuiStoragePair Data;
     }
 
     pub typename ImGuiListClipperFlags_ = i32;
@@ -1107,21 +1107,21 @@ namespace Imgui
     pub const ImGuiListClipperFlags_ ImGuiListClipperFlags_NoSetTableRowCounters = 1;
     pub struct ImGuiListClipper
     {
-        i32 DisplayStart,
-        i32 DisplayEnd,
-        i32 UserIndex,
-        i32 ItemsCount,
-        f32 ItemsHeight,
-        ImGuiListClipperFlags Flags,
-        f64 StartPosY,
-        f64 StartSeekOffsetY,
-        ImGuiContext* Ctx,
-        void* TempData
+        i32 DisplayStart;
+        i32 DisplayEnd;
+        i32 UserIndex;
+        i32 ItemsCount;
+        f32 ItemsHeight;
+        ImGuiListClipperFlags Flags;
+        f64 StartPosY;
+        f64 StartSeekOffsetY;
+        ImGuiContext* Ctx;
+        void* TempData;
     }
 
     pub struct ImColor
     {
-        ImVec4 Value
+        ImVec4 Value;
     }
 
     pub typename ImGuiMultiSelectFlags_ = i32;
@@ -1148,19 +1148,19 @@ namespace Imgui
     pub const ImGuiMultiSelectFlags_ ImGuiMultiSelectFlags_CheckboxMode_ = 1048576;
     pub struct ImVector_ImGuiSelectionRequest
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiSelectionRequest* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiSelectionRequest* Data;
     }
 
     pub struct ImGuiMultiSelectIO
     {
-        ImVector_ImGuiSelectionRequest Requests,
-        ImGuiSelectionUserData RangeSrcItem,
-        ImGuiSelectionUserData NavIdItem,
-        bool NavIdSelected,
-        bool RangeSrcReset,
-        i32 ItemsCount
+        ImVector_ImGuiSelectionRequest Requests;
+        ImGuiSelectionUserData RangeSrcItem;
+        ImGuiSelectionUserData NavIdItem;
+        bool NavIdSelected;
+        bool RangeSrcReset;
+        i32 ItemsCount;
     }
 
     pub typename ImGuiSelectionRequestType = i32;
@@ -1169,90 +1169,90 @@ namespace Imgui
     pub const ImGuiSelectionRequestType ImGuiSelectionRequestType_SetRange = 2;
     pub struct ImGuiSelectionRequest
     {
-        ImGuiSelectionRequestType Type,
-        bool Selected,
-        ImS8 RangeDirection,
-        ImGuiSelectionUserData RangeFirstItem,
-        ImGuiSelectionUserData RangeLastItem
+        ImGuiSelectionRequestType Type;
+        bool Selected;
+        ImS8 RangeDirection;
+        ImGuiSelectionUserData RangeFirstItem;
+        ImGuiSelectionUserData RangeLastItem;
     }
 
     pub struct ImGuiSelectionBasicStorage
     {
-        i32 Size,
-        bool PreserveOrder,
-        void* UserData,
-        (ImGuiSelectionBasicStorage*, i32) -> ImGuiID AdapterIndexToStorageId,
-        i32 _SelectionOrder,
-        ImGuiStorage _Storage
+        i32 Size;
+        bool PreserveOrder;
+        void* UserData;
+        ImGuiID (ImGuiSelectionBasicStorage*, i32) AdapterIndexToStorageId;
+        i32 _SelectionOrder;
+        ImGuiStorage _Storage;
     }
 
     pub struct ImGuiSelectionExternalStorage
     {
-        void* UserData,
-        (ImGuiSelectionExternalStorage*, i32, bool) AdapterSetItemSelected
+        void* UserData;
+        void (ImGuiSelectionExternalStorage*, i32, bool) AdapterSetItemSelected;
     }
 
     pub typename ImDrawIdx = u16;
-    pub typename ImDrawCallback = (const ImDrawList*, const ImDrawCmd*);
+    pub typename ImDrawCallback = void (const ImDrawList*, const ImDrawCmd*);
     pub struct ImDrawCmd
     {
-        ImVec4 ClipRect,
-        ImTextureRef TexRef,
-        u32 VtxOffset,
-        u32 IdxOffset,
-        u32 ElemCount,
-        ImDrawCallback UserCallback,
-        void* UserCallbackData,
-        i32 UserCallbackDataSize,
-        i32 UserCallbackDataOffset
+        ImVec4 ClipRect;
+        ImTextureRef TexRef;
+        u32 VtxOffset;
+        u32 IdxOffset;
+        u32 ElemCount;
+        ImDrawCallback UserCallback;
+        void* UserCallbackData;
+        i32 UserCallbackDataSize;
+        i32 UserCallbackDataOffset;
     }
 
     pub struct ImDrawVert
     {
-        ImVec2 pos,
-        ImVec2 uv,
-        ImU32 col
+        ImVec2 pos;
+        ImVec2 uv;
+        ImU32 col;
     }
 
     pub struct ImDrawCmdHeader
     {
-        ImVec4 ClipRect,
-        ImTextureRef TexRef,
-        u32 VtxOffset
+        ImVec4 ClipRect;
+        ImTextureRef TexRef;
+        u32 VtxOffset;
     }
 
     pub struct ImVector_ImDrawCmd
     {
-        i32 Size,
-        i32 Capacity,
-        ImDrawCmd* Data
+        i32 Size;
+        i32 Capacity;
+        ImDrawCmd* Data;
     }
 
     pub struct ImVector_ImDrawIdx
     {
-        i32 Size,
-        i32 Capacity,
-        ImDrawIdx* Data
+        i32 Size;
+        i32 Capacity;
+        ImDrawIdx* Data;
     }
 
     pub struct ImDrawChannel
     {
-        ImVector_ImDrawCmd _CmdBuffer,
-        ImVector_ImDrawIdx _IdxBuffer
+        ImVector_ImDrawCmd _CmdBuffer;
+        ImVector_ImDrawIdx _IdxBuffer;
     }
 
     pub struct ImVector_ImDrawChannel
     {
-        i32 Size,
-        i32 Capacity,
-        ImDrawChannel* Data
+        i32 Size;
+        i32 Capacity;
+        ImDrawChannel* Data;
     }
 
     pub struct ImDrawListSplitter
     {
-        i32 _Current,
-        i32 _Count,
-        ImVector_ImDrawChannel _Channels
+        i32 _Current;
+        i32 _Count;
+        ImVector_ImDrawChannel _Channels;
     }
 
     pub typename ImDrawFlags_ = i32;
@@ -1280,85 +1280,85 @@ namespace Imgui
     pub const ImDrawListFlags_ ImDrawListFlags_TextNoPixelSnap = 16;
     pub struct ImVector_ImDrawVert
     {
-        i32 Size,
-        i32 Capacity,
-        ImDrawVert* Data
+        i32 Size;
+        i32 Capacity;
+        ImDrawVert* Data;
     }
 
     pub struct ImVector_ImVec2
     {
-        i32 Size,
-        i32 Capacity,
-        ImVec2* Data
+        i32 Size;
+        i32 Capacity;
+        ImVec2* Data;
     }
 
     pub struct ImVector_ImVec4
     {
-        i32 Size,
-        i32 Capacity,
-        ImVec4* Data
+        i32 Size;
+        i32 Capacity;
+        ImVec4* Data;
     }
 
     pub struct ImVector_ImTextureRef
     {
-        i32 Size,
-        i32 Capacity,
-        ImTextureRef* Data
+        i32 Size;
+        i32 Capacity;
+        ImTextureRef* Data;
     }
 
     pub struct ImVector_ImU8
     {
-        i32 Size,
-        i32 Capacity,
-        ImU8* Data
+        i32 Size;
+        i32 Capacity;
+        ImU8* Data;
     }
 
     pub struct ImDrawList
     {
-        ImVector_ImDrawCmd CmdBuffer,
-        ImVector_ImDrawIdx IdxBuffer,
-        ImVector_ImDrawVert VtxBuffer,
-        ImDrawListFlags Flags,
-        u32 _VtxCurrentIdx,
-        ImDrawListSharedData* _Data,
-        ImDrawVert* _VtxWritePtr,
-        ImDrawIdx* _IdxWritePtr,
-        ImVector_ImVec2 _Path,
-        ImDrawCmdHeader _CmdHeader,
-        ImDrawListSplitter _Splitter,
-        ImVector_ImVec4 _ClipRectStack,
-        ImVector_ImTextureRef _TextureStack,
-        ImVector_ImU8 _CallbacksDataBuf,
-        f32 _FringeScale,
-        const char* _OwnerName
+        ImVector_ImDrawCmd CmdBuffer;
+        ImVector_ImDrawIdx IdxBuffer;
+        ImVector_ImDrawVert VtxBuffer;
+        ImDrawListFlags Flags;
+        u32 _VtxCurrentIdx;
+        ImDrawListSharedData* _Data;
+        ImDrawVert* _VtxWritePtr;
+        ImDrawIdx* _IdxWritePtr;
+        ImVector_ImVec2 _Path;
+        ImDrawCmdHeader _CmdHeader;
+        ImDrawListSplitter _Splitter;
+        ImVector_ImVec4 _ClipRectStack;
+        ImVector_ImTextureRef _TextureStack;
+        ImVector_ImU8 _CallbacksDataBuf;
+        f32 _FringeScale;
+        const char* _OwnerName;
     }
 
     pub struct ImVector_ImDrawListPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImDrawList** Data
+        i32 Size;
+        i32 Capacity;
+        ImDrawList** Data;
     }
 
     pub struct ImVector_ImTextureDataPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImTextureData** Data
+        i32 Size;
+        i32 Capacity;
+        ImTextureData** Data;
     }
 
     pub struct ImDrawData
     {
-        bool Valid,
-        i32 FrameCount,
-        i32 TotalIdxCount,
-        i32 TotalVtxCount,
-        ImVector_ImDrawListPtr CmdLists,
-        ImVec2 DisplayPos,
-        ImVec2 DisplaySize,
-        ImVec2 FramebufferScale,
-        ImGuiViewport* OwnerViewport,
-        ImVector_ImTextureDataPtr* Textures
+        bool Valid;
+        i32 FrameCount;
+        i32 TotalIdxCount;
+        i32 TotalVtxCount;
+        ImVector_ImDrawListPtr CmdLists;
+        ImVec2 DisplayPos;
+        ImVec2 DisplaySize;
+        ImVec2 FramebufferScale;
+        ImGuiViewport* OwnerViewport;
+        ImVector_ImTextureDataPtr* Textures;
     }
 
     pub typename ImTextureFormat = i32;
@@ -1372,105 +1372,105 @@ namespace Imgui
     pub const ImTextureStatus ImTextureStatus_WantDestroy = 4;
     pub struct ImTextureRect
     {
-        u16 x,
-        u16 y,
-        u16 w,
-        u16 h
+        u16 x;
+        u16 y;
+        u16 w;
+        u16 h;
     }
 
     pub struct ImVector_ImTextureRect
     {
-        i32 Size,
-        i32 Capacity,
-        ImTextureRect* Data
+        i32 Size;
+        i32 Capacity;
+        ImTextureRect* Data;
     }
 
     pub struct ImTextureData
     {
-        i32 UniqueID,
-        ImTextureStatus Status,
-        void* BackendUserData,
-        void* QueueUserData,
-        ImTextureID TexID,
-        ImTextureFormat Format,
-        i32 Width,
-        i32 Height,
-        i32 BytesPerPixel,
-        u8* Pixels,
-        ImTextureRect UsedRect,
-        ImTextureRect UpdateRect,
-        ImVector_ImTextureRect Updates,
-        i32 UnusedFrames,
-        u16 RefCount,
-        bool UseColors,
-        bool WantDestroyNextFrame
+        i32 UniqueID;
+        ImTextureStatus Status;
+        void* BackendUserData;
+        void* QueueUserData;
+        ImTextureID TexID;
+        ImTextureFormat Format;
+        i32 Width;
+        i32 Height;
+        i32 BytesPerPixel;
+        u8* Pixels;
+        ImTextureRect UsedRect;
+        ImTextureRect UpdateRect;
+        ImVector_ImTextureRect Updates;
+        i32 UnusedFrames;
+        u16 RefCount;
+        bool UseColors;
+        bool WantDestroyNextFrame;
     }
 
     pub struct ImFontConfig
     {
-        char[40] Name,
-        void* FontData,
-        i32 FontDataSize,
-        bool FontDataOwnedByAtlas,
-        bool MergeMode,
-        bool PixelSnapH,
-        ImS8 OversampleH,
-        ImS8 OversampleV,
-        ImWchar EllipsisChar,
-        f32 SizePixels,
-        const ImWchar* GlyphRanges,
-        const ImWchar* GlyphExcludeRanges,
-        ImVec2 GlyphOffset,
-        f32 GlyphMinAdvanceX,
-        f32 GlyphMaxAdvanceX,
-        f32 GlyphExtraAdvanceX,
-        ImU32 FontNo,
-        u32 FontLoaderFlags,
-        f32 RasterizerMultiply,
-        f32 RasterizerDensity,
-        f32 ExtraSizeScale,
-        ImFontFlags Flags,
-        ImFont* DstFont,
-        const ImFontLoader* FontLoader,
-        void* FontLoaderData
+        char[40] Name;
+        void* FontData;
+        i32 FontDataSize;
+        bool FontDataOwnedByAtlas;
+        bool MergeMode;
+        bool PixelSnapH;
+        ImS8 OversampleH;
+        ImS8 OversampleV;
+        ImWchar EllipsisChar;
+        f32 SizePixels;
+        const ImWchar* GlyphRanges;
+        const ImWchar* GlyphExcludeRanges;
+        ImVec2 GlyphOffset;
+        f32 GlyphMinAdvanceX;
+        f32 GlyphMaxAdvanceX;
+        f32 GlyphExtraAdvanceX;
+        ImU32 FontNo;
+        u32 FontLoaderFlags;
+        f32 RasterizerMultiply;
+        f32 RasterizerDensity;
+        f32 ExtraSizeScale;
+        ImFontFlags Flags;
+        ImFont* DstFont;
+        const ImFontLoader* FontLoader;
+        void* FontLoaderData;
     }
 
     pub struct ImFontGlyph
     {
-        u32 Colored_Visible_SourceIdx_Codepoint,
-        f32 AdvanceX,
-        f32 X0,
-        f32 Y0,
-        f32 X1,
-        f32 Y1,
-        f32 U0,
-        f32 V0,
-        f32 U1,
-        f32 V1,
-        i32 PackId
+        u32 Colored_Visible_SourceIdx_Codepoint;
+        f32 AdvanceX;
+        f32 X0;
+        f32 Y0;
+        f32 X1;
+        f32 Y1;
+        f32 U0;
+        f32 V0;
+        f32 U1;
+        f32 V1;
+        i32 PackId;
     }
 
     pub struct ImVector_ImU32
     {
-        i32 Size,
-        i32 Capacity,
-        ImU32* Data
+        i32 Size;
+        i32 Capacity;
+        ImU32* Data;
     }
 
     pub struct ImFontGlyphRangesBuilder
     {
-        ImVector_ImU32 UsedChars
+        ImVector_ImU32 UsedChars;
     }
 
     pub typename ImFontAtlasRectId = i32;
     pub struct ImFontAtlasRect
     {
-        u16 x,
-        u16 y,
-        u16 w,
-        u16 h,
-        ImVec2 uv0,
-        ImVec2 uv1
+        u16 x;
+        u16 y;
+        u16 w;
+        u16 h;
+        ImVec2 uv0;
+        ImVec2 uv1;
     }
 
     pub typename ImFontAtlasFlags_ = i32;
@@ -1480,96 +1480,96 @@ namespace Imgui
     pub const ImFontAtlasFlags_ ImFontAtlasFlags_NoBakedLines = 4;
     pub struct ImVector_ImFontPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImFont** Data
+        i32 Size;
+        i32 Capacity;
+        ImFont** Data;
     }
 
     pub struct ImVector_ImFontConfig
     {
-        i32 Size,
-        i32 Capacity,
-        ImFontConfig* Data
+        i32 Size;
+        i32 Capacity;
+        ImFontConfig* Data;
     }
 
     pub struct ImVector_ImDrawListSharedDataPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImDrawListSharedData** Data
+        i32 Size;
+        i32 Capacity;
+        ImDrawListSharedData** Data;
     }
 
     pub struct ImFontAtlas
     {
-        ImFontAtlasFlags Flags,
-        ImTextureFormat TexDesiredFormat,
-        i32 TexGlyphPadding,
-        i32 TexMinWidth,
-        i32 TexMinHeight,
-        i32 TexMaxWidth,
-        i32 TexMaxHeight,
-        void* UserData,
-        ImTextureRef TexRef,
-        ImTextureData* TexData,
-        ImVector_ImTextureDataPtr TexList,
-        bool Locked,
-        bool RendererHasTextures,
-        bool TexIsBuilt,
-        bool TexPixelsUseColors,
-        ImVec2 TexUvScale,
-        ImVec2 TexUvWhitePixel,
-        ImVector_ImFontPtr Fonts,
-        ImVector_ImFontConfig Sources,
-        ImVec4[33] TexUvLines,
-        i32 TexNextUniqueID,
-        i32 FontNextUniqueID,
-        ImVector_ImDrawListSharedDataPtr DrawListSharedDatas,
-        ImFontAtlasBuilder* Builder,
-        const ImFontLoader* FontLoader,
-        const char* FontLoaderName,
-        void* FontLoaderData,
-        u32 FontLoaderFlags,
-        i32 RefCount,
-        ImGuiContext* OwnerContext
+        ImFontAtlasFlags Flags;
+        ImTextureFormat TexDesiredFormat;
+        i32 TexGlyphPadding;
+        i32 TexMinWidth;
+        i32 TexMinHeight;
+        i32 TexMaxWidth;
+        i32 TexMaxHeight;
+        void* UserData;
+        ImTextureRef TexRef;
+        ImTextureData* TexData;
+        ImVector_ImTextureDataPtr TexList;
+        bool Locked;
+        bool RendererHasTextures;
+        bool TexIsBuilt;
+        bool TexPixelsUseColors;
+        ImVec2 TexUvScale;
+        ImVec2 TexUvWhitePixel;
+        ImVector_ImFontPtr Fonts;
+        ImVector_ImFontConfig Sources;
+        ImVec4[33] TexUvLines;
+        i32 TexNextUniqueID;
+        i32 FontNextUniqueID;
+        ImVector_ImDrawListSharedDataPtr DrawListSharedDatas;
+        ImFontAtlasBuilder* Builder;
+        const ImFontLoader* FontLoader;
+        const char* FontLoaderName;
+        void* FontLoaderData;
+        u32 FontLoaderFlags;
+        i32 RefCount;
+        ImGuiContext* OwnerContext;
     }
 
     pub struct ImVector_float
     {
-        i32 Size,
-        i32 Capacity,
-        f32* Data
+        i32 Size;
+        i32 Capacity;
+        f32* Data;
     }
 
     pub struct ImVector_ImU16
     {
-        i32 Size,
-        i32 Capacity,
-        ImU16* Data
+        i32 Size;
+        i32 Capacity;
+        ImU16* Data;
     }
 
     pub struct ImVector_ImFontGlyph
     {
-        i32 Size,
-        i32 Capacity,
-        ImFontGlyph* Data
+        i32 Size;
+        i32 Capacity;
+        ImFontGlyph* Data;
     }
 
     pub struct ImFontBaked
     {
-        ImVector_float IndexAdvanceX,
-        f32 FallbackAdvanceX,
-        f32 Size,
-        f32 RasterizerDensity,
-        ImVector_ImU16 IndexLookup,
-        ImVector_ImFontGlyph Glyphs,
-        i32 FallbackGlyphIndex,
-        f32 Ascent,
-        f32 Descent,
-        u32 MetricsTotalSurface_WantDestroy_LoadNoFallback_LoadNoRenderOnLayout,
-        i32 LastUsedFrame,
-        ImGuiID BakedId,
-        ImFont* OwnerFont,
-        void* FontLoaderDatas
+        ImVector_float IndexAdvanceX;
+        f32 FallbackAdvanceX;
+        f32 Size;
+        f32 RasterizerDensity;
+        ImVector_ImU16 IndexLookup;
+        ImVector_ImFontGlyph Glyphs;
+        i32 FallbackGlyphIndex;
+        f32 Ascent;
+        f32 Descent;
+        u32 MetricsTotalSurface_WantDestroy_LoadNoFallback_LoadNoRenderOnLayout;
+        i32 LastUsedFrame;
+        ImGuiID BakedId;
+        ImFont* OwnerFont;
+        void* FontLoaderDatas;
     }
 
     pub typename ImFontFlags_ = i32;
@@ -1580,25 +1580,25 @@ namespace Imgui
     pub const ImFontFlags_ ImFontFlags_ImplicitRefSize = 16;
     pub struct ImVector_ImFontConfigPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImFontConfig** Data
+        i32 Size;
+        i32 Capacity;
+        ImFontConfig** Data;
     }
 
     pub struct ImFont
     {
-        ImFontBaked* LastBaked,
-        ImFontAtlas* OwnerAtlas,
-        ImFontFlags Flags,
-        f32 CurrentRasterizerDensity,
-        ImGuiID FontId,
-        f32 LegacySize,
-        ImVector_ImFontConfigPtr Sources,
-        ImWchar EllipsisChar,
-        ImWchar FallbackChar,
-        ImU8[1] Used8kPagesMap,
-        bool EllipsisAutoBake,
-        ImGuiStorage RemapPairs
+        ImFontBaked* LastBaked;
+        ImFontAtlas* OwnerAtlas;
+        ImFontFlags Flags;
+        f32 CurrentRasterizerDensity;
+        ImGuiID FontId;
+        f32 LegacySize;
+        ImVector_ImFontConfigPtr Sources;
+        ImWchar EllipsisChar;
+        ImWchar FallbackChar;
+        ImU8[1] Used8kPagesMap;
+        bool EllipsisAutoBake;
+        ImGuiStorage RemapPairs;
     }
 
     pub typename ImGuiViewportFlags_ = i32;
@@ -1608,44 +1608,44 @@ namespace Imgui
     pub const ImGuiViewportFlags_ ImGuiViewportFlags_OwnedByApp = 4;
     pub struct ImGuiViewport
     {
-        ImGuiID ID,
-        ImGuiViewportFlags Flags,
-        ImVec2 Pos,
-        ImVec2 Size,
-        ImVec2 FramebufferScale,
-        ImVec2 WorkPos,
-        ImVec2 WorkSize,
-        void* PlatformHandle,
-        void* PlatformHandleRaw
+        ImGuiID ID;
+        ImGuiViewportFlags Flags;
+        ImVec2 Pos;
+        ImVec2 Size;
+        ImVec2 FramebufferScale;
+        ImVec2 WorkPos;
+        ImVec2 WorkSize;
+        void* PlatformHandle;
+        void* PlatformHandleRaw;
     }
 
     pub struct ImGuiPlatformIO
     {
-        (ImGuiContext*) -> const char* Platform_GetClipboardTextFn,
-        (ImGuiContext*, const char*) Platform_SetClipboardTextFn,
-        void* Platform_ClipboardUserData,
-        (ImGuiContext*, const char*) -> bool Platform_OpenInShellFn,
-        void* Platform_OpenInShellUserData,
-        (ImGuiContext*, ImGuiViewport*, ImGuiPlatformImeData*) Platform_SetImeDataFn,
-        void* Platform_ImeUserData,
-        ImWchar Platform_LocaleDecimalPoint,
-        i32 Platform_SessionDate,
-        i32 Renderer_TextureMaxWidth,
-        i32 Renderer_TextureMaxHeight,
-        void* Renderer_RenderState,
-        ImDrawCallback DrawCallback_ResetRenderState,
-        ImDrawCallback DrawCallback_SetSamplerLinear,
-        ImDrawCallback DrawCallback_SetSamplerNearest,
-        ImVector_ImTextureDataPtr Textures
+        const char* (ImGuiContext*) Platform_GetClipboardTextFn;
+        void (ImGuiContext*, const char*) Platform_SetClipboardTextFn;
+        void* Platform_ClipboardUserData;
+        bool (ImGuiContext*, const char*) Platform_OpenInShellFn;
+        void* Platform_OpenInShellUserData;
+        void (ImGuiContext*, ImGuiViewport*, ImGuiPlatformImeData*) Platform_SetImeDataFn;
+        void* Platform_ImeUserData;
+        ImWchar Platform_LocaleDecimalPoint;
+        i32 Platform_SessionDate;
+        i32 Renderer_TextureMaxWidth;
+        i32 Renderer_TextureMaxHeight;
+        void* Renderer_RenderState;
+        ImDrawCallback DrawCallback_ResetRenderState;
+        ImDrawCallback DrawCallback_SetSamplerLinear;
+        ImDrawCallback DrawCallback_SetSamplerNearest;
+        ImVector_ImTextureDataPtr Textures;
     }
 
     pub struct ImGuiPlatformImeData
     {
-        bool WantVisible,
-        bool WantTextInput,
-        ImVec2 InputPos,
-        f32 InputLineHeight,
-        ImGuiID ViewportId
+        bool WantVisible;
+        bool WantTextInput;
+        ImVec2 InputPos;
+        f32 InputLineHeight;
+        ImGuiID ViewportId;
     }
 
     pub typename ImGuiLayoutType = i32;
@@ -1680,115 +1680,115 @@ namespace Imgui
     pub typename ImFileHandle = FILE*;
     pub struct ImVec1
     {
-        f32 x
+        f32 x;
     }
 
     pub struct ImVec2i_c { }
 
     pub struct ImVec2i
     {
-        i32 x,
-        i32 y
+        i32 x;
+        i32 y;
     }
 
     pub struct ImVec2ih
     {
-        i16 x,
-        i16 y
+        i16 x;
+        i16 y;
     }
 
     pub struct ImRect
     {
-        ImVec2 Min,
-        ImVec2 Max
+        ImVec2 Min;
+        ImVec2 Max;
     }
 
     pub typename ImBitArrayPtr = ImU32*;
     pub struct ImBitVector
     {
-        ImVector_ImU32 Storage
+        ImVector_ImU32 Storage;
     }
 
     pub typename ImPoolIdx = i32;
     pub struct ImVector_int
     {
-        i32 Size,
-        i32 Capacity,
-        i32* Data
+        i32 Size;
+        i32 Capacity;
+        i32* Data;
     }
 
     pub struct ImGuiTextIndex
     {
-        ImVector_int Offsets,
-        i32 EndOffset
+        ImVector_int Offsets;
+        i32 EndOffset;
     }
 
     pub struct ImGuiPackedDate
     {
-        u16[1] opaque
+        u16[1] opaque;
     }
 
     pub struct ImDrawListSharedData
     {
-        ImVec2 TexUvWhitePixel,
-        const ImVec4* TexUvLines,
-        ImFontAtlas* FontAtlas,
-        ImFont* Font,
-        f32 FontSize,
-        f32 FontScale,
-        f32 CurveTessellationTol,
-        f32 CircleTessellationMaxError,
-        f32 InitialFringeScale,
-        ImDrawListFlags InitialFlags,
-        ImVec4 ClipRectFullscreen,
-        ImVector_ImVec2 TempBuffer,
-        ImVector_ImDrawListPtr DrawLists,
-        ImGuiContext* Context,
-        ImVec2[48] ArcFastVtx,
-        f32 ArcFastRadiusCutoff,
-        ImU8[64] CircleSegmentCounts
+        ImVec2 TexUvWhitePixel;
+        const ImVec4* TexUvLines;
+        ImFontAtlas* FontAtlas;
+        ImFont* Font;
+        f32 FontSize;
+        f32 FontScale;
+        f32 CurveTessellationTol;
+        f32 CircleTessellationMaxError;
+        f32 InitialFringeScale;
+        ImDrawListFlags InitialFlags;
+        ImVec4 ClipRectFullscreen;
+        ImVector_ImVec2 TempBuffer;
+        ImVector_ImDrawListPtr DrawLists;
+        ImGuiContext* Context;
+        ImVec2[48] ArcFastVtx;
+        f32 ArcFastRadiusCutoff;
+        ImU8[64] CircleSegmentCounts;
     }
 
     pub struct ImDrawDataBuilder
     {
-        ImVector_ImDrawListPtr*[2] Layers,
-        ImVector_ImDrawListPtr LayerData1
+        ImVector_ImDrawListPtr*[2] Layers;
+        ImVector_ImDrawListPtr LayerData1;
     }
 
     pub struct ImFontStackData
     {
-        ImFont* Font,
-        f32 FontSizeBeforeScaling,
-        f32 FontSizeAfterScaling
+        ImFont* Font;
+        f32 FontSizeBeforeScaling;
+        f32 FontSizeAfterScaling;
     }
 
     pub struct ImGuiStyleVarInfo
     {
-        u32 Count_DataType_Offset
+        u32 Count_DataType_Offset;
     }
 
     pub struct ImGuiColorMod
     {
-        ImGuiCol Col,
-        ImVec4 BackupValue
+        ImGuiCol Col;
+        ImVec4 BackupValue;
     }
 
     pub struct ImGuiStyleMod
     {
-        u32[3] opaque
+        u32[3] opaque;
     }
 
     pub struct ImGuiDataTypeStorage
     {
-        ImU8[8] Data
+        ImU8[8] Data;
     }
 
     pub struct ImGuiDataTypeInfo
     {
-        usize Size,
-        const char* Name,
-        const char* PrintFmt,
-        const char* ScanFmt
+        usize Size;
+        const char* Name;
+        const char* PrintFmt;
+        const char* ScanFmt;
     }
 
     pub typename ImGuiDataTypePrivate_ = i32;
@@ -1899,77 +1899,77 @@ namespace Imgui
     pub const ImGuiPlotType ImGuiPlotType_Histogram = 1;
     pub struct ImGuiComboPreviewData
     {
-        ImRect PreviewRect,
-        ImVec2 BackupCursorPos,
-        ImVec2 BackupCursorMaxPos,
-        ImVec2 BackupCursorPosPrevLine,
-        f32 BackupPrevLineTextBaseOffset,
-        ImGuiLayoutType BackupLayout
+        ImRect PreviewRect;
+        ImVec2 BackupCursorPos;
+        ImVec2 BackupCursorMaxPos;
+        ImVec2 BackupCursorPosPrevLine;
+        f32 BackupPrevLineTextBaseOffset;
+        ImGuiLayoutType BackupLayout;
     }
 
     pub struct ImGuiGroupData
     {
-        ImGuiID WindowID,
-        ImVec2 BackupCursorPos,
-        ImVec2 BackupCursorMaxPos,
-        ImVec2 BackupCursorPosPrevLine,
-        ImVec1 BackupIndent,
-        ImVec1 BackupGroupOffset,
-        ImVec2 BackupCurrLineSize,
-        f32 BackupCurrLineTextBaseOffset,
-        ImGuiID BackupActiveIdIsAlive,
-        bool BackupAnyIdHasBeenEditedThisFrame,
-        bool BackupDeactivatedIdIsAlive,
-        bool BackupHoveredIdIsAlive,
-        bool BackupIsSameLine,
-        bool EmitItem
+        ImGuiID WindowID;
+        ImVec2 BackupCursorPos;
+        ImVec2 BackupCursorMaxPos;
+        ImVec2 BackupCursorPosPrevLine;
+        ImVec1 BackupIndent;
+        ImVec1 BackupGroupOffset;
+        ImVec2 BackupCurrLineSize;
+        f32 BackupCurrLineTextBaseOffset;
+        ImGuiID BackupActiveIdIsAlive;
+        bool BackupAnyIdHasBeenEditedThisFrame;
+        bool BackupDeactivatedIdIsAlive;
+        bool BackupHoveredIdIsAlive;
+        bool BackupIsSameLine;
+        bool EmitItem;
     }
 
     pub struct ImGuiMenuColumns
     {
-        ImU32 TotalWidth,
-        ImU32 NextTotalWidth,
-        ImU16 Spacing,
-        ImU16 OffsetIcon,
-        ImU16 OffsetLabel,
-        ImU16 OffsetShortcut,
-        ImU16 OffsetMark,
-        ImU16[4] Widths
+        ImU32 TotalWidth;
+        ImU32 NextTotalWidth;
+        ImU16 Spacing;
+        ImU16 OffsetIcon;
+        ImU16 OffsetLabel;
+        ImU16 OffsetShortcut;
+        ImU16 OffsetMark;
+        ImU16[4] Widths;
     }
 
     pub struct ImGuiInputTextDeactivatedState
     {
-        ImGuiID ID,
-        i32 ElapseFrame,
-        ImVector_char TextA
+        ImGuiID ID;
+        i32 ElapseFrame;
+        ImVector_char TextA;
     }
 
     pub typename ImStbTexteditState = STB_TexteditState;
     pub struct ImGuiInputTextState
     {
-        ImGuiContext* Ctx,
-        ImStbTexteditState* Stb,
-        ImGuiInputTextFlags Flags,
-        ImGuiID ID,
-        i32 TextLen,
-        const char* TextSrc,
-        ImVector_char TextA,
-        ImVector_char TextToRevertTo,
-        ImVector_char CallbackTextBackup,
-        i32 BufCapacity,
-        ImVec2 Scroll,
-        i32 LineCount,
-        f32 WrapWidth,
-        f32 CursorAnim,
-        bool CursorFollow,
-        bool CursorCenterY,
-        bool SelectedAllMouseLock,
-        bool EditedBefore,
-        bool EditedThisFrame,
-        bool WantReloadUserBuf,
-        ImS8 LastMoveDirectionLR,
-        i32 ReloadSelectionStart,
-        i32 ReloadSelectionEnd
+        ImGuiContext* Ctx;
+        ImStbTexteditState* Stb;
+        ImGuiInputTextFlags Flags;
+        ImGuiID ID;
+        i32 TextLen;
+        const char* TextSrc;
+        ImVector_char TextA;
+        ImVector_char TextToRevertTo;
+        ImVector_char CallbackTextBackup;
+        i32 BufCapacity;
+        ImVec2 Scroll;
+        i32 LineCount;
+        f32 WrapWidth;
+        f32 CursorAnim;
+        bool CursorFollow;
+        bool CursorCenterY;
+        bool SelectedAllMouseLock;
+        bool EditedBefore;
+        bool EditedThisFrame;
+        bool WantReloadUserBuf;
+        ImS8 LastMoveDirectionLR;
+        i32 ReloadSelectionStart;
+        i32 ReloadSelectionEnd;
     }
 
     pub typename ImGuiWindowRefreshFlags_ = i32;
@@ -1995,24 +1995,24 @@ namespace Imgui
     pub const ImGuiNextWindowDataFlags_ ImGuiNextWindowDataFlags_HasRefreshPolicy = 1024;
     pub struct ImGuiNextWindowData
     {
-        ImGuiNextWindowDataFlags HasFlags,
-        ImGuiCond PosCond,
-        ImGuiCond SizeCond,
-        ImGuiCond CollapsedCond,
-        ImVec2 PosVal,
-        ImVec2 PosPivotVal,
-        ImVec2 SizeVal,
-        ImVec2 ContentSizeVal,
-        ImVec2 ScrollVal,
-        ImGuiWindowFlags WindowFlags,
-        ImGuiChildFlags ChildFlags,
-        bool CollapsedVal,
-        ImRect SizeConstraintRect,
-        ImGuiSizeCallback SizeCallback,
-        void* SizeCallbackUserData,
-        f32 BgAlphaVal,
-        ImVec2 MenuBarOffsetMinVal,
-        ImGuiWindowRefreshFlags RefreshFlagsVal
+        ImGuiNextWindowDataFlags HasFlags;
+        ImGuiCond PosCond;
+        ImGuiCond SizeCond;
+        ImGuiCond CollapsedCond;
+        ImVec2 PosVal;
+        ImVec2 PosPivotVal;
+        ImVec2 SizeVal;
+        ImVec2 ContentSizeVal;
+        ImVec2 ScrollVal;
+        ImGuiWindowFlags WindowFlags;
+        ImGuiChildFlags ChildFlags;
+        bool CollapsedVal;
+        ImRect SizeConstraintRect;
+        ImGuiSizeCallback SizeCallback;
+        void* SizeCallbackUserData;
+        f32 BgAlphaVal;
+        ImVec2 MenuBarOffsetMinVal;
+        ImGuiWindowRefreshFlags RefreshFlagsVal;
     }
 
     pub typename ImGuiNextItemDataFlags_ = i32;
@@ -2025,86 +2025,86 @@ namespace Imgui
     pub const ImGuiNextItemDataFlags_ ImGuiNextItemDataFlags_HasColorMarker = 32;
     pub struct ImGuiNextItemData
     {
-        ImGuiNextItemDataFlags HasFlags,
-        ImGuiItemFlags ItemFlagsSet,
-        ImGuiID FocusScopeId,
-        ImGuiSelectionUserData SelectionUserData,
-        f32 Width,
-        ImGuiKeyChord Shortcut,
-        ImGuiInputFlags ShortcutFlags,
-        bool OpenVal,
-        ImU8 OpenCond,
-        ImGuiDataTypeStorage RefVal,
-        ImGuiID StorageId,
-        ImU32 ColorMarker
+        ImGuiNextItemDataFlags HasFlags;
+        ImGuiItemFlags ItemFlagsSet;
+        ImGuiID FocusScopeId;
+        ImGuiSelectionUserData SelectionUserData;
+        f32 Width;
+        ImGuiKeyChord Shortcut;
+        ImGuiInputFlags ShortcutFlags;
+        bool OpenVal;
+        ImU8 OpenCond;
+        ImGuiDataTypeStorage RefVal;
+        ImGuiID StorageId;
+        ImU32 ColorMarker;
     }
 
     pub struct ImGuiLastItemData
     {
-        ImGuiID ID,
-        ImGuiItemFlags ItemFlags,
-        ImGuiItemStatusFlags StatusFlags,
-        ImRect Rect,
-        ImRect NavRect,
-        ImRect DisplayRect,
-        ImRect ClipRect,
-        ImGuiKeyChord Shortcut
+        ImGuiID ID;
+        ImGuiItemFlags ItemFlags;
+        ImGuiItemStatusFlags StatusFlags;
+        ImRect Rect;
+        ImRect NavRect;
+        ImRect DisplayRect;
+        ImRect ClipRect;
+        ImGuiKeyChord Shortcut;
     }
 
     pub struct ImGuiTreeNodeStackData
     {
-        ImGuiID ID,
-        ImGuiTreeNodeFlags TreeFlags,
-        ImGuiItemFlags ItemFlags,
-        ImRect NavRect,
-        f32 DrawLinesX1,
-        f32 DrawLinesToNodesY2,
-        ImGuiTableColumnIdx DrawLinesTableColumn
+        ImGuiID ID;
+        ImGuiTreeNodeFlags TreeFlags;
+        ImGuiItemFlags ItemFlags;
+        ImRect NavRect;
+        f32 DrawLinesX1;
+        f32 DrawLinesToNodesY2;
+        ImGuiTableColumnIdx DrawLinesTableColumn;
     }
 
     pub struct ImGuiErrorRecoveryState
     {
-        i16 SizeOfWindowStack,
-        i16 SizeOfIDStack,
-        i16 SizeOfTreeStack,
-        i16 SizeOfColorStack,
-        i16 SizeOfStyleVarStack,
-        i16 SizeOfFontStack,
-        i16 SizeOfFocusScopeStack,
-        i16 SizeOfGroupStack,
-        i16 SizeOfItemFlagsStack,
-        i16 SizeOfBeginPopupStack,
-        i16 SizeOfDisabledStack
+        i16 SizeOfWindowStack;
+        i16 SizeOfIDStack;
+        i16 SizeOfTreeStack;
+        i16 SizeOfColorStack;
+        i16 SizeOfStyleVarStack;
+        i16 SizeOfFontStack;
+        i16 SizeOfFocusScopeStack;
+        i16 SizeOfGroupStack;
+        i16 SizeOfItemFlagsStack;
+        i16 SizeOfBeginPopupStack;
+        i16 SizeOfDisabledStack;
     }
 
     pub struct ImGuiWindowStackData
     {
-        ImGuiWindow* Window,
-        ImGuiLastItemData ParentLastItemDataBackup,
-        ImGuiErrorRecoveryState StackSizesInBegin,
-        bool DisabledOverrideReenable,
-        f32 DisabledOverrideReenableAlphaBackup
+        ImGuiWindow* Window;
+        ImGuiLastItemData ParentLastItemDataBackup;
+        ImGuiErrorRecoveryState StackSizesInBegin;
+        bool DisabledOverrideReenable;
+        f32 DisabledOverrideReenableAlphaBackup;
     }
 
     pub struct ImGuiShrinkWidthItem
     {
-        i32 Index,
-        f32 Width,
-        f32 InitialWidth
+        i32 Index;
+        f32 Width;
+        f32 InitialWidth;
     }
 
     pub struct ImGuiPtrOrIndex
     {
-        void* Ptr,
-        i32 Index
+        void* Ptr;
+        i32 Index;
     }
 
     pub struct ImGuiDeactivatedItemData
     {
-        ImGuiID ID,
-        i32 ElapseFrame,
-        bool HasBeenEditedBefore,
-        bool IsAlive
+        ImGuiID ID;
+        i32 ElapseFrame;
+        bool HasBeenEditedBefore;
+        bool IsAlive;
     }
 
     pub typename ImGuiPopupPositionPolicy = i32;
@@ -2113,19 +2113,19 @@ namespace Imgui
     pub const ImGuiPopupPositionPolicy ImGuiPopupPositionPolicy_Tooltip = 2;
     pub struct ImGuiPopupData
     {
-        ImGuiID PopupId,
-        ImGuiWindow* Window,
-        ImGuiWindow* RestoreNavWindow,
-        i32 ParentNavLayer,
-        i32 OpenFrameCount,
-        ImGuiID OpenParentId,
-        ImVec2 OpenPopupPos,
-        ImVec2 OpenMousePos
+        ImGuiID PopupId;
+        ImGuiWindow* Window;
+        ImGuiWindow* RestoreNavWindow;
+        i32 ParentNavLayer;
+        i32 OpenFrameCount;
+        ImGuiID OpenParentId;
+        ImVec2 OpenPopupPos;
+        ImVec2 OpenMousePos;
     }
 
     pub struct ImBitArray_ImGuiKey_NamedKey_COUNT__lessImGuiKey_NamedKey_BEGIN
     {
-        ImU32[5] Data
+        ImU32[5] Data;
     }
 
     pub typename ImBitArrayForNamedKeys = ImBitArray_ImGuiKey_NamedKey_COUNT__lessImGuiKey_NamedKey_BEGIN;
@@ -2146,78 +2146,78 @@ namespace Imgui
     pub const ImGuiInputSource ImGuiInputSource_COUNT = 4;
     pub struct ImGuiInputEventMousePos
     {
-        f32 PosX,
-        f32 PosY,
-        ImGuiMouseSource MouseSource
+        f32 PosX;
+        f32 PosY;
+        ImGuiMouseSource MouseSource;
     }
 
     pub struct ImGuiInputEventMouseWheel
     {
-        f32 WheelX,
-        f32 WheelY,
-        ImGuiMouseSource MouseSource
+        f32 WheelX;
+        f32 WheelY;
+        ImGuiMouseSource MouseSource;
     }
 
     pub struct ImGuiInputEventMouseButton
     {
-        i32 Button,
-        bool Down,
-        ImGuiMouseSource MouseSource
+        i32 Button;
+        bool Down;
+        ImGuiMouseSource MouseSource;
     }
 
     pub struct ImGuiInputEventKey
     {
-        ImGuiKey Key,
-        bool Down,
-        f32 AnalogValue
+        ImGuiKey Key;
+        bool Down;
+        f32 AnalogValue;
     }
 
     pub struct ImGuiInputEventText
     {
-        u32 Char
+        u32 Char;
     }
 
     pub struct ImGuiInputEventAppFocused
     {
-        bool Focused
+        bool Focused;
     }
 
     pub struct ImGuiInputEvent
     {
-        u32[7] opaque
+        u32[7] opaque;
     }
 
     pub typename ImGuiKeyRoutingIndex = ImS16;
     pub struct ImGuiKeyRoutingData
     {
-        ImGuiKeyRoutingIndex NextEntryIndex,
-        ImU16 Mods,
-        ImU16 RoutingCurrScore,
-        ImU16 RoutingNextScore,
-        ImGuiID RoutingCurr,
-        ImGuiID RoutingNext
+        ImGuiKeyRoutingIndex NextEntryIndex;
+        ImU16 Mods;
+        ImU16 RoutingCurrScore;
+        ImU16 RoutingNextScore;
+        ImGuiID RoutingCurr;
+        ImGuiID RoutingNext;
     }
 
     pub struct ImVector_ImGuiKeyRoutingData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiKeyRoutingData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiKeyRoutingData* Data;
     }
 
     pub struct ImGuiKeyRoutingTable
     {
-        ImGuiKeyRoutingIndex[155] Index,
-        ImVector_ImGuiKeyRoutingData Entries,
-        ImVector_ImGuiKeyRoutingData EntriesNext
+        ImGuiKeyRoutingIndex[155] Index;
+        ImVector_ImGuiKeyRoutingData Entries;
+        ImVector_ImGuiKeyRoutingData EntriesNext;
     }
 
     pub struct ImGuiKeyOwnerData
     {
-        ImGuiID OwnerCurr,
-        ImGuiID OwnerNext,
-        bool LockThisFrame,
-        bool LockUntilRelease
+        ImGuiID OwnerCurr;
+        ImGuiID OwnerNext;
+        bool LockThisFrame;
+        bool LockUntilRelease;
     }
 
     pub typename ImGuiInputFlagsPrivate_ = i32;
@@ -2247,27 +2247,27 @@ namespace Imgui
     pub const ImGuiInputFlagsPrivate_ ImGuiInputFlags_SupportedBySetItemKeyOwner = 15728640;
     pub struct ImGuiListClipperRange
     {
-        i32 Min,
-        i32 Max,
-        bool PosToIndexConvert,
-        ImS8 PosToIndexOffsetMin,
-        ImS8 PosToIndexOffsetMax
+        i32 Min;
+        i32 Max;
+        bool PosToIndexConvert;
+        ImS8 PosToIndexOffsetMin;
+        ImS8 PosToIndexOffsetMax;
     }
 
     pub struct ImVector_ImGuiListClipperRange
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiListClipperRange* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiListClipperRange* Data;
     }
 
     pub struct ImGuiListClipperData
     {
-        ImGuiListClipper* ListClipper,
-        f32 LossynessOffset,
-        i32 StepNo,
-        i32 ItemsFrozen,
-        ImVector_ImGuiListClipperRange Ranges
+        ImGuiListClipper* ListClipper;
+        f32 LossynessOffset;
+        i32 StepNo;
+        i32 ItemsFrozen;
+        ImVector_ImGuiListClipperRange Ranges;
     }
 
     pub typename ImGuiActivateFlags_ = i32;
@@ -2318,21 +2318,21 @@ namespace Imgui
     pub const ImGuiNavLayer ImGuiNavLayer_COUNT = 2;
     pub struct ImGuiNavItemData
     {
-        ImGuiWindow* Window,
-        ImGuiID ID,
-        ImGuiID FocusScopeId,
-        ImRect RectRel,
-        ImGuiItemFlags ItemFlags,
-        f32 DistBox,
-        f32 DistCenter,
-        f32 DistAxial,
-        ImGuiSelectionUserData SelectionUserData
+        ImGuiWindow* Window;
+        ImGuiID ID;
+        ImGuiID FocusScopeId;
+        ImRect RectRel;
+        ImGuiItemFlags ItemFlags;
+        f32 DistBox;
+        f32 DistCenter;
+        f32 DistAxial;
+        ImGuiSelectionUserData SelectionUserData;
     }
 
     pub struct ImGuiFocusScopeData
     {
-        ImGuiID ID,
-        ImGuiID WindowID
+        ImGuiID ID;
+        ImGuiID WindowID;
     }
 
     pub typename ImGuiTypingSelectFlags_ = i32;
@@ -2341,22 +2341,22 @@ namespace Imgui
     pub const ImGuiTypingSelectFlags_ ImGuiTypingSelectFlags_AllowSingleCharMode = 2;
     pub struct ImGuiTypingSelectRequest
     {
-        ImGuiTypingSelectFlags Flags,
-        i32 SearchBufferLen,
-        const char* SearchBuffer,
-        bool SelectRequest,
-        bool SingleCharMode,
-        ImS8 SingleCharSize
+        ImGuiTypingSelectFlags Flags;
+        i32 SearchBufferLen;
+        const char* SearchBuffer;
+        bool SelectRequest;
+        bool SingleCharMode;
+        ImS8 SingleCharSize;
     }
 
     pub struct ImGuiTypingSelectState
     {
-        ImGuiTypingSelectRequest Request,
-        char[64] SearchBuffer,
-        ImGuiID FocusScope,
-        i32 LastRequestFrame,
-        f32 LastRequestTime,
-        bool SingleCharModeLock
+        ImGuiTypingSelectRequest Request;
+        char[64] SearchBuffer;
+        ImGuiID FocusScope;
+        i32 LastRequestFrame;
+        f32 LastRequestTime;
+        bool SingleCharModeLock;
     }
 
     pub typename ImGuiOldColumnFlags_ = i32;
@@ -2368,137 +2368,137 @@ namespace Imgui
     pub const ImGuiOldColumnFlags_ ImGuiOldColumnFlags_GrowParentContentsSize = 16;
     pub struct ImGuiOldColumnData
     {
-        f32 OffsetNorm,
-        f32 OffsetNormBeforeResize,
-        ImGuiOldColumnFlags Flags,
-        ImRect ClipRect
+        f32 OffsetNorm;
+        f32 OffsetNormBeforeResize;
+        ImGuiOldColumnFlags Flags;
+        ImRect ClipRect;
     }
 
     pub struct ImVector_ImGuiOldColumnData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiOldColumnData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiOldColumnData* Data;
     }
 
     pub struct ImGuiOldColumns
     {
-        ImGuiID ID,
-        ImGuiOldColumnFlags Flags,
-        bool IsFirstFrame,
-        bool IsBeingResized,
-        i32 Current,
-        i32 Count,
-        f32 OffMinX,
-        f32 OffMaxX,
-        f32 LineMinY,
-        f32 LineMaxY,
-        f32 HostCursorPosY,
-        f32 HostCursorMaxPosX,
-        ImRect HostInitialClipRect,
-        ImRect HostBackupClipRect,
-        ImRect HostBackupParentWorkRect,
-        ImVector_ImGuiOldColumnData Columns,
-        ImDrawListSplitter Splitter
+        ImGuiID ID;
+        ImGuiOldColumnFlags Flags;
+        bool IsFirstFrame;
+        bool IsBeingResized;
+        i32 Current;
+        i32 Count;
+        f32 OffMinX;
+        f32 OffMaxX;
+        f32 LineMinY;
+        f32 LineMaxY;
+        f32 HostCursorPosY;
+        f32 HostCursorMaxPosX;
+        ImRect HostInitialClipRect;
+        ImRect HostBackupClipRect;
+        ImRect HostBackupParentWorkRect;
+        ImVector_ImGuiOldColumnData Columns;
+        ImDrawListSplitter Splitter;
     }
 
     pub struct ImGuiBoxSelectState @feat(POSIX)
     {
-        u64[17] opaque
+        u64[17] opaque;
     }
 
     pub struct ImGuiBoxSelectState @feat(WIN32)
     {
-        ImGuiID ID,
-        bool IsActive,
-        bool IsStarting,
-        bool IsStartedFromVoid,
-        bool IsStartedSetNavIdOnce,
-        bool RequestClear,
-        u32 KeyMods,
-        ImVec2 StartPosRel,
-        ImVec2 EndPosRel,
-        ImVec2 ScrollAccum,
-        ImGuiWindow* Window,
-        bool UnclipMode,
-        ImRect UnclipRect,
-        ImRect[2] UnclipRects,
-        ImRect BoxSelectRectPrev,
-        ImRect BoxSelectRectCurr
+        ImGuiID ID;
+        bool IsActive;
+        bool IsStarting;
+        bool IsStartedFromVoid;
+        bool IsStartedSetNavIdOnce;
+        bool RequestClear;
+        u32 KeyMods;
+        ImVec2 StartPosRel;
+        ImVec2 EndPosRel;
+        ImVec2 ScrollAccum;
+        ImGuiWindow* Window;
+        bool UnclipMode;
+        ImRect UnclipRect;
+        ImRect[2] UnclipRects;
+        ImRect BoxSelectRectPrev;
+        ImRect BoxSelectRectCurr;
     }
 
     pub struct ImGuiMultiSelectTempData
     {
-        ImGuiMultiSelectIO IO,
-        ImGuiMultiSelectState* Storage,
-        ImGuiID FocusScopeId,
-        ImGuiMultiSelectFlags Flags,
-        ImVec2 ScopeRectMin,
-        ImVec2 BackupCursorMaxPos,
-        ImGuiID BoxSelectId,
-        ImGuiKeyChord KeyMods,
-        ImS8 LoopRequestSetAll,
-        bool IsEndIO,
-        bool IsFocused,
-        bool IsKeyboardSetRange,
-        bool NavIdPassedBy,
-        bool RangeSrcPassedBy,
-        bool RangeDstPassedBy,
-        bool IsSoleOrUnknownSelectionSize
+        ImGuiMultiSelectIO IO;
+        ImGuiMultiSelectState* Storage;
+        ImGuiID FocusScopeId;
+        ImGuiMultiSelectFlags Flags;
+        ImVec2 ScopeRectMin;
+        ImVec2 BackupCursorMaxPos;
+        ImGuiID BoxSelectId;
+        ImGuiKeyChord KeyMods;
+        ImS8 LoopRequestSetAll;
+        bool IsEndIO;
+        bool IsFocused;
+        bool IsKeyboardSetRange;
+        bool NavIdPassedBy;
+        bool RangeSrcPassedBy;
+        bool RangeDstPassedBy;
+        bool IsSoleOrUnknownSelectionSize;
     }
 
     pub struct ImGuiMultiSelectState
     {
-        ImGuiWindow* Window,
-        ImGuiID ID,
-        i32 LastFrameActive,
-        i32 LastSelectionSize,
-        ImS8 RangeSelected,
-        ImS8 NavIdSelected,
-        ImGuiSelectionUserData RangeSrcItem,
-        ImGuiSelectionUserData NavIdItem
+        ImGuiWindow* Window;
+        ImGuiID ID;
+        i32 LastFrameActive;
+        i32 LastSelectionSize;
+        ImS8 RangeSelected;
+        ImS8 NavIdSelected;
+        ImGuiSelectionUserData RangeSrcItem;
+        ImGuiSelectionUserData NavIdItem;
     }
 
     pub struct ImGuiViewportP
     {
-        ImGuiViewport _ImGuiViewport,
-        f32[2] BgFgDrawListsLastTimeActive,
-        ImDrawList*[2] BgFgDrawLists,
-        ImDrawData DrawDataP,
-        ImDrawDataBuilder DrawDataBuilder,
-        ImVec2 WorkInsetMin,
-        ImVec2 WorkInsetMax,
-        ImVec2 BuildWorkInsetMin,
-        ImVec2 BuildWorkInsetMax
+        ImGuiViewport _ImGuiViewport;
+        f32[2] BgFgDrawListsLastTimeActive;
+        ImDrawList*[2] BgFgDrawLists;
+        ImDrawData DrawDataP;
+        ImDrawDataBuilder DrawDataBuilder;
+        ImVec2 WorkInsetMin;
+        ImVec2 WorkInsetMax;
+        ImVec2 BuildWorkInsetMin;
+        ImVec2 BuildWorkInsetMax;
     }
 
     pub struct ImGuiWindowSettings
     {
-        u32[4] opaque
+        u32[4] opaque;
     }
 
     pub struct ImGuiSettingsCleanupArgs
     {
-        ImGuiID TypeHashFilter,
-        i32 DiscardOlderThanMonths,
-        bool DiscardWhenMissingDate,
-        bool DiscardAll,
-        bool SetCurrentSessionDateToAll,
-        bool SetCurrentSessionDateWhenMissingDate,
-        i32 _DiscardOlderThanDate
+        ImGuiID TypeHashFilter;
+        i32 DiscardOlderThanMonths;
+        bool DiscardWhenMissingDate;
+        bool DiscardAll;
+        bool SetCurrentSessionDateToAll;
+        bool SetCurrentSessionDateWhenMissingDate;
+        i32 _DiscardOlderThanDate;
     }
 
     pub struct ImGuiSettingsHandler
     {
-        const char* TypeName,
-        ImGuiID TypeHash,
-        (ImGuiContext*, ImGuiSettingsHandler*) ClearAllFn,
-        (ImGuiContext*, ImGuiSettingsHandler*) ReadInitFn,
-        (ImGuiContext*, ImGuiSettingsHandler*, const char*) -> void* ReadOpenFn,
-        (ImGuiContext*, ImGuiSettingsHandler*, void*, const char*) ReadLineFn,
-        (ImGuiContext*, ImGuiSettingsHandler*) ApplyAllFn,
-        (ImGuiContext*, ImGuiSettingsHandler*, ImGuiTextBuffer*) WriteAllFn,
-        void* UserData
+        const char* TypeName;
+        ImGuiID TypeHash;
+        void (ImGuiContext*, ImGuiSettingsHandler*) ClearAllFn;
+        void (ImGuiContext*, ImGuiSettingsHandler*) ReadInitFn;
+        void* (ImGuiContext*, ImGuiSettingsHandler*, const char*) ReadOpenFn;
+        void (ImGuiContext*, ImGuiSettingsHandler*, void*, const char*) ReadLineFn;
+        void (ImGuiContext*, ImGuiSettingsHandler*) ApplyAllFn;
+        void (ImGuiContext*, ImGuiSettingsHandler*, ImGuiTextBuffer*) WriteAllFn;
+        void* UserData;
     }
 
     pub typename ImGuiLocKey = i32;
@@ -2517,11 +2517,11 @@ namespace Imgui
     pub const ImGuiLocKey ImGuiLocKey_COUNT = 12;
     pub struct ImGuiLocEntry
     {
-        ImGuiLocKey Key,
-        const char* Text
+        ImGuiLocKey Key;
+        const char* Text;
     }
 
-    pub typename ImGuiErrorCallback = (ImGuiContext*, void*, const char*);
+    pub typename ImGuiErrorCallback = void (ImGuiContext*, void*, const char*);
     pub typename ImGuiDebugLogFlags_ = i32;
     pub const ImGuiDebugLogFlags_ ImGuiDebugLogFlags_None = 0;
     pub const ImGuiDebugLogFlags_ ImGuiDebugLogFlags_EventError = 1;
@@ -2543,75 +2543,75 @@ namespace Imgui
     pub const ImGuiDebugLogFlags_ ImGuiDebugLogFlags_OutputToTestEngine = 4194304;
     pub struct ImGuiDebugAllocEntry
     {
-        i32 FrameCount,
-        ImS16 AllocCount,
-        ImS16 FreeCount
+        i32 FrameCount;
+        ImS16 AllocCount;
+        ImS16 FreeCount;
     }
 
     pub struct ImGuiDebugAllocInfo
     {
-        i32 TotalAllocCount,
-        i32 TotalFreeCount,
-        ImS16 LastEntriesIdx,
-        ImGuiDebugAllocEntry[6] LastEntriesBuf
+        i32 TotalAllocCount;
+        i32 TotalFreeCount;
+        ImS16 LastEntriesIdx;
+        ImGuiDebugAllocEntry[6] LastEntriesBuf;
     }
 
     pub struct ImGuiMetricsConfig
     {
-        bool ShowDebugLog,
-        bool ShowIDStackTool,
-        bool ShowWindowsRects,
-        bool ShowWindowsBeginOrder,
-        bool ShowTablesRects,
-        bool ShowDrawCmdMesh,
-        bool ShowDrawCmdBoundingBoxes,
-        bool ShowTextEncodingViewer,
-        bool ShowTextureUsedRect,
-        i32 ShowWindowsRectsType,
-        i32 ShowTablesRectsType,
-        i32 HighlightMonitorIdx,
-        ImGuiID HighlightViewportID,
-        i32 SettingsDiscardMonths,
-        bool SettingsHighlightOldEntries,
-        bool ShowFontPreview
+        bool ShowDebugLog;
+        bool ShowIDStackTool;
+        bool ShowWindowsRects;
+        bool ShowWindowsBeginOrder;
+        bool ShowTablesRects;
+        bool ShowDrawCmdMesh;
+        bool ShowDrawCmdBoundingBoxes;
+        bool ShowTextEncodingViewer;
+        bool ShowTextureUsedRect;
+        i32 ShowWindowsRectsType;
+        i32 ShowTablesRectsType;
+        i32 HighlightMonitorIdx;
+        ImGuiID HighlightViewportID;
+        i32 SettingsDiscardMonths;
+        bool SettingsHighlightOldEntries;
+        bool ShowFontPreview;
     }
 
     pub struct ImGuiStackLevelInfo
     {
-        ImGuiID ID,
-        ImS8 QueryFrameCount,
-        bool QuerySuccess,
-        ImS8 DataType,
-        i32 DescOffset
+        ImGuiID ID;
+        ImS8 QueryFrameCount;
+        bool QuerySuccess;
+        ImS8 DataType;
+        i32 DescOffset;
     }
 
     pub struct ImVector_ImGuiStackLevelInfo
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiStackLevelInfo* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiStackLevelInfo* Data;
     }
 
     pub struct ImGuiDebugItemPathQuery
     {
-        ImGuiID MainID,
-        bool Active,
-        bool Complete,
-        ImS8 Step,
-        ImVector_ImGuiStackLevelInfo Results,
-        ImGuiTextBuffer ResultsDescBuf,
-        ImGuiTextBuffer ResultPathBuf
+        ImGuiID MainID;
+        bool Active;
+        bool Complete;
+        ImS8 Step;
+        ImVector_ImGuiStackLevelInfo Results;
+        ImGuiTextBuffer ResultsDescBuf;
+        ImGuiTextBuffer ResultPathBuf;
     }
 
     pub struct ImGuiIDStackTool
     {
-        bool OptHexEncodeNonAsciiChars,
-        bool OptCopyToClipboardOnCtrlC,
-        i32 LastActiveFrame,
-        f32 CopyToClipboardLastTime
+        bool OptHexEncodeNonAsciiChars;
+        bool OptCopyToClipboardOnCtrlC;
+        i32 LastActiveFrame;
+        f32 CopyToClipboardLastTime;
     }
 
-    pub typename ImGuiContextHookCallback = (ImGuiContext*, ImGuiContextHook*);
+    pub typename ImGuiContextHookCallback = void (ImGuiContext*, ImGuiContextHook*);
     pub typename ImGuiContextHookType = i32;
     pub const ImGuiContextHookType ImGuiContextHookType_NewFramePre = 0;
     pub const ImGuiContextHookType ImGuiContextHookType_NewFramePost = 1;
@@ -2623,704 +2623,704 @@ namespace Imgui
     pub const ImGuiContextHookType ImGuiContextHookType_PendingRemoval_ = 7;
     pub struct ImGuiContextHook
     {
-        ImGuiID HookId,
-        ImGuiContextHookType Type,
-        ImGuiID Owner,
-        ImGuiContextHookCallback Callback,
-        void* UserData
+        ImGuiID HookId;
+        ImGuiContextHookType Type;
+        ImGuiID Owner;
+        ImGuiContextHookCallback Callback;
+        void* UserData;
     }
 
-    pub typename ImGuiDemoMarkerCallback = (const char*, i32, const char*);
+    pub typename ImGuiDemoMarkerCallback = void (const char*, i32, const char*);
     pub struct ImVector_ImFontAtlasPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImFontAtlas** Data
+        i32 Size;
+        i32 Capacity;
+        ImFontAtlas** Data;
     }
 
     pub struct ImVector_ImGuiInputEvent
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiInputEvent* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiInputEvent* Data;
     }
 
     pub struct ImVector_ImGuiWindowPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiWindow** Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiWindow** Data;
     }
 
     pub struct ImVector_ImGuiWindowStackData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiWindowStackData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiWindowStackData* Data;
     }
 
     pub struct ImVector_ImGuiColorMod
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiColorMod* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiColorMod* Data;
     }
 
     pub struct ImVector_ImGuiStyleMod
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiStyleMod* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiStyleMod* Data;
     }
 
     pub struct ImVector_ImFontStackData
     {
-        i32 Size,
-        i32 Capacity,
-        ImFontStackData* Data
+        i32 Size;
+        i32 Capacity;
+        ImFontStackData* Data;
     }
 
     pub struct ImVector_ImGuiFocusScopeData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiFocusScopeData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiFocusScopeData* Data;
     }
 
     pub struct ImVector_ImGuiItemFlags
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiItemFlags* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiItemFlags* Data;
     }
 
     pub struct ImVector_ImGuiGroupData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiGroupData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiGroupData* Data;
     }
 
     pub struct ImVector_ImGuiPopupData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiPopupData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiPopupData* Data;
     }
 
     pub struct ImVector_ImGuiTreeNodeStackData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTreeNodeStackData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTreeNodeStackData* Data;
     }
 
     pub struct ImVector_ImGuiViewportPPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiViewportP** Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiViewportP** Data;
     }
 
     pub struct ImVector_unsigned_char
     {
-        i32 Size,
-        i32 Capacity,
-        u8* Data
+        i32 Size;
+        i32 Capacity;
+        u8* Data;
     }
 
     pub struct ImVector_ImGuiListClipperData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiListClipperData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiListClipperData* Data;
     }
 
     pub struct ImVector_ImGuiTableTempData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTableTempData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTableTempData* Data;
     }
 
     pub struct ImVector_ImGuiTable
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTable* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTable* Data;
     }
 
     pub struct ImPool_ImGuiTable
     {
-        ImVector_ImGuiTable Buf,
-        ImGuiStorage Map,
-        ImPoolIdx FreeIdx,
-        ImPoolIdx AliveCount
+        ImVector_ImGuiTable Buf;
+        ImGuiStorage Map;
+        ImPoolIdx FreeIdx;
+        ImPoolIdx AliveCount;
     }
 
     pub struct ImVector_ImGuiTabBar
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTabBar* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTabBar* Data;
     }
 
     pub struct ImPool_ImGuiTabBar
     {
-        ImVector_ImGuiTabBar Buf,
-        ImGuiStorage Map,
-        ImPoolIdx FreeIdx,
-        ImPoolIdx AliveCount
+        ImVector_ImGuiTabBar Buf;
+        ImGuiStorage Map;
+        ImPoolIdx FreeIdx;
+        ImPoolIdx AliveCount;
     }
 
     pub struct ImVector_ImGuiPtrOrIndex
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiPtrOrIndex* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiPtrOrIndex* Data;
     }
 
     pub struct ImVector_ImGuiShrinkWidthItem
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiShrinkWidthItem* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiShrinkWidthItem* Data;
     }
 
     pub struct ImVector_ImGuiMultiSelectTempData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiMultiSelectTempData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiMultiSelectTempData* Data;
     }
 
     pub struct ImVector_ImGuiMultiSelectState
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiMultiSelectState* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiMultiSelectState* Data;
     }
 
     pub struct ImPool_ImGuiMultiSelectState
     {
-        ImVector_ImGuiMultiSelectState Buf,
-        ImGuiStorage Map,
-        ImPoolIdx FreeIdx,
-        ImPoolIdx AliveCount
+        ImVector_ImGuiMultiSelectState Buf;
+        ImGuiStorage Map;
+        ImPoolIdx FreeIdx;
+        ImPoolIdx AliveCount;
     }
 
     pub struct ImVector_ImGuiID
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiID* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiID* Data;
     }
 
     pub struct ImVector_ImGuiSettingsHandler
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiSettingsHandler* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiSettingsHandler* Data;
     }
 
     pub struct ImChunkStream_ImGuiWindowSettings
     {
-        ImVector_char Buf
+        ImVector_char Buf;
     }
 
     pub struct ImChunkStream_ImGuiTableSettings
     {
-        ImVector_char Buf
+        ImVector_char Buf;
     }
 
     pub struct ImVector_ImGuiContextHook
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiContextHook* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiContextHook* Data;
     }
 
     pub struct ImGuiContext
     {
-        bool Initialized,
-        bool WithinFrameScope,
-        bool WithinFrameScopeWithImplicitWindow,
-        bool TestEngineHookItems,
-        i32 FrameCount,
-        i32 FrameCountEnded,
-        i32 FrameCountRendered,
-        f64 Time,
-        char[16] ContextName,
-        ImGuiIO IO,
-        ImGuiPlatformIO PlatformIO,
-        ImGuiStyle Style,
-        ImVector_ImFontAtlasPtr FontAtlases,
-        ImFont* Font,
-        ImFontBaked* FontBaked,
-        f32 FontSize,
-        f32 FontSizeBase,
-        f32 FontBakedScale,
-        f32 FontRasterizerDensity,
-        f32 CurrentDpiScale,
-        ImDrawListSharedData DrawListSharedData,
-        ImGuiID WithinEndChildID,
-        ImGuiID WithinEndPopupID,
-        void* TestEngine,
-        ImVector_ImGuiInputEvent InputEventsQueue,
-        ImVector_ImGuiInputEvent InputEventsTrail,
-        ImGuiMouseSource InputEventsNextMouseSource,
-        ImU32 InputEventsNextEventId,
-        ImVector_ImGuiWindowPtr Windows,
-        ImVector_ImGuiWindowPtr WindowsFocusOrder,
-        ImVector_ImGuiWindowPtr WindowsTempSortBuffer,
-        ImVector_ImGuiWindowStackData CurrentWindowStack,
-        ImGuiStorage WindowsById,
-        i32 WindowsActiveCount,
-        f32 WindowsBorderHoverPadding,
-        ImGuiID DebugBreakInWindow,
-        ImGuiWindow* CurrentWindow,
-        ImGuiWindow* HoveredWindow,
-        ImGuiWindow* HoveredWindowUnderMovingWindow,
-        ImGuiWindow* HoveredWindowBeforeClear,
-        ImGuiWindow* MovingWindow,
-        ImGuiWindow* WheelingWindow,
-        ImVec2 WheelingWindowRefMousePos,
-        i32 WheelingWindowStartFrame,
-        i32 WheelingWindowScrolledFrame,
-        f32 WheelingWindowReleaseTimer,
-        ImVec2 WheelingWindowWheelRemainder,
-        ImVec2 WheelingAxisAvg,
-        ImGuiID DebugDrawIdConflictsId,
-        ImGuiID DebugHookIdInfoId,
-        ImGuiID HoveredId,
-        ImGuiID HoveredIdPreviousFrame,
-        i32 HoveredIdPreviousFrameItemCount,
-        f32 HoveredIdTimer,
-        f32 HoveredIdNotActiveTimer,
-        bool HoveredIdAllowOverlap,
-        bool HoveredIdIsDisabled,
-        bool ItemUnclipByLog,
-        bool AnyIdHasBeenEditedThisFrame,
-        ImGuiID ActiveId,
-        ImGuiID ActiveIdIsAlive,
-        f32 ActiveIdTimer,
-        bool ActiveIdIsJustActivated,
-        bool ActiveIdWasSelected,
-        bool ActiveIdWasSoleSelected,
-        bool ActiveIdAllowOverlap,
-        bool ActiveIdNoClearOnFocusLoss,
-        bool ActiveIdHasBeenPressedBefore,
-        bool ActiveIdHasBeenEditedBefore,
-        bool ActiveIdHasBeenEditedThisFrame,
-        bool ActiveIdFromShortcut,
-        ImS8 ActiveIdMouseButton,
-        ImGuiID ActiveIdDisabledId,
-        ImVec2 ActiveIdClickOffset,
-        ImGuiInputSource ActiveIdSource,
-        ImGuiWindow* ActiveIdWindow,
-        ImGuiID ActiveIdPreviousFrame,
-        ImGuiDeactivatedItemData DeactivatedItemData,
-        ImGuiDataTypeStorage ActiveIdValueOnActivation,
-        ImGuiID LastActiveId,
-        f32 LastActiveIdTimer,
-        bool LastActiveIdWasSelected,
-        bool LastActiveIdWasSoleSelected,
-        f64 LastKeyModsChangeTime,
-        f64 LastKeyModsChangeFromNoneTime,
-        f64 LastKeyboardKeyPressTime,
-        ImBitArrayForNamedKeys KeysMayBeCharInput,
-        ImGuiKeyOwnerData[155] KeysOwnerData,
-        ImGuiKeyRoutingTable KeysRoutingTable,
-        ImU32 ActiveIdUsingNavDirMask,
-        bool ActiveIdUsingAllKeyboardKeys,
-        ImGuiKeyChord DebugBreakInShortcutRouting,
-        ImGuiID CurrentFocusScopeId,
-        ImGuiItemFlags CurrentItemFlags,
-        ImGuiID DebugLocateId,
-        ImGuiNextItemData NextItemData,
-        ImGuiLastItemData LastItemData,
-        ImGuiNextWindowData NextWindowData,
-        bool DebugShowGroupRects,
-        bool GcCompactAll,
-        ImGuiCol DebugFlashStyleColorIdx,
-        ImVector_ImGuiColorMod ColorStack,
-        ImVector_ImGuiStyleMod StyleVarStack,
-        ImVector_ImFontStackData FontStack,
-        ImVector_ImGuiFocusScopeData FocusScopeStack,
-        ImVector_ImGuiItemFlags ItemFlagsStack,
-        ImVector_ImGuiGroupData GroupStack,
-        ImVector_ImGuiPopupData OpenPopupStack,
-        ImVector_ImGuiPopupData BeginPopupStack,
-        ImVector_ImGuiTreeNodeStackData TreeNodeStack,
-        ImVector_ImGuiViewportPPtr Viewports,
-        bool NavCursorVisible,
-        bool NavHighlightItemUnderNav,
-        bool NavMousePosDirty,
-        bool NavIdIsAlive,
-        ImGuiID NavId,
-        ImGuiWindow* NavWindow,
-        ImGuiID NavFocusScopeId,
-        ImGuiNavLayer NavLayer,
-        ImGuiItemFlags NavIdItemFlags,
-        ImGuiID NavActivateId,
-        ImGuiID NavActivateDownId,
-        ImGuiID NavActivatePressedId,
-        ImGuiActivateFlags NavActivateFlags,
-        ImVector_ImGuiFocusScopeData NavFocusRoute,
-        ImGuiID NavHighlightActivatedId,
-        f32 NavHighlightActivatedTimer,
-        ImGuiID NavOpenContextMenuItemId,
-        ImGuiID NavOpenContextMenuWindowId,
-        ImGuiID NavNextActivateId,
-        ImGuiActivateFlags NavNextActivateFlags,
-        ImGuiInputSource NavInputSource,
-        ImGuiSelectionUserData NavLastValidSelectionUserData,
-        ImS8 NavCursorHideFrames,
-        bool NavAnyRequest,
-        bool NavInitRequest,
-        bool NavInitRequestFromMove,
-        ImGuiNavItemData NavInitResult,
-        bool NavMoveSubmitted,
-        bool NavMoveScoringItems,
-        bool NavMoveForwardToNextFrame,
-        ImGuiNavMoveFlags NavMoveFlags,
-        ImGuiScrollFlags NavMoveScrollFlags,
-        ImGuiKeyChord NavMoveKeyMods,
-        ImGuiDir NavMoveDir,
-        ImGuiDir NavMoveDirForDebug,
-        ImGuiDir NavMoveClipDir,
-        ImRect NavScoringRect,
-        ImRect NavScoringNoClipRect,
-        i32 NavScoringDebugCount,
-        i32 NavTabbingDir,
-        i32 NavTabbingCounter,
-        ImGuiNavItemData NavMoveResultLocal,
-        ImGuiNavItemData NavMoveResultLocalVisible,
-        ImGuiNavItemData NavMoveResultOther,
-        ImGuiNavItemData NavTabbingResultFirst,
-        ImGuiID NavJustMovedFromFocusScopeId,
-        ImGuiID NavJustMovedToId,
-        ImGuiID NavJustMovedToFocusScopeId,
-        ImGuiKeyChord NavJustMovedToKeyMods,
-        bool NavJustMovedToIsTabbing,
-        bool NavJustMovedToHasSelectionData,
-        bool ConfigNavEnableTabbing,
-        bool ConfigNavWindowingWithGamepad,
-        ImGuiKeyChord ConfigNavWindowingKeyNext,
-        ImGuiKeyChord ConfigNavWindowingKeyPrev,
-        ImGuiWindow* NavWindowingTarget,
-        ImGuiWindow* NavWindowingTargetAnim,
-        ImGuiWindow* NavWindowingListWindow,
-        f32 NavWindowingTimer,
-        f32 NavWindowingHighlightAlpha,
-        ImGuiInputSource NavWindowingInputSource,
-        bool NavWindowingToggleLayer,
-        ImGuiKey NavWindowingToggleKey,
-        ImVec2 NavWindowingAccumDeltaPos,
-        ImVec2 NavWindowingAccumDeltaSize,
-        f32 DimBgRatio,
-        bool DragDropActive,
-        bool DragDropWithinSource,
-        bool DragDropWithinTarget,
-        ImGuiDragDropFlags DragDropSourceFlags,
-        i32 DragDropSourceFrameCount,
-        i32 DragDropMouseButton,
-        ImGuiPayload DragDropPayload,
-        ImRect DragDropTargetRect,
-        ImRect DragDropTargetClipRect,
-        ImGuiID DragDropTargetId,
-        ImGuiID DragDropTargetFullViewport,
-        ImGuiDragDropFlags DragDropAcceptFlagsCurr,
-        ImGuiDragDropFlags DragDropAcceptFlagsPrev,
-        f32 DragDropAcceptIdCurrRectSurface,
-        ImGuiID DragDropAcceptIdCurr,
-        ImGuiID DragDropAcceptIdPrev,
-        i32 DragDropAcceptFrameCount,
-        ImGuiID DragDropHoldJustPressedId,
-        ImVector_unsigned_char DragDropPayloadBufHeap,
-        u8[16] DragDropPayloadBufLocal,
-        i32 ClipperTempDataStacked,
-        ImVector_ImGuiListClipperData ClipperTempData,
-        ImGuiTable* CurrentTable,
-        ImGuiID DebugBreakInTable,
-        i32 TablesTempDataStacked,
-        ImVector_ImGuiTableTempData TablesTempData,
-        ImPool_ImGuiTable Tables,
-        ImVector_float TablesLastTimeActive,
-        ImVector_ImDrawChannel DrawChannelsTempMergeBuffer,
-        ImGuiTabBar* CurrentTabBar,
-        ImPool_ImGuiTabBar TabBars,
-        ImVector_ImGuiPtrOrIndex CurrentTabBarStack,
-        ImVector_ImGuiShrinkWidthItem ShrinkWidthBuffer,
-        ImGuiBoxSelectState BoxSelectState,
-        ImGuiMultiSelectTempData* CurrentMultiSelect,
-        i32 MultiSelectTempDataStacked,
-        ImVector_ImGuiMultiSelectTempData MultiSelectTempData,
-        ImPool_ImGuiMultiSelectState MultiSelectStorage,
-        ImGuiID HoverItemDelayId,
-        ImGuiID HoverItemDelayIdPreviousFrame,
-        f32 HoverItemDelayTimer,
-        f32 HoverItemDelayClearTimer,
-        ImGuiID HoverItemUnlockedStationaryId,
-        ImGuiID HoverWindowUnlockedStationaryId,
-        ImGuiMouseCursor MouseCursor,
-        f32 MouseStationaryTimer,
-        ImVec2 MouseLastValidPos,
-        ImGuiInputTextState InputTextState,
-        ImGuiTextIndex InputTextLineIndex,
-        ImGuiInputTextDeactivatedState InputTextDeactivatedState,
-        ImFontBaked InputTextPasswordFontBackupBaked,
-        ImFontFlags InputTextPasswordFontBackupFlags,
-        ImGuiID InputTextReactivateId,
-        ImGuiID TempInputId,
-        ImGuiDataTypeStorage DataTypeZeroValue,
-        i32 BeginMenuDepth,
-        i32 BeginComboDepth,
-        ImGuiID ColorEditCurrentID,
-        ImGuiID ColorEditSavedID,
-        f32 ColorEditSavedHue,
-        f32 ColorEditSavedSat,
-        ImU32 ColorEditSavedColor,
-        ImVec4 ColorPickerRef,
-        ImGuiComboPreviewData ComboPreviewData,
-        ImRect WindowResizeBorderExpectedRect,
-        bool WindowResizeRelativeMode,
-        i16 ScrollbarSeekMode,
-        f32 ScrollbarClickDeltaToGrabCenter,
-        f32 SliderGrabClickOffset,
-        f32 SliderCurrentAccum,
-        bool SliderCurrentAccumDirty,
-        bool DragCurrentAccumDirty,
-        f32 DragCurrentAccum,
-        f32 DragSpeedDefaultRatio,
-        f32 DisabledAlphaBackup,
-        i16 DisabledStackSize,
-        i16 TooltipOverrideCount,
-        ImGuiWindow* TooltipPreviousWindow,
-        ImVector_char ClipboardHandlerData,
-        ImVector_ImGuiID MenusIdSubmittedThisFrame,
-        ImGuiTypingSelectState TypingSelectState,
-        ImGuiPlatformImeData PlatformImeData,
-        ImGuiPlatformImeData PlatformImeDataPrev,
-        ImVector_ImTextureDataPtr UserTextures,
-        ImGuiPackedDate SessionDate,
-        bool SettingsLoaded,
-        f32 SettingsDirtyTimer,
-        ImGuiTextBuffer SettingsIniData,
-        ImVector_ImGuiSettingsHandler SettingsHandlers,
-        ImChunkStream_ImGuiWindowSettings SettingsWindows,
-        ImChunkStream_ImGuiTableSettings SettingsTables,
-        ImVector_ImGuiContextHook Hooks,
-        ImGuiID HookIdNext,
-        ImGuiDemoMarkerCallback DemoMarkerCallback,
-        const char*[12] LocalizationTable,
-        bool LogEnabled,
-        bool LogLineFirstItem,
-        ImGuiLogFlags LogFlags,
-        ImGuiWindow* LogWindow,
-        ImFileHandle LogFile,
-        ImGuiTextBuffer LogBuffer,
-        const char* LogNextPrefix,
-        const char* LogNextSuffix,
-        f32 LogLinePosY,
-        i32 LogDepthRef,
-        i32 LogDepthToExpand,
-        i32 LogDepthToExpandDefault,
-        ImGuiErrorCallback ErrorCallback,
-        void* ErrorCallbackUserData,
-        ImVec2 ErrorTooltipLockedPos,
-        bool ErrorFirst,
-        i32 ErrorCountCurrentFrame,
-        ImGuiErrorRecoveryState StackSizesInNewFrame,
-        ImGuiErrorRecoveryState* StackSizesInBeginForCurrentWindow,
-        i32 DebugDrawIdConflictsCount,
-        ImGuiDebugLogFlags DebugLogFlags,
-        ImGuiTextBuffer DebugLogBuf,
-        ImGuiTextIndex DebugLogIndex,
-        i32 DebugLogSkippedErrors,
-        ImGuiDebugLogFlags DebugLogAutoDisableFlags,
-        ImU8 DebugLogAutoDisableFrames,
-        ImU8 DebugLocateFrames,
-        bool DebugBreakInLocateId,
-        ImGuiKeyChord DebugBreakKeyChord,
-        ImS8 DebugBeginReturnValueCullDepth,
-        bool DebugItemPickerActive,
-        ImU8 DebugItemPickerMouseButton,
-        ImGuiID DebugItemPickerBreakId,
-        f32 DebugFlashStyleColorTime,
-        ImVec4 DebugFlashStyleColorBackup,
-        ImGuiMetricsConfig DebugMetricsConfig,
-        ImGuiDebugItemPathQuery DebugItemPathQuery,
-        ImGuiIDStackTool DebugIDStackTool,
-        ImGuiDebugAllocInfo DebugAllocInfo,
-        f32[60] FramerateSecPerFrame,
-        i32 FramerateSecPerFrameIdx,
-        i32 FramerateSecPerFrameCount,
-        f32 FramerateSecPerFrameAccum,
-        i32 WantCaptureMouseNextFrame,
-        i32 WantCaptureKeyboardNextFrame,
-        i32 WantTextInputNextFrame,
-        ImVector_char TempBuffer,
-        char[64] TempKeychordName
+        bool Initialized;
+        bool WithinFrameScope;
+        bool WithinFrameScopeWithImplicitWindow;
+        bool TestEngineHookItems;
+        i32 FrameCount;
+        i32 FrameCountEnded;
+        i32 FrameCountRendered;
+        f64 Time;
+        char[16] ContextName;
+        ImGuiIO IO;
+        ImGuiPlatformIO PlatformIO;
+        ImGuiStyle Style;
+        ImVector_ImFontAtlasPtr FontAtlases;
+        ImFont* Font;
+        ImFontBaked* FontBaked;
+        f32 FontSize;
+        f32 FontSizeBase;
+        f32 FontBakedScale;
+        f32 FontRasterizerDensity;
+        f32 CurrentDpiScale;
+        ImDrawListSharedData DrawListSharedData;
+        ImGuiID WithinEndChildID;
+        ImGuiID WithinEndPopupID;
+        void* TestEngine;
+        ImVector_ImGuiInputEvent InputEventsQueue;
+        ImVector_ImGuiInputEvent InputEventsTrail;
+        ImGuiMouseSource InputEventsNextMouseSource;
+        ImU32 InputEventsNextEventId;
+        ImVector_ImGuiWindowPtr Windows;
+        ImVector_ImGuiWindowPtr WindowsFocusOrder;
+        ImVector_ImGuiWindowPtr WindowsTempSortBuffer;
+        ImVector_ImGuiWindowStackData CurrentWindowStack;
+        ImGuiStorage WindowsById;
+        i32 WindowsActiveCount;
+        f32 WindowsBorderHoverPadding;
+        ImGuiID DebugBreakInWindow;
+        ImGuiWindow* CurrentWindow;
+        ImGuiWindow* HoveredWindow;
+        ImGuiWindow* HoveredWindowUnderMovingWindow;
+        ImGuiWindow* HoveredWindowBeforeClear;
+        ImGuiWindow* MovingWindow;
+        ImGuiWindow* WheelingWindow;
+        ImVec2 WheelingWindowRefMousePos;
+        i32 WheelingWindowStartFrame;
+        i32 WheelingWindowScrolledFrame;
+        f32 WheelingWindowReleaseTimer;
+        ImVec2 WheelingWindowWheelRemainder;
+        ImVec2 WheelingAxisAvg;
+        ImGuiID DebugDrawIdConflictsId;
+        ImGuiID DebugHookIdInfoId;
+        ImGuiID HoveredId;
+        ImGuiID HoveredIdPreviousFrame;
+        i32 HoveredIdPreviousFrameItemCount;
+        f32 HoveredIdTimer;
+        f32 HoveredIdNotActiveTimer;
+        bool HoveredIdAllowOverlap;
+        bool HoveredIdIsDisabled;
+        bool ItemUnclipByLog;
+        bool AnyIdHasBeenEditedThisFrame;
+        ImGuiID ActiveId;
+        ImGuiID ActiveIdIsAlive;
+        f32 ActiveIdTimer;
+        bool ActiveIdIsJustActivated;
+        bool ActiveIdWasSelected;
+        bool ActiveIdWasSoleSelected;
+        bool ActiveIdAllowOverlap;
+        bool ActiveIdNoClearOnFocusLoss;
+        bool ActiveIdHasBeenPressedBefore;
+        bool ActiveIdHasBeenEditedBefore;
+        bool ActiveIdHasBeenEditedThisFrame;
+        bool ActiveIdFromShortcut;
+        ImS8 ActiveIdMouseButton;
+        ImGuiID ActiveIdDisabledId;
+        ImVec2 ActiveIdClickOffset;
+        ImGuiInputSource ActiveIdSource;
+        ImGuiWindow* ActiveIdWindow;
+        ImGuiID ActiveIdPreviousFrame;
+        ImGuiDeactivatedItemData DeactivatedItemData;
+        ImGuiDataTypeStorage ActiveIdValueOnActivation;
+        ImGuiID LastActiveId;
+        f32 LastActiveIdTimer;
+        bool LastActiveIdWasSelected;
+        bool LastActiveIdWasSoleSelected;
+        f64 LastKeyModsChangeTime;
+        f64 LastKeyModsChangeFromNoneTime;
+        f64 LastKeyboardKeyPressTime;
+        ImBitArrayForNamedKeys KeysMayBeCharInput;
+        ImGuiKeyOwnerData[155] KeysOwnerData;
+        ImGuiKeyRoutingTable KeysRoutingTable;
+        ImU32 ActiveIdUsingNavDirMask;
+        bool ActiveIdUsingAllKeyboardKeys;
+        ImGuiKeyChord DebugBreakInShortcutRouting;
+        ImGuiID CurrentFocusScopeId;
+        ImGuiItemFlags CurrentItemFlags;
+        ImGuiID DebugLocateId;
+        ImGuiNextItemData NextItemData;
+        ImGuiLastItemData LastItemData;
+        ImGuiNextWindowData NextWindowData;
+        bool DebugShowGroupRects;
+        bool GcCompactAll;
+        ImGuiCol DebugFlashStyleColorIdx;
+        ImVector_ImGuiColorMod ColorStack;
+        ImVector_ImGuiStyleMod StyleVarStack;
+        ImVector_ImFontStackData FontStack;
+        ImVector_ImGuiFocusScopeData FocusScopeStack;
+        ImVector_ImGuiItemFlags ItemFlagsStack;
+        ImVector_ImGuiGroupData GroupStack;
+        ImVector_ImGuiPopupData OpenPopupStack;
+        ImVector_ImGuiPopupData BeginPopupStack;
+        ImVector_ImGuiTreeNodeStackData TreeNodeStack;
+        ImVector_ImGuiViewportPPtr Viewports;
+        bool NavCursorVisible;
+        bool NavHighlightItemUnderNav;
+        bool NavMousePosDirty;
+        bool NavIdIsAlive;
+        ImGuiID NavId;
+        ImGuiWindow* NavWindow;
+        ImGuiID NavFocusScopeId;
+        ImGuiNavLayer NavLayer;
+        ImGuiItemFlags NavIdItemFlags;
+        ImGuiID NavActivateId;
+        ImGuiID NavActivateDownId;
+        ImGuiID NavActivatePressedId;
+        ImGuiActivateFlags NavActivateFlags;
+        ImVector_ImGuiFocusScopeData NavFocusRoute;
+        ImGuiID NavHighlightActivatedId;
+        f32 NavHighlightActivatedTimer;
+        ImGuiID NavOpenContextMenuItemId;
+        ImGuiID NavOpenContextMenuWindowId;
+        ImGuiID NavNextActivateId;
+        ImGuiActivateFlags NavNextActivateFlags;
+        ImGuiInputSource NavInputSource;
+        ImGuiSelectionUserData NavLastValidSelectionUserData;
+        ImS8 NavCursorHideFrames;
+        bool NavAnyRequest;
+        bool NavInitRequest;
+        bool NavInitRequestFromMove;
+        ImGuiNavItemData NavInitResult;
+        bool NavMoveSubmitted;
+        bool NavMoveScoringItems;
+        bool NavMoveForwardToNextFrame;
+        ImGuiNavMoveFlags NavMoveFlags;
+        ImGuiScrollFlags NavMoveScrollFlags;
+        ImGuiKeyChord NavMoveKeyMods;
+        ImGuiDir NavMoveDir;
+        ImGuiDir NavMoveDirForDebug;
+        ImGuiDir NavMoveClipDir;
+        ImRect NavScoringRect;
+        ImRect NavScoringNoClipRect;
+        i32 NavScoringDebugCount;
+        i32 NavTabbingDir;
+        i32 NavTabbingCounter;
+        ImGuiNavItemData NavMoveResultLocal;
+        ImGuiNavItemData NavMoveResultLocalVisible;
+        ImGuiNavItemData NavMoveResultOther;
+        ImGuiNavItemData NavTabbingResultFirst;
+        ImGuiID NavJustMovedFromFocusScopeId;
+        ImGuiID NavJustMovedToId;
+        ImGuiID NavJustMovedToFocusScopeId;
+        ImGuiKeyChord NavJustMovedToKeyMods;
+        bool NavJustMovedToIsTabbing;
+        bool NavJustMovedToHasSelectionData;
+        bool ConfigNavEnableTabbing;
+        bool ConfigNavWindowingWithGamepad;
+        ImGuiKeyChord ConfigNavWindowingKeyNext;
+        ImGuiKeyChord ConfigNavWindowingKeyPrev;
+        ImGuiWindow* NavWindowingTarget;
+        ImGuiWindow* NavWindowingTargetAnim;
+        ImGuiWindow* NavWindowingListWindow;
+        f32 NavWindowingTimer;
+        f32 NavWindowingHighlightAlpha;
+        ImGuiInputSource NavWindowingInputSource;
+        bool NavWindowingToggleLayer;
+        ImGuiKey NavWindowingToggleKey;
+        ImVec2 NavWindowingAccumDeltaPos;
+        ImVec2 NavWindowingAccumDeltaSize;
+        f32 DimBgRatio;
+        bool DragDropActive;
+        bool DragDropWithinSource;
+        bool DragDropWithinTarget;
+        ImGuiDragDropFlags DragDropSourceFlags;
+        i32 DragDropSourceFrameCount;
+        i32 DragDropMouseButton;
+        ImGuiPayload DragDropPayload;
+        ImRect DragDropTargetRect;
+        ImRect DragDropTargetClipRect;
+        ImGuiID DragDropTargetId;
+        ImGuiID DragDropTargetFullViewport;
+        ImGuiDragDropFlags DragDropAcceptFlagsCurr;
+        ImGuiDragDropFlags DragDropAcceptFlagsPrev;
+        f32 DragDropAcceptIdCurrRectSurface;
+        ImGuiID DragDropAcceptIdCurr;
+        ImGuiID DragDropAcceptIdPrev;
+        i32 DragDropAcceptFrameCount;
+        ImGuiID DragDropHoldJustPressedId;
+        ImVector_unsigned_char DragDropPayloadBufHeap;
+        u8[16] DragDropPayloadBufLocal;
+        i32 ClipperTempDataStacked;
+        ImVector_ImGuiListClipperData ClipperTempData;
+        ImGuiTable* CurrentTable;
+        ImGuiID DebugBreakInTable;
+        i32 TablesTempDataStacked;
+        ImVector_ImGuiTableTempData TablesTempData;
+        ImPool_ImGuiTable Tables;
+        ImVector_float TablesLastTimeActive;
+        ImVector_ImDrawChannel DrawChannelsTempMergeBuffer;
+        ImGuiTabBar* CurrentTabBar;
+        ImPool_ImGuiTabBar TabBars;
+        ImVector_ImGuiPtrOrIndex CurrentTabBarStack;
+        ImVector_ImGuiShrinkWidthItem ShrinkWidthBuffer;
+        ImGuiBoxSelectState BoxSelectState;
+        ImGuiMultiSelectTempData* CurrentMultiSelect;
+        i32 MultiSelectTempDataStacked;
+        ImVector_ImGuiMultiSelectTempData MultiSelectTempData;
+        ImPool_ImGuiMultiSelectState MultiSelectStorage;
+        ImGuiID HoverItemDelayId;
+        ImGuiID HoverItemDelayIdPreviousFrame;
+        f32 HoverItemDelayTimer;
+        f32 HoverItemDelayClearTimer;
+        ImGuiID HoverItemUnlockedStationaryId;
+        ImGuiID HoverWindowUnlockedStationaryId;
+        ImGuiMouseCursor MouseCursor;
+        f32 MouseStationaryTimer;
+        ImVec2 MouseLastValidPos;
+        ImGuiInputTextState InputTextState;
+        ImGuiTextIndex InputTextLineIndex;
+        ImGuiInputTextDeactivatedState InputTextDeactivatedState;
+        ImFontBaked InputTextPasswordFontBackupBaked;
+        ImFontFlags InputTextPasswordFontBackupFlags;
+        ImGuiID InputTextReactivateId;
+        ImGuiID TempInputId;
+        ImGuiDataTypeStorage DataTypeZeroValue;
+        i32 BeginMenuDepth;
+        i32 BeginComboDepth;
+        ImGuiID ColorEditCurrentID;
+        ImGuiID ColorEditSavedID;
+        f32 ColorEditSavedHue;
+        f32 ColorEditSavedSat;
+        ImU32 ColorEditSavedColor;
+        ImVec4 ColorPickerRef;
+        ImGuiComboPreviewData ComboPreviewData;
+        ImRect WindowResizeBorderExpectedRect;
+        bool WindowResizeRelativeMode;
+        i16 ScrollbarSeekMode;
+        f32 ScrollbarClickDeltaToGrabCenter;
+        f32 SliderGrabClickOffset;
+        f32 SliderCurrentAccum;
+        bool SliderCurrentAccumDirty;
+        bool DragCurrentAccumDirty;
+        f32 DragCurrentAccum;
+        f32 DragSpeedDefaultRatio;
+        f32 DisabledAlphaBackup;
+        i16 DisabledStackSize;
+        i16 TooltipOverrideCount;
+        ImGuiWindow* TooltipPreviousWindow;
+        ImVector_char ClipboardHandlerData;
+        ImVector_ImGuiID MenusIdSubmittedThisFrame;
+        ImGuiTypingSelectState TypingSelectState;
+        ImGuiPlatformImeData PlatformImeData;
+        ImGuiPlatformImeData PlatformImeDataPrev;
+        ImVector_ImTextureDataPtr UserTextures;
+        ImGuiPackedDate SessionDate;
+        bool SettingsLoaded;
+        f32 SettingsDirtyTimer;
+        ImGuiTextBuffer SettingsIniData;
+        ImVector_ImGuiSettingsHandler SettingsHandlers;
+        ImChunkStream_ImGuiWindowSettings SettingsWindows;
+        ImChunkStream_ImGuiTableSettings SettingsTables;
+        ImVector_ImGuiContextHook Hooks;
+        ImGuiID HookIdNext;
+        ImGuiDemoMarkerCallback DemoMarkerCallback;
+        const char*[12] LocalizationTable;
+        bool LogEnabled;
+        bool LogLineFirstItem;
+        ImGuiLogFlags LogFlags;
+        ImGuiWindow* LogWindow;
+        ImFileHandle LogFile;
+        ImGuiTextBuffer LogBuffer;
+        const char* LogNextPrefix;
+        const char* LogNextSuffix;
+        f32 LogLinePosY;
+        i32 LogDepthRef;
+        i32 LogDepthToExpand;
+        i32 LogDepthToExpandDefault;
+        ImGuiErrorCallback ErrorCallback;
+        void* ErrorCallbackUserData;
+        ImVec2 ErrorTooltipLockedPos;
+        bool ErrorFirst;
+        i32 ErrorCountCurrentFrame;
+        ImGuiErrorRecoveryState StackSizesInNewFrame;
+        ImGuiErrorRecoveryState* StackSizesInBeginForCurrentWindow;
+        i32 DebugDrawIdConflictsCount;
+        ImGuiDebugLogFlags DebugLogFlags;
+        ImGuiTextBuffer DebugLogBuf;
+        ImGuiTextIndex DebugLogIndex;
+        i32 DebugLogSkippedErrors;
+        ImGuiDebugLogFlags DebugLogAutoDisableFlags;
+        ImU8 DebugLogAutoDisableFrames;
+        ImU8 DebugLocateFrames;
+        bool DebugBreakInLocateId;
+        ImGuiKeyChord DebugBreakKeyChord;
+        ImS8 DebugBeginReturnValueCullDepth;
+        bool DebugItemPickerActive;
+        ImU8 DebugItemPickerMouseButton;
+        ImGuiID DebugItemPickerBreakId;
+        f32 DebugFlashStyleColorTime;
+        ImVec4 DebugFlashStyleColorBackup;
+        ImGuiMetricsConfig DebugMetricsConfig;
+        ImGuiDebugItemPathQuery DebugItemPathQuery;
+        ImGuiIDStackTool DebugIDStackTool;
+        ImGuiDebugAllocInfo DebugAllocInfo;
+        f32[60] FramerateSecPerFrame;
+        i32 FramerateSecPerFrameIdx;
+        i32 FramerateSecPerFrameCount;
+        f32 FramerateSecPerFrameAccum;
+        i32 WantCaptureMouseNextFrame;
+        i32 WantCaptureKeyboardNextFrame;
+        i32 WantTextInputNextFrame;
+        ImVector_char TempBuffer;
+        char[64] TempKeychordName;
     }
 
     pub struct ImGuiWindowTempData
     {
-        ImVec2 CursorPos,
-        ImVec2 CursorPosPrevLine,
-        ImVec2 CursorStartPos,
-        ImVec2 CursorMaxPos,
-        ImVec2 IdealMaxPos,
-        ImVec2 CurrLineSize,
-        ImVec2 PrevLineSize,
-        f32 CurrLineTextBaseOffset,
-        f32 PrevLineTextBaseOffset,
-        bool IsSameLine,
-        bool IsSetPos,
-        ImVec1 Indent,
-        ImVec1 ColumnsOffset,
-        ImVec1 GroupOffset,
-        ImVec2 CursorStartPosLossyness,
-        ImGuiNavLayer NavLayerCurrent,
-        i16 NavLayersActiveMask,
-        i16 NavLayersActiveMaskNext,
-        bool NavIsScrollPushableX,
-        bool NavHideHighlightOneFrame,
-        bool NavWindowHasScrollY,
-        bool MenuBarAppending,
-        ImVec2 MenuBarOffset,
-        ImGuiMenuColumns MenuColumns,
-        i32 TreeDepth,
-        ImU32 TreeHasStackDataDepthMask,
-        ImU32 TreeRecordsClippedNodesY2Mask,
-        ImVector_ImGuiWindowPtr ChildWindows,
-        ImGuiStorage* StateStorage,
-        ImGuiOldColumns* CurrentColumns,
-        i32 CurrentTableIdx,
-        ImGuiLayoutType LayoutType,
-        ImGuiLayoutType ParentLayoutType,
-        ImU32 ModalDimBgColor,
-        ImGuiItemStatusFlags WindowItemStatusFlags,
-        ImGuiItemStatusFlags ChildItemStatusFlags,
-        f32 ItemWidth,
-        f32 ItemWidthDefault,
-        f32 TextWrapPos,
-        ImVector_float ItemWidthStack,
-        ImVector_float TextWrapPosStack
+        ImVec2 CursorPos;
+        ImVec2 CursorPosPrevLine;
+        ImVec2 CursorStartPos;
+        ImVec2 CursorMaxPos;
+        ImVec2 IdealMaxPos;
+        ImVec2 CurrLineSize;
+        ImVec2 PrevLineSize;
+        f32 CurrLineTextBaseOffset;
+        f32 PrevLineTextBaseOffset;
+        bool IsSameLine;
+        bool IsSetPos;
+        ImVec1 Indent;
+        ImVec1 ColumnsOffset;
+        ImVec1 GroupOffset;
+        ImVec2 CursorStartPosLossyness;
+        ImGuiNavLayer NavLayerCurrent;
+        i16 NavLayersActiveMask;
+        i16 NavLayersActiveMaskNext;
+        bool NavIsScrollPushableX;
+        bool NavHideHighlightOneFrame;
+        bool NavWindowHasScrollY;
+        bool MenuBarAppending;
+        ImVec2 MenuBarOffset;
+        ImGuiMenuColumns MenuColumns;
+        i32 TreeDepth;
+        ImU32 TreeHasStackDataDepthMask;
+        ImU32 TreeRecordsClippedNodesY2Mask;
+        ImVector_ImGuiWindowPtr ChildWindows;
+        ImGuiStorage* StateStorage;
+        ImGuiOldColumns* CurrentColumns;
+        i32 CurrentTableIdx;
+        ImGuiLayoutType LayoutType;
+        ImGuiLayoutType ParentLayoutType;
+        ImU32 ModalDimBgColor;
+        ImGuiItemStatusFlags WindowItemStatusFlags;
+        ImGuiItemStatusFlags ChildItemStatusFlags;
+        f32 ItemWidth;
+        f32 ItemWidthDefault;
+        f32 TextWrapPos;
+        ImVector_float ItemWidthStack;
+        ImVector_float TextWrapPosStack;
     }
 
     pub struct ImVector_ImGuiOldColumns
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiOldColumns* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiOldColumns* Data;
     }
 
     pub struct ImGuiWindow
     {
-        ImGuiContext* Ctx,
-        char* Name,
-        ImGuiID ID,
-        ImGuiWindowFlags Flags,
-        ImGuiChildFlags ChildFlags,
-        ImGuiViewportP* Viewport,
-        ImVec2 Pos,
-        ImVec2 Size,
-        ImVec2 SizeFull,
-        ImVec2 ContentSize,
-        ImVec2 ContentSizeIdeal,
-        ImVec2 ContentSizeExplicit,
-        ImVec2 WindowPadding,
-        f32 WindowRounding,
-        f32 WindowBorderSize,
-        f32 TitleBarHeight,
-        f32 MenuBarHeight,
-        f32 DecoOuterSizeX1,
-        f32 DecoOuterSizeY1,
-        f32 DecoOuterSizeX2,
-        f32 DecoOuterSizeY2,
-        f32 DecoInnerSizeX1,
-        f32 DecoInnerSizeY1,
-        i32 NameBufLen,
-        ImGuiID MoveId,
-        ImGuiID ChildId,
-        ImGuiID PopupId,
-        ImVec2 Scroll,
-        ImVec2 ScrollMax,
-        ImVec2 ScrollTarget,
-        ImVec2 ScrollTargetCenterRatio,
-        ImVec2 ScrollTargetEdgeSnapDist,
-        ImVec2 ScrollbarSizes,
-        bool ScrollbarX,
-        bool ScrollbarY,
-        bool ScrollbarXStabilizeEnabled,
-        ImU8 ScrollbarXStabilizeToggledHistory,
-        bool Active,
-        bool WasActive,
-        bool WriteAccessed,
-        bool Collapsed,
-        bool WantCollapseToggle,
-        bool SkipItems,
-        bool SkipRefresh,
-        bool Appearing,
-        bool Hidden,
-        bool IsFallbackWindow,
-        bool IsExplicitChild,
-        bool HasCloseButton,
-        i8 ResizeBorderHovered,
-        i8 ResizeBorderHeld,
-        i16 BeginCount,
-        i16 BeginCountPreviousFrame,
-        i16 BeginOrderWithinParent,
-        i16 BeginOrderWithinContext,
-        i16 FocusOrder,
-        ImGuiDir AutoPosLastDirection,
-        ImS8 AutoFitFramesX,
-        ImS8 AutoFitFramesY,
-        bool AutoFitOnlyGrows,
-        ImS8 HiddenFramesCanSkipItems,
-        ImS8 HiddenFramesCannotSkipItems,
-        ImS8 HiddenFramesForRenderOnly,
-        ImS8 DisableInputsFrames,
-        u32 BgClickFlags_SetWindowPosAllowFlags_SetWindowSizeAllowFlags_SetWindowCollapsedAllowFlags,
-        ImVec2 SetWindowPosVal,
-        ImVec2 SetWindowPosPivot,
-        ImVector_ImGuiID IDStack,
-        ImGuiWindowTempData DC,
-        ImRect OuterRectClipped,
-        ImRect InnerRect,
-        ImRect InnerClipRect,
-        ImRect WorkRect,
-        ImRect ParentWorkRect,
-        ImRect ClipRect,
-        ImRect ContentRegionRect,
-        ImVec2ih HitTestHoleSize,
-        ImVec2ih HitTestHoleOffset,
-        i32 LastFrameActive,
-        f32 LastTimeActive,
-        ImGuiStorage StateStorage,
-        ImVector_ImGuiOldColumns ColumnsStorage,
-        f32 FontWindowScale,
-        f32 FontWindowScaleParents,
-        f32 FontRefSize,
-        i32 SettingsOffset,
-        ImDrawList* DrawList,
-        ImDrawList DrawListInst,
-        ImGuiWindow* ParentWindow,
-        ImGuiWindow* ParentWindowInBeginStack,
-        ImGuiWindow* RootWindow,
-        ImGuiWindow* RootWindowPopupTree,
-        ImGuiWindow* RootWindowForTitleBarHighlight,
-        ImGuiWindow* RootWindowForNav,
-        ImGuiWindow* ParentWindowForFocusRoute,
-        ImGuiWindow* NavLastChildNavWindow,
-        ImGuiID[2] NavLastIds,
-        ImRect[2] NavRectRel,
-        ImVec2[2] NavPreferredScoringPosRel,
-        ImGuiID NavRootFocusScopeId,
-        i32 MemoryDrawListIdxCapacity,
-        i32 MemoryDrawListVtxCapacity,
-        bool MemoryCompacted
+        ImGuiContext* Ctx;
+        char* Name;
+        ImGuiID ID;
+        ImGuiWindowFlags Flags;
+        ImGuiChildFlags ChildFlags;
+        ImGuiViewportP* Viewport;
+        ImVec2 Pos;
+        ImVec2 Size;
+        ImVec2 SizeFull;
+        ImVec2 ContentSize;
+        ImVec2 ContentSizeIdeal;
+        ImVec2 ContentSizeExplicit;
+        ImVec2 WindowPadding;
+        f32 WindowRounding;
+        f32 WindowBorderSize;
+        f32 TitleBarHeight;
+        f32 MenuBarHeight;
+        f32 DecoOuterSizeX1;
+        f32 DecoOuterSizeY1;
+        f32 DecoOuterSizeX2;
+        f32 DecoOuterSizeY2;
+        f32 DecoInnerSizeX1;
+        f32 DecoInnerSizeY1;
+        i32 NameBufLen;
+        ImGuiID MoveId;
+        ImGuiID ChildId;
+        ImGuiID PopupId;
+        ImVec2 Scroll;
+        ImVec2 ScrollMax;
+        ImVec2 ScrollTarget;
+        ImVec2 ScrollTargetCenterRatio;
+        ImVec2 ScrollTargetEdgeSnapDist;
+        ImVec2 ScrollbarSizes;
+        bool ScrollbarX;
+        bool ScrollbarY;
+        bool ScrollbarXStabilizeEnabled;
+        ImU8 ScrollbarXStabilizeToggledHistory;
+        bool Active;
+        bool WasActive;
+        bool WriteAccessed;
+        bool Collapsed;
+        bool WantCollapseToggle;
+        bool SkipItems;
+        bool SkipRefresh;
+        bool Appearing;
+        bool Hidden;
+        bool IsFallbackWindow;
+        bool IsExplicitChild;
+        bool HasCloseButton;
+        i8 ResizeBorderHovered;
+        i8 ResizeBorderHeld;
+        i16 BeginCount;
+        i16 BeginCountPreviousFrame;
+        i16 BeginOrderWithinParent;
+        i16 BeginOrderWithinContext;
+        i16 FocusOrder;
+        ImGuiDir AutoPosLastDirection;
+        ImS8 AutoFitFramesX;
+        ImS8 AutoFitFramesY;
+        bool AutoFitOnlyGrows;
+        ImS8 HiddenFramesCanSkipItems;
+        ImS8 HiddenFramesCannotSkipItems;
+        ImS8 HiddenFramesForRenderOnly;
+        ImS8 DisableInputsFrames;
+        u32 BgClickFlags_SetWindowPosAllowFlags_SetWindowSizeAllowFlags_SetWindowCollapsedAllowFlags;
+        ImVec2 SetWindowPosVal;
+        ImVec2 SetWindowPosPivot;
+        ImVector_ImGuiID IDStack;
+        ImGuiWindowTempData DC;
+        ImRect OuterRectClipped;
+        ImRect InnerRect;
+        ImRect InnerClipRect;
+        ImRect WorkRect;
+        ImRect ParentWorkRect;
+        ImRect ClipRect;
+        ImRect ContentRegionRect;
+        ImVec2ih HitTestHoleSize;
+        ImVec2ih HitTestHoleOffset;
+        i32 LastFrameActive;
+        f32 LastTimeActive;
+        ImGuiStorage StateStorage;
+        ImVector_ImGuiOldColumns ColumnsStorage;
+        f32 FontWindowScale;
+        f32 FontWindowScaleParents;
+        f32 FontRefSize;
+        i32 SettingsOffset;
+        ImDrawList* DrawList;
+        ImDrawList DrawListInst;
+        ImGuiWindow* ParentWindow;
+        ImGuiWindow* ParentWindowInBeginStack;
+        ImGuiWindow* RootWindow;
+        ImGuiWindow* RootWindowPopupTree;
+        ImGuiWindow* RootWindowForTitleBarHighlight;
+        ImGuiWindow* RootWindowForNav;
+        ImGuiWindow* ParentWindowForFocusRoute;
+        ImGuiWindow* NavLastChildNavWindow;
+        ImGuiID[2] NavLastIds;
+        ImRect[2] NavRectRel;
+        ImVec2[2] NavPreferredScoringPosRel;
+        ImGuiID NavRootFocusScopeId;
+        i32 MemoryDrawListIdxCapacity;
+        i32 MemoryDrawListVtxCapacity;
+        bool MemoryCompacted;
     }
 
     pub typename ImGuiTabBarFlagsPrivate_ = i32;
@@ -3334,396 +3334,396 @@ namespace Imgui
     pub const ImGuiTabItemFlagsPrivate_ ImGuiTabItemFlags_Invisible = 4194304;
     pub struct ImGuiTabItem
     {
-        ImGuiID ID,
-        ImGuiTabItemFlags Flags,
-        i32 LastFrameVisible,
-        i32 LastFrameSelected,
-        f32 Offset,
-        f32 Width,
-        f32 ContentWidth,
-        f32 RequestedWidth,
-        ImS32 NameOffset,
-        ImS16 BeginOrder,
-        ImS16 IndexDuringLayout,
-        bool WantClose
+        ImGuiID ID;
+        ImGuiTabItemFlags Flags;
+        i32 LastFrameVisible;
+        i32 LastFrameSelected;
+        f32 Offset;
+        f32 Width;
+        f32 ContentWidth;
+        f32 RequestedWidth;
+        ImS32 NameOffset;
+        ImS16 BeginOrder;
+        ImS16 IndexDuringLayout;
+        bool WantClose;
     }
 
     pub struct ImVector_ImGuiTabItem
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTabItem* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTabItem* Data;
     }
 
     pub struct ImGuiTabBar
     {
-        ImGuiWindow* Window,
-        ImVector_ImGuiTabItem Tabs,
-        ImGuiTabBarFlags Flags,
-        ImGuiID ID,
-        ImGuiID SelectedTabId,
-        ImGuiID NextSelectedTabId,
-        ImGuiID NextScrollToTabId,
-        ImGuiID VisibleTabId,
-        i32 CurrFrameVisible,
-        i32 PrevFrameVisible,
-        ImRect BarRect,
-        f32 BarRectPrevWidth,
-        f32 CurrTabsContentsHeight,
-        f32 PrevTabsContentsHeight,
-        f32 WidthAllTabs,
-        f32 WidthAllTabsIdeal,
-        f32 ScrollingAnim,
-        f32 ScrollingTarget,
-        f32 ScrollingTargetDistToVisibility,
-        f32 ScrollingSpeed,
-        f32 ScrollingRectMinX,
-        f32 ScrollingRectMaxX,
-        f32 SeparatorMinX,
-        f32 SeparatorMaxX,
-        ImGuiID ReorderRequestTabId,
-        ImS16 ReorderRequestOffset,
-        ImS8 BeginCount,
-        bool WantLayout,
-        bool VisibleTabWasSubmitted,
-        bool TabsAddedNew,
-        bool ScrollButtonEnabled,
-        ImS16 TabsActiveCount,
-        ImS16 LastTabItemIdx,
-        f32 ItemSpacingY,
-        ImVec2 FramePadding,
-        ImVec2 BackupCursorPos,
-        ImGuiTextBuffer TabsNames
+        ImGuiWindow* Window;
+        ImVector_ImGuiTabItem Tabs;
+        ImGuiTabBarFlags Flags;
+        ImGuiID ID;
+        ImGuiID SelectedTabId;
+        ImGuiID NextSelectedTabId;
+        ImGuiID NextScrollToTabId;
+        ImGuiID VisibleTabId;
+        i32 CurrFrameVisible;
+        i32 PrevFrameVisible;
+        ImRect BarRect;
+        f32 BarRectPrevWidth;
+        f32 CurrTabsContentsHeight;
+        f32 PrevTabsContentsHeight;
+        f32 WidthAllTabs;
+        f32 WidthAllTabsIdeal;
+        f32 ScrollingAnim;
+        f32 ScrollingTarget;
+        f32 ScrollingTargetDistToVisibility;
+        f32 ScrollingSpeed;
+        f32 ScrollingRectMinX;
+        f32 ScrollingRectMaxX;
+        f32 SeparatorMinX;
+        f32 SeparatorMaxX;
+        ImGuiID ReorderRequestTabId;
+        ImS16 ReorderRequestOffset;
+        ImS8 BeginCount;
+        bool WantLayout;
+        bool VisibleTabWasSubmitted;
+        bool TabsAddedNew;
+        bool ScrollButtonEnabled;
+        ImS16 TabsActiveCount;
+        ImS16 LastTabItemIdx;
+        f32 ItemSpacingY;
+        ImVec2 FramePadding;
+        ImVec2 BackupCursorPos;
+        ImGuiTextBuffer TabsNames;
     }
 
     pub struct ImGuiTableColumn
     {
-        u32[30] opaque
+        u32[30] opaque;
     }
 
     pub struct ImGuiTableReconcileColumnData
     {
-        ImGuiID ID,
-        ImS16 NameOffset,
-        ImGuiTableColumnFlags Flags,
-        f32 InitWidthOrWeight,
-        ImGuiID UserData,
-        ImGuiTableColumnIdx ColumnNewIdx,
-        ImGuiTableColumnIdx ColumnOldIdx,
-        ImGuiTableColumn ColumnOldData
+        ImGuiID ID;
+        ImS16 NameOffset;
+        ImGuiTableColumnFlags Flags;
+        f32 InitWidthOrWeight;
+        ImGuiID UserData;
+        ImGuiTableColumnIdx ColumnNewIdx;
+        ImGuiTableColumnIdx ColumnOldIdx;
+        ImGuiTableColumn ColumnOldData;
     }
 
     pub struct ImGuiTableCellData
     {
-        ImU32 BgColor,
-        ImGuiTableColumnIdx Column
+        ImU32 BgColor;
+        ImGuiTableColumnIdx Column;
     }
 
     pub struct ImGuiTableHeaderData
     {
-        ImGuiTableColumnIdx Index,
-        ImU32 TextColor,
-        ImU32 BgColor0,
-        ImU32 BgColor1
+        ImGuiTableColumnIdx Index;
+        ImU32 TextColor;
+        ImU32 BgColor0;
+        ImU32 BgColor1;
     }
 
     pub struct ImGuiTableInstanceData
     {
-        ImGuiID TableInstanceID,
-        f32 LastOuterHeight,
-        f32 LastTopHeadersRowHeight,
-        f32 LastFrozenHeight,
-        i32 HoveredRowLast,
-        i32 HoveredRowNext
+        ImGuiID TableInstanceID;
+        f32 LastOuterHeight;
+        f32 LastTopHeadersRowHeight;
+        f32 LastFrozenHeight;
+        i32 HoveredRowLast;
+        i32 HoveredRowNext;
     }
 
     pub struct ImSpan_ImGuiTableColumn
     {
-        ImGuiTableColumn* Data,
-        ImGuiTableColumn* DataEnd
+        ImGuiTableColumn* Data;
+        ImGuiTableColumn* DataEnd;
     }
 
     pub struct ImSpan_ImGuiTableColumnIdx
     {
-        ImGuiTableColumnIdx* Data,
-        ImGuiTableColumnIdx* DataEnd
+        ImGuiTableColumnIdx* Data;
+        ImGuiTableColumnIdx* DataEnd;
     }
 
     pub struct ImSpan_ImGuiTableCellData
     {
-        ImGuiTableCellData* Data,
-        ImGuiTableCellData* DataEnd
+        ImGuiTableCellData* Data;
+        ImGuiTableCellData* DataEnd;
     }
 
     pub struct ImVector_ImGuiTableInstanceData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTableInstanceData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTableInstanceData* Data;
     }
 
     pub struct ImVector_ImGuiTableColumnSortSpecs
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTableColumnSortSpecs* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTableColumnSortSpecs* Data;
     }
 
     pub struct ImGuiTable
     {
-        ImGuiID ID,
-        ImGuiTableFlags Flags,
-        void* RawData,
-        ImGuiTableTempData* TempData,
-        ImSpan_ImGuiTableColumn Columns,
-        ImSpan_ImGuiTableColumnIdx DisplayOrderToIndex,
-        ImSpan_ImGuiTableCellData RowCellData,
-        ImBitArrayPtr EnabledMaskByDisplayOrder,
-        ImBitArrayPtr EnabledMaskByIndex,
-        ImBitArrayPtr VisibleMaskByIndex,
-        ImGuiTableFlags SettingsLoadedFlags,
-        i32 SettingsOffset,
-        i32 LastFrameActive,
-        i32 ColumnsCount,
-        i32 CurrentRow,
-        i32 CurrentColumn,
-        ImS16 InstanceCurrent,
-        ImS16 InstanceInteracted,
-        f32 RowPosY1,
-        f32 RowPosY2,
-        f32 RowMinHeight,
-        f32 RowCellPaddingY,
-        f32 RowTextBaseline,
-        f32 RowIndentOffsetX,
-        u32 RowFlags_LastRowFlags,
-        i32 RowBgColorCounter,
-        ImU32[2] RowBgColor,
-        ImU32 BorderColorStrong,
-        ImU32 BorderColorLight,
-        f32 BorderX1,
-        f32 BorderX2,
-        f32 HostIndentX,
-        f32 MinColumnWidth,
-        f32 OuterPaddingX,
-        f32 CellPaddingX,
-        f32 CellSpacingX1,
-        f32 CellSpacingX2,
-        f32 InnerWidth,
-        f32 ColumnsGivenWidth,
-        f32 ColumnsAutoFitWidth,
-        f32 ColumnsStretchSumWeights,
-        f32 ResizedColumnNextWidth,
-        f32 ResizeLockMinContentsX2,
-        f32 RefScale,
-        f32 AngledHeadersHeight,
-        f32 AngledHeadersSlope,
-        ImRect OuterRect,
-        ImRect InnerRect,
-        ImRect WorkRect,
-        ImRect InnerClipRect,
-        ImRect BgClipRect,
-        ImRect Bg0ClipRectForDrawCmd,
-        ImRect Bg2ClipRectForDrawCmd,
-        ImRect HostClipRect,
-        ImRect HostBackupInnerClipRect,
-        ImGuiWindow* OuterWindow,
-        ImGuiWindow* InnerWindow,
-        ImGuiTextBuffer ColumnsNames,
-        ImDrawListSplitter* DrawSplitter,
-        ImGuiTableInstanceData InstanceDataFirst,
-        ImVector_ImGuiTableInstanceData InstanceDataExtra,
-        ImGuiTableColumnSortSpecs SortSpecsSingle,
-        ImVector_ImGuiTableColumnSortSpecs SortSpecsMulti,
-        ImGuiTableSortSpecs SortSpecs,
-        ImGuiTableColumnIdx SortSpecsCount,
-        ImGuiTableColumnIdx ColumnsEnabledCount,
-        ImGuiTableColumnIdx ColumnsEnabledFixedCount,
-        ImGuiTableColumnIdx DeclColumnsCount,
-        ImGuiTableColumnIdx AngledHeadersCount,
-        ImGuiTableColumnIdx HoveredColumnBody,
-        ImGuiTableColumnIdx HoveredColumnBorder,
-        ImGuiTableColumnIdx HighlightColumnHeader,
-        ImGuiTableColumnIdx AutoFitSingleColumn,
-        ImGuiTableColumnIdx ResizedColumn,
-        ImGuiTableColumnIdx LastResizedColumn,
-        ImGuiTableColumnIdx HeldHeaderColumn,
-        ImGuiTableColumnIdx LastHeldHeaderColumn,
-        ImGuiTableColumnIdx ReorderColumn,
-        ImGuiTableColumnIdx ReorderColumnDstOrder,
-        ImGuiTableColumnIdx LeftMostEnabledColumn,
-        ImGuiTableColumnIdx RightMostEnabledColumn,
-        ImGuiTableColumnIdx LeftMostStretchedColumn,
-        ImGuiTableColumnIdx RightMostStretchedColumn,
-        ImGuiTableColumnIdx ContextPopupColumn,
-        ImGuiTableColumnIdx FreezeRowsRequest,
-        ImGuiTableColumnIdx FreezeRowsCount,
-        ImGuiTableColumnIdx FreezeColumnsRequest,
-        ImGuiTableColumnIdx FreezeColumnsCount,
-        ImGuiTableColumnIdx RowCellDataCurrent,
-        ImGuiTableDrawChannelIdx DummyDrawChannel,
-        ImGuiTableDrawChannelIdx Bg2DrawChannelCurrent,
-        ImGuiTableDrawChannelIdx Bg2DrawChannelUnfrozen,
-        ImS8 NavLayer,
-        bool IsLayoutLocked,
-        bool IsInsideRow,
-        bool IsInitializing,
-        bool IsReconcileMode,
-        bool IsSortSpecsDirty,
-        bool IsUsingHeaders,
-        bool IsContextPopupOpen,
-        bool DisableDefaultContextMenu,
-        bool IsSettingsRequestLoad,
-        bool IsSettingsDirty,
-        bool IsDefaultDisplayOrder,
-        bool IsDefaultVisibility,
-        bool IsResetAllRequest,
-        bool IsResetDisplayOrderRequest,
-        bool IsResetVisibilityRequest,
-        bool IsUnfrozenRows,
-        bool IsDefaultSizingPolicy,
-        bool IsActiveIdAliveBeforeTable,
-        bool IsActiveIdInTable,
-        bool HasScrollbarYCurr,
-        bool HasScrollbarYPrev,
-        bool MemoryCompacted,
-        bool HostSkipItems
+        ImGuiID ID;
+        ImGuiTableFlags Flags;
+        void* RawData;
+        ImGuiTableTempData* TempData;
+        ImSpan_ImGuiTableColumn Columns;
+        ImSpan_ImGuiTableColumnIdx DisplayOrderToIndex;
+        ImSpan_ImGuiTableCellData RowCellData;
+        ImBitArrayPtr EnabledMaskByDisplayOrder;
+        ImBitArrayPtr EnabledMaskByIndex;
+        ImBitArrayPtr VisibleMaskByIndex;
+        ImGuiTableFlags SettingsLoadedFlags;
+        i32 SettingsOffset;
+        i32 LastFrameActive;
+        i32 ColumnsCount;
+        i32 CurrentRow;
+        i32 CurrentColumn;
+        ImS16 InstanceCurrent;
+        ImS16 InstanceInteracted;
+        f32 RowPosY1;
+        f32 RowPosY2;
+        f32 RowMinHeight;
+        f32 RowCellPaddingY;
+        f32 RowTextBaseline;
+        f32 RowIndentOffsetX;
+        u32 RowFlags_LastRowFlags;
+        i32 RowBgColorCounter;
+        ImU32[2] RowBgColor;
+        ImU32 BorderColorStrong;
+        ImU32 BorderColorLight;
+        f32 BorderX1;
+        f32 BorderX2;
+        f32 HostIndentX;
+        f32 MinColumnWidth;
+        f32 OuterPaddingX;
+        f32 CellPaddingX;
+        f32 CellSpacingX1;
+        f32 CellSpacingX2;
+        f32 InnerWidth;
+        f32 ColumnsGivenWidth;
+        f32 ColumnsAutoFitWidth;
+        f32 ColumnsStretchSumWeights;
+        f32 ResizedColumnNextWidth;
+        f32 ResizeLockMinContentsX2;
+        f32 RefScale;
+        f32 AngledHeadersHeight;
+        f32 AngledHeadersSlope;
+        ImRect OuterRect;
+        ImRect InnerRect;
+        ImRect WorkRect;
+        ImRect InnerClipRect;
+        ImRect BgClipRect;
+        ImRect Bg0ClipRectForDrawCmd;
+        ImRect Bg2ClipRectForDrawCmd;
+        ImRect HostClipRect;
+        ImRect HostBackupInnerClipRect;
+        ImGuiWindow* OuterWindow;
+        ImGuiWindow* InnerWindow;
+        ImGuiTextBuffer ColumnsNames;
+        ImDrawListSplitter* DrawSplitter;
+        ImGuiTableInstanceData InstanceDataFirst;
+        ImVector_ImGuiTableInstanceData InstanceDataExtra;
+        ImGuiTableColumnSortSpecs SortSpecsSingle;
+        ImVector_ImGuiTableColumnSortSpecs SortSpecsMulti;
+        ImGuiTableSortSpecs SortSpecs;
+        ImGuiTableColumnIdx SortSpecsCount;
+        ImGuiTableColumnIdx ColumnsEnabledCount;
+        ImGuiTableColumnIdx ColumnsEnabledFixedCount;
+        ImGuiTableColumnIdx DeclColumnsCount;
+        ImGuiTableColumnIdx AngledHeadersCount;
+        ImGuiTableColumnIdx HoveredColumnBody;
+        ImGuiTableColumnIdx HoveredColumnBorder;
+        ImGuiTableColumnIdx HighlightColumnHeader;
+        ImGuiTableColumnIdx AutoFitSingleColumn;
+        ImGuiTableColumnIdx ResizedColumn;
+        ImGuiTableColumnIdx LastResizedColumn;
+        ImGuiTableColumnIdx HeldHeaderColumn;
+        ImGuiTableColumnIdx LastHeldHeaderColumn;
+        ImGuiTableColumnIdx ReorderColumn;
+        ImGuiTableColumnIdx ReorderColumnDstOrder;
+        ImGuiTableColumnIdx LeftMostEnabledColumn;
+        ImGuiTableColumnIdx RightMostEnabledColumn;
+        ImGuiTableColumnIdx LeftMostStretchedColumn;
+        ImGuiTableColumnIdx RightMostStretchedColumn;
+        ImGuiTableColumnIdx ContextPopupColumn;
+        ImGuiTableColumnIdx FreezeRowsRequest;
+        ImGuiTableColumnIdx FreezeRowsCount;
+        ImGuiTableColumnIdx FreezeColumnsRequest;
+        ImGuiTableColumnIdx FreezeColumnsCount;
+        ImGuiTableColumnIdx RowCellDataCurrent;
+        ImGuiTableDrawChannelIdx DummyDrawChannel;
+        ImGuiTableDrawChannelIdx Bg2DrawChannelCurrent;
+        ImGuiTableDrawChannelIdx Bg2DrawChannelUnfrozen;
+        ImS8 NavLayer;
+        bool IsLayoutLocked;
+        bool IsInsideRow;
+        bool IsInitializing;
+        bool IsReconcileMode;
+        bool IsSortSpecsDirty;
+        bool IsUsingHeaders;
+        bool IsContextPopupOpen;
+        bool DisableDefaultContextMenu;
+        bool IsSettingsRequestLoad;
+        bool IsSettingsDirty;
+        bool IsDefaultDisplayOrder;
+        bool IsDefaultVisibility;
+        bool IsResetAllRequest;
+        bool IsResetDisplayOrderRequest;
+        bool IsResetVisibilityRequest;
+        bool IsUnfrozenRows;
+        bool IsDefaultSizingPolicy;
+        bool IsActiveIdAliveBeforeTable;
+        bool IsActiveIdInTable;
+        bool HasScrollbarYCurr;
+        bool HasScrollbarYPrev;
+        bool MemoryCompacted;
+        bool HostSkipItems;
     }
 
     pub struct ImVector_ImGuiTableHeaderData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTableHeaderData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTableHeaderData* Data;
     }
 
     pub struct ImVector_ImGuiTableReconcileColumnData
     {
-        i32 Size,
-        i32 Capacity,
-        ImGuiTableReconcileColumnData* Data
+        i32 Size;
+        i32 Capacity;
+        ImGuiTableReconcileColumnData* Data;
     }
 
     pub struct ImGuiTableTempData
     {
-        ImGuiID WindowID,
-        i32 TableIndex,
-        f32 LastTimeActive,
-        f32 AngledHeadersExtraWidth,
-        ImVector_ImGuiTableHeaderData AngledHeadersRequests,
-        ImVector_ImGuiTableReconcileColumnData ReconcileColumnsRequests,
-        void* OldColumnsRawData,
-        ImSpan_ImGuiTableColumn OldColumnsData,
-        ImVec2 UserOuterSize,
-        ImDrawListSplitter DrawSplitter,
-        ImRect HostBackupWorkRect,
-        ImRect HostBackupParentWorkRect,
-        ImVec2 HostBackupPrevLineSize,
-        ImVec2 HostBackupCurrLineSize,
-        ImVec2 HostBackupCursorMaxPos,
-        ImVec1 HostBackupColumnsOffset,
-        f32 HostBackupItemWidth,
-        i32 HostBackupItemWidthStackSize
+        ImGuiID WindowID;
+        i32 TableIndex;
+        f32 LastTimeActive;
+        f32 AngledHeadersExtraWidth;
+        ImVector_ImGuiTableHeaderData AngledHeadersRequests;
+        ImVector_ImGuiTableReconcileColumnData ReconcileColumnsRequests;
+        void* OldColumnsRawData;
+        ImSpan_ImGuiTableColumn OldColumnsData;
+        ImVec2 UserOuterSize;
+        ImDrawListSplitter DrawSplitter;
+        ImRect HostBackupWorkRect;
+        ImRect HostBackupParentWorkRect;
+        ImVec2 HostBackupPrevLineSize;
+        ImVec2 HostBackupCurrLineSize;
+        ImVec2 HostBackupCursorMaxPos;
+        ImVec1 HostBackupColumnsOffset;
+        f32 HostBackupItemWidth;
+        i32 HostBackupItemWidthStackSize;
     }
 
     pub struct ImGuiTableColumnSettings
     {
-        u32[4] opaque
+        u32[4] opaque;
     }
 
     pub struct ImGuiTableSettings
     {
-        u32[5] opaque
+        u32[5] opaque;
     }
 
     pub struct ImFontLoader
     {
-        const char* Name,
-        (ImFontAtlas*) -> bool LoaderInit,
-        (ImFontAtlas*) LoaderShutdown,
-        (ImFontAtlas*, ImFontConfig*) -> bool FontSrcInit,
-        (ImFontAtlas*, ImFontConfig*) FontSrcDestroy,
-        (ImFontAtlas*, ImFontConfig*, ImWchar) -> bool FontSrcContainsGlyph,
-        (ImFontAtlas*, ImFontConfig*, ImFontBaked*, void*) -> bool FontBakedInit,
-        (ImFontAtlas*, ImFontConfig*, ImFontBaked*, void*) FontBakedDestroy,
-        (ImFontAtlas*, ImFontConfig*, ImFontBaked*, void*, ImWchar, ImFontGlyph*, f32*) -> bool FontBakedLoadGlyph,
-        usize FontBakedSrcLoaderDataSize
+        const char* Name;
+        bool (ImFontAtlas*) LoaderInit;
+        void (ImFontAtlas*) LoaderShutdown;
+        bool (ImFontAtlas*, ImFontConfig*) FontSrcInit;
+        void (ImFontAtlas*, ImFontConfig*) FontSrcDestroy;
+        bool (ImFontAtlas*, ImFontConfig*, ImWchar) FontSrcContainsGlyph;
+        bool (ImFontAtlas*, ImFontConfig*, ImFontBaked*, void*) FontBakedInit;
+        void (ImFontAtlas*, ImFontConfig*, ImFontBaked*, void*) FontBakedDestroy;
+        bool (ImFontAtlas*, ImFontConfig*, ImFontBaked*, void*, ImWchar, ImFontGlyph*, f32*) FontBakedLoadGlyph;
+        usize FontBakedSrcLoaderDataSize;
     }
 
     pub struct ImFontAtlasRectEntry
     {
-        u32 TargetIndex_Generation_IsUsed
+        u32 TargetIndex_Generation_IsUsed;
     }
 
     pub struct ImFontAtlasPostProcessData
     {
-        ImFontAtlas* FontAtlas,
-        ImFont* Font,
-        ImFontConfig* FontSrc,
-        ImFontBaked* FontBaked,
-        ImFontGlyph* Glyph,
-        void* Pixels,
-        ImTextureFormat Format,
-        i32 Pitch,
-        i32 Width,
-        i32 Height
+        ImFontAtlas* FontAtlas;
+        ImFont* Font;
+        ImFontConfig* FontSrc;
+        ImFontBaked* FontBaked;
+        ImFontGlyph* Glyph;
+        void* Pixels;
+        ImTextureFormat Format;
+        i32 Pitch;
+        i32 Width;
+        i32 Height;
     }
 
     pub typename stbrp_node_im = stbrp_node;
     pub struct stbrp_context_opaque
     {
-        char[80] data
+        char[80] data;
     }
 
     pub struct ImVector_stbrp_node_im
     {
-        i32 Size,
-        i32 Capacity,
-        stbrp_node_im* Data
+        i32 Size;
+        i32 Capacity;
+        stbrp_node_im* Data;
     }
 
     pub struct ImVector_ImFontAtlasRectEntry
     {
-        i32 Size,
-        i32 Capacity,
-        ImFontAtlasRectEntry* Data
+        i32 Size;
+        i32 Capacity;
+        ImFontAtlasRectEntry* Data;
     }
 
     pub struct ImVector_ImFontBakedPtr
     {
-        i32 Size,
-        i32 Capacity,
-        ImFontBaked** Data
+        i32 Size;
+        i32 Capacity;
+        ImFontBaked** Data;
     }
 
     pub struct ImStableVector_ImFontBaked__32
     {
-        i32 Size,
-        i32 Capacity,
-        ImVector_ImFontBakedPtr Blocks
+        i32 Size;
+        i32 Capacity;
+        ImVector_ImFontBakedPtr Blocks;
     }
 
     pub struct ImFontAtlasBuilder
     {
-        stbrp_context_opaque PackContext,
-        ImVector_stbrp_node_im PackNodes,
-        ImVector_ImTextureRect Rects,
-        ImVector_ImFontAtlasRectEntry RectsIndex,
-        ImVector_unsigned_char TempBuffer,
-        i32 RectsIndexFreeListStart,
-        i32 RectsPackedCount,
-        i32 RectsPackedSurface,
-        i32 RectsDiscardedCount,
-        i32 RectsDiscardedSurface,
-        i32 FrameCount,
-        ImVec2i MaxRectSize,
-        ImVec2i MaxRectBounds,
-        bool LockDisableResize,
-        bool PreloadedAllGlyphsRanges,
-        ImStableVector_ImFontBaked__32 BakedPool,
-        ImGuiStorage BakedMap,
-        i32 BakedDiscardedCount,
-        ImFontAtlasRectId PackIdMouseCursors,
-        ImFontAtlasRectId PackIdLinesTexData
+        stbrp_context_opaque PackContext;
+        ImVector_stbrp_node_im PackNodes;
+        ImVector_ImTextureRect Rects;
+        ImVector_ImFontAtlasRectEntry RectsIndex;
+        ImVector_unsigned_char TempBuffer;
+        i32 RectsIndexFreeListStart;
+        i32 RectsPackedCount;
+        i32 RectsPackedSurface;
+        i32 RectsDiscardedCount;
+        i32 RectsDiscardedSurface;
+        i32 FrameCount;
+        ImVec2i MaxRectSize;
+        ImVec2i MaxRectBounds;
+        bool LockDisableResize;
+        bool PreloadedAllGlyphsRanges;
+        ImStableVector_ImFontBaked__32 BakedPool;
+        ImGuiStorage BakedMap;
+        i32 BakedDiscardedCount;
+        ImFontAtlasRectId PackIdMouseCursors;
+        ImFontAtlasRectId PackIdLinesTexData;
     }
 
     pub extern "C" ImVec2* ImVec2_ImVec2_Nil();
@@ -3893,7 +3893,7 @@ namespace Imgui
     pub extern "C" igEndCombo();
     pub extern "C" bool igCombo_Str_arr(const char* label, i32* current_item, const char** items, i32 items_count, i32 popup_max_height_in_items);
     pub extern "C" bool igCombo_Str(const char* label, i32* current_item, const char* items_separated_by_zeros, i32 popup_max_height_in_items);
-    pub extern "C" bool igCombo_FnStrPtr(const char* label, i32* current_item, (void*, i32) -> const char* getter, void* user_data, i32 items_count, i32 popup_max_height_in_items);
+    pub extern "C" bool igCombo_FnStrPtr(const char* label, i32* current_item, const char* (void*, i32) getter, void* user_data, i32 items_count, i32 popup_max_height_in_items);
     pub extern "C" bool igDragFloat(const char* label, f32* v, f32 v_speed, f32 v_min, f32 v_max, const char* format, ImGuiSliderFlags flags);
     pub extern "C" bool igDragFloat2(const char* label, f32* v, f32 v_speed, f32 v_min, f32 v_max, const char* format, ImGuiSliderFlags flags);
     pub extern "C" bool igDragFloat3(const char* label, f32* v, f32 v_speed, f32 v_min, f32 v_max, const char* format, ImGuiSliderFlags flags);
@@ -3967,11 +3967,11 @@ namespace Imgui
     pub extern "C" bool igBeginListBox(const char* label, ImVec2 size);
     pub extern "C" igEndListBox();
     pub extern "C" bool igListBox_Str_arr(const char* label, i32* current_item, const char** items, i32 items_count, i32 height_in_items);
-    pub extern "C" bool igListBox_FnStrPtr(const char* label, i32* current_item, (void*, i32) -> const char* getter, void* user_data, i32 items_count, i32 height_in_items);
+    pub extern "C" bool igListBox_FnStrPtr(const char* label, i32* current_item, const char* (void*, i32) getter, void* user_data, i32 items_count, i32 height_in_items);
     pub extern "C" igPlotLines_FloatPtr(const char* label, const f32* values, i32 values_count, i32 values_offset, const char* overlay_text, f32 scale_min, f32 scale_max, ImVec2 graph_size, i32 stride);
-    pub extern "C" igPlotLines_FnFloatPtr(const char* label, (void*, i32) -> f32 values_getter, void* data, i32 values_count, i32 values_offset, const char* overlay_text, f32 scale_min, f32 scale_max, ImVec2 graph_size);
+    pub extern "C" igPlotLines_FnFloatPtr(const char* label, f32 (void*, i32) values_getter, void* data, i32 values_count, i32 values_offset, const char* overlay_text, f32 scale_min, f32 scale_max, ImVec2 graph_size);
     pub extern "C" igPlotHistogram_FloatPtr(const char* label, const f32* values, i32 values_count, i32 values_offset, const char* overlay_text, f32 scale_min, f32 scale_max, ImVec2 graph_size, i32 stride);
-    pub extern "C" igPlotHistogram_FnFloatPtr(const char* label, (void*, i32) -> f32 values_getter, void* data, i32 values_count, i32 values_offset, const char* overlay_text, f32 scale_min, f32 scale_max, ImVec2 graph_size);
+    pub extern "C" igPlotHistogram_FnFloatPtr(const char* label, f32 (void*, i32) values_getter, void* data, i32 values_count, i32 values_offset, const char* overlay_text, f32 scale_min, f32 scale_max, ImVec2 graph_size);
     pub extern "C" igValue_Bool(const char* prefix, bool b);
     pub extern "C" igValue_Int(const char* prefix, i32 v);
     pub extern "C" igValue_Uint(const char* prefix, u32 v);
@@ -4416,7 +4416,7 @@ namespace Imgui
     pub extern "C" ImGuiID igImHashData(const void* data, usize data_size, ImGuiID seed);
     pub extern "C" ImGuiID igImHashStr(const char* data, usize data_size, ImGuiID seed);
     pub extern "C" const char* igImHashSkipUncontributingPrefix(const char* label);
-    pub extern "C" igImQsort(void* base, usize count, usize size_of_element, (const void*, const void*) -> i32 compare_func);
+    pub extern "C" igImQsort(void* base, usize count, usize size_of_element, i32 (const void*, const void*) compare_func);
     pub extern "C" ImU32 igImAlphaBlendColors(ImU32 col_a, ImU32 col_b);
     pub extern "C" bool igImIsPowerOfTwo_Int(i32 v);
     pub extern "C" bool igImIsPowerOfTwo_U64(ImU64 v);
@@ -5008,9 +5008,9 @@ namespace Imgui
     pub extern "C" igRenderDragDropTargetRectForItem(ImRect bb);
     pub extern "C" igRenderDragDropTargetRectEx(ImDrawList* draw_list, ImRect bb, f32 rounding);
     pub extern "C" ImGuiTypingSelectRequest* igGetTypingSelectRequest(ImGuiTypingSelectFlags flags);
-    pub extern "C" i32 igTypingSelectFindMatch(ImGuiTypingSelectRequest* req, i32 items_count, (void*, i32) -> const char* get_item_name_func, void* user_data, i32 nav_item_idx);
-    pub extern "C" i32 igTypingSelectFindNextSingleCharMatch(ImGuiTypingSelectRequest* req, i32 items_count, (void*, i32) -> const char* get_item_name_func, void* user_data, i32 nav_item_idx);
-    pub extern "C" i32 igTypingSelectFindBestLeadingMatch(ImGuiTypingSelectRequest* req, i32 items_count, (void*, i32) -> const char* get_item_name_func, void* user_data);
+    pub extern "C" i32 igTypingSelectFindMatch(ImGuiTypingSelectRequest* req, i32 items_count, const char* (void*, i32) get_item_name_func, void* user_data, i32 nav_item_idx);
+    pub extern "C" i32 igTypingSelectFindNextSingleCharMatch(ImGuiTypingSelectRequest* req, i32 items_count, const char* (void*, i32) get_item_name_func, void* user_data, i32 nav_item_idx);
+    pub extern "C" i32 igTypingSelectFindBestLeadingMatch(ImGuiTypingSelectRequest* req, i32 items_count, const char* (void*, i32) get_item_name_func, void* user_data);
     pub extern "C" bool igBeginBoxSelect(ImRect scope_rect, ImGuiWindow* window, ImGuiID box_select_id, ImGuiMultiSelectFlags ms_flags);
     pub extern "C" igEndBoxSelect(ImRect scope_rect, ImGuiMultiSelectFlags ms_flags);
     pub extern "C" igMultiSelectItemHeader(ImGuiID id, bool* p_selected, ImGuiButtonFlags* p_button_flags);
@@ -5108,7 +5108,7 @@ namespace Imgui
     pub extern "C" igColorEditOptionsPopup(const f32* col, ImGuiColorEditFlags flags);
     pub extern "C" igColorPickerOptionsPopup(const f32* ref_col, ImGuiColorEditFlags flags);
     pub extern "C" igSetNextItemColorMarker(ImU32 col);
-    pub extern "C" i32 igPlotEx(ImGuiPlotType plot_type, const char* label, (void*, i32) -> f32 values_getter, void* data, i32 values_count, i32 values_offset, const char* overlay_text, f32 scale_min, f32 scale_max, ImVec2 size_arg);
+    pub extern "C" i32 igPlotEx(ImGuiPlotType plot_type, const char* label, f32 (void*, i32) values_getter, void* data, i32 values_count, i32 values_offset, const char* overlay_text, f32 scale_min, f32 scale_max, ImVec2 size_arg);
     pub extern "C" igShadeVertsLinearColorGradientKeepAlpha(ImDrawList* draw_list, i32 vert_start_idx, i32 vert_end_idx, ImVec2 gradient_p0, ImVec2 gradient_p1, ImU32 col0, ImU32 col1);
     pub extern "C" igShadeVertsLinearUV(ImDrawList* draw_list, i32 vert_start_idx, i32 vert_end_idx, ImVec2 a, ImVec2 b, ImVec2 uv_a, ImVec2 uv_b, bool clamp);
     pub extern "C" igShadeVertsTransformPos(ImDrawList* draw_list, i32 vert_start_idx, i32 vert_end_idx, ImVec2 pivot_in, f32 cos_a, f32 sin_a, ImVec2 pivot_out);
@@ -5256,10 +5256,10 @@ namespace Imgui
     pub extern "C" ImGui_ImplGlfw_WindowFocusCallback(GLFWwindow* window, i32 focused);
     pub struct ImGui_ImplOpenGL3_RenderState
     {
-        bool UseBindSampler,
-        bool UseTexParameterFilter,
-        u32 CurrentSampler,
-        u32 CurrentTexParameterFilter
+        bool UseBindSampler;
+        bool UseTexParameterFilter;
+        u32 CurrentSampler;
+        u32 CurrentTexParameterFilter;
     }
 
     pub extern "C" bool ImGui_ImplOpenGL3_CreateDeviceObjects();

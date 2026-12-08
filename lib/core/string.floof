@@ -46,9 +46,9 @@ namespace String
     // A growable byte buffer for building strings.
     pub struct Builder
     {
-        char* data,
-        usize len,
-        usize cap
+        char* data;
+        usize len;
+        usize cap;
     }
 
     pub Builder builder_make()
@@ -67,7 +67,7 @@ namespace String
     // Frees the builder's buffer.
     pub builder_destroy(Builder* b)
     {
-        Libc.free(cast(void*) b.data);
+        free b.data;
         b.data = null;
         b.len = 0;
         b.cap = 0;

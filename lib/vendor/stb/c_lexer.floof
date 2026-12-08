@@ -7,40 +7,40 @@ namespace Stb
     {
         pub struct stb_lexer @feat(POSIX)
         {
-            char* input_stream,
-            char* eof,
-            char* parse_point,
-            char* string_storage,
-            i32 string_storage_len,
-            char* where_firstchar,
-            char* where_lastchar,
-            i64 token,
-            f64 real_number,
-            i64 int_number,
-            char* string,
-            i32 string_len
+            char* input_stream;
+            char* eof;
+            char* parse_point;
+            char* string_storage;
+            i32 string_storage_len;
+            char* where_firstchar;
+            char* where_lastchar;
+            i64 token;
+            f64 real_number;
+            i64 int_number;
+            char* string;
+            i32 string_len;
         }
 
         pub struct stb_lexer @feat(WIN32)
         {
-            char* input_stream,
-            char* eof,
-            char* parse_point,
-            char* string_storage,
-            i32 string_storage_len,
-            char* where_firstchar,
-            char* where_lastchar,
-            i32 token,
-            f64 real_number,
-            i32 int_number,
-            char* string,
-            i32 string_len
+            char* input_stream;
+            char* eof;
+            char* parse_point;
+            char* string_storage;
+            i32 string_storage_len;
+            char* where_firstchar;
+            char* where_lastchar;
+            i32 token;
+            f64 real_number;
+            i32 int_number;
+            char* string;
+            i32 string_len;
         }
 
         pub struct stb_lex_location
         {
-            i32 line_number,
-            i32 line_offset
+            i32 line_number;
+            i32 line_offset;
         }
 
         pub extern "C" stb_c_lexer_init(stb_lexer* lexer, const char* input_stream, const char* input_stream_end, char* string_store, i32 store_length);

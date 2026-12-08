@@ -9,27 +9,27 @@ namespace Stb
         pub typename stb_vorbis_int64 = i64;
         pub struct stb_vorbis_alloc
         {
-            char* alloc_buffer,
-            i32 alloc_buffer_length_in_bytes
+            char* alloc_buffer;
+            i32 alloc_buffer_length_in_bytes;
         }
 
         pub struct stb_vorbis { }
 
         pub struct stb_vorbis_info
         {
-            u32 sample_rate,
-            i32 channels,
-            u32 setup_memory_required,
-            u32 setup_temp_memory_required,
-            u32 temp_memory_required,
-            i32 max_frame_size
+            u32 sample_rate;
+            i32 channels;
+            u32 setup_memory_required;
+            u32 setup_temp_memory_required;
+            u32 temp_memory_required;
+            i32 max_frame_size;
         }
 
         pub struct stb_vorbis_comment
         {
-            char* vendor,
-            i32 comment_list_length,
-            char** comment_list
+            char* vendor;
+            i32 comment_list_length;
+            char** comment_list;
         }
 
         pub extern "C" stb_vorbis_info stb_vorbis_get_info(stb_vorbis* f);

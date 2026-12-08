@@ -156,13 +156,13 @@ namespace Lua
     pub typename lua_Integer = i64;
     pub typename lua_Unsigned = u64;
     pub typename lua_KContext = ssize;
-    pub typename lua_CFunction = (lua_State*) -> i32;
-    pub typename lua_KFunction = (lua_State*, i32, lua_KContext) -> i32;
-    pub typename lua_Reader = (lua_State*, void*, usize*) -> const char*;
-    pub typename lua_Writer = (lua_State*, const void*, usize, void*) -> i32;
-    pub typename lua_Alloc = (void*, void*, usize, usize) -> void*;
-    pub typename lua_WarnFunction = (void*, const char*, i32);
-    pub typename lua_Hook = (lua_State*, lua_Debug*);
+    pub typename lua_CFunction = i32 (lua_State*);
+    pub typename lua_KFunction = i32 (lua_State*, i32, lua_KContext);
+    pub typename lua_Reader = const char* (lua_State*, void*, usize*);
+    pub typename lua_Writer = i32 (lua_State*, const void*, usize, void*);
+    pub typename lua_Alloc = void* (void*, void*, usize, usize);
+    pub typename lua_WarnFunction = void (void*, const char*, i32);
+    pub typename lua_Hook = void (lua_State*, lua_Debug*);
     pub extern "C" lua_State* lua_newstate(lua_Alloc f, void* ud, u32 seed);
     pub extern "C" lua_close(lua_State* L);
     pub extern "C" lua_State* lua_newthread(lua_State* L);
@@ -263,30 +263,30 @@ namespace Lua
     pub extern "C" i32 lua_gethookcount(lua_State* L);
     pub struct lua_Debug
     {
-        i32 event,
-        const char* name,
-        const char* namewhat,
-        const char* what,
-        const char* source,
-        usize srclen,
-        i32 currentline,
-        i32 linedefined,
-        i32 lastlinedefined,
-        u8 nups,
-        u8 nparams,
-        char isvararg,
-        u8 extraargs,
-        char istailcall,
-        i32 ftransfer,
-        i32 ntransfer,
-        char[60] short_src,
-        CallInfo* i_ci
+        i32 event;
+        const char* name;
+        const char* namewhat;
+        const char* what;
+        const char* source;
+        usize srclen;
+        i32 currentline;
+        i32 linedefined;
+        i32 lastlinedefined;
+        u8 nups;
+        u8 nparams;
+        char isvararg;
+        u8 extraargs;
+        char istailcall;
+        i32 ftransfer;
+        i32 ntransfer;
+        char[60] short_src;
+        CallInfo* i_ci;
     }
 
     pub struct luaL_Reg
     {
-        const char* name,
-        lua_CFunction func
+        const char* name;
+        lua_CFunction func;
     }
 
     pub extern "C" luaL_checkversion_(lua_State* L, lua_Number ver, usize sz);
@@ -330,16 +330,16 @@ namespace Lua
     pub extern "C" luaL_requiref(lua_State* L, const char* modname, lua_CFunction openf, i32 glb);
     pub struct luaL_Buffer_init @align(16)
     {
-        char[1024] b
+        char[1024] b;
     }
 
     pub struct luaL_Buffer
     {
-        char* b,
-        usize size,
-        usize n,
-        lua_State* L,
-        luaL_Buffer_init init
+        char* b;
+        usize size;
+        usize n;
+        lua_State* L;
+        luaL_Buffer_init init;
     }
 
     pub extern "C" luaL_buffinit(lua_State* L, luaL_Buffer* B);
@@ -352,8 +352,8 @@ namespace Lua
     pub extern "C" char* luaL_buffinitsize(lua_State* L, luaL_Buffer* B, usize sz);
     pub struct luaL_Stream
     {
-        FILE* f,
-        lua_CFunction closef
+        FILE* f;
+        lua_CFunction closef;
     }
 
     pub extern "C" i32 luaopen_base(lua_State* L);

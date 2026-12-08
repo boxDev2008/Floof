@@ -14,23 +14,23 @@ namespace Math
 
     pub struct Vec2
     {
-        f32 x,
-        f32 y
+        f32 x;
+        f32 y;
     }
 
     pub struct Vec3
     {
-        f32 x,
-        f32 y,
-        f32 z
+        f32 x;
+        f32 y;
+        f32 z;
     }
 
     pub struct Vec4
     {
-        f32 x,
-        f32 y,
-        f32 z,
-        f32 w
+        f32 x;
+        f32 y;
+        f32 z;
+        f32 w;
     }
 
     pub typename Quat = Vec4;
@@ -38,15 +38,15 @@ namespace Math
     // Column-major: m[column * 4 + row].
     pub struct Mat4
     {
-        f32[16] m
+        f32[16] m;
     }
 
     pub struct Rect
     {
-        f32 x,
-        f32 y,
-        f32 w,
-        f32 h
+        f32 x;
+        f32 y;
+        f32 w;
+        f32 h;
     }
 
     pub f32 sqrt(f32 x)
@@ -1236,8 +1236,8 @@ namespace Math
     // PCG32 random number generator.
     pub struct Rng
     {
-        u64 state,
-        u64 inc
+        u64 state;
+        u64 inc;
     }
 
     pub Rng rng_make(u64 seed)

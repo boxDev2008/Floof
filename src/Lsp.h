@@ -134,12 +134,11 @@ inline std::string TypeToString(const TypeNode* t)
     if (t->is_const) s += "const ";
     if (t->is_function_type)
     {
-        s += "(";
+        s += (t->return_type ? TypeToString(t->return_type.get()) : "void") + " (";
         for (size_t i = 0; i < t->param_types.size(); i++)
             s += (i ? ", " : "") + TypeToString(t->param_types[i].get());
         s += ")";
         for (int d : t->array_dimensions) s += d < 0 ? "[]" : "[" + std::to_string(d) + "]";
-        if (t->return_type) s += " -> " + TypeToString(t->return_type.get());
         return s;
     }
     s += t->name;

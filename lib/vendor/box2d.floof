@@ -24,19 +24,19 @@ namespace Box2D
     pub const i32 B2_DEFAULT_CATEGORY_BITS = 1;
     pub const u64 B2_DEFAULT_MASK_BITS = ((cast(u64) 4294967295 << 32) | 4294967295);
 
-    pub typename b2AllocCallbackFcn = (usize, i32) -> void*;
-    pub typename b2FreeCallbackFcn = (void*, usize);
-    pub typename b2AssertCallbackFcn = (const char*, const char*, i32) -> i32;
-    pub typename b2LogCallbackFcn = (const char*);
+    pub typename b2AllocCallbackFcn = void* (usize, i32);
+    pub typename b2FreeCallbackFcn = void (void*, usize);
+    pub typename b2AssertCallbackFcn = i32 (const char*, const char*, i32);
+    pub typename b2LogCallbackFcn = void (const char*);
     pub extern "C" b2SetAllocator(b2AllocCallbackFcn allocFcn, b2FreeCallbackFcn freeFcn);
     pub extern "C" usize b2GetByteCount();
     pub extern "C" b2SetAssertCallback(b2AssertCallbackFcn assertFcn);
     pub extern "C" b2SetLogCallback(b2LogCallbackFcn logFcn);
     pub struct b2Version
     {
-        i32 major,
-        i32 minor,
-        i32 revision
+        i32 major;
+        i32 minor;
+        i32 revision;
     }
 
     pub extern "C" b2Version b2GetVersion();
@@ -50,121 +50,121 @@ namespace Box2D
     pub extern "C" u32 b2Hash(u32 hash, const u8* data, i32 count);
     pub struct b2Vec2
     {
-        f32 x,
-        f32 y
+        f32 x;
+        f32 y;
     }
 
     pub struct b2CosSin
     {
-        f32 cosine,
-        f32 sine
+        f32 cosine;
+        f32 sine;
     }
 
     pub struct b2Rot
     {
-        f32 c,
-        f32 s
+        f32 c;
+        f32 s;
     }
 
     pub struct b2Transform
     {
-        b2Vec2 p,
-        b2Rot q
+        b2Vec2 p;
+        b2Rot q;
     }
 
     pub typename b2Pos = b2Vec2;
     pub typename b2WorldTransform = b2Transform;
     pub struct b2Mat22
     {
-        b2Vec2 cx,
-        b2Vec2 cy
+        b2Vec2 cx;
+        b2Vec2 cy;
     }
 
     pub struct b2AABB
     {
-        b2Vec2 lowerBound,
-        b2Vec2 upperBound
+        b2Vec2 lowerBound;
+        b2Vec2 upperBound;
     }
 
     pub struct b2Plane
     {
-        b2Vec2 normal,
-        f32 offset
+        b2Vec2 normal;
+        f32 offset;
     }
 
     pub struct b2RayCastInput
     {
-        b2Vec2 origin,
-        b2Vec2 translation,
-        f32 maxFraction
+        b2Vec2 origin;
+        b2Vec2 translation;
+        f32 maxFraction;
     }
 
     pub struct b2ShapeProxy
     {
-        b2Vec2[8] points,
-        i32 count,
-        f32 radius
+        b2Vec2[8] points;
+        i32 count;
+        f32 radius;
     }
 
     pub struct b2ShapeCastInput
     {
-        b2ShapeProxy proxy,
-        b2Vec2 translation,
-        f32 maxFraction,
-        bool canEncroach
+        b2ShapeProxy proxy;
+        b2Vec2 translation;
+        f32 maxFraction;
+        bool canEncroach;
     }
 
     pub struct b2CastOutput
     {
-        b2Vec2 normal,
-        b2Vec2 point,
-        f32 fraction,
-        i32 iterations,
-        bool hit
+        b2Vec2 normal;
+        b2Vec2 point;
+        f32 fraction;
+        i32 iterations;
+        bool hit;
     }
 
     pub typename b2WorldCastOutput = b2CastOutput;
     pub struct b2MassData
     {
-        f32 mass,
-        b2Vec2 center,
-        f32 rotationalInertia
+        f32 mass;
+        b2Vec2 center;
+        f32 rotationalInertia;
     }
 
     pub struct b2Circle
     {
-        b2Vec2 center,
-        f32 radius
+        b2Vec2 center;
+        f32 radius;
     }
 
     pub struct b2Capsule
     {
-        b2Vec2 center1,
-        b2Vec2 center2,
-        f32 radius
+        b2Vec2 center1;
+        b2Vec2 center2;
+        f32 radius;
     }
 
     pub struct b2Polygon
     {
-        b2Vec2[8] vertices,
-        b2Vec2[8] normals,
-        b2Vec2 centroid,
-        f32 radius,
-        i32 count
+        b2Vec2[8] vertices;
+        b2Vec2[8] normals;
+        b2Vec2 centroid;
+        f32 radius;
+        i32 count;
     }
 
     pub struct b2Segment
     {
-        b2Vec2 point1,
-        b2Vec2 point2
+        b2Vec2 point1;
+        b2Vec2 point2;
     }
 
     pub struct b2ChainSegment
     {
-        b2Vec2 ghost1,
-        b2Segment segment,
-        b2Vec2 ghost2,
-        i32 chainId
+        b2Vec2 ghost1;
+        b2Segment segment;
+        b2Vec2 ghost2;
+        i32 chainId;
     }
 
     pub extern "C" bool b2IsValidRay(const b2RayCastInput* input);
@@ -197,74 +197,74 @@ namespace Box2D
     pub extern "C" b2CastOutput b2CastShapePolygon(const b2Polygon* shape, const b2ShapeCastInput* input);
     pub struct b2Hull
     {
-        b2Vec2[8] points,
-        i32 count
+        b2Vec2[8] points;
+        i32 count;
     }
 
     pub extern "C" b2Hull b2ComputeHull(const b2Vec2* points, i32 count);
     pub extern "C" bool b2ValidateHull(const b2Hull* hull);
     pub struct b2SegmentDistanceResult
     {
-        b2Vec2 closest1,
-        b2Vec2 closest2,
-        f32 fraction1,
-        f32 fraction2,
-        f32 distanceSquared
+        b2Vec2 closest1;
+        b2Vec2 closest2;
+        f32 fraction1;
+        f32 fraction2;
+        f32 distanceSquared;
     }
 
     pub extern "C" b2SegmentDistanceResult b2ComputeSegmentDistance(b2Vec2 p1, b2Vec2 q1, b2Vec2 p2, b2Vec2 q2);
     pub struct b2SimplexCache
     {
-        u16 count,
-        u8[3] indexA,
-        u8[3] indexB
+        u16 count;
+        u8[3] indexA;
+        u8[3] indexB;
     }
 
     pub struct b2DistanceInput
     {
-        b2ShapeProxy proxyA,
-        b2ShapeProxy proxyB,
-        b2Transform transform,
-        bool useRadii
+        b2ShapeProxy proxyA;
+        b2ShapeProxy proxyB;
+        b2Transform transform;
+        bool useRadii;
     }
 
     pub struct b2DistanceOutput
     {
-        b2Vec2 pointA,
-        b2Vec2 pointB,
-        b2Vec2 normal,
-        f32 distance,
-        i32 iterations,
-        i32 simplexCount
+        b2Vec2 pointA;
+        b2Vec2 pointB;
+        b2Vec2 normal;
+        f32 distance;
+        i32 iterations;
+        i32 simplexCount;
     }
 
     pub struct b2SimplexVertex
     {
-        b2Vec2 wA,
-        b2Vec2 wB,
-        b2Vec2 w,
-        f32 a,
-        i32 indexA,
-        i32 indexB
+        b2Vec2 wA;
+        b2Vec2 wB;
+        b2Vec2 w;
+        f32 a;
+        i32 indexA;
+        i32 indexB;
     }
 
     pub struct b2Simplex
     {
-        b2SimplexVertex v1,
-        b2SimplexVertex v2,
-        b2SimplexVertex v3,
-        i32 count
+        b2SimplexVertex v1;
+        b2SimplexVertex v2;
+        b2SimplexVertex v3;
+        i32 count;
     }
 
     pub extern "C" b2DistanceOutput b2ComputeShapeDistance(const b2DistanceInput* input, b2SimplexCache* cache, b2Simplex* simplexes, i32 simplexCapacity);
     pub struct b2ShapeCastPairInput
     {
-        b2ShapeProxy proxyA,
-        b2ShapeProxy proxyB,
-        b2Transform transform,
-        b2Vec2 translationB,
-        f32 maxFraction,
-        bool canEncroach
+        b2ShapeProxy proxyA;
+        b2ShapeProxy proxyB;
+        b2Transform transform;
+        b2Vec2 translationB;
+        f32 maxFraction;
+        bool canEncroach;
     }
 
     pub extern "C" b2CastOutput b2CastShape(const b2ShapeCastPairInput* input);
@@ -272,21 +272,21 @@ namespace Box2D
     pub extern "C" b2ShapeProxy b2MakeOffsetProxy(const b2Vec2* points, i32 count, f32 radius, b2Vec2 position, b2Rot rotation);
     pub struct b2Sweep
     {
-        b2Vec2 localCenter,
-        b2Vec2 c1,
-        b2Vec2 c2,
-        b2Rot q1,
-        b2Rot q2
+        b2Vec2 localCenter;
+        b2Vec2 c1;
+        b2Vec2 c2;
+        b2Rot q1;
+        b2Rot q2;
     }
 
     pub extern "C" b2Transform b2GetSweepTransform(const b2Sweep* sweep, f32 time);
     pub struct b2TOIInput
     {
-        b2ShapeProxy proxyA,
-        b2ShapeProxy proxyB,
-        b2Sweep sweepA,
-        b2Sweep sweepB,
-        f32 maxFraction
+        b2ShapeProxy proxyA;
+        b2ShapeProxy proxyB;
+        b2Sweep sweepA;
+        b2Sweep sweepB;
+        f32 maxFraction;
     }
 
     pub typename b2TOIState = i32;
@@ -297,47 +297,47 @@ namespace Box2D
     pub const b2TOIState b2_toiStateSeparated = 4;
     pub struct b2TOIOutput
     {
-        b2TOIState state,
-        b2Vec2 point,
-        b2Vec2 normal,
-        f32 fraction
+        b2TOIState state;
+        b2Vec2 point;
+        b2Vec2 normal;
+        f32 fraction;
     }
 
     pub extern "C" b2TOIOutput b2ComputeTimeOfImpact(const b2TOIInput* input);
     pub struct b2ManifoldPoint
     {
-        b2Vec2 anchorA,
-        b2Vec2 anchorB,
-        f32 separation,
-        f32 normalImpulse,
-        f32 tangentImpulse,
-        f32 totalNormalImpulse,
-        f32 normalVelocity,
-        f32 baseSeparation,
-        u16 id,
-        bool persisted
+        b2Vec2 anchorA;
+        b2Vec2 anchorB;
+        f32 separation;
+        f32 normalImpulse;
+        f32 tangentImpulse;
+        f32 totalNormalImpulse;
+        f32 normalVelocity;
+        f32 baseSeparation;
+        u16 id;
+        bool persisted;
     }
 
     pub struct b2Manifold
     {
-        b2Vec2 normal,
-        f32 rollingImpulse,
-        b2ManifoldPoint[2] points,
-        i32 pointCount
+        b2Vec2 normal;
+        f32 rollingImpulse;
+        b2ManifoldPoint[2] points;
+        i32 pointCount;
     }
 
     pub struct b2LocalManifoldPoint
     {
-        b2Vec2 point,
-        f32 separation,
-        u16 id
+        b2Vec2 point;
+        f32 separation;
+        u16 id;
     }
 
     pub struct b2LocalManifold
     {
-        b2Vec2 normal,
-        b2LocalManifoldPoint[2] points,
-        i32 pointCount
+        b2Vec2 normal;
+        b2LocalManifoldPoint[2] points;
+        i32 pointCount;
     }
 
     pub extern "C" b2LocalManifold b2CollideCircles(const b2Circle* circleA, const b2Circle* circleB, b2Transform xf);
@@ -356,8 +356,8 @@ namespace Box2D
 
     pub struct b2TreeStats
     {
-        i32 nodeVisits,
-        i32 leafVisits
+        i32 nodeVisits;
+        i32 leafVisits;
     }
 
     pub extern "C" b2DynamicTree* b2CreateDynamicTree(i32 proxyCapacity);
@@ -367,19 +367,19 @@ namespace Box2D
     pub extern "C" b2DynamicTree_MoveProxy(b2DynamicTree* tree, i32 proxyId, b2AABB aabb);
     pub extern "C" b2DynamicTree_SetCategoryBits(b2DynamicTree* tree, i32 proxyId, u64 categoryBits);
     pub extern "C" u64 b2DynamicTree_GetCategoryBits(b2DynamicTree* tree, i32 proxyId);
-    pub typename b2TreeQueryCallbackFcn = (i32, u64, void*) -> bool;
+    pub typename b2TreeQueryCallbackFcn = bool (i32, u64, void*);
     pub extern "C" b2TreeStats b2DynamicTree_OverlapAABB(const b2DynamicTree* tree, b2AABB aabb, u64 maskBits, b2TreeQueryCallbackFcn callback, void* context);
     pub extern "C" b2TreeStats b2DynamicTree_OverlapAABBAll(const b2DynamicTree* tree, b2AABB aabb, b2TreeQueryCallbackFcn callback, void* context);
-    pub typename b2TreeRayCastCallbackFcn = (const b2RayCastInput*, i32, u64, void*) -> f32;
+    pub typename b2TreeRayCastCallbackFcn = f32 (const b2RayCastInput*, i32, u64, void*);
     pub extern "C" b2TreeStats b2DynamicTree_CastRay(const b2DynamicTree* tree, const b2RayCastInput* input, u64 maskBits, b2TreeRayCastCallbackFcn callback, void* context);
     pub struct b2BoxCastInput
     {
-        b2AABB box,
-        b2Vec2 translation,
-        f32 maxFraction
+        b2AABB box;
+        b2Vec2 translation;
+        f32 maxFraction;
     }
 
-    pub typename b2TreeBoxCastCallbackFcn = (const b2BoxCastInput*, i32, u64, void*) -> f32;
+    pub typename b2TreeBoxCastCallbackFcn = f32 (const b2BoxCastInput*, i32, u64, void*);
     pub extern "C" b2TreeStats b2DynamicTree_CastBox(const b2DynamicTree* tree, const b2BoxCastInput* input, u64 maskBits, b2TreeBoxCastCallbackFcn callback, void* context);
     pub extern "C" i32 b2DynamicTree_GetHeight(const b2DynamicTree* tree);
     pub extern "C" f32 b2DynamicTree_GetAreaRatio(const b2DynamicTree* tree);
@@ -391,23 +391,23 @@ namespace Box2D
     pub extern "C" b2DynamicTree_Validate(const b2DynamicTree* tree);
     pub struct b2PlaneResult
     {
-        b2Plane plane,
-        b2Vec2 point,
-        bool hit
+        b2Plane plane;
+        b2Vec2 point;
+        bool hit;
     }
 
     pub struct b2CollisionPlane
     {
-        b2Plane plane,
-        f32 pushLimit,
-        f32 push,
-        bool clipVelocity
+        b2Plane plane;
+        f32 pushLimit;
+        f32 push;
+        bool clipVelocity;
     }
 
     pub struct b2PlaneSolverResult
     {
-        b2Vec2 delta,
-        i32 iterationCount
+        b2Vec2 delta;
+        i32 iterationCount;
     }
 
     pub extern "C" b2PlaneSolverResult b2SolvePlanes(b2Vec2 targetDelta, b2CollisionPlane* planes, i32 count);
@@ -427,94 +427,94 @@ namespace Box2D
     pub extern "C" f32 b2GetLengthUnitsPerMeter();
     pub struct b2WorldId
     {
-        u16 index1,
-        u16 generation
+        u16 index1;
+        u16 generation;
     }
 
     pub struct b2BodyId
     {
-        i32 index1,
-        u16 world0,
-        u16 generation
+        i32 index1;
+        u16 world0;
+        u16 generation;
     }
 
     pub struct b2ShapeId
     {
-        i32 index1,
-        u16 world0,
-        u16 generation
+        i32 index1;
+        u16 world0;
+        u16 generation;
     }
 
     pub struct b2ChainId
     {
-        i32 index1,
-        u16 world0,
-        u16 generation
+        i32 index1;
+        u16 world0;
+        u16 generation;
     }
 
     pub struct b2JointId
     {
-        i32 index1,
-        u16 world0,
-        u16 generation
+        i32 index1;
+        u16 world0;
+        u16 generation;
     }
 
     pub struct b2ContactId
     {
-        i32 index1,
-        u16 world0,
-        i16 padding,
-        u32 generation
+        i32 index1;
+        u16 world0;
+        i16 padding;
+        u32 generation;
     }
 
-    pub typename b2TaskCallbackFcn = (void*);
-    pub typename b2EnqueueTaskCallbackFcn = (b2TaskCallbackFcn, void*, void*) -> void*;
-    pub typename b2FinishTaskCallbackFcn = (void*, void*);
-    pub typename b2FrictionCallbackFcn = (f32, u64, f32, u64) -> f32;
-    pub typename b2RestitutionCallbackFcn = (f32, u64, f32, u64) -> f32;
+    pub typename b2TaskCallbackFcn = void (void*);
+    pub typename b2EnqueueTaskCallbackFcn = void* (b2TaskCallbackFcn, void*, void*);
+    pub typename b2FinishTaskCallbackFcn = void (void*, void*);
+    pub typename b2FrictionCallbackFcn = f32 (f32, u64, f32, u64);
+    pub typename b2RestitutionCallbackFcn = f32 (f32, u64, f32, u64);
     pub struct b2RayResult
     {
-        b2ShapeId shapeId,
-        b2Pos point,
-        b2Vec2 normal,
-        f32 fraction,
-        i32 nodeVisits,
-        i32 leafVisits,
-        bool hit
+        b2ShapeId shapeId;
+        b2Pos point;
+        b2Vec2 normal;
+        f32 fraction;
+        i32 nodeVisits;
+        i32 leafVisits;
+        bool hit;
     }
 
     pub struct b2Capacity
     {
-        i32 staticShapeCount,
-        i32 dynamicShapeCount,
-        i32 staticBodyCount,
-        i32 dynamicBodyCount,
-        i32 contactCount,
-        i32 arenaByteCount
+        i32 staticShapeCount;
+        i32 dynamicShapeCount;
+        i32 staticBodyCount;
+        i32 dynamicBodyCount;
+        i32 contactCount;
+        i32 arenaByteCount;
     }
 
     pub struct b2WorldDef
     {
-        b2Vec2 gravity,
-        f32 restitutionThreshold,
-        i32 restitutionIterations,
-        bool enableRestitutionPropagation,
-        f32 hitEventThreshold,
-        f32 contactHertz,
-        f32 contactDampingRatio,
-        f32 contactSpeed,
-        f32 maximumLinearSpeed,
-        b2FrictionCallbackFcn frictionCallback,
-        b2RestitutionCallbackFcn restitutionCallback,
-        bool enableSleep,
-        bool enableContinuous,
-        i32 workerCount,
-        b2EnqueueTaskCallbackFcn enqueueTask,
-        b2FinishTaskCallbackFcn finishTask,
-        void* userTaskContext,
-        void* userData,
-        b2Capacity capacity,
-        i32 internalValue
+        b2Vec2 gravity;
+        f32 restitutionThreshold;
+        i32 restitutionIterations;
+        bool enableRestitutionPropagation;
+        f32 hitEventThreshold;
+        f32 contactHertz;
+        f32 contactDampingRatio;
+        f32 contactSpeed;
+        f32 maximumLinearSpeed;
+        b2FrictionCallbackFcn frictionCallback;
+        b2RestitutionCallbackFcn restitutionCallback;
+        bool enableSleep;
+        bool enableContinuous;
+        i32 workerCount;
+        b2EnqueueTaskCallbackFcn enqueueTask;
+        b2FinishTaskCallbackFcn finishTask;
+        void* userTaskContext;
+        void* userData;
+        b2Capacity capacity;
+        i32 internalValue;
     }
 
     pub extern "C" b2WorldDef b2DefaultWorldDef();
@@ -525,48 +525,48 @@ namespace Box2D
     pub const b2BodyType b2_bodyTypeCount = 3;
     pub struct b2MotionLocks
     {
-        bool linearX,
-        bool linearY,
-        bool angularZ
+        bool linearX;
+        bool linearY;
+        bool angularZ;
     }
 
     pub struct b2BodyDef
     {
-        b2BodyType type,
-        b2Pos position,
-        b2Rot rotation,
-        b2Vec2 linearVelocity,
-        f32 angularVelocity,
-        f32 linearDamping,
-        f32 angularDamping,
-        f32 gravityScale,
-        f32 sleepThreshold,
-        f32 safetyFactor,
-        const char* name,
-        void* userData,
-        b2MotionLocks motionLocks,
-        bool enableSleep,
-        bool isAwake,
-        bool isBullet,
-        bool isEnabled,
-        bool allowFastRotation,
-        bool enableContactRecycling,
-        i32 internalValue
+        b2BodyType type;
+        b2Pos position;
+        b2Rot rotation;
+        b2Vec2 linearVelocity;
+        f32 angularVelocity;
+        f32 linearDamping;
+        f32 angularDamping;
+        f32 gravityScale;
+        f32 sleepThreshold;
+        f32 safetyFactor;
+        const char* name;
+        void* userData;
+        b2MotionLocks motionLocks;
+        bool enableSleep;
+        bool isAwake;
+        bool isBullet;
+        bool isEnabled;
+        bool allowFastRotation;
+        bool enableContactRecycling;
+        i32 internalValue;
     }
 
     pub extern "C" b2BodyDef b2DefaultBodyDef();
     pub struct b2Filter
     {
-        u64 categoryBits,
-        u64 maskBits,
-        i32 groupIndex
+        u64 categoryBits;
+        u64 maskBits;
+        i32 groupIndex;
     }
 
     pub extern "C" b2Filter b2DefaultFilter();
     pub struct b2QueryFilter
     {
-        u64 categoryBits,
-        u64 maskBits
+        u64 categoryBits;
+        u64 maskBits;
     }
 
     pub extern "C" b2QueryFilter b2DefaultQueryFilter();
@@ -579,91 +579,91 @@ namespace Box2D
     pub const b2ShapeType b2_shapeTypeCount = 5;
     pub struct b2SurfaceMaterial
     {
-        f32 friction,
-        f32 restitution,
-        f32 rollingResistance,
-        f32 tangentSpeed,
-        u64 userMaterialId,
-        u32 customColor
+        f32 friction;
+        f32 restitution;
+        f32 rollingResistance;
+        f32 tangentSpeed;
+        u64 userMaterialId;
+        u32 customColor;
     }
 
     pub extern "C" b2SurfaceMaterial b2DefaultSurfaceMaterial();
     pub struct b2ShapeDef
     {
-        void* userData,
-        b2SurfaceMaterial material,
-        f32 density,
-        b2Filter filter,
-        bool enableCustomFiltering,
-        bool isSensor,
-        bool enableSensorEvents,
-        bool enableContactEvents,
-        bool enableHitEvents,
-        bool enablePreSolveEvents,
-        bool invokeContactCreation,
-        bool updateBodyMass,
-        i32 internalValue
+        void* userData;
+        b2SurfaceMaterial material;
+        f32 density;
+        b2Filter filter;
+        bool enableCustomFiltering;
+        bool isSensor;
+        bool enableSensorEvents;
+        bool enableContactEvents;
+        bool enableHitEvents;
+        bool enablePreSolveEvents;
+        bool invokeContactCreation;
+        bool updateBodyMass;
+        i32 internalValue;
     }
 
     pub extern "C" b2ShapeDef b2DefaultShapeDef();
     pub struct b2ChainDef
     {
-        void* userData,
-        const b2Vec2* points,
-        i32 pointCount,
-        b2Vec2 ghost1,
-        b2Vec2 ghost2,
-        const b2SurfaceMaterial* materials,
-        i32 materialCount,
-        b2Filter filter,
-        bool isLoop,
-        bool enableSensorEvents,
-        i32 internalValue
+        void* userData;
+        const b2Vec2* points;
+        i32 pointCount;
+        b2Vec2 ghost1;
+        b2Vec2 ghost2;
+        const b2SurfaceMaterial* materials;
+        i32 materialCount;
+        b2Filter filter;
+        bool isLoop;
+        bool enableSensorEvents;
+        i32 internalValue;
     }
 
     pub extern "C" b2ChainDef b2DefaultChainDef();
     pub struct b2Profile
     {
-        f32 step,
-        f32 pairs,
-        f32 collide,
-        f32 solve,
-        f32 solverSetup,
-        f32 constraints,
-        f32 prepareConstraints,
-        f32 integrateVelocities,
-        f32 warmStart,
-        f32 solveImpulses,
-        f32 integratePositions,
-        f32 relaxImpulses,
-        f32 restitution,
-        f32 storeImpulses,
-        f32 splitIslands,
-        f32 transforms,
-        f32 sensorHits,
-        f32 jointEvents,
-        f32 hitEvents,
-        f32 refit,
-        f32 bullets,
-        f32 sleepIslands,
-        f32 sensors
+        f32 step;
+        f32 pairs;
+        f32 collide;
+        f32 solve;
+        f32 solverSetup;
+        f32 constraints;
+        f32 prepareConstraints;
+        f32 integrateVelocities;
+        f32 warmStart;
+        f32 solveImpulses;
+        f32 integratePositions;
+        f32 relaxImpulses;
+        f32 restitution;
+        f32 storeImpulses;
+        f32 splitIslands;
+        f32 transforms;
+        f32 sensorHits;
+        f32 jointEvents;
+        f32 hitEvents;
+        f32 refit;
+        f32 bullets;
+        f32 sleepIslands;
+        f32 sensors;
     }
 
     pub struct b2Counters
     {
-        usize byteCount,
-        i32 bodyCount,
-        i32 shapeCount,
-        i32 contactCount,
-        i32 jointCount,
-        i32 islandCount,
-        i32 stackUsed,
-        i32 staticTreeHeight,
-        i32 treeHeight,
-        i32 taskCount,
-        i32[24] colorCounts,
-        i32 awakeContactCount,
-        i32 recycledContactCount
+        usize byteCount;
+        i32 bodyCount;
+        i32 shapeCount;
+        i32 contactCount;
+        i32 jointCount;
+        i32 islandCount;
+        i32 stackUsed;
+        i32 staticTreeHeight;
+        i32 treeHeight;
+        i32 taskCount;
+        i32[24] colorCounts;
+        i32 awakeContactCount;
+        i32 recycledContactCount;
     }
 
     pub typename b2JointType = i32;
@@ -678,251 +678,251 @@ namespace Box2D
     pub const b2JointType b2_wheelJoint = 8;
     pub struct b2JointDef
     {
-        void* userData,
-        b2BodyId bodyIdA,
-        b2BodyId bodyIdB,
-        b2Transform localFrameA,
-        b2Transform localFrameB,
-        f32 forceThreshold,
-        f32 torqueThreshold,
-        f32 constraintHertz,
-        f32 constraintDampingRatio,
-        f32 drawScale,
-        bool collideConnected
+        void* userData;
+        b2BodyId bodyIdA;
+        b2BodyId bodyIdB;
+        b2Transform localFrameA;
+        b2Transform localFrameB;
+        f32 forceThreshold;
+        f32 torqueThreshold;
+        f32 constraintHertz;
+        f32 constraintDampingRatio;
+        f32 drawScale;
+        bool collideConnected;
     }
 
     pub struct b2DistanceJointDef
     {
-        b2JointDef base,
-        f32 length,
-        bool enableSpring,
-        f32 lowerSpringForce,
-        f32 upperSpringForce,
-        f32 hertz,
-        f32 dampingRatio,
-        bool enableLimit,
-        f32 minLength,
-        f32 maxLength,
-        bool enableMotor,
-        f32 maxMotorForce,
-        f32 motorSpeed,
-        i32 internalValue
+        b2JointDef base;
+        f32 length;
+        bool enableSpring;
+        f32 lowerSpringForce;
+        f32 upperSpringForce;
+        f32 hertz;
+        f32 dampingRatio;
+        bool enableLimit;
+        f32 minLength;
+        f32 maxLength;
+        bool enableMotor;
+        f32 maxMotorForce;
+        f32 motorSpeed;
+        i32 internalValue;
     }
 
     pub extern "C" b2DistanceJointDef b2DefaultDistanceJointDef();
     pub struct b2FilterJointDef
     {
-        b2JointDef base,
-        i32 internalValue
+        b2JointDef base;
+        i32 internalValue;
     }
 
     pub extern "C" b2FilterJointDef b2DefaultFilterJointDef();
     pub struct b2MotorJointDef
     {
-        b2JointDef base,
-        b2Vec2 linearVelocity,
-        f32 maxVelocityForce,
-        f32 angularVelocity,
-        f32 maxVelocityTorque,
-        f32 linearHertz,
-        f32 linearDampingRatio,
-        f32 maxSpringForce,
-        f32 angularHertz,
-        f32 angularDampingRatio,
-        f32 maxSpringTorque,
-        i32 internalValue
+        b2JointDef base;
+        b2Vec2 linearVelocity;
+        f32 maxVelocityForce;
+        f32 angularVelocity;
+        f32 maxVelocityTorque;
+        f32 linearHertz;
+        f32 linearDampingRatio;
+        f32 maxSpringForce;
+        f32 angularHertz;
+        f32 angularDampingRatio;
+        f32 maxSpringTorque;
+        i32 internalValue;
     }
 
     pub extern "C" b2MotorJointDef b2DefaultMotorJointDef();
     pub struct b2MoverJointDef
     {
-        b2JointDef base,
-        b2Vec2 linearVelocity,
-        b2Vec2 maxVelocityForce,
-        i32 internalValue
+        b2JointDef base;
+        b2Vec2 linearVelocity;
+        b2Vec2 maxVelocityForce;
+        i32 internalValue;
     }
 
     pub extern "C" b2MoverJointDef b2DefaultMoverJointDef();
     pub struct b2PogoJointDef
     {
-        b2JointDef base,
-        b2Vec2 normal,
-        f32 hertz,
-        f32 dampingRatio,
-        f32 restLength,
-        f32 maxTensionForce,
-        f32 maxCompressionForce,
-        f32 impulse,
-        f32 velocity,
-        i32 internalValue
+        b2JointDef base;
+        b2Vec2 normal;
+        f32 hertz;
+        f32 dampingRatio;
+        f32 restLength;
+        f32 maxTensionForce;
+        f32 maxCompressionForce;
+        f32 impulse;
+        f32 velocity;
+        i32 internalValue;
     }
 
     pub extern "C" b2PogoJointDef b2DefaultPogoJointDef();
     pub struct b2PrismaticJointDef
     {
-        b2JointDef base,
-        bool enableSpring,
-        f32 hertz,
-        f32 dampingRatio,
-        f32 targetTranslation,
-        bool enableLimit,
-        f32 lowerTranslation,
-        f32 upperTranslation,
-        bool enableMotor,
-        f32 maxMotorForce,
-        f32 motorSpeed,
-        i32 internalValue
+        b2JointDef base;
+        bool enableSpring;
+        f32 hertz;
+        f32 dampingRatio;
+        f32 targetTranslation;
+        bool enableLimit;
+        f32 lowerTranslation;
+        f32 upperTranslation;
+        bool enableMotor;
+        f32 maxMotorForce;
+        f32 motorSpeed;
+        i32 internalValue;
     }
 
     pub extern "C" b2PrismaticJointDef b2DefaultPrismaticJointDef();
     pub struct b2RevoluteJointDef
     {
-        b2JointDef base,
-        f32 targetAngle,
-        bool enableSpring,
-        f32 hertz,
-        f32 dampingRatio,
-        bool enableLimit,
-        f32 lowerAngle,
-        f32 upperAngle,
-        bool enableMotor,
-        f32 maxMotorTorque,
-        f32 motorSpeed,
-        i32 internalValue
+        b2JointDef base;
+        f32 targetAngle;
+        bool enableSpring;
+        f32 hertz;
+        f32 dampingRatio;
+        bool enableLimit;
+        f32 lowerAngle;
+        f32 upperAngle;
+        bool enableMotor;
+        f32 maxMotorTorque;
+        f32 motorSpeed;
+        i32 internalValue;
     }
 
     pub extern "C" b2RevoluteJointDef b2DefaultRevoluteJointDef();
     pub struct b2WeldJointDef
     {
-        b2JointDef base,
-        f32 linearHertz,
-        f32 angularHertz,
-        f32 linearDampingRatio,
-        f32 angularDampingRatio,
-        i32 internalValue
+        b2JointDef base;
+        f32 linearHertz;
+        f32 angularHertz;
+        f32 linearDampingRatio;
+        f32 angularDampingRatio;
+        i32 internalValue;
     }
 
     pub extern "C" b2WeldJointDef b2DefaultWeldJointDef();
     pub struct b2WheelJointDef
     {
-        b2JointDef base,
-        bool enableSpring,
-        f32 hertz,
-        f32 dampingRatio,
-        bool enableLimit,
-        f32 lowerTranslation,
-        f32 upperTranslation,
-        bool enableMotor,
-        f32 maxMotorTorque,
-        f32 motorSpeed,
-        i32 internalValue
+        b2JointDef base;
+        bool enableSpring;
+        f32 hertz;
+        f32 dampingRatio;
+        bool enableLimit;
+        f32 lowerTranslation;
+        f32 upperTranslation;
+        bool enableMotor;
+        f32 maxMotorTorque;
+        f32 motorSpeed;
+        i32 internalValue;
     }
 
     pub extern "C" b2WheelJointDef b2DefaultWheelJointDef();
     pub struct b2ExplosionDef
     {
-        u64 maskBits,
-        b2Pos position,
-        f32 radius,
-        f32 falloff,
-        f32 impulsePerLength
+        u64 maskBits;
+        b2Pos position;
+        f32 radius;
+        f32 falloff;
+        f32 impulsePerLength;
     }
 
     pub extern "C" b2ExplosionDef b2DefaultExplosionDef();
     pub struct b2SensorBeginTouchEvent
     {
-        b2ShapeId sensorShapeId,
-        b2ShapeId visitorShapeId
+        b2ShapeId sensorShapeId;
+        b2ShapeId visitorShapeId;
     }
 
     pub struct b2SensorEndTouchEvent
     {
-        b2ShapeId sensorShapeId,
-        b2ShapeId visitorShapeId
+        b2ShapeId sensorShapeId;
+        b2ShapeId visitorShapeId;
     }
 
     pub struct b2SensorEvents
     {
-        b2SensorBeginTouchEvent* beginEvents,
-        b2SensorEndTouchEvent* endEvents,
-        i32 beginCount,
-        i32 endCount
+        b2SensorBeginTouchEvent* beginEvents;
+        b2SensorEndTouchEvent* endEvents;
+        i32 beginCount;
+        i32 endCount;
     }
 
     pub struct b2ContactBeginTouchEvent
     {
-        b2ShapeId shapeIdA,
-        b2ShapeId shapeIdB,
-        b2ContactId contactId
+        b2ShapeId shapeIdA;
+        b2ShapeId shapeIdB;
+        b2ContactId contactId;
     }
 
     pub struct b2ContactEndTouchEvent
     {
-        b2ShapeId shapeIdA,
-        b2ShapeId shapeIdB,
-        b2ContactId contactId
+        b2ShapeId shapeIdA;
+        b2ShapeId shapeIdB;
+        b2ContactId contactId;
     }
 
     pub struct b2ContactHitEvent
     {
-        b2ShapeId shapeIdA,
-        b2ShapeId shapeIdB,
-        b2ContactId contactId,
-        b2Pos point,
-        b2Vec2 normal,
-        f32 approachSpeed
+        b2ShapeId shapeIdA;
+        b2ShapeId shapeIdB;
+        b2ContactId contactId;
+        b2Pos point;
+        b2Vec2 normal;
+        f32 approachSpeed;
     }
 
     pub struct b2ContactEvents
     {
-        b2ContactBeginTouchEvent* beginEvents,
-        b2ContactEndTouchEvent* endEvents,
-        b2ContactHitEvent* hitEvents,
-        i32 beginCount,
-        i32 endCount,
-        i32 hitCount
+        b2ContactBeginTouchEvent* beginEvents;
+        b2ContactEndTouchEvent* endEvents;
+        b2ContactHitEvent* hitEvents;
+        i32 beginCount;
+        i32 endCount;
+        i32 hitCount;
     }
 
     pub struct b2BodyMoveEvent
     {
-        void* userData,
-        b2WorldTransform transform,
-        b2BodyId bodyId,
-        bool fellAsleep
+        void* userData;
+        b2WorldTransform transform;
+        b2BodyId bodyId;
+        bool fellAsleep;
     }
 
     pub struct b2BodyEvents
     {
-        b2BodyMoveEvent* moveEvents,
-        i32 moveCount
+        b2BodyMoveEvent* moveEvents;
+        i32 moveCount;
     }
 
     pub struct b2JointEvent
     {
-        b2JointId jointId,
-        void* userData
+        b2JointId jointId;
+        void* userData;
     }
 
     pub struct b2JointEvents
     {
-        b2JointEvent* jointEvents,
-        i32 count
+        b2JointEvent* jointEvents;
+        i32 count;
     }
 
     pub struct b2ContactData
     {
-        b2ContactId contactId,
-        b2ShapeId shapeIdA,
-        b2ShapeId shapeIdB,
-        b2Manifold manifold
+        b2ContactId contactId;
+        b2ShapeId shapeIdA;
+        b2ShapeId shapeIdB;
+        b2Manifold manifold;
     }
 
-    pub typename b2CustomFilterCallbackFcn = (b2ShapeId, b2ShapeId, void*) -> bool;
-    pub typename b2PreSolveCallbackFcn = (b2ShapeId, b2ShapeId, b2Manifold*, void*);
-    pub typename b2PreContinuousCallbackFcn = (b2ShapeId, b2ShapeId, b2Pos, b2Vec2, void*) -> bool;
-    pub typename b2OverlapResultCallbackFcn = (b2ShapeId, void*) -> bool;
-    pub typename b2CastResultCallbackFcn = (b2ShapeId, b2Pos, b2Vec2, f32, void*) -> f32;
-    pub typename b2PlaneResultCallbackFcn = (b2ShapeId, const b2PlaneResult*, void*) -> bool;
+    pub typename b2CustomFilterCallbackFcn = bool (b2ShapeId, b2ShapeId, void*);
+    pub typename b2PreSolveCallbackFcn = void (b2ShapeId, b2ShapeId, b2Manifold*, void*);
+    pub typename b2PreContinuousCallbackFcn = bool (b2ShapeId, b2ShapeId, b2Pos, b2Vec2, void*);
+    pub typename b2OverlapResultCallbackFcn = bool (b2ShapeId, void*);
+    pub typename b2CastResultCallbackFcn = f32 (b2ShapeId, b2Pos, b2Vec2, f32, void*);
+    pub typename b2PlaneResultCallbackFcn = bool (b2ShapeId, const b2PlaneResult*, void*);
     pub typename b2HexColor = i32;
     pub const b2HexColor b2_colorAliceBlue = 15792383;
     pub const b2HexColor b2_colorAntiqueWhite = 16444375;
@@ -1072,35 +1072,35 @@ namespace Box2D
     pub extern "C" b2HexColor b2GetGraphColor(i32 index);
     pub struct b2DebugDraw
     {
-        (b2WorldTransform, const b2Vec2*, i32, b2HexColor, void*) DrawPolygonFcn,
-        (b2WorldTransform, const b2Vec2*, i32, f32, b2HexColor, void*) DrawSolidPolygonFcn,
-        (b2Pos, f32, b2HexColor, void*) DrawCircleFcn,
-        (b2WorldTransform, b2Vec2, f32, b2HexColor, void*) DrawSolidCircleFcn,
-        (b2Pos, b2Pos, f32, b2HexColor, void*) DrawSolidCapsuleFcn,
-        (b2Pos, b2Pos, b2HexColor, void*) DrawLineFcn,
-        (b2WorldTransform, void*) DrawTransformFcn,
-        (b2Pos, f32, b2HexColor, void*) DrawPointFcn,
-        (b2Pos, const char*, b2HexColor, void*) DrawStringFcn,
-        (b2AABB, b2HexColor, void*) DrawBoundsFcn,
-        b2AABB drawingBounds,
-        f32 forceScale,
-        f32 jointScale,
-        bool drawContacts,
-        bool drawAnchorA,
-        bool drawShapes,
-        bool drawChainNormals,
-        bool drawJoints,
-        bool drawJointExtras,
-        bool drawBounds,
-        bool drawMass,
-        bool drawBodyNames,
-        bool drawGraphColors,
-        bool drawContactFeatures,
-        bool drawContactNormals,
-        bool drawContactForces,
-        bool drawFrictionForces,
-        bool drawIslands,
-        void* context
+        void (b2WorldTransform, const b2Vec2*, i32, b2HexColor, void*) DrawPolygonFcn;
+        void (b2WorldTransform, const b2Vec2*, i32, f32, b2HexColor, void*) DrawSolidPolygonFcn;
+        void (b2Pos, f32, b2HexColor, void*) DrawCircleFcn;
+        void (b2WorldTransform, b2Vec2, f32, b2HexColor, void*) DrawSolidCircleFcn;
+        void (b2Pos, b2Pos, f32, b2HexColor, void*) DrawSolidCapsuleFcn;
+        void (b2Pos, b2Pos, b2HexColor, void*) DrawLineFcn;
+        void (b2WorldTransform, void*) DrawTransformFcn;
+        void (b2Pos, f32, b2HexColor, void*) DrawPointFcn;
+        void (b2Pos, const char*, b2HexColor, void*) DrawStringFcn;
+        void (b2AABB, b2HexColor, void*) DrawBoundsFcn;
+        b2AABB drawingBounds;
+        f32 forceScale;
+        f32 jointScale;
+        bool drawContacts;
+        bool drawAnchorA;
+        bool drawShapes;
+        bool drawChainNormals;
+        bool drawJoints;
+        bool drawJointExtras;
+        bool drawBounds;
+        bool drawMass;
+        bool drawBodyNames;
+        bool drawGraphColors;
+        bool drawContactFeatures;
+        bool drawContactNormals;
+        bool drawContactForces;
+        bool drawFrictionForces;
+        bool drawIslands;
+        void* context;
     }
 
     pub extern "C" b2DebugDraw b2DefaultDebugDraw();
@@ -1108,12 +1108,12 @@ namespace Box2D
 
     pub struct b2ReplayInfo
     {
-        i32 frameCount,
-        i32 workerCount,
-        f32 timeStep,
-        i32 subStepCount,
-        f32 lengthScale,
-        b2AABB bounds
+        i32 frameCount;
+        i32 workerCount;
+        f32 timeStep;
+        i32 subStepCount;
+        f32 lengthScale;
+        b2AABB bounds;
     }
 
     pub typename b2ReplayQueryType = i32;
@@ -1126,20 +1126,20 @@ namespace Box2D
     pub const b2ReplayQueryType b2_replayQueryCastMover = 6;
     pub struct b2ReplayQueryInfo
     {
-        b2ReplayQueryType type,
-        b2QueryFilter filter,
-        b2AABB aabb,
-        b2Pos origin,
-        b2Vec2 translation,
-        i32 hitCount
+        b2ReplayQueryType type;
+        b2QueryFilter filter;
+        b2AABB aabb;
+        b2Pos origin;
+        b2Vec2 translation;
+        i32 hitCount;
     }
 
     pub struct b2ReplayQueryHit
     {
-        b2ShapeId shapeId,
-        b2Pos point,
-        b2Vec2 normal,
-        f32 fraction
+        b2ShapeId shapeId;
+        b2Pos point;
+        b2Vec2 normal;
+        f32 fraction;
     }
 
     pub extern "C" b2WorldId b2CreateWorld(const b2WorldDef* def);

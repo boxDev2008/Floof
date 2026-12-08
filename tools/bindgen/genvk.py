@@ -441,7 +441,7 @@ for n in order:
     for p in t.findall("param"):
         ftype, dims, _, _, _ = floof_decl(p)
         params.append(ftype + ("*" if dims else ""))
-    emit(f"    pub typename {n} = ({', '.join(params)})" + ("" if ret == "void" else f" -> {ret}") + ";")
+    emit(f"    pub typename {n} = {ret} ({', '.join(params)});")
 emit("")
 
 for n in order:
@@ -458,7 +458,7 @@ for n in order:
         if default and name == "sType":
             line += f" = {default}"
         lines.append(line)
-    out += [f"    pub struct {n}{feat(type_feat[n])}", "    {", ",\n".join(lines), "    }", ""]
+    out += [f"    pub struct {n}{feat(type_feat[n])}", "    {", "\n".join(l + ";" for l in lines), "    }", ""]
 
 pfns, externs = [], []
 command_order = list(commands)
@@ -475,7 +475,7 @@ for n in sorted(command_feat, key=command_order.index):
             ftype, dims, _, _, _ = floof_decl(p)
             params.append(f"{ftype}{'*' if dims else ''} {ident(p.find('name').text)}")
     plist = ", ".join(params)
-    pfns.append(f"    pub typename PFN_{n} = ({plist})" + ("" if ret == "void" else f" -> {ret}") + ";")
+    pfns.append(f"    pub typename PFN_{n} = {ret} ({plist});")
     if n in exported:
         externs.append(f"    pub extern \"C\" {'' if ret == 'void' else ret + ' '}{n}({plist}){feat(command_feat[n])};")
 

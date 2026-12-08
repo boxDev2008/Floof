@@ -337,74 +337,74 @@ namespace Glfw
     pub const i32 GLFW_PLATFORM_NULL = 393221;
     pub const i32 GLFW_DONT_CARE = -1;
 
-    pub typename GLFWglproc = ();
-    pub typename GLFWvkproc = ();
+    pub typename GLFWglproc = void ();
+    pub typename GLFWvkproc = void ();
     pub struct GLFWmonitor { }
 
     pub struct GLFWwindow { }
 
     pub struct GLFWcursor { }
 
-    pub typename GLFWallocatefun = (usize, void*) -> void*;
-    pub typename GLFWreallocatefun = (void*, usize, void*) -> void*;
-    pub typename GLFWdeallocatefun = (void*, void*);
-    pub typename GLFWerrorfun = (i32, const char*);
-    pub typename GLFWwindowposfun = (GLFWwindow*, i32, i32);
-    pub typename GLFWwindowsizefun = (GLFWwindow*, i32, i32);
-    pub typename GLFWwindowclosefun = (GLFWwindow*);
-    pub typename GLFWwindowrefreshfun = (GLFWwindow*);
-    pub typename GLFWwindowfocusfun = (GLFWwindow*, i32);
-    pub typename GLFWwindowiconifyfun = (GLFWwindow*, i32);
-    pub typename GLFWwindowmaximizefun = (GLFWwindow*, i32);
-    pub typename GLFWframebuffersizefun = (GLFWwindow*, i32, i32);
-    pub typename GLFWwindowcontentscalefun = (GLFWwindow*, f32, f32);
-    pub typename GLFWmousebuttonfun = (GLFWwindow*, i32, i32, i32);
-    pub typename GLFWcursorposfun = (GLFWwindow*, f64, f64);
-    pub typename GLFWcursorenterfun = (GLFWwindow*, i32);
-    pub typename GLFWscrollfun = (GLFWwindow*, f64, f64);
-    pub typename GLFWkeyfun = (GLFWwindow*, i32, i32, i32, i32);
-    pub typename GLFWcharfun = (GLFWwindow*, u32);
-    pub typename GLFWcharmodsfun = (GLFWwindow*, u32, i32);
-    pub typename GLFWdropfun = (GLFWwindow*, i32, const char**);
-    pub typename GLFWmonitorfun = (GLFWmonitor*, i32);
-    pub typename GLFWjoystickfun = (i32, i32);
+    pub typename GLFWallocatefun = void* (usize, void*);
+    pub typename GLFWreallocatefun = void* (void*, usize, void*);
+    pub typename GLFWdeallocatefun = void (void*, void*);
+    pub typename GLFWerrorfun = void (i32, const char*);
+    pub typename GLFWwindowposfun = void (GLFWwindow*, i32, i32);
+    pub typename GLFWwindowsizefun = void (GLFWwindow*, i32, i32);
+    pub typename GLFWwindowclosefun = void (GLFWwindow*);
+    pub typename GLFWwindowrefreshfun = void (GLFWwindow*);
+    pub typename GLFWwindowfocusfun = void (GLFWwindow*, i32);
+    pub typename GLFWwindowiconifyfun = void (GLFWwindow*, i32);
+    pub typename GLFWwindowmaximizefun = void (GLFWwindow*, i32);
+    pub typename GLFWframebuffersizefun = void (GLFWwindow*, i32, i32);
+    pub typename GLFWwindowcontentscalefun = void (GLFWwindow*, f32, f32);
+    pub typename GLFWmousebuttonfun = void (GLFWwindow*, i32, i32, i32);
+    pub typename GLFWcursorposfun = void (GLFWwindow*, f64, f64);
+    pub typename GLFWcursorenterfun = void (GLFWwindow*, i32);
+    pub typename GLFWscrollfun = void (GLFWwindow*, f64, f64);
+    pub typename GLFWkeyfun = void (GLFWwindow*, i32, i32, i32, i32);
+    pub typename GLFWcharfun = void (GLFWwindow*, u32);
+    pub typename GLFWcharmodsfun = void (GLFWwindow*, u32, i32);
+    pub typename GLFWdropfun = void (GLFWwindow*, i32, const char**);
+    pub typename GLFWmonitorfun = void (GLFWmonitor*, i32);
+    pub typename GLFWjoystickfun = void (i32, i32);
     pub struct GLFWvidmode
     {
-        i32 width,
-        i32 height,
-        i32 redBits,
-        i32 greenBits,
-        i32 blueBits,
-        i32 refreshRate
+        i32 width;
+        i32 height;
+        i32 redBits;
+        i32 greenBits;
+        i32 blueBits;
+        i32 refreshRate;
     }
 
     pub struct GLFWgammaramp
     {
-        u16* red,
-        u16* green,
-        u16* blue,
-        u32 size
+        u16* red;
+        u16* green;
+        u16* blue;
+        u32 size;
     }
 
     pub struct GLFWimage
     {
-        i32 width,
-        i32 height,
-        u8* pixels
+        i32 width;
+        i32 height;
+        u8* pixels;
     }
 
     pub struct GLFWgamepadstate
     {
-        u8[15] buttons,
-        f32[6] axes
+        u8[15] buttons;
+        f32[6] axes;
     }
 
     pub struct GLFWallocator
     {
-        GLFWallocatefun allocate,
-        GLFWreallocatefun reallocate,
-        GLFWdeallocatefun deallocate,
-        void* user
+        GLFWallocatefun allocate;
+        GLFWreallocatefun reallocate;
+        GLFWdeallocatefun deallocate;
+        void* user;
     }
 
     pub extern "C" i32 glfwInit();

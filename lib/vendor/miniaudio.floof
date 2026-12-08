@@ -47,16 +47,16 @@ namespace Miniaudio
     pub typename ma_double = f64;
     pub typename ma_handle = void*;
     pub typename ma_ptr = void*;
-    pub typename ma_proc = ();
+    pub typename ma_proc = void ();
     pub typename ma_pthread_t @feat(POSIX) = u64;
     pub struct ma_pthread_mutex_t @feat(POSIX)
     {
-        u64[5] opaque
+        u64[5] opaque;
     }
 
     pub struct ma_pthread_cond_t @feat(POSIX)
     {
-        u64[6] opaque
+        u64[6] opaque;
     }
 
     pub typename ma_wchar_win32 @feat(POSIX) = ma_uint16;
@@ -250,40 +250,40 @@ namespace Miniaudio
     pub const ma_performance_profile ma_performance_profile_conservative = 1;
     pub struct ma_allocation_callbacks
     {
-        void* pUserData,
-        (usize, void*) -> void* onMalloc,
-        (void*, usize, void*) -> void* onRealloc,
-        (void*, void*) onFree
+        void* pUserData;
+        void* (usize, void*) onMalloc;
+        void* (void*, usize, void*) onRealloc;
+        void (void*, void*) onFree;
     }
 
     pub struct ma_lcg
     {
-        ma_uint32 state
+        ma_uint32 state;
     }
 
     pub struct ma_atomic_uint32
     {
-        ma_uint32 value
+        ma_uint32 value;
     }
 
     pub struct ma_atomic_int32
     {
-        ma_int32 value
+        ma_int32 value;
     }
 
     pub struct ma_atomic_uint64
     {
-        ma_uint64 value
+        ma_uint64 value;
     }
 
     pub struct ma_atomic_float
     {
-        ma_float value
+        ma_float value;
     }
 
     pub struct ma_atomic_bool32
     {
-        ma_bool32 value
+        ma_bool32 value;
     }
 
     pub typename ma_spinlock = ma_uint32;
@@ -300,39 +300,39 @@ namespace Miniaudio
     pub typename ma_thread @feat(WIN32) = ma_handle;
     pub struct ma_mutex @feat(POSIX)
     {
-        u64[5] opaque
+        u64[5] opaque;
     }
 
     pub struct ma_event @feat(POSIX)
     {
-        ma_uint32 value,
-        ma_pthread_mutex_t lock,
-        ma_pthread_cond_t cond
+        ma_uint32 value;
+        ma_pthread_mutex_t lock;
+        ma_pthread_cond_t cond;
     }
 
     pub struct ma_semaphore @feat(POSIX)
     {
-        i32 value,
-        ma_pthread_mutex_t lock,
-        ma_pthread_cond_t cond
+        i32 value;
+        ma_pthread_mutex_t lock;
+        ma_pthread_cond_t cond;
     }
 
     pub extern "C" ma_version(ma_uint32* pMajor, ma_uint32* pMinor, ma_uint32* pRevision);
     pub extern "C" const char* ma_version_string();
-    pub typename ma_log_callback_proc = (void*, ma_uint32, const char*);
+    pub typename ma_log_callback_proc = void (void*, ma_uint32, const char*);
     pub struct ma_log_callback
     {
-        ma_log_callback_proc onLog,
-        void* pUserData
+        ma_log_callback_proc onLog;
+        void* pUserData;
     }
 
     pub extern "C" ma_log_callback ma_log_callback_init(ma_log_callback_proc onLog, void* pUserData);
     pub struct ma_log
     {
-        ma_log_callback[4] callbacks,
-        ma_uint32 callbackCount,
-        ma_allocation_callbacks allocationCallbacks,
-        ma_mutex lock
+        ma_log_callback[4] callbacks;
+        ma_uint32 callbackCount;
+        ma_allocation_callbacks allocationCallbacks;
+        ma_mutex lock;
     }
 
     pub extern "C" ma_result ma_log_init(const ma_allocation_callbacks* pAllocationCallbacks, ma_log* pLog);
@@ -344,35 +344,35 @@ namespace Miniaudio
     pub extern "C" ma_result ma_log_postf(ma_log* pLog, ma_uint32 level, const char* pFormat, ...);
     pub struct ma_biquad_coefficient
     {
-        f32 f32
+        f32 f32;
     }
 
     pub struct ma_biquad_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        f64 b0,
-        f64 b1,
-        f64 b2,
-        f64 a0,
-        f64 a1,
-        f64 a2
+        ma_format format;
+        ma_uint32 channels;
+        f64 b0;
+        f64 b1;
+        f64 b2;
+        f64 a0;
+        f64 a1;
+        f64 a2;
     }
 
     pub extern "C" ma_biquad_config ma_biquad_config_init(ma_format format, ma_uint32 channels, f64 b0, f64 b1, f64 b2, f64 a0, f64 a1, f64 a2);
     pub struct ma_biquad
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_biquad_coefficient b0,
-        ma_biquad_coefficient b1,
-        ma_biquad_coefficient b2,
-        ma_biquad_coefficient a1,
-        ma_biquad_coefficient a2,
-        ma_biquad_coefficient* pR1,
-        ma_biquad_coefficient* pR2,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_format format;
+        ma_uint32 channels;
+        ma_biquad_coefficient b0;
+        ma_biquad_coefficient b1;
+        ma_biquad_coefficient b2;
+        ma_biquad_coefficient a1;
+        ma_biquad_coefficient a2;
+        ma_biquad_coefficient* pR1;
+        ma_biquad_coefficient* pR2;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_biquad_get_heap_size(const ma_biquad_config* pConfig, usize* pHeapSizeInBytes);
@@ -385,11 +385,11 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_biquad_get_latency(const ma_biquad* pBQ);
     pub struct ma_lpf1_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 cutoffFrequency,
-        f64 q
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 cutoffFrequency;
+        f64 q;
     }
 
     pub typename ma_lpf2_config = ma_lpf1_config;
@@ -397,12 +397,12 @@ namespace Miniaudio
     pub extern "C" ma_lpf2_config ma_lpf2_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, f64 q);
     pub struct ma_lpf1
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_biquad_coefficient a,
-        ma_biquad_coefficient* pR1,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_format format;
+        ma_uint32 channels;
+        ma_biquad_coefficient a;
+        ma_biquad_coefficient* pR1;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_lpf1_get_heap_size(const ma_lpf1_config* pConfig, usize* pHeapSizeInBytes);
@@ -415,7 +415,7 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_lpf1_get_latency(const ma_lpf1* pLPF);
     pub struct ma_lpf2
     {
-        ma_biquad bq
+        ma_biquad bq;
     }
 
     pub extern "C" ma_result ma_lpf2_get_heap_size(const ma_lpf2_config* pConfig, usize* pHeapSizeInBytes);
@@ -428,25 +428,25 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_lpf2_get_latency(const ma_lpf2* pLPF);
     pub struct ma_lpf_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 cutoffFrequency,
-        ma_uint32 order
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 cutoffFrequency;
+        ma_uint32 order;
     }
 
     pub extern "C" ma_lpf_config ma_lpf_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, ma_uint32 order);
     pub struct ma_lpf
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_uint32 lpf1Count,
-        ma_uint32 lpf2Count,
-        ma_lpf1* pLPF1,
-        ma_lpf2* pLPF2,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_uint32 lpf1Count;
+        ma_uint32 lpf2Count;
+        ma_lpf1* pLPF1;
+        ma_lpf2* pLPF2;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_lpf_get_heap_size(const ma_lpf_config* pConfig, usize* pHeapSizeInBytes);
@@ -459,11 +459,11 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_lpf_get_latency(const ma_lpf* pLPF);
     pub struct ma_hpf1_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 cutoffFrequency,
-        f64 q
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 cutoffFrequency;
+        f64 q;
     }
 
     pub typename ma_hpf2_config = ma_hpf1_config;
@@ -471,12 +471,12 @@ namespace Miniaudio
     pub extern "C" ma_hpf2_config ma_hpf2_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, f64 q);
     pub struct ma_hpf1
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_biquad_coefficient a,
-        ma_biquad_coefficient* pR1,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_format format;
+        ma_uint32 channels;
+        ma_biquad_coefficient a;
+        ma_biquad_coefficient* pR1;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_hpf1_get_heap_size(const ma_hpf1_config* pConfig, usize* pHeapSizeInBytes);
@@ -488,7 +488,7 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_hpf1_get_latency(const ma_hpf1* pHPF);
     pub struct ma_hpf2
     {
-        ma_biquad bq
+        ma_biquad bq;
     }
 
     pub extern "C" ma_result ma_hpf2_get_heap_size(const ma_hpf2_config* pConfig, usize* pHeapSizeInBytes);
@@ -500,25 +500,25 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_hpf2_get_latency(const ma_hpf2* pHPF);
     pub struct ma_hpf_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 cutoffFrequency,
-        ma_uint32 order
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 cutoffFrequency;
+        ma_uint32 order;
     }
 
     pub extern "C" ma_hpf_config ma_hpf_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, ma_uint32 order);
     pub struct ma_hpf
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_uint32 hpf1Count,
-        ma_uint32 hpf2Count,
-        ma_hpf1* pHPF1,
-        ma_hpf2* pHPF2,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_uint32 hpf1Count;
+        ma_uint32 hpf2Count;
+        ma_hpf1* pHPF1;
+        ma_hpf2* pHPF2;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_hpf_get_heap_size(const ma_hpf_config* pConfig, usize* pHeapSizeInBytes);
@@ -530,17 +530,17 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_hpf_get_latency(const ma_hpf* pHPF);
     pub struct ma_bpf2_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 cutoffFrequency,
-        f64 q
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 cutoffFrequency;
+        f64 q;
     }
 
     pub extern "C" ma_bpf2_config ma_bpf2_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, f64 q);
     pub struct ma_bpf2
     {
-        ma_biquad bq
+        ma_biquad bq;
     }
 
     pub extern "C" ma_result ma_bpf2_get_heap_size(const ma_bpf2_config* pConfig, usize* pHeapSizeInBytes);
@@ -552,22 +552,22 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_bpf2_get_latency(const ma_bpf2* pBPF);
     pub struct ma_bpf_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 cutoffFrequency,
-        ma_uint32 order
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 cutoffFrequency;
+        ma_uint32 order;
     }
 
     pub extern "C" ma_bpf_config ma_bpf_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, ma_uint32 order);
     pub struct ma_bpf
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 bpf2Count,
-        ma_bpf2* pBPF2,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 bpf2Count;
+        ma_bpf2* pBPF2;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_bpf_get_heap_size(const ma_bpf_config* pConfig, usize* pHeapSizeInBytes);
@@ -579,18 +579,18 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_bpf_get_latency(const ma_bpf* pBPF);
     pub struct ma_notch2_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 q,
-        f64 frequency
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 q;
+        f64 frequency;
     }
 
     pub typename ma_notch_config = ma_notch2_config;
     pub extern "C" ma_notch2_config ma_notch2_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 q, f64 frequency);
     pub struct ma_notch2
     {
-        ma_biquad bq
+        ma_biquad bq;
     }
 
     pub extern "C" ma_result ma_notch2_get_heap_size(const ma_notch2_config* pConfig, usize* pHeapSizeInBytes);
@@ -602,19 +602,19 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_notch2_get_latency(const ma_notch2* pFilter);
     pub struct ma_peak2_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 gainDB,
-        f64 q,
-        f64 frequency
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 gainDB;
+        f64 q;
+        f64 frequency;
     }
 
     pub typename ma_peak_config = ma_peak2_config;
     pub extern "C" ma_peak2_config ma_peak2_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 gainDB, f64 q, f64 frequency);
     pub struct ma_peak2
     {
-        ma_biquad bq
+        ma_biquad bq;
     }
 
     pub extern "C" ma_result ma_peak2_get_heap_size(const ma_peak2_config* pConfig, usize* pHeapSizeInBytes);
@@ -626,19 +626,19 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_peak2_get_latency(const ma_peak2* pFilter);
     pub struct ma_loshelf2_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 gainDB,
-        f64 shelfSlope,
-        f64 frequency
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 gainDB;
+        f64 shelfSlope;
+        f64 frequency;
     }
 
     pub typename ma_loshelf_config = ma_loshelf2_config;
     pub extern "C" ma_loshelf2_config ma_loshelf2_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 gainDB, f64 shelfSlope, f64 frequency);
     pub struct ma_loshelf2
     {
-        ma_biquad bq
+        ma_biquad bq;
     }
 
     pub extern "C" ma_result ma_loshelf2_get_heap_size(const ma_loshelf2_config* pConfig, usize* pHeapSizeInBytes);
@@ -650,19 +650,19 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_loshelf2_get_latency(const ma_loshelf2* pFilter);
     pub struct ma_hishelf2_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 gainDB,
-        f64 shelfSlope,
-        f64 frequency
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 gainDB;
+        f64 shelfSlope;
+        f64 frequency;
     }
 
     pub typename ma_hishelf_config = ma_hishelf2_config;
     pub extern "C" ma_hishelf2_config ma_hishelf2_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 gainDB, f64 shelfSlope, f64 frequency);
     pub struct ma_hishelf2
     {
-        ma_biquad bq
+        ma_biquad bq;
     }
 
     pub extern "C" ma_result ma_hishelf2_get_heap_size(const ma_hishelf2_config* pConfig, usize* pHeapSizeInBytes);
@@ -674,22 +674,22 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_hishelf2_get_latency(const ma_hishelf2* pFilter);
     pub struct ma_delay_config
     {
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_uint32 delayInFrames,
-        ma_bool32 delayStart,
-        f32 wet,
-        f32 dry,
-        f32 decay
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_uint32 delayInFrames;
+        ma_bool32 delayStart;
+        f32 wet;
+        f32 dry;
+        f32 decay;
     }
 
     pub extern "C" ma_delay_config ma_delay_config_init(ma_uint32 channels, ma_uint32 sampleRate, ma_uint32 delayInFrames, f32 decay);
     pub struct ma_delay
     {
-        ma_delay_config config,
-        ma_uint32 cursor,
-        ma_uint32 bufferSizeInFrames,
-        f32* pBuffer
+        ma_delay_config config;
+        ma_uint32 cursor;
+        ma_uint32 bufferSizeInFrames;
+        f32* pBuffer;
     }
 
     pub extern "C" ma_result ma_delay_init(const ma_delay_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_delay* pDelay);
@@ -703,20 +703,20 @@ namespace Miniaudio
     pub extern "C" f32 ma_delay_get_decay(const ma_delay* pDelay);
     pub struct ma_gainer_config
     {
-        ma_uint32 channels,
-        ma_uint32 smoothTimeInFrames
+        ma_uint32 channels;
+        ma_uint32 smoothTimeInFrames;
     }
 
     pub extern "C" ma_gainer_config ma_gainer_config_init(ma_uint32 channels, ma_uint32 smoothTimeInFrames);
     pub struct ma_gainer
     {
-        ma_gainer_config config,
-        ma_uint32 t,
-        f32 masterVolume,
-        f32* pOldGains,
-        f32* pNewGains,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_gainer_config config;
+        ma_uint32 t;
+        f32 masterVolume;
+        f32* pOldGains;
+        f32* pNewGains;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_gainer_get_heap_size(const ma_gainer_config* pConfig, usize* pHeapSizeInBytes);
@@ -733,19 +733,19 @@ namespace Miniaudio
     pub const ma_pan_mode ma_pan_mode_pan = 1;
     pub struct ma_panner_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_pan_mode mode,
-        f32 pan
+        ma_format format;
+        ma_uint32 channels;
+        ma_pan_mode mode;
+        f32 pan;
     }
 
     pub extern "C" ma_panner_config ma_panner_config_init(ma_format format, ma_uint32 channels);
     pub struct ma_panner
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_pan_mode mode,
-        f32 pan
+        ma_format format;
+        ma_uint32 channels;
+        ma_pan_mode mode;
+        f32 pan;
     }
 
     pub extern "C" ma_result ma_panner_init(const ma_panner_config* pConfig, ma_panner* pPanner);
@@ -756,19 +756,19 @@ namespace Miniaudio
     pub extern "C" f32 ma_panner_get_pan(const ma_panner* pPanner);
     pub struct ma_fader_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
     }
 
     pub extern "C" ma_fader_config ma_fader_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate);
     pub struct ma_fader
     {
-        ma_fader_config config,
-        f32 volumeBeg,
-        f32 volumeEnd,
-        ma_uint64 lengthInFrames,
-        ma_int64 cursorInFrames
+        ma_fader_config config;
+        f32 volumeBeg;
+        f32 volumeEnd;
+        ma_uint64 lengthInFrames;
+        ma_int64 cursorInFrames;
     }
 
     pub extern "C" ma_result ma_fader_init(const ma_fader_config* pConfig, ma_fader* pFader);
@@ -779,15 +779,15 @@ namespace Miniaudio
     pub extern "C" f32 ma_fader_get_current_volume(const ma_fader* pFader);
     pub struct ma_vec3f
     {
-        f32 x,
-        f32 y,
-        f32 z
+        f32 x;
+        f32 y;
+        f32 z;
     }
 
     pub struct ma_atomic_vec3f
     {
-        ma_vec3f v,
-        ma_spinlock lock
+        ma_vec3f v;
+        ma_spinlock lock;
     }
 
     pub typename ma_attenuation_model = i32;
@@ -803,26 +803,26 @@ namespace Miniaudio
     pub const ma_handedness ma_handedness_left = 1;
     pub struct ma_spatializer_listener_config
     {
-        ma_uint32 channelsOut,
-        ma_channel* pChannelMapOut,
-        ma_handedness handedness,
-        f32 coneInnerAngleInRadians,
-        f32 coneOuterAngleInRadians,
-        f32 coneOuterGain,
-        f32 speedOfSound,
-        ma_vec3f worldUp
+        ma_uint32 channelsOut;
+        ma_channel* pChannelMapOut;
+        ma_handedness handedness;
+        f32 coneInnerAngleInRadians;
+        f32 coneOuterAngleInRadians;
+        f32 coneOuterGain;
+        f32 speedOfSound;
+        ma_vec3f worldUp;
     }
 
     pub extern "C" ma_spatializer_listener_config ma_spatializer_listener_config_init(ma_uint32 channelsOut);
     pub struct ma_spatializer_listener
     {
-        ma_spatializer_listener_config config,
-        ma_atomic_vec3f position,
-        ma_atomic_vec3f direction,
-        ma_atomic_vec3f velocity,
-        ma_bool32 isEnabled,
-        ma_bool32 _ownsHeap,
-        void* _pHeap
+        ma_spatializer_listener_config config;
+        ma_atomic_vec3f position;
+        ma_atomic_vec3f direction;
+        ma_atomic_vec3f velocity;
+        ma_bool32 isEnabled;
+        ma_bool32 _ownsHeap;
+        void* _pHeap;
     }
 
     pub extern "C" ma_result ma_spatializer_listener_get_heap_size(const ma_spatializer_listener_config* pConfig, usize* pHeapSizeInBytes);
@@ -846,55 +846,55 @@ namespace Miniaudio
     pub extern "C" ma_bool32 ma_spatializer_listener_is_enabled(const ma_spatializer_listener* pListener);
     pub struct ma_spatializer_config
     {
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        ma_channel* pChannelMapIn,
-        ma_attenuation_model attenuationModel,
-        ma_positioning positioning,
-        ma_handedness handedness,
-        f32 minGain,
-        f32 maxGain,
-        f32 minDistance,
-        f32 maxDistance,
-        f32 rolloff,
-        f32 coneInnerAngleInRadians,
-        f32 coneOuterAngleInRadians,
-        f32 coneOuterGain,
-        f32 dopplerFactor,
-        f32 directionalAttenuationFactor,
-        f32 minSpatializationChannelGain,
-        ma_uint32 gainSmoothTimeInFrames
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        ma_channel* pChannelMapIn;
+        ma_attenuation_model attenuationModel;
+        ma_positioning positioning;
+        ma_handedness handedness;
+        f32 minGain;
+        f32 maxGain;
+        f32 minDistance;
+        f32 maxDistance;
+        f32 rolloff;
+        f32 coneInnerAngleInRadians;
+        f32 coneOuterAngleInRadians;
+        f32 coneOuterGain;
+        f32 dopplerFactor;
+        f32 directionalAttenuationFactor;
+        f32 minSpatializationChannelGain;
+        ma_uint32 gainSmoothTimeInFrames;
     }
 
     pub extern "C" ma_spatializer_config ma_spatializer_config_init(ma_uint32 channelsIn, ma_uint32 channelsOut);
     pub struct ma_spatializer
     {
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        ma_channel* pChannelMapIn,
-        ma_attenuation_model attenuationModel,
-        ma_positioning positioning,
-        ma_handedness handedness,
-        f32 minGain,
-        f32 maxGain,
-        f32 minDistance,
-        f32 maxDistance,
-        f32 rolloff,
-        f32 coneInnerAngleInRadians,
-        f32 coneOuterAngleInRadians,
-        f32 coneOuterGain,
-        f32 dopplerFactor,
-        f32 directionalAttenuationFactor,
-        ma_uint32 gainSmoothTimeInFrames,
-        ma_atomic_vec3f position,
-        ma_atomic_vec3f direction,
-        ma_atomic_vec3f velocity,
-        f32 dopplerPitch,
-        f32 minSpatializationChannelGain,
-        ma_gainer gainer,
-        f32* pNewChannelGainsOut,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        ma_channel* pChannelMapIn;
+        ma_attenuation_model attenuationModel;
+        ma_positioning positioning;
+        ma_handedness handedness;
+        f32 minGain;
+        f32 maxGain;
+        f32 minDistance;
+        f32 maxDistance;
+        f32 rolloff;
+        f32 coneInnerAngleInRadians;
+        f32 coneOuterAngleInRadians;
+        f32 coneOuterGain;
+        f32 dopplerFactor;
+        f32 directionalAttenuationFactor;
+        ma_uint32 gainSmoothTimeInFrames;
+        ma_atomic_vec3f position;
+        ma_atomic_vec3f direction;
+        ma_atomic_vec3f velocity;
+        f32 dopplerPitch;
+        f32 minSpatializationChannelGain;
+        ma_gainer gainer;
+        f32* pNewChannelGainsOut;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_spatializer_get_heap_size(const ma_spatializer_config* pConfig, usize* pHeapSizeInBytes);
@@ -935,37 +935,37 @@ namespace Miniaudio
     pub extern "C" ma_spatializer_get_relative_position_and_direction(const ma_spatializer* pSpatializer, const ma_spatializer_listener* pListener, ma_vec3f* pRelativePos, ma_vec3f* pRelativeDir);
     pub struct ma_linear_resampler_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRateIn,
-        ma_uint32 sampleRateOut,
-        ma_uint32 lpfOrder,
-        f64 lpfNyquistFactor
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRateIn;
+        ma_uint32 sampleRateOut;
+        ma_uint32 lpfOrder;
+        f64 lpfNyquistFactor;
     }
 
     pub extern "C" ma_linear_resampler_config ma_linear_resampler_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRateIn, ma_uint32 sampleRateOut);
     pub struct ma_linear_resampler_x0
     {
-        f32* f32
+        f32* f32;
     }
 
     pub struct ma_linear_resampler_x1
     {
-        f32* f32
+        f32* f32;
     }
 
     pub struct ma_linear_resampler
     {
-        ma_linear_resampler_config config,
-        ma_uint32 inAdvanceInt,
-        ma_uint32 inAdvanceFrac,
-        ma_uint32 inTimeInt,
-        ma_uint32 inTimeFrac,
-        ma_linear_resampler_x0 x0,
-        ma_linear_resampler_x1 x1,
-        ma_lpf lpf,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_linear_resampler_config config;
+        ma_uint32 inAdvanceInt;
+        ma_uint32 inAdvanceFrac;
+        ma_uint32 inTimeInt;
+        ma_uint32 inTimeFrac;
+        ma_linear_resampler_x0 x0;
+        ma_linear_resampler_x1 x1;
+        ma_lpf lpf;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_linear_resampler_get_heap_size(const ma_linear_resampler_config* pConfig, usize* pHeapSizeInBytes);
@@ -983,16 +983,16 @@ namespace Miniaudio
     pub typename ma_resampling_backend = void;
     pub struct ma_resampling_backend_vtable
     {
-        (void*, const ma_resampler_config*, usize*) -> ma_result onGetHeapSize,
-        (void*, const ma_resampler_config*, void*, ma_resampling_backend**) -> ma_result onInit,
-        (void*, ma_resampling_backend*, const ma_allocation_callbacks*) onUninit,
-        (void*, ma_resampling_backend*, const void*, ma_uint64*, void*, ma_uint64*) -> ma_result onProcess,
-        (void*, ma_resampling_backend*, ma_uint32, ma_uint32) -> ma_result onSetRate,
-        (void*, const ma_resampling_backend*) -> ma_uint64 onGetInputLatency,
-        (void*, const ma_resampling_backend*) -> ma_uint64 onGetOutputLatency,
-        (void*, const ma_resampling_backend*, ma_uint64, ma_uint64*) -> ma_result onGetRequiredInputFrameCount,
-        (void*, const ma_resampling_backend*, ma_uint64, ma_uint64*) -> ma_result onGetExpectedOutputFrameCount,
-        (void*, ma_resampling_backend*) -> ma_result onReset
+        ma_result (void*, const ma_resampler_config*, usize*) onGetHeapSize;
+        ma_result (void*, const ma_resampler_config*, void*, ma_resampling_backend**) onInit;
+        void (void*, ma_resampling_backend*, const ma_allocation_callbacks*) onUninit;
+        ma_result (void*, ma_resampling_backend*, const void*, ma_uint64*, void*, ma_uint64*) onProcess;
+        ma_result (void*, ma_resampling_backend*, ma_uint32, ma_uint32) onSetRate;
+        ma_uint64 (void*, const ma_resampling_backend*) onGetInputLatency;
+        ma_uint64 (void*, const ma_resampling_backend*) onGetOutputLatency;
+        ma_result (void*, const ma_resampling_backend*, ma_uint64, ma_uint64*) onGetRequiredInputFrameCount;
+        ma_result (void*, const ma_resampling_backend*, ma_uint64, ma_uint64*) onGetExpectedOutputFrameCount;
+        ma_result (void*, ma_resampling_backend*) onReset;
     }
 
     pub typename ma_resample_algorithm = i32;
@@ -1000,39 +1000,39 @@ namespace Miniaudio
     pub const ma_resample_algorithm ma_resample_algorithm_custom = 1;
     pub struct ma_resampler_config_linear
     {
-        ma_uint32 lpfOrder
+        ma_uint32 lpfOrder;
     }
 
     pub struct ma_resampler_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRateIn,
-        ma_uint32 sampleRateOut,
-        ma_resample_algorithm algorithm,
-        ma_resampling_backend_vtable* pBackendVTable,
-        void* pBackendUserData,
-        ma_resampler_config_linear linear
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRateIn;
+        ma_uint32 sampleRateOut;
+        ma_resample_algorithm algorithm;
+        ma_resampling_backend_vtable* pBackendVTable;
+        void* pBackendUserData;
+        ma_resampler_config_linear linear;
     }
 
     pub extern "C" ma_resampler_config ma_resampler_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRateIn, ma_uint32 sampleRateOut, ma_resample_algorithm algorithm);
     pub struct ma_resampler_state
     {
-        ma_linear_resampler linear
+        ma_linear_resampler linear;
     }
 
     pub struct ma_resampler
     {
-        ma_resampling_backend* pBackend,
-        ma_resampling_backend_vtable* pBackendVTable,
-        void* pBackendUserData,
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRateIn,
-        ma_uint32 sampleRateOut,
-        ma_resampler_state state,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_resampling_backend* pBackend;
+        ma_resampling_backend_vtable* pBackendVTable;
+        void* pBackendUserData;
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRateIn;
+        ma_uint32 sampleRateOut;
+        ma_resampler_state state;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_resampler_get_heap_size(const ma_resampler_config* pConfig, usize* pHeapSizeInBytes);
@@ -1061,35 +1061,35 @@ namespace Miniaudio
     pub const ma_mono_expansion_mode ma_mono_expansion_mode_default = 0;
     pub struct ma_channel_converter_config
     {
-        ma_format format,
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        const ma_channel* pChannelMapIn,
-        const ma_channel* pChannelMapOut,
-        ma_channel_mix_mode mixingMode,
-        ma_bool32 calculateLFEFromSpatialChannels,
-        f32** ppWeights
+        ma_format format;
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        const ma_channel* pChannelMapIn;
+        const ma_channel* pChannelMapOut;
+        ma_channel_mix_mode mixingMode;
+        ma_bool32 calculateLFEFromSpatialChannels;
+        f32** ppWeights;
     }
 
     pub extern "C" ma_channel_converter_config ma_channel_converter_config_init(ma_format format, ma_uint32 channelsIn, const ma_channel* pChannelMapIn, ma_uint32 channelsOut, const ma_channel* pChannelMapOut, ma_channel_mix_mode mixingMode);
     pub struct ma_channel_converter_weights
     {
-        f32** f32
+        f32** f32;
     }
 
     pub struct ma_channel_converter
     {
-        ma_format format,
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        ma_channel_mix_mode mixingMode,
-        ma_channel_conversion_path conversionPath,
-        ma_channel* pChannelMapIn,
-        ma_channel* pChannelMapOut,
-        ma_uint8* pShuffleTable,
-        ma_channel_converter_weights weights,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_format format;
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        ma_channel_mix_mode mixingMode;
+        ma_channel_conversion_path conversionPath;
+        ma_channel* pChannelMapIn;
+        ma_channel* pChannelMapOut;
+        ma_uint8* pShuffleTable;
+        ma_channel_converter_weights weights;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_channel_converter_get_heap_size(const ma_channel_converter_config* pConfig, usize* pHeapSizeInBytes);
@@ -1101,20 +1101,20 @@ namespace Miniaudio
     pub extern "C" ma_result ma_channel_converter_get_output_channel_map(const ma_channel_converter* pConverter, ma_channel* pChannelMap, usize channelMapCap);
     pub struct ma_data_converter_config
     {
-        ma_format formatIn,
-        ma_format formatOut,
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        ma_uint32 sampleRateIn,
-        ma_uint32 sampleRateOut,
-        ma_channel* pChannelMapIn,
-        ma_channel* pChannelMapOut,
-        ma_dither_mode ditherMode,
-        ma_channel_mix_mode channelMixMode,
-        ma_bool32 calculateLFEFromSpatialChannels,
-        f32** ppChannelWeights,
-        ma_bool32 allowDynamicSampleRate,
-        ma_resampler_config resampling
+        ma_format formatIn;
+        ma_format formatOut;
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        ma_uint32 sampleRateIn;
+        ma_uint32 sampleRateOut;
+        ma_channel* pChannelMapIn;
+        ma_channel* pChannelMapOut;
+        ma_dither_mode ditherMode;
+        ma_channel_mix_mode channelMixMode;
+        ma_bool32 calculateLFEFromSpatialChannels;
+        f32** ppChannelWeights;
+        ma_bool32 allowDynamicSampleRate;
+        ma_resampler_config resampling;
     }
 
     pub extern "C" ma_data_converter_config ma_data_converter_config_init_default();
@@ -1128,23 +1128,23 @@ namespace Miniaudio
     pub const ma_data_converter_execution_path ma_data_converter_execution_path_channels_first = 5;
     pub struct ma_data_converter
     {
-        ma_format formatIn,
-        ma_format formatOut,
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        ma_uint32 sampleRateIn,
-        ma_uint32 sampleRateOut,
-        ma_dither_mode ditherMode,
-        ma_data_converter_execution_path executionPath,
-        ma_channel_converter channelConverter,
-        ma_resampler resampler,
-        ma_bool8 hasPreFormatConversion,
-        ma_bool8 hasPostFormatConversion,
-        ma_bool8 hasChannelConverter,
-        ma_bool8 hasResampler,
-        ma_bool8 isPassthrough,
-        ma_bool8 _ownsHeap,
-        void* _pHeap
+        ma_format formatIn;
+        ma_format formatOut;
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        ma_uint32 sampleRateIn;
+        ma_uint32 sampleRateOut;
+        ma_dither_mode ditherMode;
+        ma_data_converter_execution_path executionPath;
+        ma_channel_converter channelConverter;
+        ma_resampler resampler;
+        ma_bool8 hasPreFormatConversion;
+        ma_bool8 hasPostFormatConversion;
+        ma_bool8 hasChannelConverter;
+        ma_bool8 hasResampler;
+        ma_bool8 isPassthrough;
+        ma_bool8 _ownsHeap;
+        void* _pHeap;
     }
 
     pub extern "C" ma_result ma_data_converter_get_heap_size(const ma_data_converter_config* pConfig, usize* pHeapSizeInBytes);
@@ -1202,33 +1202,33 @@ namespace Miniaudio
     pub typename ma_data_source = void;
     pub struct ma_data_source_vtable
     {
-        (ma_data_source*, void*, ma_uint64, ma_uint64*) -> ma_result onRead,
-        (ma_data_source*, ma_uint64) -> ma_result onSeek,
-        (ma_data_source*, ma_format*, ma_uint32*, ma_uint32*, ma_channel*, usize) -> ma_result onGetDataFormat,
-        (ma_data_source*, ma_uint64*) -> ma_result onGetCursor,
-        (ma_data_source*, ma_uint64*) -> ma_result onGetLength,
-        (ma_data_source*, ma_bool32) -> ma_result onSetLooping,
-        ma_uint32 flags
+        ma_result (ma_data_source*, void*, ma_uint64, ma_uint64*) onRead;
+        ma_result (ma_data_source*, ma_uint64) onSeek;
+        ma_result (ma_data_source*, ma_format*, ma_uint32*, ma_uint32*, ma_channel*, usize) onGetDataFormat;
+        ma_result (ma_data_source*, ma_uint64*) onGetCursor;
+        ma_result (ma_data_source*, ma_uint64*) onGetLength;
+        ma_result (ma_data_source*, ma_bool32) onSetLooping;
+        ma_uint32 flags;
     }
 
-    pub typename ma_data_source_get_next_proc = (ma_data_source*) -> ma_data_source*;
+    pub typename ma_data_source_get_next_proc = ma_data_source* (ma_data_source*);
     pub struct ma_data_source_config
     {
-        const ma_data_source_vtable* vtable
+        const ma_data_source_vtable* vtable;
     }
 
     pub extern "C" ma_data_source_config ma_data_source_config_init();
     pub struct ma_data_source_base
     {
-        const ma_data_source_vtable* vtable,
-        ma_uint64 rangeBegInFrames,
-        ma_uint64 rangeEndInFrames,
-        ma_uint64 loopBegInFrames,
-        ma_uint64 loopEndInFrames,
-        ma_data_source* pCurrent,
-        ma_data_source* pNext,
-        ma_data_source_get_next_proc onGetNext,
-        ma_bool32 isLooping
+        const ma_data_source_vtable* vtable;
+        ma_uint64 rangeBegInFrames;
+        ma_uint64 rangeEndInFrames;
+        ma_uint64 loopBegInFrames;
+        ma_uint64 loopEndInFrames;
+        ma_data_source* pCurrent;
+        ma_data_source* pNext;
+        ma_data_source_get_next_proc onGetNext;
+        ma_bool32 isLooping;
     }
 
     pub extern "C" ma_result ma_data_source_init(const ma_data_source_config* pConfig, ma_data_source* pDataSource);
@@ -1257,13 +1257,13 @@ namespace Miniaudio
     pub extern "C" ma_data_source_get_next_proc ma_data_source_get_next_callback(const ma_data_source* pDataSource);
     pub struct ma_audio_buffer_ref
     {
-        ma_data_source_base ds,
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_uint64 cursor,
-        ma_uint64 sizeInFrames,
-        const void* pData
+        ma_data_source_base ds;
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_uint64 cursor;
+        ma_uint64 sizeInFrames;
+        const void* pData;
     }
 
     pub extern "C" ma_result ma_audio_buffer_ref_init(ma_format format, ma_uint32 channels, const void* pData, ma_uint64 sizeInFrames, ma_audio_buffer_ref* pAudioBufferRef);
@@ -1279,21 +1279,21 @@ namespace Miniaudio
     pub extern "C" ma_result ma_audio_buffer_ref_get_available_frames(const ma_audio_buffer_ref* pAudioBufferRef, ma_uint64* pAvailableFrames);
     pub struct ma_audio_buffer_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_uint64 sizeInFrames,
-        const void* pData,
-        ma_allocation_callbacks allocationCallbacks
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_uint64 sizeInFrames;
+        const void* pData;
+        ma_allocation_callbacks allocationCallbacks;
     }
 
     pub extern "C" ma_audio_buffer_config ma_audio_buffer_config_init(ma_format format, ma_uint32 channels, ma_uint64 sizeInFrames, const void* pData, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_audio_buffer
     {
-        ma_audio_buffer_ref ref,
-        ma_allocation_callbacks allocationCallbacks,
-        ma_bool32 ownsData,
-        ma_uint8[1] _pExtraData
+        ma_audio_buffer_ref ref;
+        ma_allocation_callbacks allocationCallbacks;
+        ma_bool32 ownsData;
+        ma_uint8[1] _pExtraData;
     }
 
     pub extern "C" ma_result ma_audio_buffer_init(const ma_audio_buffer_config* pConfig, ma_audio_buffer* pAudioBuffer);
@@ -1311,17 +1311,17 @@ namespace Miniaudio
     pub extern "C" ma_result ma_audio_buffer_get_available_frames(const ma_audio_buffer* pAudioBuffer, ma_uint64* pAvailableFrames);
     pub struct ma_paged_audio_buffer_page
     {
-        ma_paged_audio_buffer_page* pNext,
-        ma_uint64 sizeInFrames,
-        ma_uint8[1] pAudioData
+        ma_paged_audio_buffer_page* pNext;
+        ma_uint64 sizeInFrames;
+        ma_uint8[1] pAudioData;
     }
 
     pub struct ma_paged_audio_buffer_data
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_paged_audio_buffer_page head,
-        ma_paged_audio_buffer_page* pTail
+        ma_format format;
+        ma_uint32 channels;
+        ma_paged_audio_buffer_page head;
+        ma_paged_audio_buffer_page* pTail;
     }
 
     pub extern "C" ma_result ma_paged_audio_buffer_data_init(ma_format format, ma_uint32 channels, ma_paged_audio_buffer_data* pData);
@@ -1335,17 +1335,17 @@ namespace Miniaudio
     pub extern "C" ma_result ma_paged_audio_buffer_data_allocate_and_append_page(ma_paged_audio_buffer_data* pData, ma_uint32 pageSizeInFrames, const void* pInitialData, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_paged_audio_buffer_config
     {
-        ma_paged_audio_buffer_data* pData
+        ma_paged_audio_buffer_data* pData;
     }
 
     pub extern "C" ma_paged_audio_buffer_config ma_paged_audio_buffer_config_init(ma_paged_audio_buffer_data* pData);
     pub struct ma_paged_audio_buffer
     {
-        ma_data_source_base ds,
-        ma_paged_audio_buffer_data* pData,
-        ma_paged_audio_buffer_page* pCurrent,
-        ma_uint64 relativeCursor,
-        ma_uint64 absoluteCursor
+        ma_data_source_base ds;
+        ma_paged_audio_buffer_data* pData;
+        ma_paged_audio_buffer_page* pCurrent;
+        ma_uint64 relativeCursor;
+        ma_uint64 absoluteCursor;
     }
 
     pub extern "C" ma_result ma_paged_audio_buffer_init(const ma_paged_audio_buffer_config* pConfig, ma_paged_audio_buffer* pPagedAudioBuffer);
@@ -1356,15 +1356,15 @@ namespace Miniaudio
     pub extern "C" ma_result ma_paged_audio_buffer_get_length_in_pcm_frames(ma_paged_audio_buffer* pPagedAudioBuffer, ma_uint64* pLength);
     pub struct ma_rb
     {
-        void* pBuffer,
-        ma_uint32 subbufferSizeInBytes,
-        ma_uint32 subbufferCount,
-        ma_uint32 subbufferStrideInBytes,
-        ma_uint32 encodedReadOffset,
-        ma_uint32 encodedWriteOffset,
-        ma_bool8 ownsBuffer,
-        ma_bool8 clearOnWriteAcquire,
-        ma_allocation_callbacks allocationCallbacks
+        void* pBuffer;
+        ma_uint32 subbufferSizeInBytes;
+        ma_uint32 subbufferCount;
+        ma_uint32 subbufferStrideInBytes;
+        ma_uint32 encodedReadOffset;
+        ma_uint32 encodedWriteOffset;
+        ma_bool8 ownsBuffer;
+        ma_bool8 clearOnWriteAcquire;
+        ma_allocation_callbacks allocationCallbacks;
     }
 
     pub extern "C" ma_result ma_rb_init_ex(usize subbufferSizeInBytes, usize subbufferCount, usize subbufferStrideInBytes, void* pOptionalPreallocatedBuffer, const ma_allocation_callbacks* pAllocationCallbacks, ma_rb* pRB);
@@ -1386,11 +1386,11 @@ namespace Miniaudio
     pub extern "C" void* ma_rb_get_subbuffer_ptr(ma_rb* pRB, usize subbufferIndex, void* pBuffer);
     pub struct ma_pcm_rb
     {
-        ma_data_source_base ds,
-        ma_rb rb,
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate
+        ma_data_source_base ds;
+        ma_rb rb;
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
     }
 
     pub extern "C" ma_result ma_pcm_rb_init_ex(ma_format format, ma_uint32 channels, ma_uint32 subbufferSizeInFrames, ma_uint32 subbufferCount, ma_uint32 subbufferStrideInFrames, void* pOptionalPreallocatedBuffer, const ma_allocation_callbacks* pAllocationCallbacks, ma_pcm_rb* pRB);
@@ -1416,7 +1416,7 @@ namespace Miniaudio
     pub extern "C" ma_pcm_rb_set_sample_rate(ma_pcm_rb* pRB, ma_uint32 sampleRate);
     pub struct ma_duplex_rb
     {
-        ma_pcm_rb rb
+        ma_pcm_rb rb;
     }
 
     pub extern "C" ma_result ma_duplex_rb_init(ma_format captureFormat, ma_uint32 captureChannels, ma_uint32 sampleRate, ma_uint32 captureInternalSampleRate, ma_uint32 captureInternalPeriodSizeInFrames, const ma_allocation_callbacks* pAllocationCallbacks, ma_duplex_rb* pRB);
@@ -1449,8 +1449,8 @@ namespace Miniaudio
     pub extern "C" ma_result ma_semaphore_release(ma_semaphore* pSemaphore);
     pub struct ma_fence
     {
-        ma_event e,
-        ma_uint32 counter
+        ma_event e;
+        ma_uint32 counter;
     }
 
     pub extern "C" ma_result ma_fence_init(ma_fence* pFence);
@@ -1461,22 +1461,22 @@ namespace Miniaudio
     pub typename ma_async_notification = void;
     pub struct ma_async_notification_callbacks
     {
-        (ma_async_notification*) onSignal
+        void (ma_async_notification*) onSignal;
     }
 
     pub extern "C" ma_result ma_async_notification_signal(ma_async_notification* pNotification);
     pub struct ma_async_notification_poll
     {
-        ma_async_notification_callbacks cb,
-        ma_bool32 signalled
+        ma_async_notification_callbacks cb;
+        ma_bool32 signalled;
     }
 
     pub extern "C" ma_result ma_async_notification_poll_init(ma_async_notification_poll* pNotificationPoll);
     pub extern "C" ma_bool32 ma_async_notification_poll_is_signalled(const ma_async_notification_poll* pNotificationPoll);
     pub struct ma_async_notification_event
     {
-        ma_async_notification_callbacks cb,
-        ma_event e
+        ma_async_notification_callbacks cb;
+        ma_event e;
     }
 
     pub extern "C" ma_result ma_async_notification_event_init(ma_async_notification_event* pNotificationEvent);
@@ -1485,23 +1485,23 @@ namespace Miniaudio
     pub extern "C" ma_result ma_async_notification_event_signal(ma_async_notification_event* pNotificationEvent);
     pub struct ma_slot_allocator_config
     {
-        ma_uint32 capacity
+        ma_uint32 capacity;
     }
 
     pub extern "C" ma_slot_allocator_config ma_slot_allocator_config_init(ma_uint32 capacity);
     pub struct ma_slot_allocator_group
     {
-        ma_uint32 bitfield
+        ma_uint32 bitfield;
     }
 
     pub struct ma_slot_allocator
     {
-        ma_slot_allocator_group* pGroups,
-        ma_uint32* pSlots,
-        ma_uint32 count,
-        ma_uint32 capacity,
-        ma_bool32 _ownsHeap,
-        void* _pHeap
+        ma_slot_allocator_group* pGroups;
+        ma_uint32* pSlots;
+        ma_uint32 count;
+        ma_uint32 capacity;
+        ma_bool32 _ownsHeap;
+        void* _pHeap;
     }
 
     pub extern "C" ma_result ma_slot_allocator_get_heap_size(const ma_slot_allocator_config* pConfig, usize* pHeapSizeInBytes);
@@ -1510,7 +1510,7 @@ namespace Miniaudio
     pub extern "C" ma_slot_allocator_uninit(ma_slot_allocator* pAllocator, const ma_allocation_callbacks* pAllocationCallbacks);
     pub extern "C" ma_result ma_slot_allocator_alloc(ma_slot_allocator* pAllocator, ma_uint64* pSlot);
     pub extern "C" ma_result ma_slot_allocator_free(ma_slot_allocator* pAllocator, ma_uint64 slot);
-    pub typename ma_job_proc = (ma_job*) -> ma_result;
+    pub typename ma_job_proc = ma_result (ma_job*);
     pub typename ma_job_type = i32;
     pub const ma_job_type MA_JOB_TYPE_QUIT = 0;
     pub const ma_job_type MA_JOB_TYPE_CUSTOM = 1;
@@ -1527,20 +1527,20 @@ namespace Miniaudio
     pub const ma_job_type MA_JOB_TYPE_COUNT = 12;
     pub struct ma_job_toc
     {
-        ma_uint64 allocation
+        ma_uint64 allocation;
     }
 
     pub struct ma_job_data
     {
-        u64[10] opaque
+        u64[10] opaque;
     }
 
     pub struct ma_job
     {
-        ma_job_toc toc,
-        ma_uint64 next,
-        ma_uint32 order,
-        ma_job_data data
+        ma_job_toc toc;
+        ma_uint64 next;
+        ma_uint32 order;
+        ma_job_data data;
     }
 
     pub extern "C" ma_job ma_job_init(ma_uint16 code);
@@ -1549,23 +1549,23 @@ namespace Miniaudio
     pub const ma_job_queue_flags MA_JOB_QUEUE_FLAG_NON_BLOCKING = 1;
     pub struct ma_job_queue_config
     {
-        ma_uint32 flags,
-        ma_uint32 capacity
+        ma_uint32 flags;
+        ma_uint32 capacity;
     }
 
     pub extern "C" ma_job_queue_config ma_job_queue_config_init(ma_uint32 flags, ma_uint32 capacity);
     pub struct ma_job_queue
     {
-        ma_uint32 flags,
-        ma_uint32 capacity,
-        ma_uint64 head,
-        ma_uint64 tail,
-        ma_semaphore sem,
-        ma_slot_allocator allocator,
-        ma_job* pJobs,
-        ma_spinlock lock,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_uint32 flags;
+        ma_uint32 capacity;
+        ma_uint64 head;
+        ma_uint64 tail;
+        ma_semaphore sem;
+        ma_slot_allocator allocator;
+        ma_job* pJobs;
+        ma_spinlock lock;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_job_queue_get_heap_size(const ma_job_queue_config* pConfig, usize* pHeapSizeInBytes);
@@ -1582,7 +1582,7 @@ namespace Miniaudio
     pub const ma_device_state ma_device_state_stopping = 4;
     pub struct ma_atomic_device_state
     {
-        ma_device_state value
+        ma_device_state value;
     }
 
     pub typename ma_backend = i32;
@@ -1603,17 +1603,17 @@ namespace Miniaudio
     pub const ma_backend ma_backend_null = 14;
     pub struct ma_device_job_thread_config
     {
-        ma_bool32 noThread,
-        ma_uint32 jobQueueCapacity,
-        ma_uint32 jobQueueFlags
+        ma_bool32 noThread;
+        ma_uint32 jobQueueCapacity;
+        ma_uint32 jobQueueFlags;
     }
 
     pub extern "C" ma_device_job_thread_config ma_device_job_thread_config_init();
     pub struct ma_device_job_thread
     {
-        ma_thread thread,
-        ma_job_queue jobQueue,
-        ma_bool32 _hasThread
+        ma_thread thread;
+        ma_job_queue jobQueue;
+        ma_bool32 _hasThread;
     }
 
     pub extern "C" ma_result ma_device_job_thread_init(const ma_device_job_thread_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_device_job_thread* pJobThread);
@@ -1629,19 +1629,19 @@ namespace Miniaudio
     pub const ma_device_notification_type ma_device_notification_type_unlocked = 5;
     pub struct ma_device_notification_data
     {
-        u32[1] opaque
+        u32[1] opaque;
     }
 
     pub struct ma_device_notification
     {
-        ma_device* pDevice,
-        ma_device_notification_type type,
-        ma_device_notification_data data
+        ma_device* pDevice;
+        ma_device_notification_type type;
+        ma_device_notification_data data;
     }
 
-    pub typename ma_device_notification_proc = (const ma_device_notification*);
-    pub typename ma_device_data_proc = (ma_device*, void*, const void*, ma_uint32);
-    pub typename ma_stop_proc = (ma_device*);
+    pub typename ma_device_notification_proc = void (const ma_device_notification*);
+    pub typename ma_device_data_proc = void (ma_device*, void*, const void*, ma_uint32);
+    pub typename ma_stop_proc = void (ma_device*);
     pub typename ma_device_type = i32;
     pub const ma_device_type ma_device_type_playback = 1;
     pub const ma_device_type ma_device_type_capture = 2;
@@ -1725,363 +1725,363 @@ namespace Miniaudio
     pub const ma_aaudio_allowed_capture_policy ma_aaudio_allow_capture_by_none = 3;
     pub struct ma_timer
     {
-        ma_int64 counter
+        ma_int64 counter;
     }
 
     pub struct ma_device_id @align(8)
     {
-        char[256] alsa
+        char[256] alsa;
     }
 
     pub extern "C" ma_bool32 ma_device_id_equal(const ma_device_id* pA, const ma_device_id* pB);
     pub struct ma_device_info_nativeDataFormats
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_uint32 flags
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_uint32 flags;
     }
 
     pub struct ma_device_info
     {
-        ma_device_id id,
-        char[256] name,
-        ma_bool32 isDefault,
-        ma_uint32 nativeDataFormatCount,
-        ma_device_info_nativeDataFormats[64] nativeDataFormats
+        ma_device_id id;
+        char[256] name;
+        ma_bool32 isDefault;
+        ma_uint32 nativeDataFormatCount;
+        ma_device_info_nativeDataFormats[64] nativeDataFormats;
     }
 
     pub struct ma_device_config_playback
     {
-        const ma_device_id* pDeviceID,
-        ma_format format,
-        ma_uint32 channels,
-        ma_channel* pChannelMap,
-        ma_channel_mix_mode channelMixMode,
-        ma_bool32 calculateLFEFromSpatialChannels,
-        ma_share_mode shareMode
+        const ma_device_id* pDeviceID;
+        ma_format format;
+        ma_uint32 channels;
+        ma_channel* pChannelMap;
+        ma_channel_mix_mode channelMixMode;
+        ma_bool32 calculateLFEFromSpatialChannels;
+        ma_share_mode shareMode;
     }
 
     pub struct ma_device_config_capture
     {
-        const ma_device_id* pDeviceID,
-        ma_format format,
-        ma_uint32 channels,
-        ma_channel* pChannelMap,
-        ma_channel_mix_mode channelMixMode,
-        ma_bool32 calculateLFEFromSpatialChannels,
-        ma_share_mode shareMode
+        const ma_device_id* pDeviceID;
+        ma_format format;
+        ma_uint32 channels;
+        ma_channel* pChannelMap;
+        ma_channel_mix_mode channelMixMode;
+        ma_bool32 calculateLFEFromSpatialChannels;
+        ma_share_mode shareMode;
     }
 
     pub struct ma_device_config_wasapi
     {
-        ma_wasapi_usage usage,
-        ma_bool8 noAutoConvertSRC,
-        ma_bool8 noDefaultQualitySRC,
-        ma_bool8 noAutoStreamRouting,
-        ma_bool8 noHardwareOffloading,
-        ma_uint32 loopbackProcessID,
-        ma_bool8 loopbackProcessExclude
+        ma_wasapi_usage usage;
+        ma_bool8 noAutoConvertSRC;
+        ma_bool8 noDefaultQualitySRC;
+        ma_bool8 noAutoStreamRouting;
+        ma_bool8 noHardwareOffloading;
+        ma_uint32 loopbackProcessID;
+        ma_bool8 loopbackProcessExclude;
     }
 
     pub struct ma_device_config_alsa
     {
-        ma_bool32 noMMap,
-        ma_bool32 noAutoFormat,
-        ma_bool32 noAutoChannels,
-        ma_bool32 noAutoResample
+        ma_bool32 noMMap;
+        ma_bool32 noAutoFormat;
+        ma_bool32 noAutoChannels;
+        ma_bool32 noAutoResample;
     }
 
     pub struct ma_device_config_pulse
     {
-        const char* pStreamNamePlayback,
-        const char* pStreamNameCapture,
-        i32 channelMap
+        const char* pStreamNamePlayback;
+        const char* pStreamNameCapture;
+        i32 channelMap;
     }
 
     pub struct ma_device_config_coreaudio
     {
-        ma_bool32 allowNominalSampleRateChange
+        ma_bool32 allowNominalSampleRateChange;
     }
 
     pub struct ma_device_config_opensl
     {
-        ma_opensl_stream_type streamType,
-        ma_opensl_recording_preset recordingPreset,
-        ma_bool32 enableCompatibilityWorkarounds
+        ma_opensl_stream_type streamType;
+        ma_opensl_recording_preset recordingPreset;
+        ma_bool32 enableCompatibilityWorkarounds;
     }
 
     pub struct ma_device_config_aaudio
     {
-        ma_aaudio_usage usage,
-        ma_aaudio_content_type contentType,
-        ma_aaudio_input_preset inputPreset,
-        ma_aaudio_allowed_capture_policy allowedCapturePolicy,
-        ma_bool32 noAutoStartAfterReroute,
-        ma_bool32 enableCompatibilityWorkarounds,
-        ma_bool32 allowSetBufferCapacity
+        ma_aaudio_usage usage;
+        ma_aaudio_content_type contentType;
+        ma_aaudio_input_preset inputPreset;
+        ma_aaudio_allowed_capture_policy allowedCapturePolicy;
+        ma_bool32 noAutoStartAfterReroute;
+        ma_bool32 enableCompatibilityWorkarounds;
+        ma_bool32 allowSetBufferCapacity;
     }
 
     pub struct ma_device_config
     {
-        ma_device_type deviceType,
-        ma_uint32 sampleRate,
-        ma_uint32 periodSizeInFrames,
-        ma_uint32 periodSizeInMilliseconds,
-        ma_uint32 periods,
-        ma_performance_profile performanceProfile,
-        ma_bool8 noPreSilencedOutputBuffer,
-        ma_bool8 noClip,
-        ma_bool8 noDisableDenormals,
-        ma_bool8 noFixedSizedCallback,
-        ma_device_data_proc dataCallback,
-        ma_device_notification_proc notificationCallback,
-        ma_stop_proc stopCallback,
-        void* pUserData,
-        ma_resampler_config resampling,
-        ma_device_config_playback playback,
-        ma_device_config_capture capture,
-        ma_device_config_wasapi wasapi,
-        ma_device_config_alsa alsa,
-        ma_device_config_pulse pulse,
-        ma_device_config_coreaudio coreaudio,
-        ma_device_config_opensl opensl,
-        ma_device_config_aaudio aaudio
+        ma_device_type deviceType;
+        ma_uint32 sampleRate;
+        ma_uint32 periodSizeInFrames;
+        ma_uint32 periodSizeInMilliseconds;
+        ma_uint32 periods;
+        ma_performance_profile performanceProfile;
+        ma_bool8 noPreSilencedOutputBuffer;
+        ma_bool8 noClip;
+        ma_bool8 noDisableDenormals;
+        ma_bool8 noFixedSizedCallback;
+        ma_device_data_proc dataCallback;
+        ma_device_notification_proc notificationCallback;
+        ma_stop_proc stopCallback;
+        void* pUserData;
+        ma_resampler_config resampling;
+        ma_device_config_playback playback;
+        ma_device_config_capture capture;
+        ma_device_config_wasapi wasapi;
+        ma_device_config_alsa alsa;
+        ma_device_config_pulse pulse;
+        ma_device_config_coreaudio coreaudio;
+        ma_device_config_opensl opensl;
+        ma_device_config_aaudio aaudio;
     }
 
-    pub typename ma_enum_devices_callback_proc = (ma_context*, ma_device_type, const ma_device_info*, void*) -> ma_bool32;
+    pub typename ma_enum_devices_callback_proc = ma_bool32 (ma_context*, ma_device_type, const ma_device_info*, void*);
     pub struct ma_device_descriptor
     {
-        const ma_device_id* pDeviceID,
-        ma_share_mode shareMode,
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_channel[254] channelMap,
-        ma_uint32 periodSizeInFrames,
-        ma_uint32 periodSizeInMilliseconds,
-        ma_uint32 periodCount
+        const ma_device_id* pDeviceID;
+        ma_share_mode shareMode;
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_channel[254] channelMap;
+        ma_uint32 periodSizeInFrames;
+        ma_uint32 periodSizeInMilliseconds;
+        ma_uint32 periodCount;
     }
 
     pub struct ma_backend_callbacks
     {
-        (ma_context*, const ma_context_config*, ma_backend_callbacks*) -> ma_result onContextInit,
-        (ma_context*) -> ma_result onContextUninit,
-        (ma_context*, ma_enum_devices_callback_proc, void*) -> ma_result onContextEnumerateDevices,
-        (ma_context*, ma_device_type, const ma_device_id*, ma_device_info*) -> ma_result onContextGetDeviceInfo,
-        (ma_device*, const ma_device_config*, ma_device_descriptor*, ma_device_descriptor*) -> ma_result onDeviceInit,
-        (ma_device*) -> ma_result onDeviceUninit,
-        (ma_device*) -> ma_result onDeviceStart,
-        (ma_device*) -> ma_result onDeviceStop,
-        (ma_device*, void*, ma_uint32, ma_uint32*) -> ma_result onDeviceRead,
-        (ma_device*, const void*, ma_uint32, ma_uint32*) -> ma_result onDeviceWrite,
-        (ma_device*) -> ma_result onDeviceDataLoop,
-        (ma_device*) -> ma_result onDeviceDataLoopWakeup,
-        (ma_device*, ma_device_type, ma_device_info*) -> ma_result onDeviceGetInfo
+        ma_result (ma_context*, const ma_context_config*, ma_backend_callbacks*) onContextInit;
+        ma_result (ma_context*) onContextUninit;
+        ma_result (ma_context*, ma_enum_devices_callback_proc, void*) onContextEnumerateDevices;
+        ma_result (ma_context*, ma_device_type, const ma_device_id*, ma_device_info*) onContextGetDeviceInfo;
+        ma_result (ma_device*, const ma_device_config*, ma_device_descriptor*, ma_device_descriptor*) onDeviceInit;
+        ma_result (ma_device*) onDeviceUninit;
+        ma_result (ma_device*) onDeviceStart;
+        ma_result (ma_device*) onDeviceStop;
+        ma_result (ma_device*, void*, ma_uint32, ma_uint32*) onDeviceRead;
+        ma_result (ma_device*, const void*, ma_uint32, ma_uint32*) onDeviceWrite;
+        ma_result (ma_device*) onDeviceDataLoop;
+        ma_result (ma_device*) onDeviceDataLoopWakeup;
+        ma_result (ma_device*, ma_device_type, ma_device_info*) onDeviceGetInfo;
     }
 
     pub struct ma_context_config_dsound
     {
-        ma_handle hWnd
+        ma_handle hWnd;
     }
 
     pub struct ma_context_config_alsa
     {
-        ma_bool32 useVerboseDeviceEnumeration
+        ma_bool32 useVerboseDeviceEnumeration;
     }
 
     pub struct ma_context_config_pulse
     {
-        const char* pApplicationName,
-        const char* pServerName,
-        ma_bool32 tryAutoSpawn
+        const char* pApplicationName;
+        const char* pServerName;
+        ma_bool32 tryAutoSpawn;
     }
 
     pub struct ma_context_config_coreaudio
     {
-        ma_ios_session_category sessionCategory,
-        ma_uint32 sessionCategoryOptions,
-        ma_bool32 noAudioSessionActivate,
-        ma_bool32 noAudioSessionDeactivate
+        ma_ios_session_category sessionCategory;
+        ma_uint32 sessionCategoryOptions;
+        ma_bool32 noAudioSessionActivate;
+        ma_bool32 noAudioSessionDeactivate;
     }
 
     pub struct ma_context_config_jack
     {
-        const char* pClientName,
-        ma_bool32 tryStartServer
+        const char* pClientName;
+        ma_bool32 tryStartServer;
     }
 
     pub struct ma_context_config
     {
-        ma_log* pLog,
-        ma_thread_priority threadPriority,
-        usize threadStackSize,
-        void* pUserData,
-        ma_allocation_callbacks allocationCallbacks,
-        ma_context_config_dsound dsound,
-        ma_context_config_alsa alsa,
-        ma_context_config_pulse pulse,
-        ma_context_config_coreaudio coreaudio,
-        ma_context_config_jack jack,
-        ma_backend_callbacks custom
+        ma_log* pLog;
+        ma_thread_priority threadPriority;
+        usize threadStackSize;
+        void* pUserData;
+        ma_allocation_callbacks allocationCallbacks;
+        ma_context_config_dsound dsound;
+        ma_context_config_alsa alsa;
+        ma_context_config_pulse pulse;
+        ma_context_config_coreaudio coreaudio;
+        ma_context_config_jack jack;
+        ma_backend_callbacks custom;
     }
 
     pub struct ma_context_command__wasapi_data
     {
-        u64[4] opaque
+        u64[4] opaque;
     }
 
     pub struct ma_context_command__wasapi
     {
-        i32 code,
-        ma_event* pEvent,
-        ma_context_command__wasapi_data data
+        i32 code;
+        ma_event* pEvent;
+        ma_context_command__wasapi_data data;
     }
 
     pub struct ma_context @feat(POSIX)
     {
-        u64[128] opaque
+        u64[128] opaque;
     }
 
     pub struct ma_context @feat(WIN32)
     {
-        u64[90] opaque
+        u64[90] opaque;
     }
 
     pub struct ma_device_resampling_linear @feat(POSIX)
     {
-        ma_uint32 lpfOrder
+        ma_uint32 lpfOrder;
     }
 
     pub struct ma_device_resampling @feat(POSIX)
     {
-        ma_resample_algorithm algorithm,
-        ma_resampling_backend_vtable* pBackendVTable,
-        void* pBackendUserData,
-        ma_device_resampling_linear linear
+        ma_resample_algorithm algorithm;
+        ma_resampling_backend_vtable* pBackendVTable;
+        void* pBackendUserData;
+        ma_device_resampling_linear linear;
     }
 
     pub struct ma_device_playback @feat(POSIX)
     {
-        ma_device_id* pID,
-        ma_device_id id,
-        char[256] name,
-        ma_share_mode shareMode,
-        ma_format format,
-        ma_uint32 channels,
-        ma_channel[254] channelMap,
-        ma_format internalFormat,
-        ma_uint32 internalChannels,
-        ma_uint32 internalSampleRate,
-        ma_channel[254] internalChannelMap,
-        ma_uint32 internalPeriodSizeInFrames,
-        ma_uint32 internalPeriods,
-        ma_channel_mix_mode channelMixMode,
-        ma_bool32 calculateLFEFromSpatialChannels,
-        ma_data_converter converter,
-        void* pIntermediaryBuffer,
-        ma_uint32 intermediaryBufferCap,
-        ma_uint32 intermediaryBufferLen,
-        void* pInputCache,
-        ma_uint64 inputCacheCap,
-        ma_uint64 inputCacheConsumed,
-        ma_uint64 inputCacheRemaining
+        ma_device_id* pID;
+        ma_device_id id;
+        char[256] name;
+        ma_share_mode shareMode;
+        ma_format format;
+        ma_uint32 channels;
+        ma_channel[254] channelMap;
+        ma_format internalFormat;
+        ma_uint32 internalChannels;
+        ma_uint32 internalSampleRate;
+        ma_channel[254] internalChannelMap;
+        ma_uint32 internalPeriodSizeInFrames;
+        ma_uint32 internalPeriods;
+        ma_channel_mix_mode channelMixMode;
+        ma_bool32 calculateLFEFromSpatialChannels;
+        ma_data_converter converter;
+        void* pIntermediaryBuffer;
+        ma_uint32 intermediaryBufferCap;
+        ma_uint32 intermediaryBufferLen;
+        void* pInputCache;
+        ma_uint64 inputCacheCap;
+        ma_uint64 inputCacheConsumed;
+        ma_uint64 inputCacheRemaining;
     }
 
     pub struct ma_device_capture @feat(POSIX)
     {
-        ma_device_id* pID,
-        ma_device_id id,
-        char[256] name,
-        ma_share_mode shareMode,
-        ma_format format,
-        ma_uint32 channels,
-        ma_channel[254] channelMap,
-        ma_format internalFormat,
-        ma_uint32 internalChannels,
-        ma_uint32 internalSampleRate,
-        ma_channel[254] internalChannelMap,
-        ma_uint32 internalPeriodSizeInFrames,
-        ma_uint32 internalPeriods,
-        ma_channel_mix_mode channelMixMode,
-        ma_bool32 calculateLFEFromSpatialChannels,
-        ma_data_converter converter,
-        void* pIntermediaryBuffer,
-        ma_uint32 intermediaryBufferCap,
-        ma_uint32 intermediaryBufferLen
+        ma_device_id* pID;
+        ma_device_id id;
+        char[256] name;
+        ma_share_mode shareMode;
+        ma_format format;
+        ma_uint32 channels;
+        ma_channel[254] channelMap;
+        ma_format internalFormat;
+        ma_uint32 internalChannels;
+        ma_uint32 internalSampleRate;
+        ma_channel[254] internalChannelMap;
+        ma_uint32 internalPeriodSizeInFrames;
+        ma_uint32 internalPeriods;
+        ma_channel_mix_mode channelMixMode;
+        ma_bool32 calculateLFEFromSpatialChannels;
+        ma_data_converter converter;
+        void* pIntermediaryBuffer;
+        ma_uint32 intermediaryBufferCap;
+        ma_uint32 intermediaryBufferLen;
     }
 
     pub struct ma_device @feat(POSIX)
     {
-        u64[472] opaque
+        u64[472] opaque;
     }
 
     pub struct ma_device_resampling_linear @feat(WIN32)
     {
-        ma_uint32 lpfOrder
+        ma_uint32 lpfOrder;
     }
 
     pub struct ma_device_resampling @feat(WIN32)
     {
-        ma_resample_algorithm algorithm,
-        ma_resampling_backend_vtable* pBackendVTable,
-        void* pBackendUserData,
-        ma_device_resampling_linear linear
+        ma_resample_algorithm algorithm;
+        ma_resampling_backend_vtable* pBackendVTable;
+        void* pBackendUserData;
+        ma_device_resampling_linear linear;
     }
 
     pub struct ma_device_playback @feat(WIN32)
     {
-        ma_device_id* pID,
-        ma_device_id id,
-        char[256] name,
-        ma_share_mode shareMode,
-        ma_format format,
-        ma_uint32 channels,
-        ma_channel[254] channelMap,
-        ma_format internalFormat,
-        ma_uint32 internalChannels,
-        ma_uint32 internalSampleRate,
-        ma_channel[254] internalChannelMap,
-        ma_uint32 internalPeriodSizeInFrames,
-        ma_uint32 internalPeriods,
-        ma_channel_mix_mode channelMixMode,
-        ma_bool32 calculateLFEFromSpatialChannels,
-        ma_data_converter converter,
-        void* pIntermediaryBuffer,
-        ma_uint32 intermediaryBufferCap,
-        ma_uint32 intermediaryBufferLen,
-        void* pInputCache,
-        ma_uint64 inputCacheCap,
-        ma_uint64 inputCacheConsumed,
-        ma_uint64 inputCacheRemaining
+        ma_device_id* pID;
+        ma_device_id id;
+        char[256] name;
+        ma_share_mode shareMode;
+        ma_format format;
+        ma_uint32 channels;
+        ma_channel[254] channelMap;
+        ma_format internalFormat;
+        ma_uint32 internalChannels;
+        ma_uint32 internalSampleRate;
+        ma_channel[254] internalChannelMap;
+        ma_uint32 internalPeriodSizeInFrames;
+        ma_uint32 internalPeriods;
+        ma_channel_mix_mode channelMixMode;
+        ma_bool32 calculateLFEFromSpatialChannels;
+        ma_data_converter converter;
+        void* pIntermediaryBuffer;
+        ma_uint32 intermediaryBufferCap;
+        ma_uint32 intermediaryBufferLen;
+        void* pInputCache;
+        ma_uint64 inputCacheCap;
+        ma_uint64 inputCacheConsumed;
+        ma_uint64 inputCacheRemaining;
     }
 
     pub struct ma_device_capture @feat(WIN32)
     {
-        ma_device_id* pID,
-        ma_device_id id,
-        char[256] name,
-        ma_share_mode shareMode,
-        ma_format format,
-        ma_uint32 channels,
-        ma_channel[254] channelMap,
-        ma_format internalFormat,
-        ma_uint32 internalChannels,
-        ma_uint32 internalSampleRate,
-        ma_channel[254] internalChannelMap,
-        ma_uint32 internalPeriodSizeInFrames,
-        ma_uint32 internalPeriods,
-        ma_channel_mix_mode channelMixMode,
-        ma_bool32 calculateLFEFromSpatialChannels,
-        ma_data_converter converter,
-        void* pIntermediaryBuffer,
-        ma_uint32 intermediaryBufferCap,
-        ma_uint32 intermediaryBufferLen
+        ma_device_id* pID;
+        ma_device_id id;
+        char[256] name;
+        ma_share_mode shareMode;
+        ma_format format;
+        ma_uint32 channels;
+        ma_channel[254] channelMap;
+        ma_format internalFormat;
+        ma_uint32 internalChannels;
+        ma_uint32 internalSampleRate;
+        ma_channel[254] internalChannelMap;
+        ma_uint32 internalPeriodSizeInFrames;
+        ma_uint32 internalPeriods;
+        ma_channel_mix_mode channelMixMode;
+        ma_bool32 calculateLFEFromSpatialChannels;
+        ma_data_converter converter;
+        void* pIntermediaryBuffer;
+        ma_uint32 intermediaryBufferCap;
+        ma_uint32 intermediaryBufferLen;
     }
 
     pub struct ma_device @feat(WIN32)
     {
-        u64[414] opaque
+        u64[414] opaque;
     }
 
     pub extern "C" ma_context_config ma_context_config_init();
@@ -2172,31 +2172,31 @@ namespace Miniaudio
     pub const ma_seek_origin ma_seek_origin_end = 2;
     pub struct ma_file_info
     {
-        ma_uint64 sizeInBytes
+        ma_uint64 sizeInBytes;
     }
 
     pub struct ma_vfs_callbacks @feat(POSIX)
     {
-        (ma_vfs*, const char*, ma_uint32, ma_vfs_file*) -> ma_result onOpen,
-        (ma_vfs*, const i32*, ma_uint32, ma_vfs_file*) -> ma_result onOpenW,
-        (ma_vfs*, ma_vfs_file) -> ma_result onClose,
-        (ma_vfs*, ma_vfs_file, void*, usize, usize*) -> ma_result onRead,
-        (ma_vfs*, ma_vfs_file, const void*, usize, usize*) -> ma_result onWrite,
-        (ma_vfs*, ma_vfs_file, ma_int64, ma_seek_origin) -> ma_result onSeek,
-        (ma_vfs*, ma_vfs_file, ma_int64*) -> ma_result onTell,
-        (ma_vfs*, ma_vfs_file, ma_file_info*) -> ma_result onInfo
+        ma_result (ma_vfs*, const char*, ma_uint32, ma_vfs_file*) onOpen;
+        ma_result (ma_vfs*, const i32*, ma_uint32, ma_vfs_file*) onOpenW;
+        ma_result (ma_vfs*, ma_vfs_file) onClose;
+        ma_result (ma_vfs*, ma_vfs_file, void*, usize, usize*) onRead;
+        ma_result (ma_vfs*, ma_vfs_file, const void*, usize, usize*) onWrite;
+        ma_result (ma_vfs*, ma_vfs_file, ma_int64, ma_seek_origin) onSeek;
+        ma_result (ma_vfs*, ma_vfs_file, ma_int64*) onTell;
+        ma_result (ma_vfs*, ma_vfs_file, ma_file_info*) onInfo;
     }
 
     pub struct ma_vfs_callbacks @feat(WIN32)
     {
-        (ma_vfs*, const char*, ma_uint32, ma_vfs_file*) -> ma_result onOpen,
-        (ma_vfs*, const u16*, ma_uint32, ma_vfs_file*) -> ma_result onOpenW,
-        (ma_vfs*, ma_vfs_file) -> ma_result onClose,
-        (ma_vfs*, ma_vfs_file, void*, usize, usize*) -> ma_result onRead,
-        (ma_vfs*, ma_vfs_file, const void*, usize, usize*) -> ma_result onWrite,
-        (ma_vfs*, ma_vfs_file, ma_int64, ma_seek_origin) -> ma_result onSeek,
-        (ma_vfs*, ma_vfs_file, ma_int64*) -> ma_result onTell,
-        (ma_vfs*, ma_vfs_file, ma_file_info*) -> ma_result onInfo
+        ma_result (ma_vfs*, const char*, ma_uint32, ma_vfs_file*) onOpen;
+        ma_result (ma_vfs*, const u16*, ma_uint32, ma_vfs_file*) onOpenW;
+        ma_result (ma_vfs*, ma_vfs_file) onClose;
+        ma_result (ma_vfs*, ma_vfs_file, void*, usize, usize*) onRead;
+        ma_result (ma_vfs*, ma_vfs_file, const void*, usize, usize*) onWrite;
+        ma_result (ma_vfs*, ma_vfs_file, ma_int64, ma_seek_origin) onSeek;
+        ma_result (ma_vfs*, ma_vfs_file, ma_int64*) onTell;
+        ma_result (ma_vfs*, ma_vfs_file, ma_file_info*) onInfo;
     }
 
     pub extern "C" ma_result ma_vfs_open(ma_vfs* pVFS, const char* pFilePath, ma_uint32 openMode, ma_vfs_file* pFile);
@@ -2211,14 +2211,14 @@ namespace Miniaudio
     pub extern "C" ma_result ma_vfs_open_and_read_file(ma_vfs* pVFS, const char* pFilePath, void** ppData, usize* pSize, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_default_vfs
     {
-        ma_vfs_callbacks cb,
-        ma_allocation_callbacks allocationCallbacks
+        ma_vfs_callbacks cb;
+        ma_allocation_callbacks allocationCallbacks;
     }
 
     pub extern "C" ma_result ma_default_vfs_init(ma_default_vfs* pVFS, const ma_allocation_callbacks* pAllocationCallbacks);
-    pub typename ma_read_proc = (void*, void*, usize, usize*) -> ma_result;
-    pub typename ma_seek_proc = (void*, ma_int64, ma_seek_origin) -> ma_result;
-    pub typename ma_tell_proc = (void*, ma_int64*) -> ma_result;
+    pub typename ma_read_proc = ma_result (void*, void*, usize, usize*);
+    pub typename ma_seek_proc = ma_result (void*, ma_int64, ma_seek_origin);
+    pub typename ma_tell_proc = ma_result (void*, ma_int64*);
     pub typename ma_encoding_format = i32;
     pub const ma_encoding_format ma_encoding_format_unknown = 0;
     pub const ma_encoding_format ma_encoding_format_wav = 1;
@@ -2227,75 +2227,75 @@ namespace Miniaudio
     pub const ma_encoding_format ma_encoding_format_vorbis = 4;
     pub struct ma_decoding_backend_config
     {
-        ma_format preferredFormat,
-        ma_uint32 seekPointCount
+        ma_format preferredFormat;
+        ma_uint32 seekPointCount;
     }
 
     pub extern "C" ma_decoding_backend_config ma_decoding_backend_config_init(ma_format preferredFormat, ma_uint32 seekPointCount);
     pub struct ma_decoding_backend_vtable @feat(POSIX)
     {
-        (void*, ma_read_proc, ma_seek_proc, ma_tell_proc, void*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) -> ma_result onInit,
-        (void*, const char*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) -> ma_result onInitFile,
-        (void*, const i32*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) -> ma_result onInitFileW,
-        (void*, const void*, usize, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) -> ma_result onInitMemory,
-        (void*, ma_data_source*, const ma_allocation_callbacks*) onUninit
+        ma_result (void*, ma_read_proc, ma_seek_proc, ma_tell_proc, void*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) onInit;
+        ma_result (void*, const char*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) onInitFile;
+        ma_result (void*, const i32*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) onInitFileW;
+        ma_result (void*, const void*, usize, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) onInitMemory;
+        void (void*, ma_data_source*, const ma_allocation_callbacks*) onUninit;
     }
 
     pub struct ma_decoding_backend_vtable @feat(WIN32)
     {
-        (void*, ma_read_proc, ma_seek_proc, ma_tell_proc, void*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) -> ma_result onInit,
-        (void*, const char*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) -> ma_result onInitFile,
-        (void*, const u16*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) -> ma_result onInitFileW,
-        (void*, const void*, usize, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) -> ma_result onInitMemory,
-        (void*, ma_data_source*, const ma_allocation_callbacks*) onUninit
+        ma_result (void*, ma_read_proc, ma_seek_proc, ma_tell_proc, void*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) onInit;
+        ma_result (void*, const char*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) onInitFile;
+        ma_result (void*, const u16*, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) onInitFileW;
+        ma_result (void*, const void*, usize, const ma_decoding_backend_config*, const ma_allocation_callbacks*, ma_data_source**) onInitMemory;
+        void (void*, ma_data_source*, const ma_allocation_callbacks*) onUninit;
     }
 
-    pub typename ma_decoder_read_proc = (ma_decoder*, void*, usize, usize*) -> ma_result;
-    pub typename ma_decoder_seek_proc = (ma_decoder*, ma_int64, ma_seek_origin) -> ma_result;
-    pub typename ma_decoder_tell_proc = (ma_decoder*, ma_int64*) -> ma_result;
+    pub typename ma_decoder_read_proc = ma_result (ma_decoder*, void*, usize, usize*);
+    pub typename ma_decoder_seek_proc = ma_result (ma_decoder*, ma_int64, ma_seek_origin);
+    pub typename ma_decoder_tell_proc = ma_result (ma_decoder*, ma_int64*);
     pub struct ma_decoder_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_channel* pChannelMap,
-        ma_channel_mix_mode channelMixMode,
-        ma_dither_mode ditherMode,
-        ma_resampler_config resampling,
-        ma_allocation_callbacks allocationCallbacks,
-        ma_encoding_format encodingFormat,
-        ma_uint32 seekPointCount,
-        ma_decoding_backend_vtable** ppCustomBackendVTables,
-        ma_uint32 customBackendCount,
-        void* pCustomBackendUserData
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_channel* pChannelMap;
+        ma_channel_mix_mode channelMixMode;
+        ma_dither_mode ditherMode;
+        ma_resampler_config resampling;
+        ma_allocation_callbacks allocationCallbacks;
+        ma_encoding_format encodingFormat;
+        ma_uint32 seekPointCount;
+        ma_decoding_backend_vtable** ppCustomBackendVTables;
+        ma_uint32 customBackendCount;
+        void* pCustomBackendUserData;
     }
 
     pub struct ma_decoder_data
     {
-        u64[3] opaque
+        u64[3] opaque;
     }
 
     pub struct ma_decoder
     {
-        ma_data_source_base ds,
-        ma_data_source* pBackend,
-        const ma_decoding_backend_vtable* pBackendVTable,
-        void* pBackendUserData,
-        ma_decoder_read_proc onRead,
-        ma_decoder_seek_proc onSeek,
-        ma_decoder_tell_proc onTell,
-        void* pUserData,
-        ma_uint64 readPointerInPCMFrames,
-        ma_format outputFormat,
-        ma_uint32 outputChannels,
-        ma_uint32 outputSampleRate,
-        ma_data_converter converter,
-        void* pInputCache,
-        ma_uint64 inputCacheCap,
-        ma_uint64 inputCacheConsumed,
-        ma_uint64 inputCacheRemaining,
-        ma_allocation_callbacks allocationCallbacks,
-        ma_decoder_data data
+        ma_data_source_base ds;
+        ma_data_source* pBackend;
+        const ma_decoding_backend_vtable* pBackendVTable;
+        void* pBackendUserData;
+        ma_decoder_read_proc onRead;
+        ma_decoder_seek_proc onSeek;
+        ma_decoder_tell_proc onTell;
+        void* pUserData;
+        ma_uint64 readPointerInPCMFrames;
+        ma_format outputFormat;
+        ma_uint32 outputChannels;
+        ma_uint32 outputSampleRate;
+        ma_data_converter converter;
+        void* pInputCache;
+        ma_uint64 inputCacheCap;
+        ma_uint64 inputCacheConsumed;
+        ma_uint64 inputCacheRemaining;
+        ma_allocation_callbacks allocationCallbacks;
+        ma_decoder_data data;
     }
 
     pub extern "C" ma_decoder_config ma_decoder_config_init(ma_format outputFormat, ma_uint32 outputChannels, ma_uint32 outputSampleRate);
@@ -2318,37 +2318,37 @@ namespace Miniaudio
     pub extern "C" ma_result ma_decode_from_vfs(ma_vfs* pVFS, const char* pFilePath, ma_decoder_config* pConfig, ma_uint64* pFrameCountOut, void** ppPCMFramesOut);
     pub extern "C" ma_result ma_decode_file(const char* pFilePath, ma_decoder_config* pConfig, ma_uint64* pFrameCountOut, void** ppPCMFramesOut);
     pub extern "C" ma_result ma_decode_memory(const void* pData, usize dataSize, ma_decoder_config* pConfig, ma_uint64* pFrameCountOut, void** ppPCMFramesOut);
-    pub typename ma_encoder_write_proc = (ma_encoder*, const void*, usize, usize*) -> ma_result;
-    pub typename ma_encoder_seek_proc = (ma_encoder*, ma_int64, ma_seek_origin) -> ma_result;
-    pub typename ma_encoder_init_proc = (ma_encoder*) -> ma_result;
-    pub typename ma_encoder_uninit_proc = (ma_encoder*);
-    pub typename ma_encoder_write_pcm_frames_proc = (ma_encoder*, const void*, ma_uint64, ma_uint64*) -> ma_result;
+    pub typename ma_encoder_write_proc = ma_result (ma_encoder*, const void*, usize, usize*);
+    pub typename ma_encoder_seek_proc = ma_result (ma_encoder*, ma_int64, ma_seek_origin);
+    pub typename ma_encoder_init_proc = ma_result (ma_encoder*);
+    pub typename ma_encoder_uninit_proc = void (ma_encoder*);
+    pub typename ma_encoder_write_pcm_frames_proc = ma_result (ma_encoder*, const void*, ma_uint64, ma_uint64*);
     pub struct ma_encoder_config
     {
-        ma_encoding_format encodingFormat,
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_allocation_callbacks allocationCallbacks
+        ma_encoding_format encodingFormat;
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_allocation_callbacks allocationCallbacks;
     }
 
     pub extern "C" ma_encoder_config ma_encoder_config_init(ma_encoding_format encodingFormat, ma_format format, ma_uint32 channels, ma_uint32 sampleRate);
     pub struct ma_encoder_data
     {
-        u64[2] opaque
+        u64[2] opaque;
     }
 
     pub struct ma_encoder
     {
-        ma_encoder_config config,
-        ma_encoder_write_proc onWrite,
-        ma_encoder_seek_proc onSeek,
-        ma_encoder_init_proc onInit,
-        ma_encoder_uninit_proc onUninit,
-        ma_encoder_write_pcm_frames_proc onWritePCMFrames,
-        void* pUserData,
-        void* pInternalEncoder,
-        ma_encoder_data data
+        ma_encoder_config config;
+        ma_encoder_write_proc onWrite;
+        ma_encoder_seek_proc onSeek;
+        ma_encoder_init_proc onInit;
+        ma_encoder_uninit_proc onUninit;
+        ma_encoder_write_pcm_frames_proc onWritePCMFrames;
+        void* pUserData;
+        void* pInternalEncoder;
+        ma_encoder_data data;
     }
 
     pub extern "C" ma_result ma_encoder_init(ma_encoder_write_proc onWrite, ma_encoder_seek_proc onSeek, void* pUserData, const ma_encoder_config* pConfig, ma_encoder* pEncoder);
@@ -2367,21 +2367,21 @@ namespace Miniaudio
     pub const ma_waveform_type ma_waveform_type_sawtooth = 3;
     pub struct ma_waveform_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_waveform_type type,
-        f64 amplitude,
-        f64 frequency
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_waveform_type type;
+        f64 amplitude;
+        f64 frequency;
     }
 
     pub extern "C" ma_waveform_config ma_waveform_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, ma_waveform_type type, f64 amplitude, f64 frequency);
     pub struct ma_waveform
     {
-        ma_data_source_base ds,
-        ma_waveform_config config,
-        f64 advance,
-        f64 time
+        ma_data_source_base ds;
+        ma_waveform_config config;
+        f64 advance;
+        f64 time;
     }
 
     pub extern "C" ma_result ma_waveform_init(const ma_waveform_config* pConfig, ma_waveform* pWaveform);
@@ -2394,19 +2394,19 @@ namespace Miniaudio
     pub extern "C" ma_result ma_waveform_set_sample_rate(ma_waveform* pWaveform, ma_uint32 sampleRate);
     pub struct ma_pulsewave_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        f64 dutyCycle,
-        f64 amplitude,
-        f64 frequency
+        ma_format format;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        f64 dutyCycle;
+        f64 amplitude;
+        f64 frequency;
     }
 
     pub extern "C" ma_pulsewave_config ma_pulsewave_config_init(ma_format format, ma_uint32 channels, ma_uint32 sampleRate, f64 dutyCycle, f64 amplitude, f64 frequency);
     pub struct ma_pulsewave
     {
-        ma_waveform waveform,
-        ma_pulsewave_config config
+        ma_waveform waveform;
+        ma_pulsewave_config config;
     }
 
     pub extern "C" ma_result ma_pulsewave_init(const ma_pulsewave_config* pConfig, ma_pulsewave* pWaveform);
@@ -2423,28 +2423,28 @@ namespace Miniaudio
     pub const ma_noise_type ma_noise_type_brownian = 2;
     pub struct ma_noise_config
     {
-        ma_format format,
-        ma_uint32 channels,
-        ma_noise_type type,
-        ma_int32 seed,
-        f64 amplitude,
-        ma_bool32 duplicateChannels
+        ma_format format;
+        ma_uint32 channels;
+        ma_noise_type type;
+        ma_int32 seed;
+        f64 amplitude;
+        ma_bool32 duplicateChannels;
     }
 
     pub extern "C" ma_noise_config ma_noise_config_init(ma_format format, ma_uint32 channels, ma_noise_type type, ma_int32 seed, f64 amplitude);
     pub struct ma_noise_state
     {
-        u64[3] opaque
+        u64[3] opaque;
     }
 
     pub struct ma_noise
     {
-        ma_data_source_base ds,
-        ma_noise_config config,
-        ma_lcg lcg,
-        ma_noise_state state,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_data_source_base ds;
+        ma_noise_config config;
+        ma_lcg lcg;
+        ma_noise_state state;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_noise_get_heap_size(const ma_noise_config* pConfig, usize* pHeapSizeInBytes);
@@ -2464,14 +2464,14 @@ namespace Miniaudio
     pub const ma_resource_manager_data_source_flags MA_RESOURCE_MANAGER_DATA_SOURCE_FLAG_LOOPING = 32;
     pub struct ma_resource_manager_pipeline_stage_notification
     {
-        ma_async_notification* pNotification,
-        ma_fence* pFence
+        ma_async_notification* pNotification;
+        ma_fence* pFence;
     }
 
     pub struct ma_resource_manager_pipeline_notifications
     {
-        ma_resource_manager_pipeline_stage_notification init,
-        ma_resource_manager_pipeline_stage_notification done
+        ma_resource_manager_pipeline_stage_notification init;
+        ma_resource_manager_pipeline_stage_notification done;
     }
 
     pub extern "C" ma_resource_manager_pipeline_notifications ma_resource_manager_pipeline_notifications_init();
@@ -2480,30 +2480,30 @@ namespace Miniaudio
     pub const ma_resource_manager_flags MA_RESOURCE_MANAGER_FLAG_NO_THREADING = 2;
     pub struct ma_resource_manager_data_source_config @feat(POSIX)
     {
-        const char* pFilePath,
-        const i32* pFilePathW,
-        const ma_resource_manager_pipeline_notifications* pNotifications,
-        ma_uint64 initialSeekPointInPCMFrames,
-        ma_uint64 rangeBegInPCMFrames,
-        ma_uint64 rangeEndInPCMFrames,
-        ma_uint64 loopPointBegInPCMFrames,
-        ma_uint64 loopPointEndInPCMFrames,
-        ma_uint32 flags,
-        ma_bool32 isLooping
+        const char* pFilePath;
+        const i32* pFilePathW;
+        const ma_resource_manager_pipeline_notifications* pNotifications;
+        ma_uint64 initialSeekPointInPCMFrames;
+        ma_uint64 rangeBegInPCMFrames;
+        ma_uint64 rangeEndInPCMFrames;
+        ma_uint64 loopPointBegInPCMFrames;
+        ma_uint64 loopPointEndInPCMFrames;
+        ma_uint32 flags;
+        ma_bool32 isLooping;
     }
 
     pub struct ma_resource_manager_data_source_config @feat(WIN32)
     {
-        const char* pFilePath,
-        const u16* pFilePathW,
-        const ma_resource_manager_pipeline_notifications* pNotifications,
-        ma_uint64 initialSeekPointInPCMFrames,
-        ma_uint64 rangeBegInPCMFrames,
-        ma_uint64 rangeEndInPCMFrames,
-        ma_uint64 loopPointBegInPCMFrames,
-        ma_uint64 loopPointEndInPCMFrames,
-        ma_uint32 flags,
-        ma_bool32 isLooping
+        const char* pFilePath;
+        const u16* pFilePathW;
+        const ma_resource_manager_pipeline_notifications* pNotifications;
+        ma_uint64 initialSeekPointInPCMFrames;
+        ma_uint64 rangeBegInPCMFrames;
+        ma_uint64 rangeEndInPCMFrames;
+        ma_uint64 loopPointBegInPCMFrames;
+        ma_uint64 loopPointEndInPCMFrames;
+        ma_uint32 flags;
+        ma_bool32 isLooping;
     }
 
     pub extern "C" ma_resource_manager_data_source_config ma_resource_manager_data_source_config_init();
@@ -2514,113 +2514,113 @@ namespace Miniaudio
     pub const ma_resource_manager_data_supply_type ma_resource_manager_data_supply_type_decoded_paged = 3;
     pub struct ma_resource_manager_data_supply_backend
     {
-        u64[7] opaque
+        u64[7] opaque;
     }
 
     pub struct ma_resource_manager_data_supply
     {
-        ma_resource_manager_data_supply_type type,
-        ma_resource_manager_data_supply_backend backend
+        ma_resource_manager_data_supply_type type;
+        ma_resource_manager_data_supply_backend backend;
     }
 
     pub struct ma_resource_manager_data_buffer_node
     {
-        ma_uint32 hashedName32,
-        ma_uint32 refCount,
-        ma_result result,
-        ma_uint32 executionCounter,
-        ma_uint32 executionPointer,
-        ma_bool32 isDataOwnedByResourceManager,
-        ma_resource_manager_data_supply data,
-        ma_resource_manager_data_buffer_node* pParent,
-        ma_resource_manager_data_buffer_node* pChildLo,
-        ma_resource_manager_data_buffer_node* pChildHi
+        ma_uint32 hashedName32;
+        ma_uint32 refCount;
+        ma_result result;
+        ma_uint32 executionCounter;
+        ma_uint32 executionPointer;
+        ma_bool32 isDataOwnedByResourceManager;
+        ma_resource_manager_data_supply data;
+        ma_resource_manager_data_buffer_node* pParent;
+        ma_resource_manager_data_buffer_node* pChildLo;
+        ma_resource_manager_data_buffer_node* pChildHi;
     }
 
     pub struct ma_resource_manager_data_buffer_connector
     {
-        ma_decoder decoder
+        ma_decoder decoder;
     }
 
     pub struct ma_resource_manager_data_buffer
     {
-        ma_data_source_base ds,
-        ma_resource_manager* pResourceManager,
-        ma_resource_manager_data_buffer_node* pNode,
-        ma_uint32 flags,
-        ma_uint32 executionCounter,
-        ma_uint32 executionPointer,
-        ma_uint64 seekTargetInPCMFrames,
-        ma_bool32 seekToCursorOnNextRead,
-        ma_result result,
-        ma_bool32 isLooping,
-        ma_atomic_bool32 isConnectorInitialized,
-        ma_resource_manager_data_buffer_connector connector
+        ma_data_source_base ds;
+        ma_resource_manager* pResourceManager;
+        ma_resource_manager_data_buffer_node* pNode;
+        ma_uint32 flags;
+        ma_uint32 executionCounter;
+        ma_uint32 executionPointer;
+        ma_uint64 seekTargetInPCMFrames;
+        ma_bool32 seekToCursorOnNextRead;
+        ma_result result;
+        ma_bool32 isLooping;
+        ma_atomic_bool32 isConnectorInitialized;
+        ma_resource_manager_data_buffer_connector connector;
     }
 
     pub struct ma_resource_manager_data_stream
     {
-        ma_data_source_base ds,
-        ma_resource_manager* pResourceManager,
-        ma_uint32 flags,
-        ma_decoder decoder,
-        ma_bool32 isDecoderInitialized,
-        ma_uint64 totalLengthInPCMFrames,
-        ma_uint32 relativeCursor,
-        ma_uint64 absoluteCursor,
-        ma_uint32 currentPageIndex,
-        ma_uint32 executionCounter,
-        ma_uint32 executionPointer,
-        ma_bool32 isLooping,
-        void* pPageData,
-        ma_uint32[2] pageFrameCount,
-        ma_result result,
-        ma_bool32 isDecoderAtEnd,
-        ma_bool32[2] isPageValid,
-        ma_bool32 seekCounter
+        ma_data_source_base ds;
+        ma_resource_manager* pResourceManager;
+        ma_uint32 flags;
+        ma_decoder decoder;
+        ma_bool32 isDecoderInitialized;
+        ma_uint64 totalLengthInPCMFrames;
+        ma_uint32 relativeCursor;
+        ma_uint64 absoluteCursor;
+        ma_uint32 currentPageIndex;
+        ma_uint32 executionCounter;
+        ma_uint32 executionPointer;
+        ma_bool32 isLooping;
+        void* pPageData;
+        ma_uint32[2] pageFrameCount;
+        ma_result result;
+        ma_bool32 isDecoderAtEnd;
+        ma_bool32[2] isPageValid;
+        ma_bool32 seekCounter;
     }
 
     pub struct ma_resource_manager_data_source_backend
     {
-        ma_resource_manager_data_stream stream
+        ma_resource_manager_data_stream stream;
     }
 
     pub struct ma_resource_manager_data_source
     {
-        ma_resource_manager_data_source_backend backend,
-        ma_uint32 flags,
-        ma_uint32 executionCounter,
-        ma_uint32 executionPointer
+        ma_resource_manager_data_source_backend backend;
+        ma_uint32 flags;
+        ma_uint32 executionCounter;
+        ma_uint32 executionPointer;
     }
 
     pub struct ma_resource_manager_config
     {
-        ma_allocation_callbacks allocationCallbacks,
-        ma_log* pLog,
-        ma_format decodedFormat,
-        ma_uint32 decodedChannels,
-        ma_uint32 decodedSampleRate,
-        ma_uint32 jobThreadCount,
-        usize jobThreadStackSize,
-        ma_uint32 jobQueueCapacity,
-        ma_uint32 flags,
-        ma_vfs* pVFS,
-        ma_decoding_backend_vtable** ppCustomDecodingBackendVTables,
-        ma_uint32 customDecodingBackendCount,
-        void* pCustomDecodingBackendUserData,
-        ma_resampler_config resampling
+        ma_allocation_callbacks allocationCallbacks;
+        ma_log* pLog;
+        ma_format decodedFormat;
+        ma_uint32 decodedChannels;
+        ma_uint32 decodedSampleRate;
+        ma_uint32 jobThreadCount;
+        usize jobThreadStackSize;
+        ma_uint32 jobQueueCapacity;
+        ma_uint32 flags;
+        ma_vfs* pVFS;
+        ma_decoding_backend_vtable** ppCustomDecodingBackendVTables;
+        ma_uint32 customDecodingBackendCount;
+        void* pCustomDecodingBackendUserData;
+        ma_resampler_config resampling;
     }
 
     pub extern "C" ma_resource_manager_config ma_resource_manager_config_init();
     pub struct ma_resource_manager
     {
-        ma_resource_manager_config config,
-        ma_resource_manager_data_buffer_node* pRootDataBufferNode,
-        ma_mutex dataBufferBSTLock,
-        ma_thread[64] jobThreads,
-        ma_job_queue jobQueue,
-        ma_default_vfs defaultVFS,
-        ma_log log
+        ma_resource_manager_config config;
+        ma_resource_manager_data_buffer_node* pRootDataBufferNode;
+        ma_mutex dataBufferBSTLock;
+        ma_thread[64] jobThreads;
+        ma_job_queue jobQueue;
+        ma_default_vfs defaultVFS;
+        ma_log log;
     }
 
     pub extern "C" ma_result ma_resource_manager_init(const ma_resource_manager_config* pConfig, ma_resource_manager* pResourceManager);
@@ -2692,9 +2692,9 @@ namespace Miniaudio
     pub extern "C" ma_result ma_resource_manager_process_next_job(ma_resource_manager* pResourceManager);
     pub struct ma_stack
     {
-        usize offset,
-        usize sizeInBytes,
-        u8[1] _data
+        usize offset;
+        usize sizeInBytes;
+        u8[1] _data;
     }
 
     pub typename ma_node = void;
@@ -2709,68 +2709,68 @@ namespace Miniaudio
     pub const ma_node_state ma_node_state_stopped = 1;
     pub struct ma_node_vtable
     {
-        (ma_node*, const f32**, ma_uint32*, f32**, ma_uint32*) onProcess,
-        (ma_node*, ma_uint32, ma_uint32*) -> ma_result onGetRequiredInputFrameCount,
-        ma_uint8 inputBusCount,
-        ma_uint8 outputBusCount,
-        ma_uint32 flags
+        void (ma_node*, const f32**, ma_uint32*, f32**, ma_uint32*) onProcess;
+        ma_result (ma_node*, ma_uint32, ma_uint32*) onGetRequiredInputFrameCount;
+        ma_uint8 inputBusCount;
+        ma_uint8 outputBusCount;
+        ma_uint32 flags;
     }
 
     pub struct ma_node_config
     {
-        const ma_node_vtable* vtable,
-        ma_node_state initialState,
-        ma_uint32 inputBusCount,
-        ma_uint32 outputBusCount,
-        const ma_uint32* pInputChannels,
-        const ma_uint32* pOutputChannels
+        const ma_node_vtable* vtable;
+        ma_node_state initialState;
+        ma_uint32 inputBusCount;
+        ma_uint32 outputBusCount;
+        const ma_uint32* pInputChannels;
+        const ma_uint32* pOutputChannels;
     }
 
     pub extern "C" ma_node_config ma_node_config_init();
     pub struct ma_node_output_bus
     {
-        ma_node* pNode,
-        ma_uint8 outputBusIndex,
-        ma_uint8 channels,
-        ma_uint8 inputNodeInputBusIndex,
-        ma_uint32 flags,
-        ma_uint32 refCount,
-        ma_bool32 isAttached,
-        ma_spinlock lock,
-        f32 volume,
-        ma_node_output_bus* pNext,
-        ma_node_output_bus* pPrev,
-        ma_node* pInputNode
+        ma_node* pNode;
+        ma_uint8 outputBusIndex;
+        ma_uint8 channels;
+        ma_uint8 inputNodeInputBusIndex;
+        ma_uint32 flags;
+        ma_uint32 refCount;
+        ma_bool32 isAttached;
+        ma_spinlock lock;
+        f32 volume;
+        ma_node_output_bus* pNext;
+        ma_node_output_bus* pPrev;
+        ma_node* pInputNode;
     }
 
     pub struct ma_node_input_bus
     {
-        ma_node_output_bus head,
-        ma_uint32 nextCounter,
-        ma_spinlock lock,
-        ma_uint8 channels
+        ma_node_output_bus head;
+        ma_uint32 nextCounter;
+        ma_spinlock lock;
+        ma_uint8 channels;
     }
 
     pub struct ma_node_base
     {
-        ma_node_graph* pNodeGraph,
-        const ma_node_vtable* vtable,
-        ma_uint32 inputBusCount,
-        ma_uint32 outputBusCount,
-        ma_node_input_bus* pInputBuses,
-        ma_node_output_bus* pOutputBuses,
-        f32* pCachedData,
-        ma_uint16 cachedDataCapInFramesPerBus,
-        ma_uint16 cachedFrameCountOut,
-        ma_uint16 cachedFrameCountIn,
-        ma_uint16 consumedFrameCountIn,
-        ma_node_state state,
-        ma_uint64[2] stateTimes,
-        ma_uint64 localTime,
-        ma_node_input_bus[2] _inputBuses,
-        ma_node_output_bus[2] _outputBuses,
-        void* _pHeap,
-        ma_bool32 _ownsHeap
+        ma_node_graph* pNodeGraph;
+        const ma_node_vtable* vtable;
+        ma_uint32 inputBusCount;
+        ma_uint32 outputBusCount;
+        ma_node_input_bus* pInputBuses;
+        ma_node_output_bus* pOutputBuses;
+        f32* pCachedData;
+        ma_uint16 cachedDataCapInFramesPerBus;
+        ma_uint16 cachedFrameCountOut;
+        ma_uint16 cachedFrameCountIn;
+        ma_uint16 consumedFrameCountIn;
+        ma_node_state state;
+        ma_uint64[2] stateTimes;
+        ma_uint64 localTime;
+        ma_node_input_bus[2] _inputBuses;
+        ma_node_output_bus[2] _outputBuses;
+        void* _pHeap;
+        ma_bool32 _ownsHeap;
     }
 
     pub extern "C" ma_result ma_node_get_heap_size(ma_node_graph* pNodeGraph, const ma_node_config* pConfig, usize* pHeapSizeInBytes);
@@ -2797,21 +2797,21 @@ namespace Miniaudio
     pub extern "C" ma_result ma_node_set_time(ma_node* pNode, ma_uint64 localTime);
     pub struct ma_node_graph_config
     {
-        ma_uint32 channels,
-        ma_uint32 processingSizeInFrames,
-        usize preMixStackSizeInBytes
+        ma_uint32 channels;
+        ma_uint32 processingSizeInFrames;
+        usize preMixStackSizeInBytes;
     }
 
     pub extern "C" ma_node_graph_config ma_node_graph_config_init(ma_uint32 channels);
     pub struct ma_node_graph
     {
-        ma_node_base base,
-        ma_node_base endpoint,
-        f32* pProcessingCache,
-        ma_uint32 processingCacheFramesRemaining,
-        ma_uint32 processingSizeInFrames,
-        ma_bool32 isReading,
-        ma_stack* pPreMixStack
+        ma_node_base base;
+        ma_node_base endpoint;
+        f32* pProcessingCache;
+        ma_uint32 processingCacheFramesRemaining;
+        ma_uint32 processingSizeInFrames;
+        ma_bool32 isReading;
+        ma_stack* pPreMixStack;
     }
 
     pub extern "C" ma_result ma_node_graph_init(const ma_node_graph_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_node_graph* pNodeGraph);
@@ -2824,15 +2824,15 @@ namespace Miniaudio
     pub extern "C" ma_uint32 ma_node_graph_get_processing_size_in_frames(const ma_node_graph* pNodeGraph);
     pub struct ma_data_source_node_config
     {
-        ma_node_config nodeConfig,
-        ma_data_source* pDataSource
+        ma_node_config nodeConfig;
+        ma_data_source* pDataSource;
     }
 
     pub extern "C" ma_data_source_node_config ma_data_source_node_config_init(ma_data_source* pDataSource);
     pub struct ma_data_source_node
     {
-        ma_node_base base,
-        ma_data_source* pDataSource
+        ma_node_base base;
+        ma_data_source* pDataSource;
     }
 
     pub extern "C" ma_result ma_data_source_node_init(ma_node_graph* pNodeGraph, const ma_data_source_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_data_source_node* pDataSourceNode);
@@ -2841,30 +2841,30 @@ namespace Miniaudio
     pub extern "C" ma_bool32 ma_data_source_node_is_looping(ma_data_source_node* pDataSourceNode);
     pub struct ma_splitter_node_config
     {
-        ma_node_config nodeConfig,
-        ma_uint32 channels,
-        ma_uint32 outputBusCount
+        ma_node_config nodeConfig;
+        ma_uint32 channels;
+        ma_uint32 outputBusCount;
     }
 
     pub extern "C" ma_splitter_node_config ma_splitter_node_config_init(ma_uint32 channels);
     pub struct ma_splitter_node
     {
-        ma_node_base base
+        ma_node_base base;
     }
 
     pub extern "C" ma_result ma_splitter_node_init(ma_node_graph* pNodeGraph, const ma_splitter_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_splitter_node* pSplitterNode);
     pub extern "C" ma_splitter_node_uninit(ma_splitter_node* pSplitterNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_biquad_node_config
     {
-        ma_node_config nodeConfig,
-        ma_biquad_config biquad
+        ma_node_config nodeConfig;
+        ma_biquad_config biquad;
     }
 
     pub extern "C" ma_biquad_node_config ma_biquad_node_config_init(ma_uint32 channels, f32 b0, f32 b1, f32 b2, f32 a0, f32 a1, f32 a2);
     pub struct ma_biquad_node
     {
-        ma_node_base baseNode,
-        ma_biquad biquad
+        ma_node_base baseNode;
+        ma_biquad biquad;
     }
 
     pub extern "C" ma_result ma_biquad_node_init(ma_node_graph* pNodeGraph, const ma_biquad_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_biquad_node* pNode);
@@ -2872,15 +2872,15 @@ namespace Miniaudio
     pub extern "C" ma_biquad_node_uninit(ma_biquad_node* pNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_lpf_node_config
     {
-        ma_node_config nodeConfig,
-        ma_lpf_config lpf
+        ma_node_config nodeConfig;
+        ma_lpf_config lpf;
     }
 
     pub extern "C" ma_lpf_node_config ma_lpf_node_config_init(ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, ma_uint32 order);
     pub struct ma_lpf_node
     {
-        ma_node_base baseNode,
-        ma_lpf lpf
+        ma_node_base baseNode;
+        ma_lpf lpf;
     }
 
     pub extern "C" ma_result ma_lpf_node_init(ma_node_graph* pNodeGraph, const ma_lpf_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_lpf_node* pNode);
@@ -2888,15 +2888,15 @@ namespace Miniaudio
     pub extern "C" ma_lpf_node_uninit(ma_lpf_node* pNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_hpf_node_config
     {
-        ma_node_config nodeConfig,
-        ma_hpf_config hpf
+        ma_node_config nodeConfig;
+        ma_hpf_config hpf;
     }
 
     pub extern "C" ma_hpf_node_config ma_hpf_node_config_init(ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, ma_uint32 order);
     pub struct ma_hpf_node
     {
-        ma_node_base baseNode,
-        ma_hpf hpf
+        ma_node_base baseNode;
+        ma_hpf hpf;
     }
 
     pub extern "C" ma_result ma_hpf_node_init(ma_node_graph* pNodeGraph, const ma_hpf_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_hpf_node* pNode);
@@ -2904,15 +2904,15 @@ namespace Miniaudio
     pub extern "C" ma_hpf_node_uninit(ma_hpf_node* pNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_bpf_node_config
     {
-        ma_node_config nodeConfig,
-        ma_bpf_config bpf
+        ma_node_config nodeConfig;
+        ma_bpf_config bpf;
     }
 
     pub extern "C" ma_bpf_node_config ma_bpf_node_config_init(ma_uint32 channels, ma_uint32 sampleRate, f64 cutoffFrequency, ma_uint32 order);
     pub struct ma_bpf_node
     {
-        ma_node_base baseNode,
-        ma_bpf bpf
+        ma_node_base baseNode;
+        ma_bpf bpf;
     }
 
     pub extern "C" ma_result ma_bpf_node_init(ma_node_graph* pNodeGraph, const ma_bpf_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_bpf_node* pNode);
@@ -2920,15 +2920,15 @@ namespace Miniaudio
     pub extern "C" ma_bpf_node_uninit(ma_bpf_node* pNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_notch_node_config
     {
-        ma_node_config nodeConfig,
-        ma_notch_config notch
+        ma_node_config nodeConfig;
+        ma_notch_config notch;
     }
 
     pub extern "C" ma_notch_node_config ma_notch_node_config_init(ma_uint32 channels, ma_uint32 sampleRate, f64 q, f64 frequency);
     pub struct ma_notch_node
     {
-        ma_node_base baseNode,
-        ma_notch2 notch
+        ma_node_base baseNode;
+        ma_notch2 notch;
     }
 
     pub extern "C" ma_result ma_notch_node_init(ma_node_graph* pNodeGraph, const ma_notch_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_notch_node* pNode);
@@ -2936,15 +2936,15 @@ namespace Miniaudio
     pub extern "C" ma_notch_node_uninit(ma_notch_node* pNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_peak_node_config
     {
-        ma_node_config nodeConfig,
-        ma_peak_config peak
+        ma_node_config nodeConfig;
+        ma_peak_config peak;
     }
 
     pub extern "C" ma_peak_node_config ma_peak_node_config_init(ma_uint32 channels, ma_uint32 sampleRate, f64 gainDB, f64 q, f64 frequency);
     pub struct ma_peak_node
     {
-        ma_node_base baseNode,
-        ma_peak2 peak
+        ma_node_base baseNode;
+        ma_peak2 peak;
     }
 
     pub extern "C" ma_result ma_peak_node_init(ma_node_graph* pNodeGraph, const ma_peak_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_peak_node* pNode);
@@ -2952,15 +2952,15 @@ namespace Miniaudio
     pub extern "C" ma_peak_node_uninit(ma_peak_node* pNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_loshelf_node_config
     {
-        ma_node_config nodeConfig,
-        ma_loshelf_config loshelf
+        ma_node_config nodeConfig;
+        ma_loshelf_config loshelf;
     }
 
     pub extern "C" ma_loshelf_node_config ma_loshelf_node_config_init(ma_uint32 channels, ma_uint32 sampleRate, f64 gainDB, f64 q, f64 frequency);
     pub struct ma_loshelf_node
     {
-        ma_node_base baseNode,
-        ma_loshelf2 loshelf
+        ma_node_base baseNode;
+        ma_loshelf2 loshelf;
     }
 
     pub extern "C" ma_result ma_loshelf_node_init(ma_node_graph* pNodeGraph, const ma_loshelf_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_loshelf_node* pNode);
@@ -2968,15 +2968,15 @@ namespace Miniaudio
     pub extern "C" ma_loshelf_node_uninit(ma_loshelf_node* pNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_hishelf_node_config
     {
-        ma_node_config nodeConfig,
-        ma_hishelf_config hishelf
+        ma_node_config nodeConfig;
+        ma_hishelf_config hishelf;
     }
 
     pub extern "C" ma_hishelf_node_config ma_hishelf_node_config_init(ma_uint32 channels, ma_uint32 sampleRate, f64 gainDB, f64 q, f64 frequency);
     pub struct ma_hishelf_node
     {
-        ma_node_base baseNode,
-        ma_hishelf2 hishelf
+        ma_node_base baseNode;
+        ma_hishelf2 hishelf;
     }
 
     pub extern "C" ma_result ma_hishelf_node_init(ma_node_graph* pNodeGraph, const ma_hishelf_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_hishelf_node* pNode);
@@ -2984,15 +2984,15 @@ namespace Miniaudio
     pub extern "C" ma_hishelf_node_uninit(ma_hishelf_node* pNode, const ma_allocation_callbacks* pAllocationCallbacks);
     pub struct ma_delay_node_config
     {
-        ma_node_config nodeConfig,
-        ma_delay_config delay
+        ma_node_config nodeConfig;
+        ma_delay_config delay;
     }
 
     pub extern "C" ma_delay_node_config ma_delay_node_config_init(ma_uint32 channels, ma_uint32 sampleRate, ma_uint32 delayInFrames, f32 decay);
     pub struct ma_delay_node
     {
-        ma_node_base baseNode,
-        ma_delay delay
+        ma_node_base baseNode;
+        ma_delay delay;
     }
 
     pub extern "C" ma_result ma_delay_node_init(ma_node_graph* pNodeGraph, const ma_delay_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_delay_node* pDelayNode);
@@ -3018,188 +3018,188 @@ namespace Miniaudio
     pub const ma_engine_node_type ma_engine_node_type_group = 1;
     pub struct ma_engine_node_config
     {
-        ma_engine* pEngine,
-        ma_engine_node_type type,
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        ma_uint32 sampleRate,
-        ma_uint32 volumeSmoothTimeInPCMFrames,
-        ma_mono_expansion_mode monoExpansionMode,
-        ma_bool8 isPitchDisabled,
-        ma_bool8 isSpatializationDisabled,
-        ma_uint8 pinnedListenerIndex,
-        ma_resampler_config resampling
+        ma_engine* pEngine;
+        ma_engine_node_type type;
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        ma_uint32 sampleRate;
+        ma_uint32 volumeSmoothTimeInPCMFrames;
+        ma_mono_expansion_mode monoExpansionMode;
+        ma_bool8 isPitchDisabled;
+        ma_bool8 isSpatializationDisabled;
+        ma_uint8 pinnedListenerIndex;
+        ma_resampler_config resampling;
     }
 
     pub extern "C" ma_engine_node_config ma_engine_node_config_init(ma_engine* pEngine, ma_engine_node_type type, ma_uint32 flags);
     pub struct ma_engine_node_fadeSettings
     {
-        ma_atomic_float volumeBeg,
-        ma_atomic_float volumeEnd,
-        ma_atomic_uint64 fadeLengthInFrames,
-        ma_atomic_uint64 absoluteGlobalTimeInFrames
+        ma_atomic_float volumeBeg;
+        ma_atomic_float volumeEnd;
+        ma_atomic_uint64 fadeLengthInFrames;
+        ma_atomic_uint64 absoluteGlobalTimeInFrames;
     }
 
     pub struct ma_engine_node
     {
-        ma_node_base baseNode,
-        ma_engine* pEngine,
-        ma_uint32 sampleRate,
-        ma_uint32 volumeSmoothTimeInPCMFrames,
-        ma_mono_expansion_mode monoExpansionMode,
-        ma_fader fader,
-        ma_resampler resampler,
-        ma_spatializer spatializer,
-        ma_panner panner,
-        ma_gainer volumeGainer,
-        ma_atomic_float volume,
-        f32 oldVolume,
-        f32 pitch,
-        f32 oldPitch,
-        f32 oldDopplerPitch,
-        ma_bool32 isPitchDisabled,
-        ma_bool32 isSpatializationDisabled,
-        ma_uint32 pinnedListenerIndex,
-        ma_engine_node_fadeSettings fadeSettings,
-        ma_bool8 _ownsHeap,
-        void* _pHeap
+        ma_node_base baseNode;
+        ma_engine* pEngine;
+        ma_uint32 sampleRate;
+        ma_uint32 volumeSmoothTimeInPCMFrames;
+        ma_mono_expansion_mode monoExpansionMode;
+        ma_fader fader;
+        ma_resampler resampler;
+        ma_spatializer spatializer;
+        ma_panner panner;
+        ma_gainer volumeGainer;
+        ma_atomic_float volume;
+        f32 oldVolume;
+        f32 pitch;
+        f32 oldPitch;
+        f32 oldDopplerPitch;
+        ma_bool32 isPitchDisabled;
+        ma_bool32 isSpatializationDisabled;
+        ma_uint32 pinnedListenerIndex;
+        ma_engine_node_fadeSettings fadeSettings;
+        ma_bool8 _ownsHeap;
+        void* _pHeap;
     }
 
     pub extern "C" ma_result ma_engine_node_get_heap_size(const ma_engine_node_config* pConfig, usize* pHeapSizeInBytes);
     pub extern "C" ma_result ma_engine_node_init_preallocated(const ma_engine_node_config* pConfig, void* pHeap, ma_engine_node* pEngineNode);
     pub extern "C" ma_result ma_engine_node_init(const ma_engine_node_config* pConfig, const ma_allocation_callbacks* pAllocationCallbacks, ma_engine_node* pEngineNode);
     pub extern "C" ma_engine_node_uninit(ma_engine_node* pEngineNode, const ma_allocation_callbacks* pAllocationCallbacks);
-    pub typename ma_sound_end_proc = (void*, ma_sound*);
+    pub typename ma_sound_end_proc = void (void*, ma_sound*);
     pub struct ma_sound_config @feat(POSIX)
     {
-        const char* pFilePath,
-        const i32* pFilePathW,
-        ma_data_source* pDataSource,
-        ma_node* pInitialAttachment,
-        ma_uint32 initialAttachmentInputBusIndex,
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        ma_mono_expansion_mode monoExpansionMode,
-        ma_uint32 flags,
-        ma_uint32 volumeSmoothTimeInPCMFrames,
-        ma_uint64 initialSeekPointInPCMFrames,
-        ma_uint64 rangeBegInPCMFrames,
-        ma_uint64 rangeEndInPCMFrames,
-        ma_uint64 loopPointBegInPCMFrames,
-        ma_uint64 loopPointEndInPCMFrames,
-        ma_sound_end_proc endCallback,
-        void* pEndCallbackUserData,
-        ma_resampler_config pitchResampling,
-        ma_resource_manager_pipeline_notifications initNotifications,
-        ma_fence* pDoneFence,
-        ma_bool32 isLooping
+        const char* pFilePath;
+        const i32* pFilePathW;
+        ma_data_source* pDataSource;
+        ma_node* pInitialAttachment;
+        ma_uint32 initialAttachmentInputBusIndex;
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        ma_mono_expansion_mode monoExpansionMode;
+        ma_uint32 flags;
+        ma_uint32 volumeSmoothTimeInPCMFrames;
+        ma_uint64 initialSeekPointInPCMFrames;
+        ma_uint64 rangeBegInPCMFrames;
+        ma_uint64 rangeEndInPCMFrames;
+        ma_uint64 loopPointBegInPCMFrames;
+        ma_uint64 loopPointEndInPCMFrames;
+        ma_sound_end_proc endCallback;
+        void* pEndCallbackUserData;
+        ma_resampler_config pitchResampling;
+        ma_resource_manager_pipeline_notifications initNotifications;
+        ma_fence* pDoneFence;
+        ma_bool32 isLooping;
     }
 
     pub struct ma_sound_config @feat(WIN32)
     {
-        const char* pFilePath,
-        const u16* pFilePathW,
-        ma_data_source* pDataSource,
-        ma_node* pInitialAttachment,
-        ma_uint32 initialAttachmentInputBusIndex,
-        ma_uint32 channelsIn,
-        ma_uint32 channelsOut,
-        ma_mono_expansion_mode monoExpansionMode,
-        ma_uint32 flags,
-        ma_uint32 volumeSmoothTimeInPCMFrames,
-        ma_uint64 initialSeekPointInPCMFrames,
-        ma_uint64 rangeBegInPCMFrames,
-        ma_uint64 rangeEndInPCMFrames,
-        ma_uint64 loopPointBegInPCMFrames,
-        ma_uint64 loopPointEndInPCMFrames,
-        ma_sound_end_proc endCallback,
-        void* pEndCallbackUserData,
-        ma_resampler_config pitchResampling,
-        ma_resource_manager_pipeline_notifications initNotifications,
-        ma_fence* pDoneFence,
-        ma_bool32 isLooping
+        const char* pFilePath;
+        const u16* pFilePathW;
+        ma_data_source* pDataSource;
+        ma_node* pInitialAttachment;
+        ma_uint32 initialAttachmentInputBusIndex;
+        ma_uint32 channelsIn;
+        ma_uint32 channelsOut;
+        ma_mono_expansion_mode monoExpansionMode;
+        ma_uint32 flags;
+        ma_uint32 volumeSmoothTimeInPCMFrames;
+        ma_uint64 initialSeekPointInPCMFrames;
+        ma_uint64 rangeBegInPCMFrames;
+        ma_uint64 rangeEndInPCMFrames;
+        ma_uint64 loopPointBegInPCMFrames;
+        ma_uint64 loopPointEndInPCMFrames;
+        ma_sound_end_proc endCallback;
+        void* pEndCallbackUserData;
+        ma_resampler_config pitchResampling;
+        ma_resource_manager_pipeline_notifications initNotifications;
+        ma_fence* pDoneFence;
+        ma_bool32 isLooping;
     }
 
     pub extern "C" ma_sound_config ma_sound_config_init();
     pub extern "C" ma_sound_config ma_sound_config_init_2(ma_engine* pEngine);
     pub struct ma_sound
     {
-        ma_engine_node engineNode,
-        ma_data_source* pDataSource,
-        ma_uint64 seekTarget,
-        ma_bool32 atEnd,
-        ma_sound_end_proc endCallback,
-        void* pEndCallbackUserData,
-        f32* pProcessingCache,
-        ma_uint32 processingCacheFramesRemaining,
-        ma_uint32 processingCacheCap,
-        ma_bool8 ownsDataSource,
-        ma_resource_manager_data_source* pResourceManagerDataSource
+        ma_engine_node engineNode;
+        ma_data_source* pDataSource;
+        ma_uint64 seekTarget;
+        ma_bool32 atEnd;
+        ma_sound_end_proc endCallback;
+        void* pEndCallbackUserData;
+        f32* pProcessingCache;
+        ma_uint32 processingCacheFramesRemaining;
+        ma_uint32 processingCacheCap;
+        ma_bool8 ownsDataSource;
+        ma_resource_manager_data_source* pResourceManagerDataSource;
     }
 
     pub struct ma_sound_inlined
     {
-        ma_sound sound,
-        ma_sound_inlined* pNext,
-        ma_sound_inlined* pPrev
+        ma_sound sound;
+        ma_sound_inlined* pNext;
+        ma_sound_inlined* pPrev;
     }
 
     pub typename ma_sound_group_config = ma_sound_config;
     pub typename ma_sound_group = ma_sound;
     pub extern "C" ma_sound_group_config ma_sound_group_config_init();
     pub extern "C" ma_sound_group_config ma_sound_group_config_init_2(ma_engine* pEngine);
-    pub typename ma_engine_process_proc = (void*, f32*, ma_uint64);
+    pub typename ma_engine_process_proc = void (void*, f32*, ma_uint64);
     pub struct ma_engine_config
     {
-        ma_resource_manager* pResourceManager,
-        ma_context* pContext,
-        ma_device* pDevice,
-        ma_device_id* pPlaybackDeviceID,
-        ma_device_data_proc dataCallback,
-        ma_device_notification_proc notificationCallback,
-        ma_log* pLog,
-        ma_uint32 listenerCount,
-        ma_uint32 channels,
-        ma_uint32 sampleRate,
-        ma_uint32 periodSizeInFrames,
-        ma_uint32 periodSizeInMilliseconds,
-        ma_uint32 gainSmoothTimeInFrames,
-        ma_uint32 gainSmoothTimeInMilliseconds,
-        ma_uint32 defaultVolumeSmoothTimeInPCMFrames,
-        ma_uint32 preMixStackSizeInBytes,
-        ma_allocation_callbacks allocationCallbacks,
-        ma_bool32 noAutoStart,
-        ma_bool32 noDevice,
-        ma_mono_expansion_mode monoExpansionMode,
-        ma_vfs* pResourceManagerVFS,
-        ma_engine_process_proc onProcess,
-        void* pProcessUserData,
-        ma_resampler_config resourceManagerResampling,
-        ma_resampler_config pitchResampling
+        ma_resource_manager* pResourceManager;
+        ma_context* pContext;
+        ma_device* pDevice;
+        ma_device_id* pPlaybackDeviceID;
+        ma_device_data_proc dataCallback;
+        ma_device_notification_proc notificationCallback;
+        ma_log* pLog;
+        ma_uint32 listenerCount;
+        ma_uint32 channels;
+        ma_uint32 sampleRate;
+        ma_uint32 periodSizeInFrames;
+        ma_uint32 periodSizeInMilliseconds;
+        ma_uint32 gainSmoothTimeInFrames;
+        ma_uint32 gainSmoothTimeInMilliseconds;
+        ma_uint32 defaultVolumeSmoothTimeInPCMFrames;
+        ma_uint32 preMixStackSizeInBytes;
+        ma_allocation_callbacks allocationCallbacks;
+        ma_bool32 noAutoStart;
+        ma_bool32 noDevice;
+        ma_mono_expansion_mode monoExpansionMode;
+        ma_vfs* pResourceManagerVFS;
+        ma_engine_process_proc onProcess;
+        void* pProcessUserData;
+        ma_resampler_config resourceManagerResampling;
+        ma_resampler_config pitchResampling;
     }
 
     pub extern "C" ma_engine_config ma_engine_config_init();
     pub struct ma_engine
     {
-        ma_node_graph nodeGraph,
-        ma_resource_manager* pResourceManager,
-        ma_device* pDevice,
-        ma_log* pLog,
-        ma_uint32 sampleRate,
-        ma_uint32 listenerCount,
-        ma_spatializer_listener[4] listeners,
-        ma_allocation_callbacks allocationCallbacks,
-        ma_bool8 ownsResourceManager,
-        ma_bool8 ownsDevice,
-        ma_spinlock inlinedSoundLock,
-        ma_sound_inlined* pInlinedSoundHead,
-        ma_uint32 inlinedSoundCount,
-        ma_uint32 gainSmoothTimeInFrames,
-        ma_uint32 defaultVolumeSmoothTimeInPCMFrames,
-        ma_mono_expansion_mode monoExpansionMode,
-        ma_engine_process_proc onProcess,
-        void* pProcessUserData,
-        ma_resampler_config pitchResamplingConfig
+        ma_node_graph nodeGraph;
+        ma_resource_manager* pResourceManager;
+        ma_device* pDevice;
+        ma_log* pLog;
+        ma_uint32 sampleRate;
+        ma_uint32 listenerCount;
+        ma_spatializer_listener[4] listeners;
+        ma_allocation_callbacks allocationCallbacks;
+        ma_bool8 ownsResourceManager;
+        ma_bool8 ownsDevice;
+        ma_spinlock inlinedSoundLock;
+        ma_sound_inlined* pInlinedSoundHead;
+        ma_uint32 inlinedSoundCount;
+        ma_uint32 gainSmoothTimeInFrames;
+        ma_uint32 defaultVolumeSmoothTimeInPCMFrames;
+        ma_mono_expansion_mode monoExpansionMode;
+        ma_engine_process_proc onProcess;
+        void* pProcessUserData;
+        ma_resampler_config pitchResamplingConfig;
     }
 
     pub extern "C" ma_result ma_engine_init(const ma_engine_config* pConfig, ma_engine* pEngine);
@@ -3382,8 +3382,8 @@ namespace Miniaudio
     pub typename ma_semaphore @feat(WIN32) = ma_handle;
     pub struct ma_IMMNotificationClient @feat(WIN32)
     {
-        void* lpVtbl,
-        ma_uint32 counter,
-        ma_device* pDevice
+        void* lpVtbl;
+        ma_uint32 counter;
+        ma_device* pDevice;
     }
 }

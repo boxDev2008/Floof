@@ -1171,40 +1171,11 @@ public:
         
         if (Match("const"))
             type->is_const = true;
-        
-        if (Match('('))
-        {
-            type->is_function_type = true;
 
-            if (!Check(')'))
-            {
-                do {
-                    // Parameter names are optional: (i32 x) and (i32) are equivalent
-                    type->param_types.push_back(ParseType());
-                    Match(TokenType_Identifier);
-                } while (Match(','));
-            }
+        if (Check('('))
+            throw std::runtime_error("Function types are written with the return type first, e.g. 'void (i32, i32)' or "
+                "'i32 (i32 a, i32 b)', on line " + std::to_string(CurrentLine()) + " in module " + m_moduleName);
 
-            Expect(')', "Expected ')'");
-            
-            while (Match('['))
-            {
-                if (Match(']'))
-                    type->array_dimensions.push_back(-1);
-                else
-                {
-                    Expect(TokenType_Number, "Expected array size");
-                    type->array_dimensions.push_back(std::stoi(m_last.value));
-                    Expect(']', "Expected ']'");
-                }
-            }
-
-            if (Match(TokenType_Arrow))
-                type->return_type = ParseType();
-            
-            return type;
-        }
-        
         Expect(TokenType_Identifier, "Expected type name");
         type->name = m_last.value;
 
@@ -1232,6 +1203,31 @@ public:
                 type->pointer_const.push_back(false);
         }
         
+        // C-style function type: the return type, then the parameters, e.g. 'void* (Foo*, u32)'
+        while (Check('('))
+        {
+            Advance();
+            auto function = std::make_unique<TypeNode>();
+            function->line = type->line;
+            function->is_function_type = true;
+
+            if (!Check(')'))
+            {
+                do {
+                    // Parameter names are optional: (i32 x) and (i32) are equivalent
+                    function->param_types.push_back(ParseType());
+                    Match(TokenType_Identifier);
+                } while (Match(','));
+            }
+            Expect(')', "Expected ')' after function type parameters");
+
+            const bool returnsVoid = type->name == "void" && type->pointer_depth == 0 && !type->is_const &&
+                type->generic_args.empty() && !type->is_function_type;
+            if (!returnsVoid)
+                function->return_type = std::move(type);
+            type = std::move(function);
+        }
+
         while (allowArrayDims && Match('['))
         {
             if (Match(']'))
@@ -2169,14 +2165,10 @@ public:
 
             struct_decl->fields.push_back(std::move(field));
 
-            if (Match(','))
-            {
-                if (Check('}'))
-                    break;
-                continue;
-            }
-
-            break;
+            if (Check(','))
+                throw std::runtime_error("Struct fields end with ';', not ',', on line " + std::to_string(CurrentLine())
+                    + " in module " + m_moduleName);
+            Expect(';', "Expected ';' after struct field");
         }
 
         Expect('}', "Expected '}'");
@@ -2282,7 +2274,7 @@ private:
     // or (at top level) also '(', '<' or '@'. Otherwise nothing is consumed and null is returned.
     std::unique_ptr<TypeNode> TryParseDeclType(bool topLevel)
     {
-        if (!Check('(') && !(Check(TokenType_Identifier) && !IsReservedWord(m_current.value)))
+        if (!(Check(TokenType_Identifier) && !IsReservedWord(m_current.value)))
             return nullptr;
 
         State state = SaveState();
@@ -2388,8 +2380,17 @@ private:
         }
         catch (const std::runtime_error&) {}
 
+        // 'f(x)' reads as both a call and a function type returning 'f', so a function type only counts
+        // as certain when its return type could not be an expression
         const TypeNode* type = typeofExpr->type.get();
-        if (type && (type->pointer_depth > 0 || type->is_const || type->is_function_type || !type->generic_args.empty()))
+        auto certainlyType = [](const TypeNode* t) {
+            static const std::set<std::string> builtins = {"void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16",
+                "u32", "u64", "usize", "ssize", "f32", "f64", "any", "typeid"};
+            return t->pointer_depth > 0 || t->is_const || !t->generic_args.empty() || builtins.count(t->name) > 0;
+        };
+        if (type && type->is_function_type && (!type->return_type || certainlyType(type->return_type.get())))
+            return typeofExpr;
+        if (type && !type->is_function_type && (type->pointer_depth > 0 || type->is_const || !type->generic_args.empty()))
             return typeofExpr;
 
         if (!type)

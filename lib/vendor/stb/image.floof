@@ -25,9 +25,9 @@ namespace Stb
         pub typename stbi_us = u16;
         pub struct stbi_io_callbacks
         {
-            (void*, char*, i32) -> i32 read,
-            (void*, i32) skip,
-            (void*) -> i32 eof
+            i32 (void*, char*, i32) read;
+            void (void*, i32) skip;
+            i32 (void*) eof;
         }
 
         pub extern "C" stbi_uc* stbi_load_from_memory(const stbi_uc* buffer, i32 len, i32* x, i32* y, i32* channels_in_file, i32 desired_channels);
@@ -55,13 +55,13 @@ namespace Stb
         pub extern "C" stbi_image_free(void* retval_from_stbi_load);
         pub struct stbi_info_res
         {
-            i32 type,
-            i32 x,
-            i32 y,
-            i32 comp,
-            i32 is_16_bit,
-            i32 is_hdr,
-            i32 is_iphone_png
+            i32 type;
+            i32 x;
+            i32 y;
+            i32 comp;
+            i32 is_16_bit;
+            i32 is_hdr;
+            i32 is_iphone_png;
         }
 
         pub extern "C" stbi_info_res stbi_info2_from_memory(const stbi_uc* buffer, i32 len);

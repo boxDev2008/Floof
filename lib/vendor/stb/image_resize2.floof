@@ -66,65 +66,65 @@ namespace Stb
         pub const stbir_datatype STBIR_TYPE_FLOAT = 4;
         pub const stbir_datatype STBIR_TYPE_HALF_FLOAT = 5;
         pub extern "C" void* stbir_resize(const void* input_pixels, i32 input_w, i32 input_h, stbir_int64 input_stride_in_bytes, void* output_pixels, i32 output_w, i32 output_h, stbir_int64 output_stride_in_bytes, stbir_pixel_layout pixel_layout, stbir_datatype data_type, stbir_edge edge, stbir_filter filter);
-        pub typename stbir_input_callback = (void*, const void*, i32, i32, i32, void*) -> const void*;
-        pub typename stbir_output_callback = (const void*, i32, i32, i32, void*);
-        pub typename stbir__kernel_callback = (f32, f32, void*) -> f32;
-        pub typename stbir__support_callback = (f32, void*) -> f32;
-        pub typename stbir__kernel_callback_new = (f64, f64, void*) -> f64;
-        pub typename stbir__support_callback_new = (f64, void*) -> f64;
-        pub typename stbir__radius_callback_new = (f64, f64, i32, void*) -> f64;
+        pub typename stbir_input_callback = const void* (void*, const void*, i32, i32, i32, void*);
+        pub typename stbir_output_callback = void (const void*, i32, i32, i32, void*);
+        pub typename stbir__kernel_callback = f32 (f32, f32, void*);
+        pub typename stbir__support_callback = f32 (f32, void*);
+        pub typename stbir__kernel_callback_new = f64 (f64, f64, void*);
+        pub typename stbir__support_callback_new = f64 (f64, void*);
+        pub typename stbir__radius_callback_new = f64 (f64, f64, i32, void*);
         pub struct stbir__info { }
 
         pub struct STBIR_RESIZE
         {
-            void* user_data,
-            const void* input_pixels,
-            i32 input_w,
-            i32 input_h,
-            f64 input_s0,
-            f64 input_t0,
-            f64 input_s1,
-            f64 input_t1,
-            i32 input_s_n0,
-            i32 input_s_n1,
-            i32 input_s_d,
-            i32 input_t_n0,
-            i32 input_t_n1,
-            i32 input_t_d,
-            stbir_input_callback input_cb,
-            void* output_pixels,
-            i32 output_w,
-            i32 output_h,
-            i32 output_subx,
-            i32 output_suby,
-            i32 output_subw,
-            i32 output_subh,
-            stbir_output_callback output_cb,
-            stbir_int64 input_stride_in_bytes,
-            stbir_int64 output_stride_in_bytes,
-            i32 splits,
-            i32 fast_alpha,
-            i32 needs_rebuild,
-            i32 called_alloc,
-            stbir_pixel_layout input_pixel_layout_public,
-            stbir_pixel_layout output_pixel_layout_public,
-            stbir_datatype input_data_type,
-            stbir_datatype output_data_type,
-            stbir_filter horizontal_filter,
-            stbir_filter vertical_filter,
-            stbir_edge horizontal_edge,
-            stbir_edge vertical_edge,
-            stbir__kernel_callback horizontal_filter_kernel,
-            stbir__support_callback horizontal_filter_support,
-            stbir__kernel_callback vertical_filter_kernel,
-            stbir__support_callback vertical_filter_support,
-            stbir__kernel_callback_new horizontal_filter_kernel_new,
-            stbir__support_callback_new horizontal_filter_support_new,
-            stbir__radius_callback_new horizontal_filter_radius,
-            stbir__kernel_callback_new vertical_filter_kernel_new,
-            stbir__support_callback_new vertical_filter_support_new,
-            stbir__radius_callback_new vertical_filter_radius,
-            stbir__info* samplers
+            void* user_data;
+            const void* input_pixels;
+            i32 input_w;
+            i32 input_h;
+            f64 input_s0;
+            f64 input_t0;
+            f64 input_s1;
+            f64 input_t1;
+            i32 input_s_n0;
+            i32 input_s_n1;
+            i32 input_s_d;
+            i32 input_t_n0;
+            i32 input_t_n1;
+            i32 input_t_d;
+            stbir_input_callback input_cb;
+            void* output_pixels;
+            i32 output_w;
+            i32 output_h;
+            i32 output_subx;
+            i32 output_suby;
+            i32 output_subw;
+            i32 output_subh;
+            stbir_output_callback output_cb;
+            stbir_int64 input_stride_in_bytes;
+            stbir_int64 output_stride_in_bytes;
+            i32 splits;
+            i32 fast_alpha;
+            i32 needs_rebuild;
+            i32 called_alloc;
+            stbir_pixel_layout input_pixel_layout_public;
+            stbir_pixel_layout output_pixel_layout_public;
+            stbir_datatype input_data_type;
+            stbir_datatype output_data_type;
+            stbir_filter horizontal_filter;
+            stbir_filter vertical_filter;
+            stbir_edge horizontal_edge;
+            stbir_edge vertical_edge;
+            stbir__kernel_callback horizontal_filter_kernel;
+            stbir__support_callback horizontal_filter_support;
+            stbir__kernel_callback vertical_filter_kernel;
+            stbir__support_callback vertical_filter_support;
+            stbir__kernel_callback_new horizontal_filter_kernel_new;
+            stbir__support_callback_new horizontal_filter_support_new;
+            stbir__radius_callback_new horizontal_filter_radius;
+            stbir__kernel_callback_new vertical_filter_kernel_new;
+            stbir__support_callback_new vertical_filter_support_new;
+            stbir__radius_callback_new vertical_filter_radius;
+            stbir__info* samplers;
         }
 
         pub extern "C" stbir_resize_init(STBIR_RESIZE* resize, const void* input_pixels, i32 input_w, i32 input_h, stbir_int64 input_stride_in_bytes, void* output_pixels, i32 output_w, i32 output_h, stbir_int64 output_stride_in_bytes, stbir_pixel_layout pixel_layout, stbir_datatype data_type);

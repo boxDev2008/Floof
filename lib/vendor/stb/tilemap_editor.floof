@@ -57,8 +57,8 @@ namespace Stb
         pub extern "C" stbte_set_sidewidths(i32 left, i32 right);
         pub extern "C" stbte_set_spacing(stbte_tilemap* tm, i32 spacing_x, i32 spacing_y, i32 palette_spacing_x, i32 palette_spacing_y);
         pub extern "C" stbte_set_layername(stbte_tilemap* tm, i32 layer, const char* layername);
-        pub typename stbte_draw_rect_callback = (i32, i32, i32, i32, u32);
-        pub typename stbte_draw_tile_callback = (i32, i32, u16, i32, f32*);
+        pub typename stbte_draw_rect_callback = void (i32, i32, i32, i32, u32);
+        pub typename stbte_draw_tile_callback = void (i32, i32, u16, i32, f32*);
         pub extern "C" stbte_set_draw_callbacks(stbte_draw_rect_callback draw_rect, stbte_draw_tile_callback draw_tile);
     }
 }

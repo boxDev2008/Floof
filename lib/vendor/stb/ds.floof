@@ -28,24 +28,24 @@ namespace Stb
         pub extern "C" void* stbds_hminit_impl(void* a, usize elemsize);
         pub struct stbds_array_header
         {
-            usize length,
-            usize capacity,
-            void* hash_table,
-            ssize temp
+            usize length;
+            usize capacity;
+            void* hash_table;
+            ssize temp;
         }
 
         pub struct stbds_string_block
         {
-            stbds_string_block* next,
-            char[1048576] storage
+            stbds_string_block* next;
+            char[1048576] storage;
         }
 
         pub struct stbds_string_arena
         {
-            stbds_string_block* storage,
-            usize remaining,
-            u8 block,
-            u8 mode
+            stbds_string_block* storage;
+            usize remaining;
+            u8 block;
+            u8 mode;
         }
 
         pub const i32 STBDS_SH_NONE = 0;

@@ -12,12 +12,12 @@ namespace Stb
         pub extern "C" i32 stbrp_pack_rects(stbrp_context* context, stbrp_rect* rects, i32 num_rects);
         pub struct stbrp_rect
         {
-            i32 id,
-            stbrp_coord w,
-            stbrp_coord h,
-            stbrp_coord x,
-            stbrp_coord y,
-            i32 was_packed
+            i32 id;
+            stbrp_coord w;
+            stbrp_coord h;
+            stbrp_coord x;
+            stbrp_coord y;
+            i32 was_packed;
         }
 
         pub extern "C" stbrp_init_target(stbrp_context* context, i32 width, i32 height, stbrp_node* nodes, i32 num_nodes);
@@ -28,22 +28,22 @@ namespace Stb
         pub const i32 STBRP_HEURISTIC_Skyline_BF_sortHeight = 1;
         pub struct stbrp_node
         {
-            stbrp_coord x,
-            stbrp_coord y,
-            stbrp_node* next
+            stbrp_coord x;
+            stbrp_coord y;
+            stbrp_node* next;
         }
 
         pub struct stbrp_context
         {
-            i32 width,
-            i32 height,
-            i32 align,
-            i32 init_mode,
-            i32 heuristic,
-            i32 num_nodes,
-            stbrp_node* active_head,
-            stbrp_node* free_head,
-            stbrp_node[2] extra
+            i32 width;
+            i32 height;
+            i32 align;
+            i32 init_mode;
+            i32 heuristic;
+            i32 num_nodes;
+            stbrp_node* active_head;
+            stbrp_node* free_head;
+            stbrp_node[2] extra;
         }
     }
 }

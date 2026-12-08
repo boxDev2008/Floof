@@ -14,18 +14,18 @@ namespace FileSystem
     // One entry of a directory listing.
     pub struct DirEntry
     {
-        const char* name,
-        bool is_dir
+        const char* name;
+        bool is_dir;
     }
 
     // An open directory, read with `dir_next`.
     pub struct Dir
     {
-        void* handle,
-        const char* path,
-        void* find_data,
-        char* name,
-        bool pending
+        void* handle;
+        const char* path;
+        void* find_data;
+        char* name;
+        bool pending;
     }
 
     char* copy_n(const char* s, usize n)
@@ -102,7 +102,7 @@ namespace FileSystem
     {
         u16* w = widen(path);
         u32 attrs = Libc.GetFileAttributesW(w);
-        Libc.free(cast(void*) w);
+        free w;
         return attrs;
     }
 
@@ -116,8 +116,8 @@ namespace FileSystem
         u16* wpath = widen(path);
         u16* wmode = widen(mode);
         void* f = Libc._wfopen(wpath, wmode);
-        Libc.free(cast(void*) wpath);
-        Libc.free(cast(void*) wmode);
+        free wpath;
+        free wmode;
         return f;
     }
 
@@ -179,7 +179,7 @@ namespace FileSystem
         u32[9] info;
         u16* w = widen(path);
         i32 ok = Libc.GetFileAttributesExW(w, 0, cast(void*) info);
-        Libc.free(cast(void*) w);
+        free w;
         if ok == 0 { return -1; }
         return (cast(i64) info[7] << 32) | cast(i64) info[8];
     }
@@ -197,7 +197,7 @@ namespace FileSystem
         u32[9] info;
         u16* w = widen(path);
         i32 ok = Libc.GetFileAttributesExW(w, 0, cast(void*) info);
-        Libc.free(cast(void*) w);
+        free w;
         if ok == 0 { return -1; }
         i64 ticks = (cast(i64) info[6] << 32) | cast(i64) info[5];
         return ticks / 10000000 - 11644473600;
@@ -280,7 +280,7 @@ namespace FileSystem
                 break;
             }
         }
-        Libc.free(buf);
+        free buf;
         Libc.fclose(src);
         return Libc.fclose(dst) == 0 && ok;
     }
@@ -296,8 +296,8 @@ namespace FileSystem
         u16* wfrom = widen(from);
         u16* wto = widen(to);
         i32 ok = Libc.MoveFileExW(wfrom, wto, Libc.MOVEFILE_REPLACE_EXISTING | Libc.MOVEFILE_COPY_ALLOWED);
-        Libc.free(cast(void*) wfrom);
-        Libc.free(cast(void*) wto);
+        free wfrom;
+        free wto;
         return ok != 0;
     }
 
@@ -310,7 +310,7 @@ namespace FileSystem
     {
         u16* w = widen(path);
         i32 ok = Libc.CreateDirectoryW(w, null);
-        Libc.free(cast(void*) w);
+        free w;
         return ok != 0;
     }
 
@@ -330,7 +330,7 @@ namespace FileSystem
                 p[i] = saved;
             }
         }
-        Libc.free(cast(void*) p);
+        free p;
         return is_dir(path);
     }
 
@@ -345,7 +345,7 @@ namespace FileSystem
     {
         u16* w = widen(path);
         bool ok = Libc.DeleteFileW(w) != 0 || Libc.RemoveDirectoryW(w) != 0;
-        Libc.free(cast(void*) w);
+        free w;
         return ok;
     }
 
@@ -359,7 +359,7 @@ namespace FileSystem
         {
             char* child = path_join(path, e.name);
             if !remove_all(child) { ok = false; }
-            Libc.free(cast(void*) child);
+            free child;
         }
         dir_close(&d);
         return ok;
@@ -391,7 +391,7 @@ namespace FileSystem
             if (attrs & Libc.FILE_ATTRIBUTE_REPARSE_POINT) == 0 { ok = remove_children(path); }
             ok = Libc.RemoveDirectoryW(w) != 0 && ok;
         }
-        Libc.free(cast(void*) w);
+        free w;
         return ok;
     }
 
@@ -407,7 +407,7 @@ namespace FileSystem
         u16* buf = cast(u16*) Libc.malloc(cast(usize) n * 2);
         Libc.GetCurrentDirectoryW(n, buf);
         char* r = narrow(buf);
-        Libc.free(cast(void*) buf);
+        free buf;
         return r;
     }
 
@@ -420,7 +420,7 @@ namespace FileSystem
     {
         u16* w = widen(path);
         i32 ok = Libc.SetCurrentDirectoryW(w);
-        Libc.free(cast(void*) w);
+        free w;
         return ok != 0;
     }
 
@@ -434,13 +434,13 @@ namespace FileSystem
     {
         char* pattern = path_join(path, "*");
         u16* w = widen(pattern);
-        Libc.free(cast(void*) pattern);
+        free pattern;
         void* data = Libc.malloc(640);
         void* handle = Libc.FindFirstFileW(w, data);
-        Libc.free(cast(void*) w);
+        free w;
         if cast(i64) handle == -1
         {
-            Libc.free(data);
+            free data;
             return Dir{null, path, null, null, false};
         }
         return Dir{handle, path, data, null, true};
@@ -464,7 +464,7 @@ namespace FileSystem
             {
                 char* full = path_join(dir.path, name);
                 directory = is_dir(full);
-                Libc.free(cast(void*) full);
+                free full;
             }
             *out = DirEntry{name, directory};
             return true;
@@ -485,7 +485,7 @@ namespace FileSystem
 
             u32* words = cast(u32*) dir.find_data;
             u16* wname = cast(u16*) (cast(u8*) dir.find_data + 44);
-            Libc.free(cast(void*) dir.name);
+            free dir.name;
             dir.name = narrow(wname);
             if is_dot(dir.name) { continue; }
 
@@ -504,8 +504,8 @@ namespace FileSystem
     pub dir_close(Dir* dir) @feat(WIN32)
     {
         if dir.handle != null { Libc.FindClose(dir.handle); }
-        Libc.free(dir.find_data);
-        Libc.free(cast(void*) dir.name);
+        free dir.find_data;
+        free dir.name;
         dir.handle = null;
         dir.find_data = null;
         dir.name = null;

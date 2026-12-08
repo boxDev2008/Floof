@@ -7,7 +7,7 @@ namespace Stb
     {
         pub const i32 STB_SPRINTF_MIN = 512;
 
-        pub typename STBSP_SPRINTFCB = (const char*, void*, i32) -> char*;
+        pub typename STBSP_SPRINTFCB = char* (const char*, void*, i32);
         pub extern "C" i32 stbsp_vsprintf(char* buf, const char* fmt, void* va);
         pub extern "C" i32 stbsp_vsnprintf(char* buf, i32 count, const char* fmt, void* va);
         pub extern "C" i32 stbsp_sprintf(char* buf, const char* fmt, ...);

@@ -20,9 +20,9 @@ namespace Containers
     // A growable array. Elements are read and written through `data[i]`.
     pub struct List<T>
     {
-        T* data,
-        usize size,
-        usize cap
+        T* data;
+        usize size;
+        usize cap;
     }
 
     pub List<T> list_new<T>()
@@ -102,7 +102,7 @@ namespace Containers
 
     pub list_free<T>(List<T>* list)
     {
-        Libc.free(cast(void*) list.data);
+        free list.data;
         list.data = null;
         list.size = 0;
         list.cap = 0;
@@ -111,12 +111,12 @@ namespace Containers
     // An unordered hash table with open addressing.
     pub struct HashMap<K, V>
     {
-        K* keys,
-        V* values,
-        u8* states,
-        usize size,
-        usize used,
-        usize cap
+        K* keys;
+        V* values;
+        u8* states;
+        usize size;
+        usize used;
+        usize cap;
     }
 
     pub HashMap<K, V> hash_map_new<K, V>()
@@ -176,9 +176,9 @@ namespace Containers
             }
         }
 
-        Libc.free(cast(void*) old_keys);
-        Libc.free(cast(void*) old_values);
-        Libc.free(cast(void*) old_states);
+        free old_keys;
+        free old_values;
+        free old_states;
     }
 
     // Inserts `key` or replaces its value.
@@ -256,9 +256,9 @@ namespace Containers
 
     pub hash_map_free<K, V>(HashMap<K, V>* map)
     {
-        Libc.free(cast(void*) map.keys);
-        Libc.free(cast(void*) map.values);
-        Libc.free(cast(void*) map.states);
+        free map.keys;
+        free map.values;
+        free map.states;
         map.keys = null;
         map.values = null;
         map.states = null;
@@ -270,10 +270,10 @@ namespace Containers
     // A map that keeps its keys sorted. Iterate in order with `keys[i]` and `values[i]`.
     pub struct Map<K, V>
     {
-        K* keys,
-        V* values,
-        usize size,
-        usize cap
+        K* keys;
+        V* values;
+        usize size;
+        usize cap;
     }
 
     pub Map<K, V> map_new<K, V>()
@@ -365,8 +365,8 @@ namespace Containers
 
     pub map_free<K, V>(Map<K, V>* map)
     {
-        Libc.free(cast(void*) map.keys);
-        Libc.free(cast(void*) map.values);
+        free map.keys;
+        free map.values;
         map.keys = null;
         map.values = null;
         map.size = 0;

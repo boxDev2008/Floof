@@ -530,34 +530,34 @@ namespace Sqlite
     pub typename sqlite3_uint64 = sqlite_uint64;
     pub extern "C" i32 sqlite3_close(sqlite3* arg0);
     pub extern "C" i32 sqlite3_close_v2(sqlite3* arg0);
-    pub typename sqlite3_callback = (void*, i32, char**, char**) -> i32;
-    pub extern "C" i32 sqlite3_exec(sqlite3* arg0, const char* sql, (void*, i32, char**, char**) -> i32 callback, void* arg3, char** errmsg);
+    pub typename sqlite3_callback = i32 (void*, i32, char**, char**);
+    pub extern "C" i32 sqlite3_exec(sqlite3* arg0, const char* sql, i32 (void*, i32, char**, char**) callback, void* arg3, char** errmsg);
     pub struct sqlite3_file
     {
-        const sqlite3_io_methods* pMethods
+        const sqlite3_io_methods* pMethods;
     }
 
     pub struct sqlite3_io_methods
     {
-        i32 iVersion,
-        (sqlite3_file*) -> i32 xClose,
-        (sqlite3_file*, void*, i32, sqlite3_int64) -> i32 xRead,
-        (sqlite3_file*, const void*, i32, sqlite3_int64) -> i32 xWrite,
-        (sqlite3_file*, sqlite3_int64) -> i32 xTruncate,
-        (sqlite3_file*, i32) -> i32 xSync,
-        (sqlite3_file*, sqlite3_int64*) -> i32 xFileSize,
-        (sqlite3_file*, i32) -> i32 xLock,
-        (sqlite3_file*, i32) -> i32 xUnlock,
-        (sqlite3_file*, i32*) -> i32 xCheckReservedLock,
-        (sqlite3_file*, i32, void*) -> i32 xFileControl,
-        (sqlite3_file*) -> i32 xSectorSize,
-        (sqlite3_file*) -> i32 xDeviceCharacteristics,
-        (sqlite3_file*, i32, i32, i32, void**) -> i32 xShmMap,
-        (sqlite3_file*, i32, i32, i32) -> i32 xShmLock,
-        (sqlite3_file*) xShmBarrier,
-        (sqlite3_file*, i32) -> i32 xShmUnmap,
-        (sqlite3_file*, sqlite3_int64, i32, void**) -> i32 xFetch,
-        (sqlite3_file*, sqlite3_int64, void*) -> i32 xUnfetch
+        i32 iVersion;
+        i32 (sqlite3_file*) xClose;
+        i32 (sqlite3_file*, void*, i32, sqlite3_int64) xRead;
+        i32 (sqlite3_file*, const void*, i32, sqlite3_int64) xWrite;
+        i32 (sqlite3_file*, sqlite3_int64) xTruncate;
+        i32 (sqlite3_file*, i32) xSync;
+        i32 (sqlite3_file*, sqlite3_int64*) xFileSize;
+        i32 (sqlite3_file*, i32) xLock;
+        i32 (sqlite3_file*, i32) xUnlock;
+        i32 (sqlite3_file*, i32*) xCheckReservedLock;
+        i32 (sqlite3_file*, i32, void*) xFileControl;
+        i32 (sqlite3_file*) xSectorSize;
+        i32 (sqlite3_file*) xDeviceCharacteristics;
+        i32 (sqlite3_file*, i32, i32, i32, void**) xShmMap;
+        i32 (sqlite3_file*, i32, i32, i32) xShmLock;
+        void (sqlite3_file*) xShmBarrier;
+        i32 (sqlite3_file*, i32) xShmUnmap;
+        i32 (sqlite3_file*, sqlite3_int64, i32, void**) xFetch;
+        i32 (sqlite3_file*, sqlite3_int64, void*) xUnfetch;
     }
 
     pub struct sqlite3_mutex { }
@@ -565,10 +565,10 @@ namespace Sqlite
     pub struct sqlite3_api_routines { }
 
     pub typename sqlite3_filename = const char*;
-    pub typename sqlite3_syscall_ptr = ();
+    pub typename sqlite3_syscall_ptr = void ();
     pub struct sqlite3_vfs
     {
-        u64[21] opaque
+        u64[21] opaque;
     }
 
     pub extern "C" i32 sqlite3_initialize();
@@ -579,14 +579,14 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_db_config(sqlite3* arg0, i32 op, ...);
     pub struct sqlite3_mem_methods
     {
-        (i32) -> void* xMalloc,
-        void* xFree,
-        (void*, i32) -> void* xRealloc,
-        (void*) -> i32 xSize,
-        (i32) -> i32 xRoundup,
-        (void*) -> i32 xInit,
-        void* xShutdown,
-        void* pAppData
+        void* (i32) xMalloc;
+        void* xFree;
+        void* (void*, i32) xRealloc;
+        i32 (void*) xSize;
+        i32 (i32) xRoundup;
+        i32 (void*) xInit;
+        void* xShutdown;
+        void* pAppData;
     }
 
     pub extern "C" i32 sqlite3_extended_result_codes(sqlite3* arg0, i32 onoff);
@@ -601,7 +601,7 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_complete(const char* sql);
     pub extern "C" i32 sqlite3_complete16(const void* sql);
     pub extern "C" sqlite3_int64 sqlite3_incomplete(const char* sql);
-    pub extern "C" i32 sqlite3_busy_handler(sqlite3* arg0, (void*, i32) -> i32 arg1, void* arg2);
+    pub extern "C" i32 sqlite3_busy_handler(sqlite3* arg0, i32 (void*, i32) arg1, void* arg2);
     pub extern "C" i32 sqlite3_busy_timeout(sqlite3* arg0, i32 ms);
     pub extern "C" i32 sqlite3_setlk_timeout(sqlite3* arg0, i32 ms, i32 flags);
     pub extern "C" i32 sqlite3_get_table(sqlite3* db, const char* zSql, char*** pazResult, i32* pnRow, i32* pnColumn, char** pzErrmsg);
@@ -619,11 +619,11 @@ namespace Sqlite
     pub extern "C" sqlite3_int64 sqlite3_memory_used();
     pub extern "C" sqlite3_int64 sqlite3_memory_highwater(i32 resetFlag);
     pub extern "C" sqlite3_randomness(i32 N, void* P);
-    pub extern "C" i32 sqlite3_set_authorizer(sqlite3* arg0, (void*, i32, const char*, const char*, const char*, const char*) -> i32 xAuth, void* pUserData);
-    pub extern "C" void* sqlite3_trace(sqlite3* arg0, (void*, const char*) xTrace, void* arg2);
-    pub extern "C" void* sqlite3_profile(sqlite3* arg0, (void*, const char*, sqlite3_uint64) xProfile, void* arg2);
-    pub extern "C" i32 sqlite3_trace_v2(sqlite3* arg0, u32 uMask, (u32, void*, void*, void*) -> i32 xCallback, void* pCtx);
-    pub extern "C" sqlite3_progress_handler(sqlite3* arg0, i32 arg1, (void*) -> i32 arg2, void* arg3);
+    pub extern "C" i32 sqlite3_set_authorizer(sqlite3* arg0, i32 (void*, i32, const char*, const char*, const char*, const char*) xAuth, void* pUserData);
+    pub extern "C" void* sqlite3_trace(sqlite3* arg0, void (void*, const char*) xTrace, void* arg2);
+    pub extern "C" void* sqlite3_profile(sqlite3* arg0, void (void*, const char*, sqlite3_uint64) xProfile, void* arg2);
+    pub extern "C" i32 sqlite3_trace_v2(sqlite3* arg0, u32 uMask, i32 (u32, void*, void*, void*) xCallback, void* pCtx);
+    pub extern "C" sqlite3_progress_handler(sqlite3* arg0, i32 arg1, i32 (void*) arg2, void* arg3);
     pub extern "C" i32 sqlite3_open(const char* filename, sqlite3** ppDb);
     pub extern "C" i32 sqlite3_open16(const void* filename, sqlite3** ppDb);
     pub extern "C" i32 sqlite3_open_v2(const char* filename, sqlite3** ppDb, i32 flags, const char* zVfs);
@@ -705,16 +705,16 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_column_type(sqlite3_stmt* arg0, i32 iCol);
     pub extern "C" i32 sqlite3_finalize(sqlite3_stmt* pStmt);
     pub extern "C" i32 sqlite3_reset(sqlite3_stmt* pStmt);
-    pub extern "C" i32 sqlite3_create_function(sqlite3* db, const char* zFunctionName, i32 nArg, i32 eTextRep, void* pApp, (sqlite3_context*, i32, sqlite3_value**) xFunc, (sqlite3_context*, i32, sqlite3_value**) xStep, (sqlite3_context*) xFinal);
-    pub extern "C" i32 sqlite3_create_function16(sqlite3* db, const void* zFunctionName, i32 nArg, i32 eTextRep, void* pApp, (sqlite3_context*, i32, sqlite3_value**) xFunc, (sqlite3_context*, i32, sqlite3_value**) xStep, (sqlite3_context*) xFinal);
-    pub extern "C" i32 sqlite3_create_function_v2(sqlite3* db, const char* zFunctionName, i32 nArg, i32 eTextRep, void* pApp, (sqlite3_context*, i32, sqlite3_value**) xFunc, (sqlite3_context*, i32, sqlite3_value**) xStep, (sqlite3_context*) xFinal, void* xDestroy);
-    pub extern "C" i32 sqlite3_create_window_function(sqlite3* db, const char* zFunctionName, i32 nArg, i32 eTextRep, void* pApp, (sqlite3_context*, i32, sqlite3_value**) xStep, (sqlite3_context*) xFinal, (sqlite3_context*) xValue, (sqlite3_context*, i32, sqlite3_value**) xInverse, void* xDestroy);
+    pub extern "C" i32 sqlite3_create_function(sqlite3* db, const char* zFunctionName, i32 nArg, i32 eTextRep, void* pApp, void (sqlite3_context*, i32, sqlite3_value**) xFunc, void (sqlite3_context*, i32, sqlite3_value**) xStep, void (sqlite3_context*) xFinal);
+    pub extern "C" i32 sqlite3_create_function16(sqlite3* db, const void* zFunctionName, i32 nArg, i32 eTextRep, void* pApp, void (sqlite3_context*, i32, sqlite3_value**) xFunc, void (sqlite3_context*, i32, sqlite3_value**) xStep, void (sqlite3_context*) xFinal);
+    pub extern "C" i32 sqlite3_create_function_v2(sqlite3* db, const char* zFunctionName, i32 nArg, i32 eTextRep, void* pApp, void (sqlite3_context*, i32, sqlite3_value**) xFunc, void (sqlite3_context*, i32, sqlite3_value**) xStep, void (sqlite3_context*) xFinal, void* xDestroy);
+    pub extern "C" i32 sqlite3_create_window_function(sqlite3* db, const char* zFunctionName, i32 nArg, i32 eTextRep, void* pApp, void (sqlite3_context*, i32, sqlite3_value**) xStep, void (sqlite3_context*) xFinal, void (sqlite3_context*) xValue, void (sqlite3_context*, i32, sqlite3_value**) xInverse, void* xDestroy);
     pub extern "C" i32 sqlite3_aggregate_count(sqlite3_context* arg0);
     pub extern "C" i32 sqlite3_expired(sqlite3_stmt* arg0);
     pub extern "C" i32 sqlite3_transfer_bindings(sqlite3_stmt* arg0, sqlite3_stmt* arg1);
     pub extern "C" i32 sqlite3_global_recover();
     pub extern "C" sqlite3_thread_cleanup();
-    pub extern "C" i32 sqlite3_memory_alarm((void*, sqlite3_int64, i32) arg0, void* arg1, sqlite3_int64 arg2);
+    pub extern "C" i32 sqlite3_memory_alarm(void (void*, sqlite3_int64, i32) arg0, void* arg1, sqlite3_int64 arg2);
     pub extern "C" const void* sqlite3_value_blob(sqlite3_value* arg0);
     pub extern "C" f64 sqlite3_value_double(sqlite3_value* arg0);
     pub extern "C" i32 sqlite3_value_int(sqlite3_value* arg0);
@@ -762,11 +762,11 @@ namespace Sqlite
     pub extern "C" sqlite3_result_zeroblob(sqlite3_context* arg0, i32 n);
     pub extern "C" i32 sqlite3_result_zeroblob64(sqlite3_context* arg0, sqlite3_uint64 n);
     pub extern "C" sqlite3_result_subtype(sqlite3_context* arg0, u32 arg1);
-    pub extern "C" i32 sqlite3_create_collation(sqlite3* arg0, const char* zName, i32 eTextRep, void* pArg, (void*, i32, const void*, i32, const void*) -> i32 xCompare);
-    pub extern "C" i32 sqlite3_create_collation_v2(sqlite3* arg0, const char* zName, i32 eTextRep, void* pArg, (void*, i32, const void*, i32, const void*) -> i32 xCompare, void* xDestroy);
-    pub extern "C" i32 sqlite3_create_collation16(sqlite3* arg0, const void* zName, i32 eTextRep, void* pArg, (void*, i32, const void*, i32, const void*) -> i32 xCompare);
-    pub extern "C" i32 sqlite3_collation_needed(sqlite3* arg0, void* arg1, (void*, sqlite3*, i32, const char*) arg2);
-    pub extern "C" i32 sqlite3_collation_needed16(sqlite3* arg0, void* arg1, (void*, sqlite3*, i32, const void*) arg2);
+    pub extern "C" i32 sqlite3_create_collation(sqlite3* arg0, const char* zName, i32 eTextRep, void* pArg, i32 (void*, i32, const void*, i32, const void*) xCompare);
+    pub extern "C" i32 sqlite3_create_collation_v2(sqlite3* arg0, const char* zName, i32 eTextRep, void* pArg, i32 (void*, i32, const void*, i32, const void*) xCompare, void* xDestroy);
+    pub extern "C" i32 sqlite3_create_collation16(sqlite3* arg0, const void* zName, i32 eTextRep, void* pArg, i32 (void*, i32, const void*, i32, const void*) xCompare);
+    pub extern "C" i32 sqlite3_collation_needed(sqlite3* arg0, void* arg1, void (void*, sqlite3*, i32, const char*) arg2);
+    pub extern "C" i32 sqlite3_collation_needed16(sqlite3* arg0, void* arg1, void (void*, sqlite3*, i32, const void*) arg2);
     pub extern "C" i32 sqlite3_sleep(i32 arg0);
     pub extern "C" i32 sqlite3_win32_set_directory(u64 type, void* zValue) @feat(POSIX);
     pub extern "C" i32 sqlite3_win32_set_directory(u32 type, void* zValue) @feat(WIN32);
@@ -781,10 +781,10 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_db_readonly(sqlite3* db, const char* zDbName);
     pub extern "C" i32 sqlite3_txn_state(sqlite3* arg0, const char* zSchema);
     pub extern "C" sqlite3_stmt* sqlite3_next_stmt(sqlite3* pDb, sqlite3_stmt* pStmt);
-    pub extern "C" void* sqlite3_commit_hook(sqlite3* arg0, (void*) -> i32 arg1, void* arg2);
+    pub extern "C" void* sqlite3_commit_hook(sqlite3* arg0, i32 (void*) arg1, void* arg2);
     pub extern "C" void* sqlite3_rollback_hook(sqlite3* arg0, void* arg1, void* arg2);
-    pub extern "C" i32 sqlite3_autovacuum_pages(sqlite3* db, (void*, const char*, u32, u32, u32) -> u32 arg1, void* arg2, void* arg3);
-    pub extern "C" void* sqlite3_update_hook(sqlite3* arg0, (void*, i32, const char*, const char*, sqlite3_int64) arg1, void* arg2);
+    pub extern "C" i32 sqlite3_autovacuum_pages(sqlite3* db, u32 (void*, const char*, u32, u32, u32) arg1, void* arg2, void* arg3);
+    pub extern "C" void* sqlite3_update_hook(sqlite3* arg0, void (void*, i32, const char*, const char*, sqlite3_int64) arg1, void* arg2);
     pub extern "C" i32 sqlite3_enable_shared_cache(i32 arg0);
     pub extern "C" i32 sqlite3_release_memory(i32 arg0);
     pub extern "C" i32 sqlite3_db_release_memory(sqlite3* arg0);
@@ -794,29 +794,29 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_table_column_metadata(sqlite3* db, const char* zDbName, const char* zTableName, const char* zColumnName, const char** pzDataType, const char** pzCollSeq, i32* pNotNull, i32* pPrimaryKey, i32* pAutoinc);
     pub extern "C" i32 sqlite3_load_extension(sqlite3* db, const char* zFile, const char* zProc, char** pzErrMsg);
     pub extern "C" i32 sqlite3_enable_load_extension(sqlite3* db, i32 onoff);
-    pub extern "C" i32 sqlite3_auto_extension(() xEntryPoint);
-    pub extern "C" i32 sqlite3_cancel_auto_extension(() xEntryPoint);
+    pub extern "C" i32 sqlite3_auto_extension(void () xEntryPoint);
+    pub extern "C" i32 sqlite3_cancel_auto_extension(void () xEntryPoint);
     pub extern "C" sqlite3_reset_auto_extension();
     pub struct sqlite3_module
     {
-        u64[25] opaque
+        u64[25] opaque;
     }
 
     pub struct sqlite3_index_info
     {
-        i32 nConstraint,
-        sqlite3_index_constraint* aConstraint,
-        i32 nOrderBy,
-        sqlite3_index_orderby* aOrderBy,
-        sqlite3_index_constraint_usage* aConstraintUsage,
-        i32 idxNum,
-        char* idxStr,
-        i32 needToFreeIdxStr,
-        i32 orderByConsumed,
-        f64 estimatedCost,
-        sqlite3_int64 estimatedRows,
-        i32 idxFlags,
-        sqlite3_uint64 colUsed
+        i32 nConstraint;
+        sqlite3_index_constraint* aConstraint;
+        i32 nOrderBy;
+        sqlite3_index_orderby* aOrderBy;
+        sqlite3_index_constraint_usage* aConstraintUsage;
+        i32 idxNum;
+        char* idxStr;
+        i32 needToFreeIdxStr;
+        i32 orderByConsumed;
+        f64 estimatedCost;
+        sqlite3_int64 estimatedRows;
+        i32 idxFlags;
+        sqlite3_uint64 colUsed;
     }
 
     pub extern "C" i32 sqlite3_create_module(sqlite3* db, const char* zName, const sqlite3_module* p, void* pClientData);
@@ -824,14 +824,14 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_drop_modules(sqlite3* db, const char** azKeep);
     pub struct sqlite3_vtab
     {
-        const sqlite3_module* pModule,
-        i32 nRef,
-        char* zErrMsg
+        const sqlite3_module* pModule;
+        i32 nRef;
+        char* zErrMsg;
     }
 
     pub struct sqlite3_vtab_cursor
     {
-        sqlite3_vtab* pVtab
+        sqlite3_vtab* pVtab;
     }
 
     pub extern "C" i32 sqlite3_declare_vtab(sqlite3* arg0, const char* zSQL);
@@ -854,15 +854,15 @@ namespace Sqlite
     pub extern "C" sqlite3_mutex_leave(sqlite3_mutex* arg0);
     pub struct sqlite3_mutex_methods
     {
-        () -> i32 xMutexInit,
-        () -> i32 xMutexEnd,
-        (i32) -> sqlite3_mutex* xMutexAlloc,
-        (sqlite3_mutex*) xMutexFree,
-        (sqlite3_mutex*) xMutexEnter,
-        (sqlite3_mutex*) -> i32 xMutexTry,
-        (sqlite3_mutex*) xMutexLeave,
-        (sqlite3_mutex*) -> i32 xMutexHeld,
-        (sqlite3_mutex*) -> i32 xMutexNotheld
+        i32 () xMutexInit;
+        i32 () xMutexEnd;
+        sqlite3_mutex* (i32) xMutexAlloc;
+        void (sqlite3_mutex*) xMutexFree;
+        void (sqlite3_mutex*) xMutexEnter;
+        i32 (sqlite3_mutex*) xMutexTry;
+        void (sqlite3_mutex*) xMutexLeave;
+        i32 (sqlite3_mutex*) xMutexHeld;
+        i32 (sqlite3_mutex*) xMutexNotheld;
     }
 
     pub extern "C" i32 sqlite3_mutex_held(sqlite3_mutex* arg0);
@@ -898,40 +898,40 @@ namespace Sqlite
 
     pub struct sqlite3_pcache_page
     {
-        void* pBuf,
-        void* pExtra
+        void* pBuf;
+        void* pExtra;
     }
 
     pub struct sqlite3_pcache_methods2
     {
-        i32 iVersion,
-        void* pArg,
-        (void*) -> i32 xInit,
-        void* xShutdown,
-        (i32, i32, i32) -> sqlite3_pcache* xCreate,
-        (sqlite3_pcache*, i32) xCachesize,
-        (sqlite3_pcache*) -> i32 xPagecount,
-        (sqlite3_pcache*, u32, i32) -> sqlite3_pcache_page* xFetch,
-        (sqlite3_pcache*, sqlite3_pcache_page*, i32) xUnpin,
-        (sqlite3_pcache*, sqlite3_pcache_page*, u32, u32) xRekey,
-        (sqlite3_pcache*, u32) xTruncate,
-        (sqlite3_pcache*) xDestroy,
-        (sqlite3_pcache*) xShrink
+        i32 iVersion;
+        void* pArg;
+        i32 (void*) xInit;
+        void* xShutdown;
+        sqlite3_pcache* (i32, i32, i32) xCreate;
+        void (sqlite3_pcache*, i32) xCachesize;
+        i32 (sqlite3_pcache*) xPagecount;
+        sqlite3_pcache_page* (sqlite3_pcache*, u32, i32) xFetch;
+        void (sqlite3_pcache*, sqlite3_pcache_page*, i32) xUnpin;
+        void (sqlite3_pcache*, sqlite3_pcache_page*, u32, u32) xRekey;
+        void (sqlite3_pcache*, u32) xTruncate;
+        void (sqlite3_pcache*) xDestroy;
+        void (sqlite3_pcache*) xShrink;
     }
 
     pub struct sqlite3_pcache_methods
     {
-        void* pArg,
-        (void*) -> i32 xInit,
-        void* xShutdown,
-        (i32, i32) -> sqlite3_pcache* xCreate,
-        (sqlite3_pcache*, i32) xCachesize,
-        (sqlite3_pcache*) -> i32 xPagecount,
-        (sqlite3_pcache*, u32, i32) -> void* xFetch,
-        (sqlite3_pcache*, void*, i32) xUnpin,
-        (sqlite3_pcache*, void*, u32, u32) xRekey,
-        (sqlite3_pcache*, u32) xTruncate,
-        (sqlite3_pcache*) xDestroy
+        void* pArg;
+        i32 (void*) xInit;
+        void* xShutdown;
+        sqlite3_pcache* (i32, i32) xCreate;
+        void (sqlite3_pcache*, i32) xCachesize;
+        i32 (sqlite3_pcache*) xPagecount;
+        void* (sqlite3_pcache*, u32, i32) xFetch;
+        void (sqlite3_pcache*, void*, i32) xUnpin;
+        void (sqlite3_pcache*, void*, u32, u32) xRekey;
+        void (sqlite3_pcache*, u32) xTruncate;
+        void (sqlite3_pcache*) xDestroy;
     }
 
     pub struct sqlite3_backup { }
@@ -941,13 +941,13 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_backup_finish(sqlite3_backup* p);
     pub extern "C" i32 sqlite3_backup_remaining(sqlite3_backup* p);
     pub extern "C" i32 sqlite3_backup_pagecount(sqlite3_backup* p);
-    pub extern "C" i32 sqlite3_unlock_notify(sqlite3* pBlocked, (void**, i32) xNotify, void* pNotifyArg);
+    pub extern "C" i32 sqlite3_unlock_notify(sqlite3* pBlocked, void (void**, i32) xNotify, void* pNotifyArg);
     pub extern "C" i32 sqlite3_stricmp(const char* arg0, const char* arg1);
     pub extern "C" i32 sqlite3_strnicmp(const char* arg0, const char* arg1, i32 arg2);
     pub extern "C" i32 sqlite3_strglob(const char* zGlob, const char* zStr);
     pub extern "C" i32 sqlite3_strlike(const char* zGlob, const char* zStr, u32 cEsc);
     pub extern "C" sqlite3_log(i32 iErrCode, const char* zFormat, ...);
-    pub extern "C" void* sqlite3_wal_hook(sqlite3* arg0, (void*, sqlite3*, const char*, i32) -> i32 arg1, void* arg2);
+    pub extern "C" void* sqlite3_wal_hook(sqlite3* arg0, i32 (void*, sqlite3*, const char*, i32) arg1, void* arg2);
     pub extern "C" i32 sqlite3_wal_autocheckpoint(sqlite3* db, i32 N);
     pub extern "C" i32 sqlite3_wal_checkpoint(sqlite3* db, const char* zDb);
     pub extern "C" i32 sqlite3_wal_checkpoint_v2(sqlite3* db, const char* zDb, i32 eMode, i32* pnLog, i32* pnCkpt);
@@ -967,7 +967,7 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_system_errno(sqlite3* arg0);
     pub struct sqlite3_snapshot
     {
-        u8[48] hidden
+        u8[48] hidden;
     }
 
     pub extern "C" i32 sqlite3_snapshot_get(sqlite3* db, const char* zSchema, sqlite3_snapshot** ppSnapshot);
@@ -980,99 +980,99 @@ namespace Sqlite
     pub extern "C" i32 sqlite3_carray_bind_v2(sqlite3_stmt* pStmt, i32 i, void* aData, i32 nData, i32 mFlags, void* xDel, void* pDel);
     pub extern "C" i32 sqlite3_carray_bind(sqlite3_stmt* pStmt, i32 i, void* aData, i32 nData, i32 mFlags, void* xDel);
     pub typename sqlite3_rtree_dbl = f64;
-    pub extern "C" i32 sqlite3_rtree_geometry_callback(sqlite3* db, const char* zGeom, (sqlite3_rtree_geometry*, i32, sqlite3_rtree_dbl*, i32*) -> i32 xGeom, void* pContext);
+    pub extern "C" i32 sqlite3_rtree_geometry_callback(sqlite3* db, const char* zGeom, i32 (sqlite3_rtree_geometry*, i32, sqlite3_rtree_dbl*, i32*) xGeom, void* pContext);
     pub struct sqlite3_rtree_geometry
     {
-        void* pContext,
-        i32 nParam,
-        sqlite3_rtree_dbl* aParam,
-        void* pUser,
-        void* xDelUser
+        void* pContext;
+        i32 nParam;
+        sqlite3_rtree_dbl* aParam;
+        void* pUser;
+        void* xDelUser;
     }
 
-    pub extern "C" i32 sqlite3_rtree_query_callback(sqlite3* db, const char* zQueryFunc, (sqlite3_rtree_query_info*) -> i32 xQueryFunc, void* pContext, void* xDestructor);
+    pub extern "C" i32 sqlite3_rtree_query_callback(sqlite3* db, const char* zQueryFunc, i32 (sqlite3_rtree_query_info*) xQueryFunc, void* pContext, void* xDestructor);
     pub struct sqlite3_rtree_query_info
     {
-        void* pContext,
-        i32 nParam,
-        sqlite3_rtree_dbl* aParam,
-        void* pUser,
-        void* xDelUser,
-        sqlite3_rtree_dbl* aCoord,
-        u32* anQueue,
-        i32 nCoord,
-        i32 iLevel,
-        i32 mxLevel,
-        sqlite3_int64 iRowid,
-        sqlite3_rtree_dbl rParentScore,
-        i32 eParentWithin,
-        i32 eWithin,
-        sqlite3_rtree_dbl rScore,
-        sqlite3_value** apSqlParam
+        void* pContext;
+        i32 nParam;
+        sqlite3_rtree_dbl* aParam;
+        void* pUser;
+        void* xDelUser;
+        sqlite3_rtree_dbl* aCoord;
+        u32* anQueue;
+        i32 nCoord;
+        i32 iLevel;
+        i32 mxLevel;
+        sqlite3_int64 iRowid;
+        sqlite3_rtree_dbl rParentScore;
+        i32 eParentWithin;
+        i32 eWithin;
+        sqlite3_rtree_dbl rScore;
+        sqlite3_value** apSqlParam;
     }
 
     pub struct Fts5Context { }
 
-    pub typename fts5_extension_function = (const Fts5ExtensionApi*, Fts5Context*, sqlite3_context*, i32, sqlite3_value**);
+    pub typename fts5_extension_function = void (const Fts5ExtensionApi*, Fts5Context*, sqlite3_context*, i32, sqlite3_value**);
     pub struct Fts5PhraseIter
     {
-        const u8* a,
-        const u8* b
+        const u8* a;
+        const u8* b;
     }
 
     pub struct Fts5ExtensionApi
     {
-        i32 iVersion,
-        (Fts5Context*) -> void* xUserData,
-        (Fts5Context*) -> i32 xColumnCount,
-        (Fts5Context*, sqlite3_int64*) -> i32 xRowCount,
-        (Fts5Context*, i32, sqlite3_int64*) -> i32 xColumnTotalSize,
-        (Fts5Context*, const char*, i32, void*, (void*, i32, const char*, i32, i32, i32) -> i32) -> i32 xTokenize,
-        (Fts5Context*) -> i32 xPhraseCount,
-        (Fts5Context*, i32) -> i32 xPhraseSize,
-        (Fts5Context*, i32*) -> i32 xInstCount,
-        (Fts5Context*, i32, i32*, i32*, i32*) -> i32 xInst,
-        (Fts5Context*) -> sqlite3_int64 xRowid,
-        (Fts5Context*, i32, const char**, i32*) -> i32 xColumnText,
-        (Fts5Context*, i32, i32*) -> i32 xColumnSize,
-        (Fts5Context*, i32, void*, (const Fts5ExtensionApi*, Fts5Context*, void*) -> i32) -> i32 xQueryPhrase,
-        (Fts5Context*, void*, void*) -> i32 xSetAuxdata,
-        (Fts5Context*, i32) -> void* xGetAuxdata,
-        (Fts5Context*, i32, Fts5PhraseIter*, i32*, i32*) -> i32 xPhraseFirst,
-        (Fts5Context*, Fts5PhraseIter*, i32*, i32*) xPhraseNext,
-        (Fts5Context*, i32, Fts5PhraseIter*, i32*) -> i32 xPhraseFirstColumn,
-        (Fts5Context*, Fts5PhraseIter*, i32*) xPhraseNextColumn,
-        (Fts5Context*, i32, i32, const char**, i32*) -> i32 xQueryToken,
-        (Fts5Context*, i32, i32, const char**, i32*) -> i32 xInstToken,
-        (Fts5Context*, i32, const char**, i32*) -> i32 xColumnLocale,
-        (Fts5Context*, const char*, i32, const char*, i32, void*, (void*, i32, const char*, i32, i32, i32) -> i32) -> i32 xTokenize_v2
+        i32 iVersion;
+        void* (Fts5Context*) xUserData;
+        i32 (Fts5Context*) xColumnCount;
+        i32 (Fts5Context*, sqlite3_int64*) xRowCount;
+        i32 (Fts5Context*, i32, sqlite3_int64*) xColumnTotalSize;
+        i32 (Fts5Context*, const char*, i32, void*, i32 (void*, i32, const char*, i32, i32, i32)) xTokenize;
+        i32 (Fts5Context*) xPhraseCount;
+        i32 (Fts5Context*, i32) xPhraseSize;
+        i32 (Fts5Context*, i32*) xInstCount;
+        i32 (Fts5Context*, i32, i32*, i32*, i32*) xInst;
+        sqlite3_int64 (Fts5Context*) xRowid;
+        i32 (Fts5Context*, i32, const char**, i32*) xColumnText;
+        i32 (Fts5Context*, i32, i32*) xColumnSize;
+        i32 (Fts5Context*, i32, void*, i32 (const Fts5ExtensionApi*, Fts5Context*, void*)) xQueryPhrase;
+        i32 (Fts5Context*, void*, void*) xSetAuxdata;
+        void* (Fts5Context*, i32) xGetAuxdata;
+        i32 (Fts5Context*, i32, Fts5PhraseIter*, i32*, i32*) xPhraseFirst;
+        void (Fts5Context*, Fts5PhraseIter*, i32*, i32*) xPhraseNext;
+        i32 (Fts5Context*, i32, Fts5PhraseIter*, i32*) xPhraseFirstColumn;
+        void (Fts5Context*, Fts5PhraseIter*, i32*) xPhraseNextColumn;
+        i32 (Fts5Context*, i32, i32, const char**, i32*) xQueryToken;
+        i32 (Fts5Context*, i32, i32, const char**, i32*) xInstToken;
+        i32 (Fts5Context*, i32, const char**, i32*) xColumnLocale;
+        i32 (Fts5Context*, const char*, i32, const char*, i32, void*, i32 (void*, i32, const char*, i32, i32, i32)) xTokenize_v2;
     }
 
     pub struct Fts5Tokenizer { }
 
     pub struct fts5_tokenizer_v2
     {
-        i32 iVersion,
-        (void*, const char**, i32, Fts5Tokenizer**) -> i32 xCreate,
-        (Fts5Tokenizer*) xDelete,
-        (Fts5Tokenizer*, void*, i32, const char*, i32, const char*, i32, (void*, i32, const char*, i32, i32, i32) -> i32) -> i32 xTokenize
+        i32 iVersion;
+        i32 (void*, const char**, i32, Fts5Tokenizer**) xCreate;
+        void (Fts5Tokenizer*) xDelete;
+        i32 (Fts5Tokenizer*, void*, i32, const char*, i32, const char*, i32, i32 (void*, i32, const char*, i32, i32, i32)) xTokenize;
     }
 
     pub struct fts5_tokenizer
     {
-        (void*, const char**, i32, Fts5Tokenizer**) -> i32 xCreate,
-        (Fts5Tokenizer*) xDelete,
-        (Fts5Tokenizer*, void*, i32, const char*, i32, (void*, i32, const char*, i32, i32, i32) -> i32) -> i32 xTokenize
+        i32 (void*, const char**, i32, Fts5Tokenizer**) xCreate;
+        void (Fts5Tokenizer*) xDelete;
+        i32 (Fts5Tokenizer*, void*, i32, const char*, i32, i32 (void*, i32, const char*, i32, i32, i32)) xTokenize;
     }
 
     pub struct fts5_api
     {
-        i32 iVersion,
-        (fts5_api*, const char*, void*, fts5_tokenizer*, void*) -> i32 xCreateTokenizer,
-        (fts5_api*, const char*, void**, fts5_tokenizer*) -> i32 xFindTokenizer,
-        (fts5_api*, const char*, void*, fts5_extension_function, void*) -> i32 xCreateFunction,
-        (fts5_api*, const char*, void*, fts5_tokenizer_v2*, void*) -> i32 xCreateTokenizer_v2,
-        (fts5_api*, const char*, void**, fts5_tokenizer_v2**) -> i32 xFindTokenizer_v2
+        i32 iVersion;
+        i32 (fts5_api*, const char*, void*, fts5_tokenizer*, void*) xCreateTokenizer;
+        i32 (fts5_api*, const char*, void**, fts5_tokenizer*) xFindTokenizer;
+        i32 (fts5_api*, const char*, void*, fts5_extension_function, void*) xCreateFunction;
+        i32 (fts5_api*, const char*, void*, fts5_tokenizer_v2*, void*) xCreateTokenizer_v2;
+        i32 (fts5_api*, const char*, void**, fts5_tokenizer_v2**) xFindTokenizer_v2;
     }
 
     pub struct sqlite3_index_constraint { }

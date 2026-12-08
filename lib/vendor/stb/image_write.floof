@@ -14,7 +14,7 @@ namespace Stb
         pub extern "C" i32 stbi_write_tga_strided(const char* filename, i32 w, i32 h, i32 comp, const void* data, ssize stride_in_bytes);
         pub extern "C" i32 stbi_write_hdr_strided(const char* filename, i32 w, i32 h, i32 comp, const f32* data, ssize stride_in_bytes);
         pub extern "C" i32 stbi_write_jpg_strided(const char* filename, i32 x, i32 y, i32 comp, const void* data, ssize stride_in_bytes, i32 quality);
-        pub typename stbi_write_func = (void*, void*, i32);
+        pub typename stbi_write_func = void (void*, void*, i32);
         pub extern "C" i32 stbi_write_png_to_func(stbi_write_func func, void* context, i32 w, i32 h, i32 comp, const void* data, ssize stride_in_bytes);
         pub extern "C" i32 stbi_write_bmp_to_func(stbi_write_func func, void* context, i32 w, i32 h, i32 comp, const void* data);
         pub extern "C" i32 stbi_write_tga_to_func(stbi_write_func func, void* context, i32 w, i32 h, i32 comp, const void* data);
