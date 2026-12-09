@@ -28,6 +28,5 @@ clang++ \
     -fexceptions \
     $CXXFLAGS \
     -Isrc \
-    -Isrc/vendor \
     src/main.cpp \
     -o "$OUTDIR/floof"

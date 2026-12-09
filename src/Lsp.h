@@ -5,7 +5,6 @@
 #include "Json.h"
 #include "Stdlib.h"
 
-#include <toml++/toml.hpp>
 
 #include <filesystem>
 #include <fstream>
@@ -421,7 +420,7 @@ struct Project
 {
     fs::path root;
     fs::path src;
-    bool hasToml = false;
+    bool isWorkspace = false;
     bool isStdlib = false;
     std::vector<SourceRoot> roots;
     std::set<std::string> flags;
@@ -602,6 +601,7 @@ public:
 private:
     llvm::TargetMachine* m_tm;
     std::set<std::string> m_targetFlags;
+    std::vector<fs::path> m_workspaceFolders;
     std::map<std::string, std::unique_ptr<Project>> m_projects;
     std::unique_ptr<SourceFile> m_builtin;
     std::set<Project*> m_dirty;
@@ -715,7 +715,7 @@ private:
         const Json& p = r.params;
         const std::string& m = r.method;
 
-        if (m == "initialize")                         Reply(r.id, Initialize());
+        if (m == "initialize")                         Reply(r.id, Initialize(p));
         else if (m == "initialized")                   {}
         else if (m == "shutdown")                      { m_shutdown = true; Reply(r.id, Json()); }
         else if (m == "textDocument/didOpen")          DidOpen(p);
@@ -737,8 +737,15 @@ private:
         else if (!r.id.isNull())                       SendError(r.id, -32601, "Method not found: " + m);
     }
 
-    Json Initialize(void)
+    Json Initialize(const Json& params)
     {
+        for (const auto& folder : params["workspaceFolders"].items())
+            m_workspaceFolders.push_back(fs::path(UriToPath(folder["uri"].asString())).lexically_normal());
+        if (m_workspaceFolders.empty() && params["rootUri"].isString())
+            m_workspaceFolders.push_back(fs::path(UriToPath(params["rootUri"].asString())).lexically_normal());
+        for (const auto& flag : params["initializationOptions"]["defines"].items())
+            if (flag.isString()) m_targetFlags.insert(flag.asString());
+
         Json sync;
         sync.set("openClose", true).set("change", 1).set("save", Json::object().set("includeText", false));
 
@@ -822,45 +829,27 @@ private:
 
     Project* ProjectFor(const std::string& path)
     {
-        fs::path file = fs::path(path);
-        fs::path root, src;
-        bool hasToml = false;
+        fs::path file = fs::path(path).lexically_normal();
 
-        for (fs::path dir = file.parent_path(); !dir.empty(); dir = dir.parent_path())
-        {
-            if (fs::exists(dir / "build.toml"))
-            {
-                fs::path candidate = dir / "src";
-                auto rel = fs::relative(file, candidate).generic_string();
-                if (!rel.empty() && rel.rfind("..", 0) != 0)
-                {
-                    root = dir;
-                    src = candidate;
-                    hasToml = true;
-                }
-                break;
-            }
-            if (dir == dir.parent_path()) break;
-        }
+        if (stdlib::Contains(stdlib::Root(), file))
+            return StdlibProjectFor(file.string());
 
-        if (!hasToml && stdlib::Contains(stdlib::Root(), file))
-            return StdlibProjectFor(file.lexically_normal().string());
+        fs::path root;
+        for (const auto& folder : m_workspaceFolders)
+            if (stdlib::Contains(folder, file) && folder.string().size() > root.string().size())
+                root = folder;
+        bool isWorkspace = !root.empty();
+        if (!isWorkspace) root = file.parent_path();
 
-        if (!hasToml)
-        {
-            root = file.parent_path();
-            src = root;
-        }
-
-        std::string key = src.lexically_normal().string();
+        std::string key = (isWorkspace ? "" : "loose:") + root.string();
         auto it = m_projects.find(key);
         if (it != m_projects.end())
             return it->second.get();
 
         auto proj = std::make_unique<Project>();
         proj->root = root;
-        proj->src = src;
-        proj->hasToml = hasToml;
+        proj->src = root;
+        proj->isWorkspace = isWorkspace;
         Project* p = proj.get();
         m_projects[key] = std::move(proj);
         LoadConfig(*p);
@@ -873,24 +862,8 @@ private:
         p.flags = m_targetFlags;
         p.roots.clear();
 
-        if (p.hasToml)
-        {
+        if (p.isWorkspace)
             p.roots.push_back({p.src, p.src});
-            try
-            {
-                auto tbl = toml::parse_file((p.root / "build.toml").string());
-                if (tbl["build"]["debug"].value_or(false))
-                    p.flags.insert("DEBUG");
-                if (auto flags = tbl["build"]["flags"].as_array())
-                    for (const auto& v : *flags)
-                        if (auto s = v.as_string()) p.flags.insert(s->get());
-            }
-            catch (const std::exception& e)
-            {
-                Log(std::string("Could not read build.toml: ") + e.what());
-            }
-        }
-        else if (!p.isStdlib) return;
 
         const fs::path root = stdlib::Root();
         if (root.empty()) return;
@@ -900,8 +873,6 @@ private:
 
     void Rescan(Project& p)
     {
-        if (!p.hasToml && !p.isStdlib) return;
-
         std::set<std::string> seen;
         for (const auto& root : p.roots)
             ScanRoot(p, root, seen);
@@ -921,9 +892,16 @@ private:
     void ScanRoot(Project& p, const SourceRoot& root, std::set<std::string>& seen)
     {
         std::error_code ec;
+        const fs::path stdRoot = stdlib::Root();
+        const bool skipStdlib = !stdRoot.empty() && !stdlib::Contains(stdRoot, root.dir) && root.dir != stdRoot;
         for (auto it = fs::recursive_directory_iterator(root.dir, fs::directory_options::skip_permission_denied, ec);
              !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
         {
+            if (skipStdlib && it->is_directory() && it->path().lexically_normal() == stdRoot)
+            {
+                it.disable_recursion_pending();
+                continue;
+            }
             if (!it->is_regular_file() || it->path().extension() != ".floof") continue;
             std::string path = it->path().lexically_normal().string();
             seen.insert(path);
@@ -1019,7 +997,7 @@ private:
         SourceFile* f = FileFor(p["textDocument"]["uri"].asString(), &proj);
         if (f == m_builtin.get()) return;
         f->open = false;
-        if ((proj->hasToml || proj->isStdlib) && f->onDisk)
+        if ((proj->isWorkspace || proj->isStdlib) && f->onDisk)
         {
             f->mtime = {};
             Rescan(*proj);
@@ -1049,11 +1027,7 @@ private:
             std::string path = UriToPath(change["uri"].asString());
             for (auto& [key, proj] : m_projects)
             {
-                bool inProject = fs::path(path).filename() == "build.toml"
-                    ? fs::path(path).parent_path() == proj->root
-                    : InProject(*proj, path);
-                if (!inProject) continue;
-                if (fs::path(path).filename() == "build.toml") LoadConfig(*proj);
+                if (!InProject(*proj, path)) continue;
                 Rescan(*proj);
                 m_dirty.insert(proj.get());
             }

@@ -12,8 +12,7 @@
 #include <mutex>
 #include <atomic>
 #include <chrono>
-
-#include <toml++/toml.hpp>
+#include <random>
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -64,51 +63,16 @@ static void step(const std::string& msg)
     std::cout << C::DIM << "  └─ " << C::RESET << msg << "\n";
 }
 
-struct BuildConfig
+struct Options
 {
-    std::string projectName;
-    bool isDebug = false;
+    std::vector<fs::path> inputs;
+    std::vector<fs::path> linkInputs;
     std::vector<std::string> libraryPaths;
+    std::vector<std::string> libraries;
     std::set<std::string> flags;
-
-    static BuildConfig load(const fs::path& path)
-    {
-        BuildConfig cfg;
-        auto tbl = toml::parse_file(path.string());
-
-        cfg.projectName = tbl["project"]["name"].as_string()->get();
-        if ((cfg.isDebug = tbl["build"]["debug"].as_boolean()->get()))
-            cfg.flags.insert("DEBUG");
-
-        if (auto paths = tbl["linker"]["library_paths"].as_array())
-            for (const auto& v : *paths)
-                cfg.libraryPaths.push_back(v.as_string()->get());
-
-        if (auto flags = tbl["build"]["flags"].as_array())
-            for (const auto& v : *flags)
-                cfg.flags.insert(v.as_string()->get());
-
-        return cfg;
-    }
+    fs::path output;
+    bool debug = false;
 };
-
-constexpr const char* MAIN_FLOOF = R"(module main;
-
-pub i32 main() {
-    println("Hello Floof!");
-    return 0;
-})";
-
-constexpr const char* BUILD_TOML = R"([project]
-name = "{}"
-version = "1.0.0"
-
-[build]
-debug = false
-flags = []
-
-[linker]
-library_paths = [])";
 
 static void initLLVM(void)
 {
@@ -163,30 +127,42 @@ static llvm::TargetMachine* makeTargetMachine(void)
 
 using ModuleMap = std::map<std::string, std::unique_ptr<ModuleAST>>;
 
-struct SourceRoot
+using SourceList = std::vector<std::pair<std::string, fs::path>>;
+
+static std::string unitKey(const fs::path& file, const fs::path& base)
 {
-    fs::path dir;
-    fs::path base;
-};
-
-static void collectSources(const SourceRoot& root, std::vector<std::pair<std::string, fs::path>>& out)
-{
-    if (!fs::is_directory(root.dir))
-        throw std::runtime_error("Source folder not found: " + root.dir.string());
-
-    for (const auto& entry : fs::recursive_directory_iterator(root.dir))
-    {
-        if (!entry.is_regular_file() || entry.path().extension() != ".floof")
-            continue;
-
-        auto rel = fs::relative(entry.path(), root.base).replace_extension("").string();
-        std::replace(rel.begin(), rel.end(), '/', '.');
-        std::replace(rel.begin(), rel.end(), '\\', '.');
-        out.emplace_back(rel, entry.path());
-    }
+    auto rel = fs::relative(file, base).replace_extension("").generic_string();
+    std::replace(rel.begin(), rel.end(), '/', '.');
+    return rel;
 }
 
-static ModuleMap parseSourceFiles(const std::vector<SourceRoot>& roots, const AttributeFilter& filter)
+static void collectDir(const fs::path& dir, const fs::path& base, SourceList& out)
+{
+    std::vector<fs::path> found;
+    for (const auto& entry : fs::recursive_directory_iterator(dir))
+        if (entry.is_regular_file() && entry.path().extension() == ".floof")
+            found.push_back(entry.path());
+    std::sort(found.begin(), found.end());
+    for (const auto& path : found)
+        out.emplace_back(unitKey(path, base), path);
+}
+
+static SourceList collectInputs(const std::vector<fs::path>& inputs)
+{
+    SourceList out;
+    for (const auto& input : inputs)
+    {
+        if (fs::is_directory(input))
+            collectDir(input, input, out);
+        else if (fs::is_regular_file(input))
+            out.emplace_back(input.stem().string(), input);
+        else
+            throw std::runtime_error("No such file or directory: " + input.string());
+    }
+    return out;
+}
+
+static ModuleMap parseSourceFiles(SourceList& files, const AttributeFilter& filter)
 {
     ModuleMap modules;
 
@@ -197,28 +173,28 @@ static ModuleMap parseSourceFiles(const std::vector<SourceRoot>& roots, const At
         modules.emplace(builtinName, parser.ParseModule());
     }
 
-    std::vector<std::pair<std::string, fs::path>> files;
-    for (const auto& root : roots)
-        collectSources(root, files);
-
-    std::map<std::string, fs::path> origin;
-    for (const auto& [name, path] : files)
+    std::set<fs::path> seen;
+    SourceList unique;
+    for (auto& [key, path] : files)
     {
-        if (name == BUILTIN_MODULE_NAME)
-            throw std::runtime_error("Module name '" + name + "' is reserved for the builtin module");
-        if (auto it = origin.find(name); it != origin.end())
-            throw std::runtime_error("Module '" + name + "' is defined twice: " + it->second.string() + " and " + path.string());
-        origin[name] = path;
+        if (!seen.insert(fs::weakly_canonical(path)).second)
+            continue;
+
+        std::string name = key;
+        for (int n = 2; modules.count(name); ++n)
+            name = key + "~" + std::to_string(n);
 
         std::ifstream file(path);
         std::stringstream buf;
         buf << file.rdbuf();
 
-        auto key = modules.emplace(name, nullptr).first;
+        auto slot = modules.emplace(name, nullptr).first;
         Lexer lexer(buf.str());
-        Parser parser(lexer, key->first);
-        key->second = parser.ParseModule();
+        Parser parser(lexer, slot->first);
+        slot->second = parser.ParseModule();
+        unique.emplace_back(name, path);
     }
+    files = std::move(unique);
 
     ModuleResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
     AttributeResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
@@ -360,22 +336,19 @@ static std::vector<CompileTask> compileReachable(const std::vector<std::string>&
     return all;
 }
 
-static void link(const std::vector<fs::path>& objects, const BuildConfig& cfg, const fs::path& projectDir, const std::set<std::string>& requiredLibraries)
+static void link(const std::vector<fs::path>& objects, const Options& opt, const std::set<std::string>& requiredLibraries)
 {
-    std::string exe = cfg.projectName;
-#ifdef _WIN32
-    exe += ".exe";
-#endif
     auto quote = [](const fs::path& p) { return "\"" + p.string() + "\""; };
 
-    std::string cmd = "clang -o " + quote(projectDir / "build" / exe);
-    for (const auto& o : objects)  cmd += " " + quote(o);
-    if (cfg.isDebug) cmd += " -g -O0";
-    for (const auto& p : cfg.libraryPaths)
-        cmd += " -L" + quote(fs::path(p).is_absolute() ? fs::path(p) : projectDir / p);
+    std::string cmd = "clang -o " + quote(opt.output);
+    for (const auto& o : objects)          cmd += " " + quote(o);
+    for (const auto& i : opt.linkInputs)   cmd += " " + quote(i);
+    if (opt.debug) cmd += " -g -O0";
+    for (const auto& p : opt.libraryPaths) cmd += " -L" + quote(p);
     if (fs::path thirdParty = stdlib::Root() / "build" / "third_party"; fs::is_directory(thirdParty))
         cmd += " -L" + quote(thirdParty);
     for (const auto& l : requiredLibraries) cmd += " -l" + l;
+    for (const auto& l : opt.libraries)     cmd += " -l" + l;
 
     std::cout << C::DIM << "  └─ " << C::RESET << "Linking...";
     auto t0 = Clock::now();
@@ -388,57 +361,65 @@ static void link(const std::vector<fs::path>& objects, const BuildConfig& cfg, c
     std::cout << C::DIM << " (" << fmtSeconds(elapsed) << ")" << C::RESET << "\n";
 }
 
-static void cmdNew(const fs::path& dir)
+static fs::path makeTempDir(void)
 {
-    std::cout << C::BCYAN << "Creating new Floof project..." << C::RESET << "\n\n";
-
-    fs::create_directory(dir);
-    fs::create_directory(dir / "src");
-    step("Created directory structure");
-
-    std::ofstream(dir / "src/main.floof") << MAIN_FLOOF;
-    step("Generated src/main.floof");
-
-    std::string toml = BUILD_TOML;
-    toml.replace(toml.find("{}"), 2, dir.filename().string());
-    std::ofstream(dir / "build.toml") << toml;
-    step("Generated build.toml");
-
-    std::cout << "\n" << C::BGREEN << "✓ " << C::BOLD
-              << "Project '" << dir.filename().string() << "' created successfully!"
-              << C::RESET << "\n";
+    std::random_device rd;
+    for (int attempt = 0; attempt < 16; ++attempt)
+    {
+        fs::path dir = fs::temp_directory_path() / ("floof-" + std::to_string(rd()));
+        if (fs::create_directory(dir)) return dir;
+    }
+    throw std::runtime_error("Could not create a temporary directory");
 }
 
-static void cmdBuild(const fs::path& dir, const std::set<std::string> &cliFlags = {})
+struct TempDir
 {
-    std::cout << C::BCYAN << "Building " << C::BOLD
-              << dir.filename().string() << C::RESET << "...\n\n";
+    fs::path path = makeTempDir();
+    ~TempDir() { std::error_code ec; fs::remove_all(path, ec); }
+};
 
+static void compile(Options opt)
+{
+    if (opt.output.empty())
+    {
+        fs::path first = fs::absolute(opt.inputs.front()).lexically_normal();
+        if (!first.has_filename()) first = first.parent_path();
+        opt.output = fs::is_directory(first) ? first.filename() : first.stem();
+#ifdef _WIN32
+        opt.output += ".exe";
+#endif
+    }
+
+    std::cout << C::BCYAN << "Building " << C::BOLD << opt.output.string() << C::RESET << "...\n\n";
     auto t0 = Clock::now();
 
-    fs::create_directories(dir / "obj");
-    fs::create_directories(dir / "build");
-
-    auto cfg = BuildConfig::load(dir / "build.toml");
-    cfg.flags.insert(cliFlags.begin(), cliFlags.end());
-
+    if (opt.debug) opt.flags.insert("DEBUG");
     auto tm = std::unique_ptr<llvm::TargetMachine>(makeTargetMachine());
-    addTargetFlags(cfg.flags, tm->getTargetTriple());
+    addTargetFlags(opt.flags, tm->getTargetTriple());
 
     if (stdlib::Root().empty())
         throw std::runtime_error("Could not find the standard library: put lib/ next to the floof executable or set FLOOF_HOME");
 
-    std::vector<SourceRoot> roots = {{dir / "src", dir / "src"}};
+    SourceList files = collectInputs(opt.inputs);
+    const size_t userCount = files.size();
+    if (userCount == 0)
+        throw std::runtime_error("No .floof source files found");
     for (const auto& lib : stdlib::Libraries())
-        roots.push_back({stdlib::Root() / lib.name, stdlib::Root()});
-    auto modules = parseSourceFiles(roots, AttributeFilter(cfg.flags));
+        collectDir(stdlib::Root() / lib.name, stdlib::Root(), files);
 
-    std::vector<std::pair<std::string, fs::path>> projectFiles;
-    collectSources(roots.front(), projectFiles);
+    std::set<fs::path> userPaths;
+    for (size_t i = 0; i < userCount; ++i)
+        userPaths.insert(fs::weakly_canonical(files[i].second));
+
+    auto modules = parseSourceFiles(files, AttributeFilter(opt.flags));
+
     std::vector<std::string> entry = {BUILTIN_MODULE_NAME};
-    for (const auto& [name, path] : projectFiles)
-        entry.push_back(name);
-    auto tasks = compileReachable(entry, modules, dir / "obj", tm.get());
+    for (const auto& [name, path] : files)
+        if (userPaths.count(fs::weakly_canonical(path)))
+            entry.push_back(name);
+
+    TempDir objDir;
+    auto tasks = compileReachable(entry, modules, objDir.path, tm.get());
 
     std::vector<fs::path> objects;
     std::vector<std::string> used;
@@ -447,39 +428,57 @@ static void cmdBuild(const fs::path& dir, const std::set<std::string> &cliFlags 
         objects.push_back(t.obj);
         used.push_back(t.name);
     }
-    link(objects, cfg, dir, collectRequiredLibraries(modules, used));
+    if (!opt.output.parent_path().empty())
+        fs::create_directories(opt.output.parent_path());
+    link(objects, opt, collectRequiredLibraries(modules, used));
 
     double total = Seconds(Clock::now() - t0).count();
     std::cout << "\n" << C::BGREEN << "✓ " << C::BOLD << "Build completed successfully! " << C::DIM << '(' << fmtSeconds(total) << ")\n\n" << C::RESET;
 }
 
-static void cmdRun(const fs::path& dir)
+static void printUsage(std::ostream& out)
 {
-    auto cfg = BuildConfig::load(dir / "build.toml");
+    out << C::BOLD << "Usage: " << C::RESET << "floof [options] <file.floof | dir>...\n"
+        << "       floof lsp\n\n"
+        << C::BOLD << "Inputs:\n" << C::RESET
+        << "  file.floof      Compile this file\n"
+        << "  dir             Compile every .floof file under dir\n"
+        << "  file.o, .a, ... Any other file is passed to the linker\n\n"
+        << C::BOLD << "Options:\n" << C::RESET
+        << C::CYAN << "  -o <file>" << C::RESET << "       Output executable (default: name of the first input)\n"
+        << C::CYAN << "  -D <flag>" << C::RESET << "       Define a @feat flag\n"
+        << C::CYAN << "  -L <dir>" << C::RESET  << "        Add a library search path\n"
+        << C::CYAN << "  -l <lib>" << C::RESET  << "        Link a library\n"
+        << C::CYAN << "  -g" << C::RESET        << "              Debug build (also defines DEBUG)\n"
+        << C::CYAN << "  -h, --help" << C::RESET << "      Show this help\n";
+}
 
-    std::cout << C::BCYAN << "Running " << C::BOLD << cfg.projectName << C::RESET << "...\n"
-              << C::DIM << "─────────────────────────────────────" << C::RESET << "\n\n";
+static Options parseArgs(int argc, char** argv)
+{
+    Options opt;
+    for (int i = 1; i < argc; ++i)
+    {
+        std::string arg = argv[i];
+        auto value = [&](const char* flag) -> std::string
+        {
+            if (arg.size() > 2) return arg.substr(2);
+            if (i + 1 >= argc) throw std::runtime_error(std::string("Missing value after ") + flag);
+            return argv[++i];
+        };
 
-    std::string cmd = "cd " + (dir / "build").string() +
-#ifdef _WIN32
-        " && .\\" + cfg.projectName;
-#else
-        " && ./" + cfg.projectName;
-#endif
-
-    int status = system(cmd.c_str());
-    int exitCode;
-#ifdef _WIN32
-    exitCode = status;
-#else
-    if      (WIFEXITED(status))   exitCode = WEXITSTATUS(status);
-    else if (WIFSIGNALED(status)) exitCode = 128 + WTERMSIG(status);
-    else                          exitCode = status;
-#endif
-
-    std::cout << "\n" << C::DIM << "─────────────────────────────────────" << C::RESET << "\n";
-    std::cout << "Finished with exit code "
-              << (exitCode == 0 ? C::BGREEN : C::RED) << exitCode << C::RESET << "\n";
+        if      (arg == "-g")                     opt.debug = true;
+        else if (arg.rfind("-o", 0) == 0)         opt.output = value("-o");
+        else if (arg.rfind("-D", 0) == 0)         opt.flags.insert(value("-D"));
+        else if (arg.rfind("-L", 0) == 0)         opt.libraryPaths.push_back(value("-L"));
+        else if (arg.rfind("-l", 0) == 0)         opt.libraries.push_back(value("-l"));
+        else if (arg.size() > 1 && arg[0] == '-') throw std::runtime_error("Unknown option '" + arg + "'");
+        else if (fs::is_directory(arg) || fs::path(arg).extension() == ".floof") opt.inputs.push_back(arg);
+        else if (!fs::exists(arg))                throw std::runtime_error("No such file or directory: " + arg);
+        else                                      opt.linkInputs.push_back(arg);
+    }
+    if (opt.inputs.empty())
+        throw std::runtime_error("No input files (try 'floof --help')");
+    return opt;
 }
 
 int main(int argc, char** argv)
@@ -497,54 +496,14 @@ int main(int argc, char** argv)
             return lsp::Server(tm.get(), targetFlags).Run();
         }
 
-        if (argc < 3)
+        if (argc < 2 || std::string(argv[1]) == "-h" || std::string(argv[1]) == "--help")
         {
-            std::cerr << C::RED << "✗ Error: " << C::RESET << "Missing arguments\n\n"
-                      << C::BOLD << "Usage: " << C::RESET << "floof <command> <project_path>\n\n"
-                      << C::BOLD << "Commands:\n" << C::RESET
-                      << C::CYAN << "  new"      << C::RESET << "       - Create a new Floof project\n"
-                      << C::CYAN << "  build"    << C::RESET << "     - Build the project\n"
-                      << C::CYAN << "  run"      << C::RESET << "       - Run the compiled project\n"
-                      << C::CYAN << "  buildrun" << C::RESET << "  - Build and run the project\n"
-                      << C::CYAN << "  lsp"      << C::RESET << "       - Start the language server (stdio)\n";
-            return 1;
+            printUsage(argc < 2 ? std::cerr : std::cout);
+            return argc < 2 ? 1 : 0;
         }
 
         initLLVM();
-
-        std::string cmd  = argv[1];
-        fs::path    path = argv[2];
-
-        std::set<std::string> cliFlags;
-        for (int i = 3; i < argc; ++i)
-        {
-            std::string arg = argv[i];
-            if (arg == "-D" && i + 1 < argc)
-                cliFlags.insert(argv[++i]);
-            else if (arg.rfind("-D", 0) == 0 && arg.size() > 2)
-                cliFlags.insert(arg.substr(2));
-        }
-
-        if      (cmd == "new")      cmdNew(path);
-        else if (cmd == "build")    cmdBuild(path, cliFlags);
-        else if (cmd == "run")      cmdRun(path);
-        else if (cmd == "buildrun") { cmdBuild(path, cliFlags); cmdRun(path); }
-        else
-        {
-            std::cerr << C::RED << "✗ Error: " << C::RESET
-                      << "Unknown command '" << C::BYELLOW << cmd << C::RESET << "'\n\n"
-                      << C::BOLD << "Available commands: " << C::RESET
-                      << C::CYAN << "new"      << C::RESET << ", "
-                      << C::CYAN << "build"    << C::RESET << ", "
-                      << C::CYAN << "run"      << C::RESET << ", "
-                      << C::CYAN << "buildrun" << C::RESET << "\n";
-            return 1;
-        }
-    }
-    catch (const toml::parse_error& err)
-    {
-        std::cerr << C::RED << "✗ Build configuration error:\n" << C::RESET << err << "\n";
-        return 1;
+        compile(parseArgs(argc, argv));
     }
     catch (const std::exception& e)
     {

@@ -26,7 +26,6 @@ if not exist "%OUTDIR%" mkdir "%OUTDIR%"
 clang-cl ^
     %CXXFLAGS% ^
     /I"src" ^
-    /I"src\vendor" ^
     /I"%LLVM_DIR%\include" ^
     /Fe:"%OUTDIR%\floof.exe" ^
     src\main.cpp ^

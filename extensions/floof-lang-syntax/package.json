@@ -15,7 +15,7 @@
   "main": "./extension.js",
   "activationEvents": [
     "onLanguage:flooflang",
-    "workspaceContains:**/build.toml"
+    "workspaceContains:**/*.floof"
   ],
   "contributes": {
     "languages": [{
@@ -45,6 +45,12 @@
           "type": "boolean",
           "default": true,
           "description": "Start the Floof language server (diagnostics, completion, hover, go to definition, references, rename)."
+        },
+        "floof.defines": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "markdownDescription": "`@feat` flags the language server treats as defined, like `-D` on the command line (for example `DEBUG` or `VERBOSE`)."
         },
         "floof.trace.server": {
           "type": "string",

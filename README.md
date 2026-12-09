@@ -89,17 +89,14 @@ The compiler is written to `bin/<Config>-<OS>-x64/`. It looks for its standard l
 ## Quick start
 
 ```sh
-floof new hello
-floof buildrun hello
+floof main.floof                 # compile one file into ./main
+floof mygame -o bin/mygame       # compile every .floof file under mygame/
+floof mygame -g -D VERBOSE       # debug build with an extra @feat flag
+floof mygame -L libs -l foo      # link a C library
+floof lsp                        # start the language server
 ```
 
-| Command          | What it does               |
-| ---------------- | -------------------------- |
-| `floof new`      | Create a new project       |
-| `floof build`    | Compile the project        |
-| `floof run`      | Run the last build         |
-| `floof buildrun` | Build, then run            |
-| `floof lsp`      | Start the language server  |
+Run `floof --help` for all options.
 
 ## Learn
 

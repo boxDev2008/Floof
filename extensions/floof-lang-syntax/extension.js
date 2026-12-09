@@ -53,8 +53,10 @@ async function start(context) {
         synchronize: {
             fileEvents: [
                 vscode.workspace.createFileSystemWatcher("**/*.floof"),
-                vscode.workspace.createFileSystemWatcher("**/build.toml"),
             ],
+        },
+        initializationOptions: {
+            defines: config.get("defines") || [],
         },
     };
 
@@ -76,7 +78,7 @@ async function activate(context) {
             await start(context);
         }),
         vscode.workspace.onDidChangeConfiguration(async (e) => {
-            if (e.affectsConfiguration("floof.server")) {
+            if (e.affectsConfiguration("floof.server") || e.affectsConfiguration("floof.defines")) {
                 await stop();
                 await start(context);
             }

@@ -2,20 +2,13 @@
 
 Floof is a small compiled language that feels like C, with some modern additions: modules, generics, overloading, `match` and easy printing. This guide teaches it through complete programs you can copy, build and run.
 
-Every example below is a full `src/main.floof` and shows what it prints.
+Every example below is a full `main.floof` and shows what it prints.
 
 ---
 
 ## 1. Your first program
 
-Create a project and run it:
-
-```sh
-floof new hello
-floof buildrun hello
-```
-
-That creates `hello/build.toml` and `hello/src/main.floof`:
+Save this as `main.floof`, then compile and run it:
 
 ```rust
 module main;
@@ -27,13 +20,18 @@ pub i32 main()
 }
 ```
 
+```sh
+floof main.floof
+./main
+```
+
 ```
 Hello Floof!
 ```
 
 The first line says which module the file belongs to. Every file starts with one (see [Modules and files](#11-modules-and-files)).
 
-`floof build` only compiles. `floof run` runs the last build. `floof buildrun` does both.
+`floof` works like a C compiler: give it files, or a folder to compile every `.floof` file inside it. See [Compiling](#15-compiling) for the options.
 
 ---
 
@@ -664,7 +662,7 @@ To use your own struct as a key, add a file with `module hash;` that declares `p
 
 ## 11. Modules and files
 
-Every file starts by naming the **module** it belongs to. A module can be one file or spread over many: all files that say `module zoo;` make up the module `zoo`, wherever they are in `src/`.
+Every file starts by naming the **module** it belongs to. A module can be one file or spread over many: all files that say `module zoo;` make up the module `zoo`, wherever they are in the folder you compile (`floof src -o zoo`).
 
 **`src/zoo/cat.floof`**
 
@@ -915,10 +913,10 @@ pub i32 main()
 running on Linux
 ```
 
-These flags are set for you, based on the target and build: `LINUX`, `WIN32`, `DARWIN`, `POSIX`, `X86_64`, `AARCH64`, `ARCH_64_BIT`, `LITTLE_ENDIAN`, and `DEBUG` (when `debug = true`). You can add your own in `build.toml` (`flags = ["VERBOSE"]`) or on the command line:
+These flags are set for you, based on the target and build: `LINUX`, `WIN32`, `DARWIN`, `POSIX`, `X86_64`, `AARCH64`, `ARCH_64_BIT`, `LITTLE_ENDIAN`, and `DEBUG` (when you compile with `-g`). Define your own with `-D`:
 
 ```sh
-floof buildrun mygame -D VERBOSE
+floof mygame -D VERBOSE
 ```
 
 ### Other attributes
@@ -935,27 +933,32 @@ f32 cube(f32 x) @hot { return x * x * x; }
 
 ---
 
-## 15. Project settings
+## 15. Compiling
 
-`build.toml` is created by `floof new`:
-
-```toml
-[project]
-name = "hello"            # name of the executable in build/
-
-[build]
-debug = false             # true: debug info, and the DEBUG flag is set
-flags = []                # your own @feat flags
-
-[linker]
-library_paths = []        # extra folders to search for C libraries
+```sh
+floof main.floof                      # one file: builds ./main
+floof main.floof util.floof -o app    # several files
+floof mygame                          # every .floof file under mygame/: builds ./mygame
+floof mygame -g -D VERBOSE -o bin/mygame
+floof mygame -L third_party -l mylib  # link a C library
+floof mygame extra.o                  # other files go straight to the linker
 ```
+
+| Option     | What it does                                              |
+| ---------- | --------------------------------------------------------- |
+| `-o file`  | Name of the executable (default: the first input's name)  |
+| `-D FLAG`  | Define a `@feat` flag                                     |
+| `-g`       | Debug info, and the `DEBUG` flag is set                   |
+| `-L dir`   | Extra folder to search for C libraries                    |
+| `-l name`  | Link a C library                                          |
+
+Libraries named by a module's `require` are linked for you.
 
 The whole standard library (`libc`, `core`, `vendor`) is always available; Floof only compiles the modules your program actually uses.
 
 The compiler finds its standard library in the `lib/` folder next to it, or in `$FLOOF_HOME/lib`.
 
-For editor support, run `floof lsp` as a language server. `extensions/floof-lang-syntax` contains a VS Code extension.
+For editor support, run `floof lsp` as a language server. `extensions/floof-lang-syntax` contains a VS Code extension. The server treats each workspace folder as one program; set `floof.defines` to the `-D` flags you build with.
 
 ---
 
