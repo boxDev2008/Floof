@@ -91,11 +91,24 @@ class CodeGenerator
         TypeInfo packElem;
     };
 
+    struct EnumVariant
+    {
+        std::vector<TypeInfo> fields;
+        StructType* payload = nullptr;
+    };
+
     struct EnumInfo
     {
         std::string name;
+        std::string shortName;
         TypeInfo baseType;
         std::unordered_map<std::string, int> values;
+
+        StructType* taggedType = nullptr;
+        unsigned tagIndex = 1;
+        unsigned payloadIndex = 0;
+        std::vector<std::string> order;
+        std::unordered_map<std::string, EnumVariant> variants;
     };
 
     struct FunctionInfo
@@ -483,6 +496,10 @@ private:
             if (decl->generic_params.empty())
                 DeclareStruct(decl.get(), QualifyName(decl->ns, decl->name));
         DefinePendingStructs();
+
+        m_structsRegistered = true;
+        while (!m_pendingEnumBodies.empty())
+            DefinePendingEnum(m_pendingEnumBodies.begin()->first);
     }
 
     void RegisterAliases(const ModuleAST& ast)
@@ -496,6 +513,7 @@ private:
         ScopeGuard guard(*this, decl->ns);
         EnumInfo info;
         info.name = QualifyName(decl->ns, decl->name);
+        info.shortName = decl->name;
 
         TypeInfo baseType = decl->base_type
             ? ResolveType(decl->base_type.get())
@@ -519,9 +537,68 @@ private:
                 resolved = next_value++;
 
             info.values[val.name] = resolved;
+            info.order.push_back(val.name);
         }
 
-        m_enums[info.name] = info;
+        if (decl->IsTagged())
+        {
+            info.taggedType = StructType::create(m_context, info.name);
+            m_taggedEnums[info.taggedType] = info.name;
+            m_pendingEnumBodies[info.name] = decl;
+        }
+
+        std::string name = info.name;
+        m_enums[name] = std::move(info);
+        if (m_structsRegistered)
+            DefinePendingEnum(name);
+    }
+
+    void DefinePendingEnum(std::string name)
+    {
+        auto it = m_pendingEnumBodies.find(name);
+        if (it == m_pendingEnumBodies.end())
+            return;
+        const EnumDecl* decl = it->second;
+        m_pendingEnumBodies.erase(it);
+        DefineEnumBody(decl, name);
+    }
+
+    void DefineEnumBody(const EnumDecl* decl, const std::string& name)
+    {
+        ScopeGuard guard(*this, decl->ns);
+        EnumInfo& info = m_enums[name];
+        const DataLayout& dl = m_module->getDataLayout();
+
+        uint64_t size = 0;
+        uint64_t align = 1;
+        for (const auto& val : decl->values)
+        {
+            EnumVariant variant;
+            std::vector<Type*> types;
+            for (const auto& typeNode : val.payload)
+            {
+                TypeInfo field = ResolveType(typeNode.get());
+                if (field.llvmType->isVoidTy())
+                    Error("Enum value '" + decl->name + "." + val.name + "' cannot hold void", decl->line);
+                EnsureStructBody(field.llvmType, decl->name, decl->line);
+                variant.fields.push_back(field);
+                types.push_back(field.llvmType);
+            }
+            variant.payload = StructType::get(m_context, types);
+            size = std::max<uint64_t>(size, dl.getTypeAllocSize(variant.payload));
+            align = std::max<uint64_t>(align, dl.getABITypeAlign(variant.payload).value());
+            info.variants[val.name] = std::move(variant);
+        }
+
+        const uint64_t unit = std::min<uint64_t>(align, 8);
+        std::vector<Type*> members;
+        if (align > unit)
+            members.push_back(ArrayType::get(FixedVectorType::get(m_builder.getInt8Ty(), (unsigned)align), 0));
+        info.payloadIndex = (unsigned)members.size();
+        members.push_back(ArrayType::get(m_builder.getIntNTy((unsigned)unit * 8), alignTo(size, unit) / unit));
+        info.tagIndex = (unsigned)members.size();
+        members.push_back(info.baseType.llvmType);
+        info.taggedType->setBody(members);
     }
 
     // Creates the struct's type without a body, so structs can refer to each other in any order
@@ -556,7 +633,7 @@ private:
     }
 
     // A field holding a struct by value needs that struct's body (and size) first
-    void EnsureStructBody(Type* type, const StructDecl* owner, uint32_t line)
+    void EnsureStructBody(Type* type, const std::string& owner, uint32_t line)
     {
         while (type->isArrayTy())
             type = type->getArrayElementType();
@@ -564,10 +641,14 @@ private:
         if (!st || !st->isOpaque())
             return;
         std::string dep = StructNameFor(st);
-        if (!m_pendingStructBodies.count(dep))
-            Error("Struct '" + owner->name + "' contains '" + dep + "' by value, which contains '"
-                + owner->name + "' again; use a pointer", line);
-        DefinePendingStruct(dep);
+        const bool isEnum = m_taggedEnums.count(st) != 0;
+        if (!(isEnum ? m_pendingEnumBodies.count(dep) : m_pendingStructBodies.count(dep)))
+            Error("'" + owner + "' contains '" + dep + "' by value, which contains '"
+                + owner + "' again; use a pointer", line);
+        if (isEnum)
+            DefinePendingEnum(dep);
+        else
+            DefinePendingStruct(dep);
     }
 
     void DefineStructBody(const StructDecl* decl, const std::string& name)
@@ -588,7 +669,7 @@ private:
         for (const auto& field : decl->fields)
         {
             TypeInfo fieldType = ResolveType(field->type.get());
-            EnsureStructBody(fieldType.llvmType, decl, decl->line);
+            EnsureStructBody(fieldType.llvmType, decl->name, decl->line);
             uint64_t natural = decl->is_packed ? 1 : dl.getABITypeAlign(fieldType.llvmType).value();
             uint64_t wanted = natural;
 
@@ -2737,6 +2818,7 @@ private:
 
     void GenerateIf(IfStmt* stmt, const TypeInfo& returnType)
     {
+        AllowConditionPatterns(stmt->condition.get());
         TypedValue condition = EvaluateRValue(stmt->condition.get());
         condition = EnsureBooleanType(condition, stmt->condition->line);
         
@@ -2776,6 +2858,7 @@ private:
         m_builder.CreateBr(condBB);
         
         m_builder.SetInsertPoint(condBB);
+        AllowConditionPatterns(stmt->condition.get());
         TypedValue condition = EvaluateRValue(stmt->condition.get());
         condition = EnsureBooleanType(condition, stmt->condition->line);
         m_builder.CreateCondBr(condition.value, bodyBB, endBB);
@@ -2843,6 +2926,7 @@ private:
         m_builder.SetInsertPoint(condBB);
         if (stmt->condition)
         {
+            AllowConditionPatterns(stmt->condition.get());
             TypedValue condition = EvaluateRValue(stmt->condition.get());
             condition = EnsureBooleanType(condition, stmt->condition->line);
             m_builder.CreateCondBr(condition.value, bodyBB, endBB);
@@ -2861,6 +2945,20 @@ private:
 
         PopLoop(loopCtx);
         m_builder.SetInsertPoint(endBB);
+    }
+
+    void AllowConditionPatterns(ExprNode* cond)
+    {
+        auto* b = dynamic_cast<BinaryExpr*>(cond);
+        if (!b)
+            return;
+        if (b->op == TokenType_AndAnd)
+        {
+            AllowConditionPatterns(b->left.get());
+            AllowConditionPatterns(b->right.get());
+        }
+        else if (b->op == TokenType_EqualEqual)
+            m_conditionPatterns.insert(b);
     }
 
     void GenerateBreak(BreakStmt* stmt)
@@ -2884,6 +2982,18 @@ private:
     void GenerateMatch(MatchStmt* stmt, const TypeInfo& returnType)
     {
         TypedValue matchValue = EvaluateRValue(stmt->value.get());
+
+        EnumInfo* tagged = TaggedEnumOf(matchValue.type.llvmType);
+        Value* payload = nullptr;
+        if (tagged)
+        {
+            Value* slot = SpillToTemporary(matchValue.value, tagged->taggedType);
+            payload = m_builder.CreateStructGEP(tagged->taggedType, slot, tagged->payloadIndex);
+            matchValue = TypedValue(
+                m_builder.CreateLoad(tagged->baseType.llvmType, m_builder.CreateStructGEP(tagged->taggedType, slot, tagged->tagIndex)),
+                tagged->baseType);
+        }
+        std::set<std::string> handled;
         
         auto* function = m_builder.GetInsertBlock()->getParent();
         auto* endBB = BasicBlock::Create(m_context, "match.end", function);
@@ -2934,22 +3044,207 @@ private:
                 ? BasicBlock::Create(m_context, "match.next", function)
                 : (elseBB ? elseBB : endBB);
             
-            TypedValue caseValue = EvaluateRValue(case_stmt->value.get());
-            if (caseValue.type != matchValue.type)
-                caseValue = CastValue(caseValue, matchValue.type, case_stmt->value->line);
+            const EnumVariant* variant = nullptr;
+            TypedValue caseValue;
+            if (tagged)
+            {
+                auto* access = dynamic_cast<MemberAccess*>(case_stmt->value.get());
+                if (!access || FindEnumOf(access) != tagged)
+                    Error("A case of a match on '" + tagged->shortName + "' must be one of its values, like '" +
+                          tagged->shortName + "." + tagged->order[0] + "'", case_stmt->value->line);
+                if (!handled.insert(access->member).second)
+                    Error("'" + EnumValueName(access) + "' is handled twice in this match", case_stmt->value->line);
+                variant = &tagged->variants.at(access->member);
+                if (case_stmt->has_bindings && case_stmt->bindings.size() != variant->fields.size())
+                    Error("'" + EnumValueName(access) + "' holds " + std::to_string(variant->fields.size()) +
+                          " value(s) but the pattern names " + std::to_string(case_stmt->bindings.size()),
+                          case_stmt->value->line);
+                caseValue = TypedValue(EnumTag(*tagged, access->member), tagged->baseType);
+            }
+            else
+            {
+                if (case_stmt->has_bindings)
+                    Error("Only a value of an enum whose values hold data can be matched with a pattern like "
+                          "'Shape.Circle(radius)'", case_stmt->value->line);
+                caseValue = EvaluateRValue(case_stmt->value.get());
+                if (caseValue.type != matchValue.type)
+                    caseValue = CastValue(caseValue, matchValue.type, case_stmt->value->line);
+            }
             
             auto* cond = m_builder.CreateICmpEQ(matchValue.value, caseValue.value);
             m_builder.CreateCondBr(cond, caseBB, nextCaseBB);
             
             m_builder.SetInsertPoint(caseBB);
+            if (variant)
+                BindPatternValues(case_stmt.get(), *variant, payload);
             GenerateBlock(case_stmt->body.get(), returnType);
             if (!m_builder.GetInsertBlock()->hasTerminator())
                 m_builder.CreateBr(endBB);
+        }
+
+        if (tagged && !elseBB)
+        {
+            std::string missing;
+            for (const auto& value : tagged->order)
+                if (!handled.count(value))
+                    missing += (missing.empty() ? "" : ", ") + tagged->shortName + "." + value;
+            if (!missing.empty())
+                Error("match on '" + tagged->shortName + "' does not handle " + missing + "; add the case or an 'else'",
+                      stmt->line);
         }
         
         m_builder.SetInsertPoint(endBB);
     }
     
+    std::optional<TypedValue> TryEnumTest(BinaryExpr* binary)
+    {
+        ExprNode* valueNode = nullptr;
+        CallExpr* call = nullptr;
+        MemberAccess* access = nullptr;
+        EnumInfo* info = nullptr;
+        for (auto [side, other] : { std::pair{ binary->right.get(), binary->left.get() },
+                                    std::pair{ binary->left.get(), binary->right.get() } })
+        {
+            call = dynamic_cast<CallExpr*>(side);
+            access = dynamic_cast<MemberAccess*>(call ? call->callee.get() : side);
+            info = access ? FindEnumOf(access) : nullptr;
+            if (info && info->taggedType)
+            {
+                valueNode = other;
+                break;
+            }
+        }
+        if (!info || !info->taggedType)
+            return std::nullopt;
+
+        const std::string name = EnumValueName(access);
+        const EnumVariant& variant = info->variants.at(access->member);
+
+        enum class Arg { Compare, Bind, Skip };
+        std::vector<Arg> args;
+        bool binds = false;
+        if (call)
+        {
+            if (variant.fields.empty())
+                Error("'" + name + "' holds no values, so it is written without '()'", call->line);
+            if (call->args.size() != variant.fields.size())
+                Error("'" + name + "' holds " + std::to_string(variant.fields.size()) + " value(s) but " +
+                      std::to_string(call->args.size()) + " were given; write '" + name +
+                      "' without '()' to accept any values", call->line);
+            for (size_t i = 0; i < call->args.size(); i++)
+            {
+                auto* id = dynamic_cast<Identifier*>(call->args[i].get());
+                if (!id || id->parenthesized || !id->generic_args.empty() || id->name.find('.') != std::string::npos)
+                {
+                    args.push_back(Arg::Compare);
+                    continue;
+                }
+                if (id->name == "_")
+                {
+                    args.push_back(Arg::Skip);
+                    continue;
+                }
+                if (IsVariableAccessibleInCurrentScope(id->name))
+                    Error("'" + id->name + "' already exists; write '(" + id->name + ")' to compare against it, "
+                          "or pick a new name", id->line);
+                if (Variable* global = FindSymbol(m_globals, id->name))
+                {
+                    if (!global->isConst)
+                        Error("'" + id->name + "' already exists; write '(" + id->name + ")' to compare against it, "
+                              "or pick a new name", id->line);
+                    args.push_back(Arg::Compare);
+                    continue;
+                }
+                if (HasSymbol(m_functions, id->name) || HasSymbol(m_genericProcs, id->name))
+                {
+                    args.push_back(Arg::Compare);
+                    continue;
+                }
+                args.push_back(Arg::Bind);
+                binds = true;
+            }
+        }
+
+        if (binds)
+        {
+            if (binary->op != TokenType_EqualEqual)
+                Error("A test that fills in names like '" + name + "(...)' must use '=='", binary->line);
+            if (!m_conditionPatterns.count(binary))
+                Error("A test that fills in names like '" + name + "(...)' can only be an if, while or for "
+                      "condition, or part of one joined by '&&'", binary->line);
+        }
+
+        TypedValue value = EvaluateRValue(valueNode);
+        if (value.type.llvmType != info->taggedType)
+            Error("Cannot compare '" + TypeDisplayName(value.type) + "' with '" + name + "'", binary->line);
+
+        Value* slot = SpillToTemporary(value.value, info->taggedType);
+        Value* tag = m_builder.CreateLoad(info->baseType.llvmType,
+            m_builder.CreateStructGEP(info->taggedType, slot, info->tagIndex));
+        Value* matched = m_builder.CreateICmpEQ(tag, EnumTag(*info, access->member));
+
+        if (call)
+        {
+            Value* payload = m_builder.CreateStructGEP(info->taggedType, slot, info->payloadIndex);
+            Function* function = m_builder.GetInsertBlock()->getParent();
+            Value* fieldsMatch = m_builder.getTrue();
+            for (size_t i = 0; i < call->args.size(); i++)
+            {
+                if (args[i] == Arg::Skip)
+                    continue;
+                const TypeInfo& field = variant.fields[i];
+                Value* stored = m_builder.CreateLoad(field.llvmType,
+                    m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i));
+
+                if (args[i] == Arg::Compare)
+                {
+                    if (field.llvmType->isStructTy() || field.llvmType->isArrayTy())
+                        Error("'" + name + "' holds a " + TypeDisplayName(field) + " here, which cannot be "
+                              "compared; give it a new name instead", call->args[i]->line);
+                    TypedValue expected = EvaluateRValue(call->args[i].get(), &field);
+                    if (expected.type != field)
+                        expected = CastValue(expected, field, call->args[i]->line);
+                    Value* same = CreateEquality(stored, expected.value, field.llvmType->isFloatingPointTy(), true);
+                    fieldsMatch = m_builder.CreateAnd(fieldsMatch, same);
+                    continue;
+                }
+
+                const std::string& local = static_cast<Identifier*>(call->args[i].get())->name;
+                IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
+                std::string scopedName = local + '.' + std::to_string(m_currentScope);
+                AllocaInst* storage = entry.CreateAlloca(field.llvmType, nullptr, scopedName);
+                m_builder.CreateStore(stored, storage);
+                m_locals[scopedName] = Variable(field, storage, false);
+            }
+            matched = m_builder.CreateSelect(matched, fieldsMatch, m_builder.getFalse());
+        }
+
+        Value* result = binary->op == TokenType_EqualEqual ? matched : m_builder.CreateNot(matched);
+        return TypedValue(result, TypeInfo(m_builder.getInt1Ty(), false));
+    }
+
+    void BindPatternValues(MatchCase* case_stmt, const EnumVariant& variant, Value* payload)
+    {
+        Function* function = m_builder.GetInsertBlock()->getParent();
+        for (size_t i = 0; i < case_stmt->bindings.size(); i++)
+        {
+            const std::string& name = case_stmt->bindings[i];
+            if (name == "_")
+                continue;
+
+            std::string scopedName = name + '.' + std::to_string(m_currentScope);
+            if (m_locals.count(scopedName))
+                Error("'" + name + "' is declared twice in this match case", case_stmt->value->line);
+
+            const TypeInfo& field = variant.fields[i];
+            IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
+            AllocaInst* storage = entry.CreateAlloca(field.llvmType, nullptr, scopedName);
+            Value* source = m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i);
+            m_builder.CreateStore(m_builder.CreateLoad(field.llvmType, source), storage);
+            m_locals[scopedName] = Variable(field, storage, false);
+        }
+    }
+
     TypedValue EvaluateLValue(ExprNode* node)
     {
         if (auto* id = dynamic_cast<Identifier*>(node))
@@ -3097,7 +3392,11 @@ private:
             return EvaluateCast(cast);
         
         if (auto* call = dynamic_cast<CallExpr*>(node))
+        {
+            if (auto value = TryEnumConstruct(call))
+                return *value;
             return EvaluateFunctionCall(call);
+        }
         
         if (auto* arrInit = dynamic_cast<ArrayInit*>(node))
             return EvaluateArrayInit(arrInit, expectedType);
@@ -3465,23 +3764,84 @@ private:
         Error("Cannot index non-array/non-pointer type", access->line);
     }
 
-    std::optional<TypedValue> TryEnumValue(MemberAccess* access)
+    EnumInfo* FindEnumOf(MemberAccess* access)
     {
         auto* id = dynamic_cast<Identifier*>(access->object.get());
         if (!id || !id->generic_args.empty() || IsValueName(id->name))
-            return std::nullopt;
+            return nullptr;
 
         EnumInfo* info = FindSymbol(m_enums, id->name);
+        if (info && !info->values.count(access->member))
+            Error("Unknown enum value: " + id->name + "." + access->member, access->line);
+        return info;
+    }
+
+    std::string EnumValueName(MemberAccess* access) const
+    {
+        return static_cast<Identifier*>(access->object.get())->name + "." + access->member;
+    }
+
+    ConstantInt* EnumTag(const EnumInfo& info, const std::string& value) const
+    {
+        return ConstantInt::get(cast<IntegerType>(info.baseType.llvmType), info.values.at(value), !info.baseType.isUnsigned);
+    }
+
+    EnumInfo* TaggedEnumOf(Type* type)
+    {
+        auto it = m_taggedEnums.find(type);
+        return it == m_taggedEnums.end() ? nullptr : &m_enums[it->second];
+    }
+
+    std::optional<TypedValue> TryEnumValue(MemberAccess* access)
+    {
+        EnumInfo* info = FindEnumOf(access);
         if (!info)
             return std::nullopt;
 
-        auto valueIt = info->values.find(access->member);
-        if (valueIt == info->values.end())
-            Error("Unknown enum value: " + id->name + "." + access->member, access->line);
+        if (!info->taggedType)
+            return TypedValue(EnumTag(*info, access->member), info->baseType);
 
-        const TypeInfo& baseType = info->baseType;
-        auto* val = llvm::ConstantInt::get(baseType.llvmType, valueIt->second, !baseType.isUnsigned);
-        return TypedValue(val, baseType);
+        const EnumVariant& variant = info->variants.at(access->member);
+        if (!variant.fields.empty())
+            Error("'" + EnumValueName(access) + "' holds " + std::to_string(variant.fields.size()) +
+                  " value(s); write '" + EnumValueName(access) + "(...)'", access->line);
+
+        std::vector<Constant*> elements;
+        for (unsigned i = 0; i < info->taggedType->getNumElements(); i++)
+            elements.push_back(i == info->tagIndex ? EnumTag(*info, access->member)
+                                      : Constant::getNullValue(info->taggedType->getElementType(i)));
+        return TypedValue(ConstantStruct::get(info->taggedType, elements), TypeInfo(info->taggedType, false));
+    }
+
+    std::optional<TypedValue> TryEnumConstruct(CallExpr* call)
+    {
+        auto* access = dynamic_cast<MemberAccess*>(call->callee.get());
+        if (!access)
+            return std::nullopt;
+        EnumInfo* info = FindEnumOf(access);
+        if (!info)
+            return std::nullopt;
+
+        const EnumVariant* variant = info->taggedType ? &info->variants.at(access->member) : nullptr;
+        if (!variant || variant->fields.empty())
+            Error("'" + EnumValueName(access) + "' holds no values, so it is written without '()'", call->line);
+        if (call->args.size() != variant->fields.size())
+            Error("'" + EnumValueName(access) + "' holds " + std::to_string(variant->fields.size()) +
+                  " value(s) but " + std::to_string(call->args.size()) + " were given", call->line);
+
+        StructType* type = info->taggedType;
+        Value* slot = SpillToTemporary(Constant::getNullValue(type), type);
+        m_builder.CreateStore(EnumTag(*info, access->member), m_builder.CreateStructGEP(type, slot, info->tagIndex));
+        Value* payload = m_builder.CreateStructGEP(type, slot, info->payloadIndex);
+        for (size_t i = 0; i < call->args.size(); i++)
+        {
+            const TypeInfo& field = variant->fields[i];
+            TypedValue arg = EvaluateRValue(call->args[i].get(), &field);
+            if (arg.type != field)
+                arg = CastValue(arg, field, call->args[i]->line);
+            m_builder.CreateStore(arg.value, m_builder.CreateStructGEP(variant->payload, payload, (unsigned)i));
+        }
+        return TypedValue(m_builder.CreateLoad(type, slot), TypeInfo(type, false));
     }
 
     TypedValue EvaluateMemberAccess(MemberAccess* access)
@@ -3790,6 +4150,8 @@ private:
                                             dynamic_cast<ArrayInit*>(binary->right.get()) != nullptr ||
                                             dynamic_cast<CallExpr*>(binary->right.get()) != nullptr ||
                                             dynamic_cast<TernaryExpr*>(binary->right.get()) != nullptr;
+                if (auto* member = dynamic_cast<MemberAccess*>(binary->right.get()))
+                    rhsIsAggregateRValue |= FindEnumOf(member) != nullptr;
 
                 TypedValue rhs = rhsIsAggregateRValue 
                     ? EvaluateRValue(binary->right.get(), &lhs.type)
@@ -3891,6 +4253,10 @@ private:
 
         if (binary->op == TokenType_AndAnd || binary->op == TokenType_OrOr)
             return EvaluateLogicalExpr(binary);
+
+        if (binary->op == TokenType_EqualEqual || binary->op == TokenType_NotEqual)
+            if (auto result = TryEnumTest(binary))
+                return *result;
 
         TypedValue lhs = EvaluateRValue(binary->left.get());
         TypedValue rhs = EvaluateRValue(binary->right.get());
@@ -4133,8 +4499,8 @@ private:
         {
             if (EnumInfo* info = FindSymbol(m_enums, node->name))
             {
-                baseType = info->baseType.llvmType;
-                isUnsigned = info->baseType.isUnsigned;
+                baseType = info->taggedType ? info->taggedType : info->baseType.llvmType;
+                isUnsigned = info->taggedType ? false : info->baseType.isUnsigned;
             }
         }
 
@@ -4395,6 +4761,8 @@ private:
         for (const auto& [name, info] : m_structs)
             if (info.type == structType)
                 return name;
+        if (auto it = m_taggedEnums.find(structType); it != m_taggedEnums.end())
+            return it->second;
         return "<unknown>";
     }
 
@@ -4484,6 +4852,10 @@ private:
     std::unordered_map<std::string, StructInfo> m_structs;
     std::map<std::string, const StructDecl*> m_pendingStructBodies;
     bool m_deferStructBodies = false;
+    bool m_structsRegistered = false;
+    std::unordered_set<const BinaryExpr*> m_conditionPatterns;
+    std::map<std::string, const EnumDecl*> m_pendingEnumBodies;
+    std::unordered_map<Type*, std::string> m_taggedEnums;
     std::unordered_map<std::string, std::vector<const ProcDecl*>> m_genericProcs;
     std::unordered_map<std::string, const StructDecl*> m_genericStructs;
     std::map<std::pair<const ProcDecl*, std::string>, FunctionInfo> m_genericInstances;

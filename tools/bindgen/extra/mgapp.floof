@@ -1,0 +1,14 @@
+pub enum mgapp_event : mgapp_event_type
+{
+    Resize(i32 width, i32 height),
+    KeyDown(mg_key key),
+    KeyUp(mg_key key),
+    Char(u32 codepoint),
+    MouseDown(i32 x, i32 y, i32 scroll, mg_mouse_button button),
+    MouseUp(i32 x, i32 y, i32 scroll, mg_mouse_button button),
+    MouseMove(i32 x, i32 y, i32 scroll, mg_mouse_button button),
+    MouseScroll(i32 x, i32 y, i32 scroll, mg_mouse_button button),
+    FileDrop(const char** paths, i32 path_count),
+    WindowClose,
+    WindowCloseRequest
+}

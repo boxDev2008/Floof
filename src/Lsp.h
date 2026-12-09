@@ -127,6 +127,21 @@ inline std::string OpToString(uint16_t op)
     return "?";
 }
 
+inline std::string TypeToString(const TypeNode* t);
+
+inline std::string PayloadToString(const EnumValue& v)
+{
+    if (v.payload.empty()) return "";
+    std::string s = "(";
+    for (size_t i = 0; i < v.payload.size(); i++)
+    {
+        if (i) s += ", ";
+        s += TypeToString(v.payload[i].get());
+        if (!v.payload_names[i].empty()) s += " " + v.payload_names[i];
+    }
+    return s + ")";
+}
+
 inline std::string TypeToString(const TypeNode* t)
 {
     if (!t) return "void";
@@ -338,6 +353,8 @@ struct Decl
     const Parameter* param = nullptr;
     const VarDecl* var = nullptr;
     const TypeNode* type = nullptr;
+    const MemberAccess* pattern = nullptr;
+    size_t patternIndex = 0;
     int parent = -1;
     int scope = -1;
 
@@ -1339,7 +1356,7 @@ private:
                 {
                     Decl& d = member(Decl::EnumValue, v.name, [&f](size_t i) {
                         int n = i + 1 < f.tokens.size() ? (int)f.tokens[i + 1].type : -1;
-                        return n == ',' || n == '}' || n == '=';
+                        return n == ',' || n == '}' || n == '=' || n == '(';
                     });
                     d.value = &v;
                     d.isPub = owner.isPub;
@@ -1414,20 +1431,128 @@ private:
             AddLocal(f, v, scope, scopeIndex);
         else if (auto* i = dynamic_cast<const IfStmt*>(s))
         {
+            AddConditionBindings(f, i->condition.get(), scope, scopeIndex);
             CollectLocals(f, i->then_branch.get(), scope, scopeIndex);
             CollectLocals(f, i->else_branch.get(), scope, scopeIndex);
         }
         else if (auto* w = dynamic_cast<const WhileStmt*>(s))
+        {
+            AddConditionBindings(f, w->condition.get(), scope, scopeIndex);
             CollectLocals(f, w->then_branch.get(), scope, scopeIndex);
+        }
         else if (auto* d = dynamic_cast<const DoWhileStmt*>(s))
             CollectLocals(f, d->then_branch.get(), scope, scopeIndex);
         else if (auto* fo = dynamic_cast<const ForStmt*>(s))
         {
             if (fo->init_decl) AddLocal(f, fo->init_decl.get(), scope, scopeIndex);
+            AddConditionBindings(f, fo->condition.get(), scope, scopeIndex);
             CollectLocals(f, fo->body.get(), scope, scopeIndex);
         }
         else if (auto* m = dynamic_cast<const MatchStmt*>(s))
-            for (const auto& c : m->cases) CollectLocals(f, c->body.get(), scope, scopeIndex);
+            for (const auto& c : m->cases)
+            {
+                AddBindings(f, *c, scope, scopeIndex);
+                CollectLocals(f, c->body.get(), scope, scopeIndex);
+            }
+    }
+
+    void AddBindings(SourceFile& f, const MatchCase& c, ProcScope& scope, int scopeIndex)
+    {
+        auto* access = dynamic_cast<const MemberAccess*>(c.value.get());
+        if (c.has_bindings && access)
+            AddBindings(f, access, c.bindings, scope, scopeIndex);
+    }
+
+    void AddConditionBindings(SourceFile& f, const ExprNode* cond, ProcScope& scope, int scopeIndex)
+    {
+        std::vector<const CallExpr*> patterns;
+        FindConditionPatterns(cond, patterns);
+        for (const auto* call : patterns)
+        {
+            std::vector<std::string> names;
+            for (const auto& arg : call->args)
+            {
+                auto* id = dynamic_cast<const Identifier*>(arg.get());
+                names.push_back(id && !id->parenthesized && !IsGlobalName(f, id->name) ? id->name : "");
+            }
+            AddBindings(f, static_cast<const MemberAccess*>(call->callee.get()), names, scope, scopeIndex);
+        }
+    }
+
+    const ::EnumValue* FindEnumValueDecl(const SourceFile& f, const MemberAccess* access) const
+    {
+        auto* id = dynamic_cast<const Identifier*>(access->object.get());
+        if (!id)
+            return nullptr;
+        const std::string enumName = id->name.substr(id->name.rfind('.') + 1);
+        const ::EnumValue* value = nullptr;
+        auto search = [&](const SourceFile& file) {
+            if (!value && file.ast)
+                for (const auto& e : file.ast->enums)
+                    if (e->name == enumName)
+                        for (const auto& v : e->values)
+                            if (v.name == access->member) value = &v;
+        };
+        search(f);
+        for (const auto& [key, proj] : m_projects)
+            for (const auto& [path, file] : proj->files)
+                search(*file);
+        return value;
+    }
+
+    bool IsGlobalName(const SourceFile& f, const std::string& name) const
+    {
+        auto has = [&](const SourceFile& file) {
+            for (const auto& d : file.decls)
+                if (d.parent < 0 && (d.kind == Decl::Global || d.kind == Decl::Proc) && d.name == name)
+                    return true;
+            return false;
+        };
+        if (has(f) || (m_builtin && has(*m_builtin)))
+            return true;
+        for (const auto& [key, proj] : m_projects)
+            for (const auto& [path, file] : proj->files)
+                if (has(*file))
+                    return true;
+        return false;
+    }
+
+    const TypeNode* LocalType(const Decl& d) const
+    {
+        if (d.type || !d.pattern)
+            return d.type;
+        const ::EnumValue* value = FindEnumValueDecl(*d.file, d.pattern);
+        return value && d.patternIndex < value->payload.size() ? value->payload[d.patternIndex].get() : nullptr;
+    }
+
+    void AddBindings(SourceFile& f, const MemberAccess* access, const std::vector<std::string>& bindings,
+                     ProcScope& scope, int scopeIndex)
+    {
+        const ::EnumValue* value = FindEnumValueDecl(f, access);
+        size_t cursor = f.TokenAtLine((int)access->line - 1);
+        for (size_t i = 0; i < bindings.size(); i++)
+        {
+            if (bindings[i].empty())
+                continue;
+            Decl d;
+            d.kind = Decl::Local;
+            d.name = bindings[i];
+            d.file = &f;
+            d.type = value && i < value->payload.size() ? value->payload[i].get() : nullptr;
+            d.pattern = access;
+            d.patternIndex = i;
+            d.scope = scopeIndex;
+            int tok = FindIdent(f, cursor, d.name, [&f](size_t k) {
+                int prev = k > 0 ? (int)f.tokens[k - 1].type : -1;
+                int next = k + 1 < f.tokens.size() ? (int)f.tokens[k + 1].type : -1;
+                return (prev == '(' || prev == ',') && (next == ',' || next == ')');
+            });
+            SetPos(f, d, tok, access->line);
+            d.endLine = d.line;
+            d.endCol = d.col + (int)d.name.size();
+            if (tok >= 0) cursor = tok + 1;
+            if (d.name != "_") scope.locals.push_back(std::move(d));
+        }
     }
 
     static int BlockEndLine(const SourceFile& f, int line, int fallback)
@@ -1611,7 +1736,7 @@ private:
             t.valid = true;
             return t;
         }
-        return FromNode(d.type, b);
+        return FromNode(LocalType(d), b);
     }
 
     struct Segment
@@ -1930,7 +2055,7 @@ private:
             s += AttributesToString(d.en->attributes) + "\n{\n";
             for (size_t i = 0; i < d.en->values.size(); i++)
             {
-                s += "    " + d.en->values[i].name;
+                s += "    " + d.en->values[i].name + PayloadToString(d.en->values[i]);
                 if (d.en->values[i].expr) s += " = " + ExprToString(d.en->values[i].expr.get());
                 s += i + 1 < d.en->values.size() ? ",\n" : "\n";
             }
@@ -1967,13 +2092,18 @@ private:
         case Decl::EnumValue:
         {
             const Decl& owner = d.file->decls[d.parent];
-            std::string s = owner.qualified + "." + d.name;
+            std::string s = owner.qualified + "." + d.name + PayloadToString(*d.value);
             if (d.value->expr) s += " = " + ExprToString(d.value->expr.get());
             return s;
         }
         case Decl::Param: return "(parameter) " + ParamToString(*d.param);
         case Decl::Local:
         {
+            if (!d.var)
+            {
+                const TypeNode* type = LocalType(d);
+                return "(match binding) " + (type ? TypeToString(type) + " " : "") + d.name;
+            }
             std::string s = "(local) " + TypeToString(d.type) + " " + d.name;
             if (d.var->init) s += " = " + ExprToString(d.var->init.get());
             return s;

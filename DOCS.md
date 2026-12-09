@@ -328,6 +328,79 @@ enum Key : u16 { Space = 32, Escape = 256, Enter }   // Enter is 257
 
 `match` runs exactly one block. Cases don't fall through, and `else` catches anything left over. It works on enums, integers and characters, and also on types (section 9).
 
+### Enums that hold data
+
+An enum value can carry values of its own, written like a function's parameters. The names are optional and only document what each value means. `match` takes them back out: a case like `Shape.Circle(r)` runs when the value is a circle and puts its radius in a new variable `r`.
+
+```rust
+module main;
+
+struct Vec2
+{
+    f32 x;
+    f32 y;
+}
+
+enum Shape
+{
+    Circle(f32 radius),
+    Rect(Vec2 size, bool filled),
+    Empty
+}
+
+f32 area(Shape s)
+{
+    match s
+    {
+        Shape.Circle(r)     { return 3.14159 * r * r; }
+        Shape.Rect(size, _) { return size.x * size.y; }
+        Shape.Empty         { return 0; }
+    }
+    return 0;
+}
+
+pub i32 main()
+{
+    Shape[] shapes = [ Shape.Circle(1), Shape.Rect({ 2, 3 }, true), Shape.Empty ];
+    for i32 i = 0; i < 3; i++
+    {
+        println("area {}", area(shapes[i]));
+    }
+    return 0;
+}
+```
+
+```
+area 3.14159
+area 6
+area 0
+```
+
+- Make a value by calling it: `Shape.Circle(1)`. A value that holds nothing is written without `()`: `Shape.Empty`.
+- `_` skips a value you don't need, in a `match` case or an `==` test. Leave the parentheses out, as in `Shape.Circle { }`, to skip all of them.
+- The names in a pattern are copies. Changing `r` doesn't change the shape.
+- A `match` on such an enum must handle every value or have an `else`. Leaving one out is a compile error.
+- To check for one value, compare with `==`, with the enum value on either side. Leave out the `()` to accept any data, or list a value for each piece of data to compare it:
+
+  ```rust
+  if *e == MgappEvent.WindowClose { quit = true; }
+  if *e == MgappEvent.Char { println("something was typed"); }
+  if *e == MgappEvent.Char(67) { println("C was typed"); }
+  if *e == MgappEvent.KeyDown(MG_KEY_ESCAPE) { quit = true; }
+  ```
+
+  A new name instead of a value is filled in when the test passes, and can be used in the block and after `&&` in the same condition. Names and values can be mixed:
+
+  ```rust
+  if *e == MgappEvent.Char(codepoint) && codepoint < 128 { println("typed {}", codepoint); }
+  if *e == MgappEvent.Resize(800, height) { println("800 wide, {} high", height); }
+  if *e == MgappEvent.Resize(_, 600) { println("600 high"); }
+  while next_event() == MgappEvent.Resize(w, h) { mgfx_resize(w, h); }
+  ```
+
+  A test that fills in names works only as an `if`, `while` or `for` condition, or joined to one with `&&`; one without names works anywhere, also with `!=`. Constants, literals and expressions are compared. Writing the name of an existing variable is an error, so a typo can't silently compare instead of filling in; write it in parentheses, like `MgappEvent.Char((wanted))`, to compare against it.
+- The enum is stored like the C struct `struct { union { ... } values; tag_type tag; }`: room for its largest value, then the tag. Its base type sets the tag's type, and the tag numbers can be set as for any enum, so it can stand in for a C struct laid out that way. It works anywhere a struct does: in fields, lists, parameters and return values.
+
 ---
 
 ## 7. Pointers and memory
@@ -909,6 +982,7 @@ T first<T>(T* items) { ... }        // generic
 // types and data
 struct Vec2 { f32 x; f32 y = 0; }   Vec2 v = { x: 1 };
 enum Dir { Up, Down }               Dir d = Dir.Up;
+enum Msg { Quit, Move(i32 x, i32 y) }   Msg m = Msg.Move(1, 2);
 
 // expressions
 cast(f32) count      sizeof(Vec2)      typeof(x) == i32      a > b ? a : b
@@ -919,6 +993,8 @@ while running { }
 do { } while again;
 for i32 i = 0; i < n; i++ { }
 match value { 1 { } 2 { } else { } }
+match m { Msg.Move(x, y) { } Msg.Quit { } }
+if m == Msg.Move(x, y) { }          if m == Msg.Move(0, y) { }          if m == Msg.Move { }
 ```
 
 ## Things to watch out for
@@ -928,6 +1004,7 @@ These are rough edges in the current compiler:
 - **No `else if`.** Nest the `if` inside `else { }`.
 - **Hex numbers ending in a letter** are read wrong (`0x1F` becomes `1`). Write them in decimal for now.
 - **No `|=`, `&=`, `^=`, `<<=` or `>>=`.** Write `flags = flags | BIT;`.
+- **A global can't start with an enum value that holds data**, like `Shape g = Shape.Circle(1);` outside a function. Values that hold nothing, like `Shape.Empty`, work. Set the others at the start of `main`.
 - **Supported escapes** are only `\n \t \r \\ \' \" \0`.
 - **`const char* s` makes `s` itself const**, so `s += 1` is an error. Walk the string with an index instead.
 - **Fixed arrays can't be passed by value** to functions. Pass a pointer and a count.

@@ -74,6 +74,7 @@ struct TypeNode : ASTNode {
 
 struct ExprNode : ASTNode {
     virtual ~ExprNode() = default;
+    bool parenthesized = false;
 };
 
 struct BinaryExpr : ExprNode {
@@ -274,6 +275,8 @@ struct EnumValue
 {
     std::string name;
     std::unique_ptr<ExprNode> expr;
+    std::vector<std::unique_ptr<TypeNode>> payload;
+    std::vector<std::string> payload_names;
 };
 
 struct EnumDecl : ASTNode
@@ -284,12 +287,22 @@ struct EnumDecl : ASTNode
     AttributeList attributes;
     const ModuleScope* ns = nullptr;
     bool is_pub = false;
+
+    bool IsTagged() const
+    {
+        for (const auto& v : values)
+            if (!v.payload.empty())
+                return true;
+        return false;
+    }
 };
 
 struct MatchCase
 {
     std::unique_ptr<ExprNode> value;
     std::unique_ptr<BlockStmt> body;
+    std::vector<std::string> bindings;
+    bool has_bindings = false;
     bool is_else = false;
 };
 
@@ -297,6 +310,30 @@ struct MatchStmt : StmtNode {
     std::unique_ptr<ExprNode> value;
     std::vector<std::unique_ptr<MatchCase>> cases;
 };
+
+inline void FindConditionPatterns(const ExprNode* cond, std::vector<const CallExpr*>& out)
+{
+    auto* b = dynamic_cast<const BinaryExpr*>(cond);
+    if (!b)
+        return;
+    if (b->op == TokenType_AndAnd)
+    {
+        FindConditionPatterns(b->left.get(), out);
+        FindConditionPatterns(b->right.get(), out);
+        return;
+    }
+    if (b->op != TokenType_EqualEqual)
+        return;
+    for (const ExprNode* side : { b->right.get(), b->left.get() })
+    {
+        auto* call = dynamic_cast<const CallExpr*>(side);
+        if (call && dynamic_cast<const MemberAccess*>(call->callee.get()))
+        {
+            out.push_back(call);
+            return;
+        }
+    }
+}
 
 struct Parameter {
     std::string name;
@@ -791,6 +828,18 @@ private:
         }
     }
 
+    static std::set<std::string> ConditionNames(const ExprNode* cond)
+    {
+        std::vector<const CallExpr*> patterns;
+        FindConditionPatterns(cond, patterns);
+        std::set<std::string> names;
+        for (const auto* call : patterns)
+            for (const auto& arg : call->args)
+                if (auto* id = dynamic_cast<const Identifier*>(arg.get()); id && !id->parenthesized)
+                    names.insert(id->name);
+        return names;
+    }
+
     void RewriteBlock(BlockStmt* block)
     {
         if (!block)
@@ -817,10 +866,18 @@ private:
         else if (auto* s = dynamic_cast<IfStmt*>(stmt))
         {
             RewriteExpr(s->condition);
+            m_locals.push_back(ConditionNames(s->condition.get()));
             RewriteBlock(s->then_branch.get());
+            m_locals.pop_back();
             RewriteBlock(s->else_branch.get());
         }
-        else if (auto* s = dynamic_cast<WhileStmt*>(stmt))   { RewriteExpr(s->condition); RewriteBlock(s->then_branch.get()); }
+        else if (auto* s = dynamic_cast<WhileStmt*>(stmt))
+        {
+            RewriteExpr(s->condition);
+            m_locals.push_back(ConditionNames(s->condition.get()));
+            RewriteBlock(s->then_branch.get());
+            m_locals.pop_back();
+        }
         else if (auto* s = dynamic_cast<DoWhileStmt*>(stmt)) { RewriteBlock(s->then_branch.get()); RewriteExpr(s->condition); }
         else if (auto* s = dynamic_cast<ForStmt*>(stmt))
         {
@@ -829,6 +886,8 @@ private:
                 RewriteVarDecl(s->init_decl.get());
             RewriteExpr(s->init_expr);
             RewriteExpr(s->condition);
+            for (const auto& name : ConditionNames(s->condition.get()))
+                m_locals.back().insert(name);
             RewriteExpr(s->increment);
             RewriteBlock(s->body.get());
             m_locals.pop_back();
@@ -839,7 +898,9 @@ private:
             for (auto& c : s->cases)
             {
                 RewriteExpr(c->value);
+                m_locals.emplace_back(c->bindings.begin(), c->bindings.end());
                 RewriteBlock(c->body.get());
+                m_locals.pop_back();
             }
         }
     }
@@ -1683,6 +1744,7 @@ public:
         {
             auto expr = ParseExpr();
             Expect(')', "Expected ')'");
+            expr->parenthesized = true;
             return expr;
         }
         
@@ -1999,6 +2061,23 @@ public:
             Expect(TokenType_Identifier, "Expected enum value name");
             EnumValue val;
             val.name = m_last.value;
+
+            if (Match('('))
+            {
+                while (!Check(')'))
+                {
+                    val.payload.push_back(ParseType());
+                    if (Match(TokenType_Identifier))
+                        val.payload_names.push_back(m_last.value);
+                    else
+                        val.payload_names.emplace_back();
+                    if (!Check(')'))
+                        Expect(',', "Expected ',' or ')'");
+                }
+                Expect(')', "Expected ')'");
+                if (val.payload.empty())
+                    Fail("Enum value '" + val.name + "' has empty '()'; leave the parentheses out", CurrentLine());
+            }
             
             if (Match('='))
                 val.expr = ParseExpr();
@@ -2074,6 +2153,20 @@ public:
                 m_parsingStatement = true;
                 case_stmt->value = ParseExpr();
                 m_parsingStatement = false;
+
+                auto* call = dynamic_cast<CallExpr*>(case_stmt->value.get());
+                if (call && dynamic_cast<MemberAccess*>(call->callee.get()))
+                {
+                    for (const auto& arg : call->args)
+                    {
+                        auto* id = dynamic_cast<Identifier*>(arg.get());
+                        if (!id || !id->generic_args.empty() || id->name.find('.') != std::string::npos)
+                            Fail("A match pattern binds plain names, like 'Shape.Circle(radius)'", arg->line);
+                        case_stmt->bindings.push_back(id->name);
+                    }
+                    case_stmt->has_bindings = true;
+                    case_stmt->value = std::move(call->callee);
+                }
             }
             
             case_stmt->body = ParseBlock();

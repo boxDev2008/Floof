@@ -92,7 +92,8 @@ if [ -d "$THIRD/magma" ]; then
         --require 'require "mgapp";' --require 'require "X11" @feat(LINUX);' --require 'require "Xcursor" @feat(LINUX);' \
         --require 'require "user32" @feat(WIN32);' --require 'require "shell32" @feat(WIN32);' \
         --require 'require "imm32" @feat(WIN32);' --require 'require "gdi32" @feat(WIN32);' \
-        --enum-style const --pascal-types --macro-skip MGAPP_API
+        --enum-style const --pascal-types --macro-skip MGAPP_API \
+        --skip '^mgapp_event$' --extra "$HERE/extra/mgapp.floof"
     python3 "$HERE/genc.py" "$THIRD/magma/mgfx.h" --define MGFX_ALL --module mgfx --out "$OUT/magma/mgfx.floof" \
         --require 'require "mgfx";' --require 'require "vulkan" @feat(LINUX);' --require 'require "EGL" @feat(LINUX);' \
         --require 'require "vulkan-1" @feat(WIN32);' --require 'require "opengl32" @feat(WIN32);' \

@@ -176,32 +176,6 @@ pub const i32 MGAPP_EVENT_MOUSE_SCROLL = 7;
 pub const i32 MGAPP_EVENT_FILE_DROP = 8;
 pub const i32 MGAPP_EVENT_WINDOW_CLOSE = 9;
 pub const i32 MGAPP_EVENT_WINDOW_CLOSE_REQUEST = 10;
-pub struct MgappEventWindow
-{
-    i32 width;
-    i32 height;
-}
-
-pub struct MgappEventMouse
-{
-    i32 x;
-    i32 y;
-    i32 scroll;
-    MgMouseButton button;
-}
-
-pub struct MgappEventFileDrop
-{
-    const char** paths;
-    i32 path_count;
-}
-
-pub struct MgappEvent
-{
-    MgappEventFileDrop file_drop;
-    MgappEventType type;
-}
-
 pub typename MgappFlags = u32;
 pub const i32 MGAPP_FLAG_NONE = 0;
 pub const i32 MGAPP_FLAG_NO_TITLEBAR = 1;
@@ -290,3 +264,18 @@ pub extern "C" const char* mgapp_get_clipboard();
 pub extern "C" mgapp_set_caption_area(i32 x, i32 y, i32 width, i32 height);
 pub extern "C" void* mgapp_primary_handle();
 pub extern "C" void* mgapp_secondary_handle();
+
+pub enum MgappEvent : MgappEventType
+{
+    Resize(i32 width, i32 height),
+    KeyDown(MgKey key),
+    KeyUp(MgKey key),
+    Char(u32 codepoint),
+    MouseDown(i32 x, i32 y, i32 scroll, MgMouseButton button),
+    MouseUp(i32 x, i32 y, i32 scroll, MgMouseButton button),
+    MouseMove(i32 x, i32 y, i32 scroll, MgMouseButton button),
+    MouseScroll(i32 x, i32 y, i32 scroll, MgMouseButton button),
+    FileDrop(const char** paths, i32 path_count),
+    WindowClose,
+    WindowCloseRequest
+}
