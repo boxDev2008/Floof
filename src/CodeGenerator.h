@@ -3608,9 +3608,35 @@ private:
                 HasSymbol(m_functions, ident->name) || HasSymbol(m_genericProcs, ident->name))
             {
                 const std::vector<TypeInfo>* params = nullptr;
+                std::vector<TypeInfo> explicitParams;
                 if (ident->generic_args.empty() && !HasSymbol(m_genericProcs, ident->name))
+                {
                     if (auto* overloads = FindSymbol(m_functions, ident->name); overloads && overloads->size() == 1)
                         params = &overloads->front().paramTypes;
+                }
+                else if (!ident->generic_args.empty())
+                {
+                    if (auto* genericSet = FindSymbol(m_genericProcs, ident->name))
+                    {
+                        const ProcDecl* only = nullptr;
+                        int matches = 0;
+                        for (const ProcDecl* tmpl : *genericSet)
+                            if (tmpl->generic_params.size() == ident->generic_args.size())
+                            {
+                                only = tmpl;
+                                matches++;
+                            }
+                        if (matches == 1)
+                        {
+                            std::vector<TypeInfo> typeArgs;
+                            for (const auto& arg : ident->generic_args)
+                                typeArgs.push_back(ResolveType(arg.get()));
+                            ScopeGuard guard(*this, only->ns);
+                            explicitParams = ResolveGenericSignature(only, typeArgs).paramTypes;
+                            params = &explicitParams;
+                        }
+                    }
+                }
                 auto evaluated = evaluateArgs(params);
                 std::vector<TypeInfo> argTypes;
                 argTypes.reserve(evaluated.size());
