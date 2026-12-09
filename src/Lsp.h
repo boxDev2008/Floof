@@ -799,7 +799,6 @@ private:
         return stdlib::Contains(p.src, file);
     }
 
-    // Standard library files belong to the project that opened them, or to a project of their own
     Project* StdlibProjectFor(const std::string& path)
     {
         for (auto& [key, proj] : m_projects)
@@ -1613,7 +1612,6 @@ private:
         return c;
     }
 
-    // 3: the file's own module, 2: visible without a prefix, 1: declared but not visible from here
     int Rank(const Context& c, const Decl& d) const
     {
         if (d.file == c.file || (!d.modulePath.empty() && d.modulePath == c.scope->path)) return 3;
@@ -1623,7 +1621,6 @@ private:
         return std::find(stars.begin(), stars.end(), d.modulePath) != stars.end() ? 2 : 1;
     }
 
-    // Finds 'name' or 'alias.name', where alias is a module the file imports
     std::vector<const Decl*> FindTopLevel(const Context& c, const std::string& name,
                                           const std::function<bool(const Decl&)>& filter = nullptr)
     {
@@ -1637,7 +1634,6 @@ private:
         return FindInModule(c, module, plain, filter);
     }
 
-    // With an empty module, finds the name wherever it is declared, best ranked first
     std::vector<const Decl*> FindInModule(const Context& c, const std::string& module, const std::string& plain,
                                           const std::function<bool(const Decl&)>& filter = nullptr)
     {

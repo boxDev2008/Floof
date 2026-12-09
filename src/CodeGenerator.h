@@ -82,11 +82,9 @@ class CodeGenerator
         std::unordered_map<std::string, ExprNode*> fieldDefaults;
         const ModuleScope* ns = nullptr;
 
-        // Set for instances of generic structs, used to infer type arguments from struct args
         const StructDecl* genericDecl = nullptr;
         std::vector<TypeInfo> genericArgs;
 
-        // Set for the pack type of a variadic parameter ({ data: T*, len: usize })
         bool isPack = false;
         TypeInfo packElem;
     };
@@ -117,9 +115,9 @@ class CodeGenerator
         std::vector<TypeInfo> paramTypes;
         std::vector<ExprNode*> defaultValues;
         TypeInfo returnType;
-        bool isVarArg;              // C-style '...'
+        bool isVarArg;
         bool isExtern = false;
-        bool hasPack = false;       // last entry of paramTypes is a variadic pack of packElem
+        bool hasPack = false;
         TypeInfo packElem;
         std::string sourceName;
         std::shared_ptr<const cabi::FunctionAbi> abi;
@@ -137,7 +135,7 @@ class CodeGenerator
     struct OverloadCandidate
     {
         FunctionInfo info;
-        const ProcDecl* genericDecl = nullptr;   // non-null: info is a signature, instantiate if chosen
+        const ProcDecl* genericDecl = nullptr;
         std::vector<TypeInfo> typeArgs;
     };
 
@@ -182,7 +180,6 @@ public:
 
     std::unique_ptr<Module> GetModule() { return std::move(m_module); }
 
-    // Modules whose functions or globals the generated code actually refers to; only these need to be linked
     std::set<std::string> UsedModules() const
     {
         std::set<std::string> used;
@@ -203,14 +200,13 @@ private:
 
     struct ImportableDecl
     {
-        const std::string* unit;        // the file that declares it
+        const std::string* unit;
         const ASTNode* decl;
         DeclKind kind;
-        const std::string* module;      // the module it belongs to
+        const std::string* module;
         bool isPub;
     };
 
-    // Indexes the declarations of every other file by qualified name; they are imported when first looked up
     void IndexDecls(const std::string& selfName, const std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable)
     {
         for (const auto& [name, module] : moduleTable)
@@ -230,7 +226,6 @@ private:
         }
     }
 
-    // A file sees all of its own module, and the pub declarations of the builtin and of the modules it imports
     bool IsVisible(const std::string& module, bool isPub) const
     {
         if (!module.empty() && module == m_ns->path)
@@ -360,8 +355,6 @@ private:
         return DeclKind::Proc;
     }
 
-    // Looks a name up from the current file: 'alias.name' in an imported module, then a plain name in the
-    // file's own module, in the modules imported with 'as *', and in the builtin module
     template <typename Table>
     typename Table::mapped_type* FindSymbol(Table& table, const std::string& name, std::string* outKey = nullptr)
     {
@@ -413,7 +406,6 @@ private:
         return probe(name);
     }
 
-    // Explains why a name that exists somewhere can't be used from the current file
     std::string LookupHint(const std::string& name) const
     {
         size_t dot = name.rfind('.');
@@ -457,7 +449,6 @@ private:
                 continue;
             }
 
-            // Other files of the same module can call non-pub functions too, so only the builtin keeps them internal
             auto linkage = (proc->is_pub || proc->is_extern || !proc->ns->path.empty())
                 ? Function::ExternalLinkage
                 : Function::InternalLinkage;
@@ -601,7 +592,6 @@ private:
         info.taggedType->setBody(members);
     }
 
-    // Creates the struct's type without a body, so structs can refer to each other in any order
     void DeclareStruct(const StructDecl* decl, const std::string& name)
     {
         StructInfo& info = m_structs[name];
@@ -632,7 +622,6 @@ private:
         DefinePendingStruct(name);
     }
 
-    // A field holding a struct by value needs that struct's body (and size) first
     void EnsureStructBody(Type* type, const std::string& owner, uint32_t line)
     {
         while (type->isArrayTy())
@@ -1146,7 +1135,6 @@ private:
         Error("Cannot cast between incompatible types in constant expression", line);
     }
     
-    // `any` holds a pointer to a value together with the value's typeid
     void RegisterBuiltinTypes(void)
     {
         m_anyType = StructType::create(m_context, {m_builder.getInt64Ty(), m_builder.getPtrTy()}, "any");
@@ -1192,8 +1180,6 @@ private:
         return TypeInfo(info.type, false);
     }
 
-    // Type ids are a hash of the mangled type name, so every module computes the same id for a
-    // type without sharing a table. The top bit marks pointer types
     uint64_t TypeIdOf(const TypeInfo& type) const
     {
         uint64_t hash = 14695981039346656037ull;
@@ -1221,7 +1207,6 @@ private:
             HasSymbol(m_enums, name) || HasSymbol(m_aliases, name) || HasSymbol(m_genericStructs, name);
     }
 
-    // A bare type name used as a value, as in `typeof(x) == i32`
     std::optional<TypedValue> TryTypeNameAsValue(Identifier* id)
     {
         if (!id->generic_args.empty() || IsValueName(id->name) || !IsTypeName(id->name))
@@ -1233,7 +1218,6 @@ private:
         return TypedValue(m_builder.getInt64(TypeIdOf(ResolveType(&node))), TypeIdType());
     }
 
-    // typeof(T) when the operand reads as a type and its name is not shadowed by a value
     bool TypeofNamesType(TypeofExpr* expr)
     {
         if (!expr->type)
@@ -1246,7 +1230,6 @@ private:
         if (TypeofNamesType(expr))
             return TypedValue(m_builder.getInt64(TypeIdOf(ResolveType(expr->type.get()))), TypeIdType());
 
-        // Only an `any` needs evaluating: its typeid is only known at runtime
         TypeInfo staticType = InferExprType(expr->operand.get());
         if (IsAnyType(staticType))
         {
@@ -1263,8 +1246,6 @@ private:
         return entry.CreateAlloca(type, nullptr, name);
     }
 
-    // The boxed value lives in a slot in the function's entry block, so it stays valid until
-    // the function returns or the same expression is evaluated again
     TypedValue BoxAny(const TypedValue& value, uint32_t line)
     {
         if (value.type.llvmType->isVoidTy())
@@ -2013,14 +1994,12 @@ private:
         return failure;
     }
 
-    // Clears an inferred type name again, since a generic body is compiled once per instantiation
     struct InferredStructName
     {
         StructInit* init = nullptr;
         ~InferredStructName() { if (init) init->type_name.clear(); }
     };
 
-    // '{ ... }' without a type name takes the struct type it is assigned to, passed to or returned as
     [[nodiscard]] InferredStructName InferStructInitType(StructInit* init, const TypeInfo* expectedType)
     {
         if (!init->type_name.empty())
@@ -2042,7 +2021,6 @@ private:
         if (!init->type_args.empty())
             return InstantiateGenericStruct(init->type_name, init->type_args, init->line);
 
-        // Allows `T{ ... }` inside a generic body when T is bound to a struct
         auto bindingIt = m_typeBindings.find(init->type_name);
         if (bindingIt != m_typeBindings.end() && bindingIt->second.llvmType->isStructTy())
             return StructNameFor(bindingIt->second.llvmType);
@@ -2051,7 +2029,6 @@ private:
         if (FindSymbol(m_structs, init->type_name, &key))
             return key;
 
-        // Allows `Alias{ ... }` where Alias names a struct (e.g. typename IntList = List<i32>)
         if (AliasDecl** alias = FindSymbol(m_aliases, init->type_name))
         {
             ScopeGuard guard(*this, (*alias)->ns);
@@ -2202,7 +2179,6 @@ private:
         for (const auto& p : info.paramTypes)
             paramLLVMTypes.push_back(p.llvmType);
 
-        // Instances are emitted into every module that uses them, so keep them internal
         auto* funcType = FunctionType::get(info.returnType.llvmType, paramLLVMTypes, proc->is_vararg);
         std::string symbolName = MangleOverloadName(QualifyName(proc->ns, proc->name) + "<" + argKey + ">", info.paramTypes);
         info.function = Function::Create(funcType, Function::InternalLinkage, symbolName, m_module.get());
@@ -2704,7 +2680,6 @@ private:
         return m_module->getOrInsertFunction(name, FunctionType::get(returnType, paramTypes, false));
     }
 
-    // Resolves 'T*' for the type node 'T'
     TypeInfo PointerToType(TypeNode* node)
     {
         node->pointer_depth++;
@@ -2715,8 +2690,6 @@ private:
         return type;
     }
 
-    // 'new T' / 'new T[count]': malloc'd, zeroed, and struct field defaults applied
-    // the same way an uninitialized stack struct is
     TypedValue EvaluateNew(NewExpr* expr)
     {
         if (expr->type->is_function_type)
@@ -3482,7 +3455,6 @@ private:
     {
         TypeInfo targetType = ResolveType(cast->target_type.get());
 
-        // 'cast(T*) s.array' and 'cast(T*) a[i]' decay an array to a pointer to its first element
         auto* member = dynamic_cast<MemberAccess*>(cast->operand.get());
         auto* element = dynamic_cast<ArrayAccess*>(cast->operand.get());
         if (targetType.llvmType->isPointerTy() && (element || (member && !TryEnumValue(member))))
@@ -3600,8 +3572,6 @@ private:
     TypedValue EvaluateFunctionCall(CallExpr *call)
     {
         int spreadIndex = -1;
-        // 'params' are the parameter types when they are known before overload resolution, so '{ ... }'
-        // arguments can take their struct type from them
         auto evaluateArgs = [&](const std::vector<TypeInfo>* params) -> std::vector<TypedValue>
         {
             std::vector<TypedValue> vals;
@@ -3677,13 +3647,11 @@ private:
         return TypedValue(result, funcInfo.returnType);
     }
 
-    // 'T**' and deeper: pointerConst holds one entry per '*', the last being the outermost pointer
     bool IsMultiLevelPointer(const TypeInfo& type) const
     {
         return type.llvmType->isPointerTy() && type.pointerConst.size() > 1 && !type.functionInfo;
     }
 
-    // The type one '*' down from a multi-level pointer: 'T**' gives 'T*'
     TypeInfo PeelPointerLevel(const TypeInfo& type)
     {
         std::vector<bool> rest(type.pointerConst.begin(), type.pointerConst.end() - 1);
@@ -3717,7 +3685,6 @@ private:
             
             TypeInfo elemTypeInfo(elementType, base.type.isUnsigned, base.type.isConst);
             
-            // Arrays of pointers (and nested arrays of them) carry the pointee down to the element
             if (elementType->isArrayTy() || elementType->isPointerTy())
             {
                 elemTypeInfo.pointeeType = base.type.pointeeType;
@@ -3849,13 +3816,11 @@ private:
         if (TryEnumValue(access))
             Error("Cannot assign to or take the address of enum value " + access->member, access->line);
 
-        // Struct values are accessed in place; pointers to structs are dereferenced implicitly
         bool inPlace = IsLValueNode(access->object.get());
         TypedValue object = inPlace
             ? EvaluateLValue(access->object.get())
             : EvaluateRValue(access->object.get());
 
-        // A struct value that lives nowhere ('f().x', 'Vec2{1, 2}.y') is stored in a temporary first
         if (!inPlace && object.type.llvmType->isStructTy())
             object.value = SpillToTemporary(object.value, object.type.llvmType);
 
@@ -3872,7 +3837,6 @@ private:
         Error("Member access on non-struct type", access->line);
     }
 
-    // Stores a value in a stack slot allocated in the function's entry block, so loops do not grow the stack
     Value* SpillToTemporary(Value* value, Type* type)
     {
         Function* func = m_builder.GetInsertBlock()->getParent();
@@ -3890,7 +3854,6 @@ private:
                dynamic_cast<MemberAccess*>(node) || dynamic_cast<CastExpr*>(node);
     }
 
-    // Single-level pointer to a struct ('T*', not 'T**')
     bool IsStructPointer(const TypeInfo& type) const
     {
         return type.llvmType->isPointerTy() && type.pointeeType && type.pointeeType->isStructTy() &&
@@ -4334,7 +4297,7 @@ private:
 
         m_builder.SetInsertPoint(rhsBB);
         TypedValue rhs = EnsureBooleanType(EvaluateRValue(binary->right.get()), binary->line);
-        rhsBB = m_builder.GetInsertBlock();  // rhs may have created new blocks
+        rhsBB = m_builder.GetInsertBlock();
         m_builder.CreateBr(endBB);
 
         m_builder.SetInsertPoint(endBB);
@@ -4434,7 +4397,6 @@ private:
         return TypeInfo(m_builder.getPtrTy(), false, topLevelConst, pointeeType, nullptr, ptrConst);
     }
 
-
     TypeInfo ResolveAliasedType(TypeNode* useNode, AliasDecl* alias)
     {
         if (std::find(m_aliasResolutionStack.begin(), m_aliasResolutionStack.end(), alias->name) != m_aliasResolutionStack.end())
@@ -4459,7 +4421,6 @@ private:
         }
         m_aliasResolutionStack.pop_back();
 
-        // Array dimensions are applied by the callers of ResolveSimpleType
         resolved = ApplyPointerDepth(resolved, useNode);
 
         if (useNode->is_const)
@@ -4561,7 +4522,6 @@ private:
         return nullptr;
     }
     
-    // 'null' is a void* with the value 0.
     TypedValue NullValue()
     {
         return TypedValue(ConstantPointerNull::get(m_builder.getPtrTy()),
@@ -4646,7 +4606,6 @@ private:
 
         if (fromType->isIntegerTy() && toType->isPointerTy())
         {
-            // C semantics: a signed integer is sign-extended to pointer width first
             Type* intPtr = m_module->getDataLayout().getIntPtrType(toType);
             Value* wide = value.type.isUnsigned || fromType->isIntegerTy(1)
                 ? m_builder.CreateZExtOrTrunc(value.value, intPtr)
@@ -4870,10 +4829,10 @@ private:
 
     const ModuleScope* m_ns = nullptr;
     std::unordered_map<std::string, std::vector<ImportableDecl>> m_declIndex;
-    std::map<GlobalValue*, std::set<std::string>> m_importOwners;      // imported symbol -> files that define it
+    std::map<GlobalValue*, std::set<std::string>> m_importOwners;
     std::unordered_set<const ASTNode*> m_importedDecls;
     std::unordered_set<std::string> m_importedKeys;
-    std::unordered_map<std::string, std::string> m_privateKeys;     // imported keys only their own module may use
+    std::unordered_map<std::string, std::string> m_privateKeys;
     
     LLVMContext& m_context;
     IRBuilder<> m_builder;

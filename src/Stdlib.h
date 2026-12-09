@@ -57,8 +57,6 @@ namespace stdlib
         return false;
     }
 
-    // The folder holding libc/, core/ and vendor/: $FLOOF_HOME/lib, or the first lib/ found
-    // walking up from the compiler executable (bin/<config>/floof in a checkout, floof beside lib/ when shipped)
     inline fs::path Root(void)
     {
         static const fs::path root = []() -> fs::path

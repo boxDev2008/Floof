@@ -16,11 +16,10 @@ struct ASTNode {
     uint32_t line = 0;
 };
 
-// What one file sees: the module it belongs to and the modules it imports
 struct ModuleScope {
-    std::string path;                               // the file's module, empty for the builtin module
-    std::vector<std::string> usings;                // modules imported with 'as *'
-    std::map<std::string, std::string> aliases;     // name -> module, for 'using a.b;' and 'using a.b as name;'
+    std::string path;
+    std::vector<std::string> usings;
+    std::map<std::string, std::string> aliases;
 
     bool Imports(const std::string& module) const
     {
@@ -88,7 +87,6 @@ struct UnaryExpr : ExprNode {
     bool is_prefix;
 };
 
-// ++x, x++, --x, x--
 struct IncDecExpr : ExprNode {
     std::unique_ptr<ExprNode> operand;
     bool is_increment;
@@ -361,7 +359,7 @@ struct ProcDecl : ASTNode {
 
 struct UsingDecl : ASTNode {
     std::string name;
-    std::string alias;      // "*" for 'using a.b as *;'
+    std::string alias;
 };
 
 struct RequireDecl : ASTNode {
@@ -480,7 +478,6 @@ private:
             Fail("Attribute '@" + def->name + "' is defined in more than one visible module", line, module);
     }
 
-    // A file sees every attrdef of its own module and the pub ones of the builtin and the modules it imports
     DefMap CollectVisible(const std::string& unitName)
     {
         DefMap map;
@@ -652,7 +649,6 @@ private:
     }
 };
 
-// Checks module declarations and imports, and turns 'alias.name' into one qualified identifier
 class ModuleResolver
 {
 public:
@@ -703,7 +699,6 @@ public:
         }
     }
 
-    // Runs after '@feat' filtering, so declarations for other platforms don't count as duplicates
     static void CheckDuplicates(const std::map<std::string, std::unique_ptr<ModuleAST>>& modules)
     {
         struct Seen { const std::string* unit; uint32_t line; bool isProc; };
@@ -749,8 +744,6 @@ private:
         return false;
     }
 
-    // 'm.name.rest' becomes the identifier 'm.name' followed by '.rest', when 'm' is an alias or a module
-    // the file imports
     void CollapseQualifiedName(std::unique_ptr<ExprNode>& expr)
     {
         std::vector<MemberAccess*> chain;
@@ -999,7 +992,6 @@ public:
         throw std::runtime_error(msg + " on line " + std::to_string(line) + " in module " + m_moduleName);
     }
 
-    // Module names are one identifier, like 'stb_image'
     std::string ParseModuleName(const char* what)
     {
         Expect(TokenType_Identifier, std::string("Expected module name after '") + what + "'");
@@ -1010,7 +1002,6 @@ public:
         return name;
     }
 
-    // 'module a.b;' names the module the file belongs to
     void ParseModuleDecl(const ModuleAST& module)
     {
         uint32_t line = CurrentLine();
@@ -1024,7 +1015,6 @@ public:
         Expect(';', "Expected ';' after module declaration");
     }
 
-    // 'using m;' imports the module as 'm', 'using m as name;' as 'name' and 'using m as *;' unqualified
     void ParseUsing(ModuleAST& module, uint32_t line)
     {
         auto use = std::make_unique<UsingDecl>();
@@ -1148,7 +1138,6 @@ public:
             }
             else
             {
-                // C-style: '[type] name(...)' is a function (no type means void), 'type name [= init];' a global
                 std::unique_ptr<TypeNode> type = TryParseDeclType(true);
 
                 if (Check(TokenType_Identifier) && (PeekIs('(') || PeekIs('<')))
@@ -1238,7 +1227,6 @@ public:
                 type->pointer_const.push_back(false);
         }
         
-        // C-style function type: the return type, then the parameters, e.g. 'void* (Foo*, u32)'
         while (Check('('))
         {
             Advance();
@@ -1249,7 +1237,6 @@ public:
             if (!Check(')'))
             {
                 do {
-                    // Parameter names are optional: (i32 x) and (i32) are equivalent
                     function->param_types.push_back(ParseType());
                     Match(TokenType_Identifier);
                 } while (Match(','));
@@ -1854,7 +1841,6 @@ public:
         throw std::runtime_error("Expected expression on line " + std::to_string(primaryLine) + " in module " + m_moduleName);
     }
 
-    // Parses 'name [= init];' of a local declaration whose type was already read by TryParseDeclType
     std::unique_ptr<VarDecl> ParseVarDecl(std::unique_ptr<TypeNode> type)
     {
         auto var = std::make_unique<VarDecl>();
@@ -2231,7 +2217,6 @@ public:
             throw std::runtime_error("Extern proc '" + proc->name + "' cannot be generic on line "
                 + std::to_string(m_lexer.GetCurrentLine()) + " in module " + m_moduleName);
 
-        // if (Match('('))
         Expect('(', "Expected '(' after proc name");
         bool hasDefault = false;
         while (!Match(')'))
@@ -2310,9 +2295,6 @@ private:
         return words.count(word) > 0;
     }
 
-    // C-style declarations start with their type: 'List<Ball> balls = ...;', 'i32 main()'.
-    // Reads that leading type if what follows is 'name' and then (for locals) '=' or ';',
-    // or (at top level) also '(', '<' or '@'. Otherwise nothing is consumed and null is returned.
     std::unique_ptr<TypeNode> TryParseDeclType(bool topLevel)
     {
         if (!(Check(TokenType_Identifier) && !IsReservedWord(m_current.value)))
@@ -2421,8 +2403,6 @@ private:
         }
         catch (const std::runtime_error&) {}
 
-        // 'f(x)' reads as both a call and a function type returning 'f', so a function type only counts
-        // as certain when its return type could not be an expression
         const TypeNode* type = typeofExpr->type.get();
         auto certainlyType = [](const TypeNode* t) {
             static const std::set<std::string> builtins = {"void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16",

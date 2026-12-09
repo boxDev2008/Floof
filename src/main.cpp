@@ -163,7 +163,6 @@ static llvm::TargetMachine* makeTargetMachine(void)
 
 using ModuleMap = std::map<std::string, std::unique_ptr<ModuleAST>>;
 
-// A folder of .floof files; module names are the paths relative to base
 struct SourceRoot
 {
     fs::path dir;
@@ -215,7 +214,6 @@ static ModuleMap parseSourceFiles(const std::vector<SourceRoot>& roots, const At
         std::stringstream buf;
         buf << file.rdbuf();
 
-        // The parser keeps a pointer to the module name, so it must outlive the module
         auto key = modules.emplace(name, nullptr).first;
         Lexer lexer(buf.str());
         Parser parser(lexer, key->first);
@@ -242,7 +240,6 @@ static std::set<std::string> collectRequiredLibraries(const ModuleMap& modules, 
     return libs;
 }
 
-// Returns the other modules the compiled code refers to
 static std::set<std::string> compileModule(
     const std::string& name,
     const ModuleAST& ast,
@@ -286,7 +283,6 @@ struct CompileTask
     fs::path obj;
 };
 
-// Compiles the tasks in parallel and returns every module they refer to
 static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, const ModuleMap& modules, llvm::TargetMachine* baseTM)
 {
     std::set<std::string> used;
@@ -333,8 +329,6 @@ static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, c
     return used;
 }
 
-// Compiles the project's own modules, then, round by round, every module the compiled code refers to,
-// so standard library files the project never uses are neither compiled nor linked
 static std::vector<CompileTask> compileReachable(const std::vector<std::string>& roots, const ModuleMap& modules,
                                                  const fs::path& objDir, llvm::TargetMachine* tm)
 {
@@ -359,7 +353,6 @@ static std::vector<CompileTask> compileReachable(const std::vector<std::string>&
                 wave.push_back(name);
     }
 
-    // __builtin is an implementation detail, so it's left out of the reported counts
     const size_t userModuleCount = std::count_if(all.begin(), all.end(),
         [](const CompileTask& t) { return t.name != BUILTIN_MODULE_NAME; });
     step(std::string("Compiled ") + C::BGREEN + std::to_string(userModuleCount) + C::RESET + " module(s)" +

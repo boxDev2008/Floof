@@ -12,21 +12,21 @@ enum TokenType
     TokenType_String,
     TokenType_Char,
     TokenType_Arrow,
-    TokenType_EqualEqual,    // ==
-    TokenType_NotEqual,      // !=
-    TokenType_LessEqual,     // <=
-    TokenType_GreaterEqual,  // >=
-    TokenType_LeftShift,     // <<
-    TokenType_RightShift,    // >>
-    TokenType_PlusEqual,     // +=
-    TokenType_MinusEqual,    // -=
-    TokenType_StarEqual,     // *=
-    TokenType_SlashEqual,    // /=
-    TokenType_PercentEqual,  // %=
-    TokenType_AndAnd,        // &&
-    TokenType_OrOr,          // ||
-    TokenType_PlusPlus,      // ++
-    TokenType_MinusMinus,    // --
+    TokenType_EqualEqual,
+    TokenType_NotEqual,
+    TokenType_LessEqual,
+    TokenType_GreaterEqual,
+    TokenType_LeftShift,
+    TokenType_RightShift,
+    TokenType_PlusEqual,
+    TokenType_MinusEqual,
+    TokenType_StarEqual,
+    TokenType_SlashEqual,
+    TokenType_PercentEqual,
+    TokenType_AndAnd,
+    TokenType_OrOr,
+    TokenType_PlusPlus,
+    TokenType_MinusMinus,
     TokenType_EOF
 };
 
@@ -35,7 +35,7 @@ struct Token
     TokenType type;
     std::string value;
     int line;
-    bool space_before = false;   // whitespace or a comment directly precedes this token
+    bool space_before = false;
     int col = 0;
     size_t offset = 0;
 };
@@ -78,7 +78,6 @@ private:
 
     void skipLineComment()
     {
-        // Skip //
         advance();
         advance();
         while (current && current != '\n')
@@ -87,15 +86,14 @@ private:
 
     void skipBlockComment()
     {
-        // Skip /*
         advance();
         advance();
         while (current)
         {
             if (current == '*' && peek() == '/')
             {
-                advance(); // skip *
-                advance(); // skip /
+                advance();
+                advance();
                 break;
             }
             advance();
@@ -106,7 +104,7 @@ private:
     {
         int token_line = line;
         std::string value;
-        value.reserve(32); // Reserve space to reduce allocations
+        value.reserve(32);
         
         while (current && (std::isalnum(current) || current == '_'))
         {
@@ -125,7 +123,6 @@ private:
         
         if (current == '0' && (peek() == 'x' || peek() == 'X'))
         {
-            // Hexadecimal
             value += current;
             advance();
             value += current;
@@ -139,7 +136,6 @@ private:
         }
         else if (current == '0' && std::isdigit(peek()))
         {
-            // Octal
             value += current;
             advance();
             
@@ -151,14 +147,12 @@ private:
         }
         else
         {
-            // Decimal or floating point
             while (current && std::isdigit(current))
             {
                 value += current;
                 advance();
             }
             
-            // Check for decimal point
             if (current == '.')
             {
                 value += current;
@@ -171,7 +165,6 @@ private:
                 }
             }
             
-            // Check for exponent (e.g., 1e10, 3.14e-5)
             if (current && (current == 'e' || current == 'E'))
             {
                 value += current;
@@ -191,7 +184,6 @@ private:
             }
         }
         
-        // Read suffixes
         while (current && (std::tolower(current) == 'u' || 
                         std::tolower(current) == 'l' || 
                         std::tolower(current) == 'f'))
@@ -208,8 +200,8 @@ private:
         int token_line = line;
         char quote = current;
         std::string value;
-        value.reserve(64); // Reserve space
-        advance(); // skip opening quote
+        value.reserve(64);
+        advance();
 
         while (current && current != quote)
         {
@@ -235,7 +227,7 @@ private:
         }
 
         if (current == quote)
-            advance(); // skip closing quote
+            advance();
 
         return {TokenType_String, value, token_line};
     }
@@ -244,7 +236,7 @@ private:
     {
         int token_line = line;
         std::string value;
-        advance(); // skip opening '
+        advance();
 
         if (current == '\\' && peek())
         {
@@ -269,7 +261,7 @@ private:
         }
 
         if (current == '\'')
-            advance(); // skip closing '
+            advance();
 
         return {TokenType_Char, value, token_line};
     }
@@ -297,7 +289,6 @@ private:
     {
         while (current)
         {
-            // Skip whitespace
             if (std::isspace(current))
             {
                 skipWhitespace();
@@ -305,7 +296,6 @@ private:
                 continue;
             }
 
-            // Skip comments
             if (current == '/' && peek() == '/')
             {
                 skipLineComment();
@@ -319,27 +309,21 @@ private:
                 continue;
             }
 
-            // Save current line for token
             int token_line = line;
             tokenStart = pos;
 
-            // Identifiers and keywords
             if (std::isalpha(current) || current == '_')
                 return readIdentifier();
 
-            // Numbers
             if (std::isdigit(current))
                 return readNumber();
 
-            // Strings (double quotes)
             if (current == '"')
                 return readString();
 
-            // Character literals (single quotes)
             if (current == '\'')
                 return readChar();
 
-            // Check for two-character operators using map
             std::string two_char;
             two_char += current;
             two_char += peek();
@@ -352,7 +336,6 @@ private:
                 return {it->second, two_char, token_line};
             }
 
-            // Single character tokens
             char ch = current;
             advance();
             return {(TokenType)ch, std::string(1, ch), token_line};
@@ -383,7 +366,6 @@ public:
     }
 };
 
-// Initialize static maps
 const std::unordered_map<std::string, TokenType> Lexer::two_char_ops = {
     {"->", TokenType_Arrow},
     {"==", TokenType_EqualEqual},
