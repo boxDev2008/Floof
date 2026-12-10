@@ -319,7 +319,7 @@ pub i32 main()
 <div class="code-output"><div class="out-head">output</div><pre>area 3.14159
 area 6
 area 0</pre></div>
-<ul><li>Make a value by calling it: <code>Shape.Circle(1)</code>. A value that holds nothing is written without <code>()</code>: <code>Shape.Empty</code>.</li><li><code>_</code> skips a value you don't need, in a <code>match</code> case, an <code>==</code> test or an <code>is</code> test. Leave the parentheses out, as in <code>Shape.Circle { }</code>, to skip all of them.</li><li>The names in a pattern are copies. Changing <code>r</code> doesn't change the shape. To change it, match through a pointer or use <code>&amp;r</code> in an <code>is</code> test (see <a href="#changing-the-data-in-place">Changing the data in place</a>).</li><li>A <code>match</code> on such an enum must handle every value or have an <code>else</code>. Leaving one out is a compile error.</li><li><p style='margin:0'>To check for one value, compare with <code>==</code>, with the enum value on either side. Leave out the <code>()</code> to accept any data, or list a value for each piece of data to compare it:</p><div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if *e == MgappEvent.WindowClose { quit = true; }
+<ul><li>Make a value by calling it: <code>Shape.Circle(1)</code>. A value that holds nothing is written without <code>()</code>: <code>Shape.Empty</code>.</li><li><code>_</code> skips a value you don't need, in a <code>match</code> case, an <code>==</code> test or an <code>is</code> test. Leave the parentheses out, as in <code>Shape.Circle { }</code>, to skip all of them.</li><li>The names in a pattern are copies. Changing <code>r</code> doesn't change the shape. To change it, match or test through a pointer (see <a href="#changing-the-data-in-place">Changing the data in place</a>).</li><li>A <code>match</code> on such an enum must handle every value or have an <code>else</code>. Leaving one out is a compile error.</li><li><p style='margin:0'>To check for one value, compare with <code>==</code>, with the enum value on either side. Leave out the <code>()</code> to accept any data, or list a value for each piece of data to compare it:</p><div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if *e == MgappEvent.WindowClose { quit = true; }
 if *e == MgappEvent.Char { println("something was typed"); }
 if *e == MgappEvent.Char(67) { println("C was typed"); }
 if *e == MgappEvent.KeyDown(MG_KEY_ESCAPE) { quit = true; }</code></pre></div>
@@ -330,8 +330,7 @@ if *e is MgappEvent.Resize(_, height) { println("{} high", height); }
 while next_event() is MgappEvent.Resize(w, h) { mgfx_resize(w, h); }</code></pre></div>
 <p>An <code>is</code> test only fills in names (or skips with <code>_</code>); it doesn't compare values, so use <code>==</code> for that, or check the name after <code>&amp;&amp;</code>. A test that fills in names works only as an <code>if</code>, <code>while</code> or <code>for</code> condition, or joined to one with <code>&amp;&amp;</code>. <code>x is Shape.Circle</code>, without <code>()</code>, works anywhere and means the same as <code>==</code>.</p></li><li>The enum is stored like the C struct <code>struct { union { ... } values; tag_type tag; }</code>: room for its largest value, then the tag. Its base type sets the tag's type, and the tag numbers can be set as for any enum, so it can stand in for a C struct laid out that way. It works anywhere a struct does: in fields, lists, parameters and return values.</li></ul>
 <h3 id="changing-the-data-in-place">Changing the data in place <a class="anchor" href="#changing-the-data-in-place">#</a></h3>
-<p>In a <code>match</code>, match through a pointer and the names in the pattern stop being copies: they <em>are</em> the data inside the enum, so writing to them changes it. Match a value, and they stay copies as before. The only difference is whether the subject is a pointer, one you already have (<code>s</code>) or one you take (<code>&amp;s</code>).</p>
-<p>In an <code>is</code> test, write <code>&amp;</code> before a name instead: <code>&amp;filled</code> refers to the data in place, a plain <code>filled</code> is a copy.</p>
+<p>Match or test through a pointer and the names in the pattern stop being copies: they <em>are</em> the data inside the enum, so writing to them changes it. Match a value, and they stay copies as before. The only difference is whether the subject is a pointer, one you already have (<code>s</code>) or one you take (<code>&amp;s</code>).</p>
 <div class="file-label">main.floof</div>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
 
@@ -368,7 +367,7 @@ pub i32 main()
 
     match shapes[0] { Shape.Circle(r) { r = 100; } else { } }
 
-    if shapes[1] is Shape.Rect(_, &amp;filled) { filled = false; }
+    if &amp;shapes[1] is Shape.Rect(_, filled) { filled = false; }
 
     for i32 i = 0; i &lt; 2; i++
     {
@@ -384,15 +383,15 @@ pub i32 main()
 <div class="code-output"><div class="out-head">output</div><pre>circle 2
 rect 4x6 filled: false</pre></div>
 <p>The first shape is still a circle of 2: <code>match shapes[0]</code> matches a value, so <code>r = 100</code> only changed a copy.</p>
-<p>An <code>is</code> test with <code>&amp;</code> names works in an <code>if</code>, <code>else if</code>, <code>while</code> or <code>for</code> condition, also after <code>&amp;&amp;</code>:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if e is MgappEvent.Resize(&amp;w, h) &amp;&amp; h &gt; 0 { w = 800; }     // e is a MgappEvent*
-if result is Result.Ok(&amp;player) { player.health = 100; }
-while status is Status.Hurt(&amp;hp) &amp;&amp; hp &lt; 100 { hp += 10; }
+<p>An <code>is</code> test works the same way, in an <code>if</code>, <code>else if</code>, <code>while</code> or <code>for</code> condition, also after <code>&amp;&amp;</code>:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if e is MgappEvent.Resize(w, h) &amp;&amp; h &gt; 0 { w = 800; }     // e is a MgappEvent*
+if &amp;result is Result.Ok(player) { player.health = 100; }
+while &amp;status is Status.Hurt(hp) &amp;&amp; hp &lt; 100 { hp += 10; }
 for i32 i = 0; i &lt; shapes.count; i++
 {
-    if shapes.data[i] is Shape.Circle(&amp;r) { r *= 2; }
+    if &amp;shapes.data[i] is Shape.Circle(r) { r *= 2; }
 }</code></pre></div>
-<ul><li>The tested value must be something you can take the address of: <code>shape</code>, <code>player.shape</code>, <code>shapes.data[i]</code>, or a pointer like <code>s</code>. A <code>const</code> value can only be copied.</li><li>An <code>is</code> test also looks through a pointer to an enum, like <code>e</code> above; names without <code>&amp;</code> are still copies.</li><li><code>&amp;r</code> in the pattern doesn't make <code>r</code> a pointer: <code>r</code> <em>is</em> the data in place, and <code>&amp;r</code> in the block is a real pointer into the enum, so you can pass it on or return it.</li><li>A pointer compared with <code>==</code>, like <code>e == MgappEvent.WindowClose</code> or <code>e != Shape.Empty</code>, compares the value it points to.</li><li>As with a C union, assigning a different value to the whole enum (<code>*s = Shape.Empty;</code>) means the names now point into the new value. Don't use them after that.</li></ul>
+<ul><li>Anything you can take the address of works: <code>&amp;shape</code>, <code>&amp;player.shape</code>, <code>&amp;shapes.data[i]</code>, or a pointer like <code>s</code>.</li><li>Through a pointer, every name in the pattern refers to the data in place. To keep the old value too, copy it first: <code>f32 old = r;</code>.</li><li><code>&amp;r</code> is a real pointer into the enum, so you can pass it on or return it.</li><li>A pointer compared with <code>==</code>, like <code>e == MgappEvent.WindowClose</code> or <code>e != Shape.Empty</code>, compares the value it points to.</li><li>As with a C union, assigning a different value to the whole enum (<code>*s = Shape.Empty;</code>) means the names now point into the new value. Don't use them after that.</li></ul>
 <h2 id="7-pointers-and-memory"><span class="num">7.</span><span>Pointers and memory</span> <a class="anchor" href="#7-pointers-and-memory">#</a></h2>
 <p>Floof manages memory by hand, like C, with two keywords: <code>new</code> allocates and <code>free</code> releases.</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
@@ -835,7 +834,7 @@ for i32 i = 0; i &lt; n; i++ { }
 match value { 1 { } 2 { } else { } }
 match m { Msg.Move(x, y) { } Msg.Quit { } }
 if m is Msg.Move(x, y) { }          if m == Msg.Move(0, 5) { }          if m == Msg.Move { }
-match &amp;m { Msg.Move(x, y) { x = 0; } else { } }      if m is Msg.Move(&amp;x, y) { x = 0; }    // &amp;x: changes m</code></pre></div>
+match &amp;m { Msg.Move(x, y) { x = 0; } else { } }      if &amp;m is Msg.Move(x, y) { x = 0; }    // through a pointer: changes m</code></pre></div>
 <h2 id="operator-precedence"><span>Operator precedence</span> <a class="anchor" href="#operator-precedence">#</a></h2>
 <p>From loosest to tightest:</p>
 <table><thead><tr><th>Operators</th><th></th></tr></thead><tbody><tr><td><code>= += -= *= /= %= &amp;= |= ^= &lt;&lt;= &gt;&gt;=</code></td><td>assignment</td></tr><tr><td><code>? :</code></td><td>ternary</td></tr><tr><td><code>||</code></td><td>logical or</td></tr><tr><td><code>&amp;&amp;</code></td><td>logical and</td></tr><tr><td><code>== != &lt; &lt;= &gt; &gt;= is</code></td><td>comparison</td></tr><tr><td><code>|</code></td><td>bitwise or</td></tr><tr><td><code>^</code></td><td>bitwise xor</td></tr><tr><td><code>&amp;</code></td><td>bitwise and</td></tr><tr><td><code>&lt;&lt; &gt;&gt;</code></td><td>shift</td></tr><tr><td><code>+ -</code></td><td>addition</td></tr><tr><td><code>* / %</code></td><td>multiplication</td></tr></tbody></table>

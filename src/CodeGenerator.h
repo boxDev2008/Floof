@@ -3227,35 +3227,6 @@ private:
         if (!isTest)
             sides.push_back({ binary->left.get(), binary->right.get() });
 
-        bool wantsAddress = false;
-        if (isTest)
-            if (auto* c = dynamic_cast<CallExpr*>(binary->right.get()))
-                for (const auto& arg : c->args)
-                    if (bool byRef = false; PatternBinding(arg.get(), &byRef) && byRef)
-                        wantsAddress = true;
-
-        auto evaluateSubject = [&](ExprNode* node) {
-            if (!wantsAddress)
-                return EvaluateRValue(node);
-            if (!IsLValueNode(node))
-            {
-                TypedValue subject = EvaluateRValue(node);
-                if (!TaggedEnumBehind(subject.type))
-                    Error("'&' names refer into the tested value, so it must be a variable, field or element; "
-                          "store it in a variable first", node->line);
-                return subject;
-            }
-            TypedValue address = EvaluateLValue(node);
-            TypeInfo type = address.type;
-            type.isConst = false;
-            if (TaggedEnumBehind(type))
-                return TypedValue(m_builder.CreateLoad(type.llvmType, address.value), type);
-            if (address.type.isConst)
-                Error("Cannot refer into a const value with '&'; drop the '&' to get a copy", node->line);
-            return TypedValue(address.value, TypeInfo(m_builder.getPtrTy(), false, false, address.type.llvmType,
-                                                      nullptr, {false}));
-        };
-
         for (auto [side, other] : sides)
         {
             call = dynamic_cast<CallExpr*>(side);
@@ -3265,7 +3236,7 @@ private:
             auto* id = static_cast<Identifier*>(access->object.get());
             if (id->generic_args.empty() && HasSymbol(m_generics.enums, id->name))
             {
-                preEvaluated = isTest ? evaluateSubject(other) : EvaluateRValue(other);
+                preEvaluated = EvaluateRValue(other);
                 TypeInfo hint = preEvaluated->type;
                 if (EnumInfo* behind = TaggedEnumBehind(hint))
                     hint = TypeInfo(behind->taggedType, false);
@@ -3291,7 +3262,7 @@ private:
         const std::string name = EnumValueName(access);
         const EnumVariant& variant = info->variants.at(access->member);
 
-        enum class Arg { Compare, Bind, BindRef, Skip };
+        enum class Arg { Compare, Bind, Skip };
         std::vector<Arg> args;
         bool binds = false;
         if (call)
@@ -3322,12 +3293,15 @@ private:
                     args.push_back(Arg::Compare);
                     continue;
                 }
+                if (id && byRef)
+                    Error("Write '&' before the tested value instead, like '&value is " + name + "(" + id->name +
+                          ")'; then every name refers to the data in place", id->line);
                 if (!id)
-                    Error("'is' fills in names, like '" + name + "(value)' or '" + name + "(&value)'; "
-                          "use '==' to compare against values", call->args[i]->line);
+                    Error("'is' fills in names, like '" + name + "(value)'; use '==' to compare against values",
+                          call->args[i]->line);
                 if (IsVariableAccessibleInCurrentScope(id->name))
                     Error("'" + id->name + "' already exists; pick a new name", id->line);
-                args.push_back(byRef ? Arg::BindRef : Arg::Bind);
+                args.push_back(Arg::Bind);
                 binds = true;
             }
         }
@@ -3336,7 +3310,7 @@ private:
             Error("A test that fills in names like '" + name + "(...)' can only be an if, while or for "
                   "condition, or part of one joined by '&&'", binary->line);
 
-        TypedValue value = preEvaluated ? *preEvaluated : (isTest ? evaluateSubject(valueNode) : EvaluateRValue(valueNode));
+        TypedValue value = preEvaluated ? *preEvaluated : EvaluateRValue(valueNode);
         const bool behind = value.type.llvmType != info->taggedType && TaggedEnumBehind(value.type) == info;
         if (value.type.llvmType != info->taggedType && !behind)
             Error(std::string(isTest ? "Cannot test '" : "Cannot compare '") + TypeDisplayName(value.type) +
@@ -3373,7 +3347,7 @@ private:
                 }
 
                 const std::string& local = PatternBinding(call->args[i].get())->name;
-                BindPatternName(local, field, address, args[i] == Arg::BindRef);
+                BindPatternName(local, field, address, behind);
             }
             matched = m_builder.CreateSelect(matched, fieldsMatch, m_builder.getFalse());
         }
