@@ -120,6 +120,8 @@ inline std::string OpToString(uint16_t op)
              {"<=", TokenType_LessEqual}, {">=", TokenType_GreaterEqual}, {"<<", TokenType_LeftShift},
              {">>", TokenType_RightShift}, {"+=", TokenType_PlusEqual}, {"-=", TokenType_MinusEqual},
              {"*=", TokenType_StarEqual}, {"/=", TokenType_SlashEqual}, {"%=", TokenType_PercentEqual},
+             {"&=", TokenType_AndEqual}, {"|=", TokenType_OrEqual}, {"^=", TokenType_XorEqual},
+             {"<<=", TokenType_LeftShiftEqual}, {">>=", TokenType_RightShiftEqual},
              {"&&", TokenType_AndAnd}, {"||", TokenType_OrOr}, {"++", TokenType_PlusPlus},
              {"--", TokenType_MinusMinus}})
         if (type == op) return text;

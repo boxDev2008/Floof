@@ -4,6 +4,7 @@
 #include <cctype>
 #include <unordered_map>
 #include <algorithm>
+#include <cstdint>
 
 enum TokenType
 {
@@ -23,6 +24,11 @@ enum TokenType
     TokenType_StarEqual,
     TokenType_SlashEqual,
     TokenType_PercentEqual,
+    TokenType_AndEqual,
+    TokenType_OrEqual,
+    TokenType_XorEqual,
+    TokenType_LeftShiftEqual,
+    TokenType_RightShiftEqual,
     TokenType_AndAnd,
     TokenType_OrOr,
     TokenType_PlusPlus,
@@ -195,6 +201,63 @@ private:
         return {TokenType_Number, value, token_line};
     }
 
+    static int hexValue(char c)
+    {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    }
+
+    static void appendUtf8(std::string& out, uint32_t cp)
+    {
+        if (cp < 0x80) out += (char)cp;
+        else if (cp < 0x800) { out += (char)(0xC0 | (cp >> 6)); out += (char)(0x80 | (cp & 0x3F)); }
+        else if (cp < 0x10000) { out += (char)(0xE0 | (cp >> 12)); out += (char)(0x80 | ((cp >> 6) & 0x3F)); out += (char)(0x80 | (cp & 0x3F)); }
+        else { out += (char)(0xF0 | (cp >> 18)); out += (char)(0x80 | ((cp >> 12) & 0x3F)); out += (char)(0x80 | ((cp >> 6) & 0x3F)); out += (char)(0x80 | (cp & 0x3F)); }
+    }
+
+    // Called with `current` on the character after the backslash; leaves `current` on the escape's last character.
+    void readEscape(std::string& out)
+    {
+        switch (current)
+        {
+        case 'n': out += '\n'; return;
+        case 't': out += '\t'; return;
+        case 'r': out += '\r'; return;
+        case '0': out += '\0'; return;
+        case 'a': out += '\a'; return;
+        case 'b': out += '\b'; return;
+        case 'f': out += '\f'; return;
+        case 'v': out += '\v'; return;
+        case 'e': out += '\x1b'; return;
+        case 'x':
+        {
+            int value = 0, digits = 0;
+            while (digits < 2 && hexValue(peek()) >= 0) { advance(); value = value * 16 + hexValue(current); digits++; }
+            out += (char)value;
+            return;
+        }
+        case 'u':
+        {
+            uint32_t cp = 0;
+            if (peek() == '{')
+            {
+                advance();
+                while (hexValue(peek()) >= 0) { advance(); cp = cp * 16 + hexValue(current); }
+                if (peek() == '}') advance();
+            }
+            else
+            {
+                for (int i = 0; i < 4 && hexValue(peek()) >= 0; i++) { advance(); cp = cp * 16 + hexValue(current); }
+            }
+            appendUtf8(out, cp);
+            return;
+        }
+        default: out += current; return;
+        }
+    }
+
     Token readString()
     {
         int token_line = line;
@@ -208,16 +271,7 @@ private:
             if (current == '\\' && peek())
             {
                 advance();
-                switch (current)
-                {
-                case 'n': value += '\n'; break;
-                case 't': value += '\t'; break;
-                case 'r': value += '\r'; break;
-                case '\\': value += '\\'; break;
-                case '"': value += '"'; break;
-                case '\'': value += '\''; break;
-                default: value += current; break;
-                }
+                readEscape(value);
             }
             else
             {
@@ -241,17 +295,7 @@ private:
         if (current == '\\' && peek())
         {
             advance();
-            switch (current)
-            {
-            case 'n': value = "\n"; break;
-            case 't': value = "\t"; break;
-            case 'r': value = "\r"; break;
-            case '\\': value = "\\"; break;
-            case '0': value =  std::string(1, '\0');; break;
-            case '\'': value = "'"; break;
-            case '"': value = "\""; break;
-            default: value = std::string(1, current); break;
-            }
+            readEscape(value);
             advance();
         }
         else if (current && current != '\'')
@@ -324,6 +368,14 @@ private:
             if (current == '\'')
                 return readChar();
 
+            if ((current == '<' || current == '>') && peek() == current && peek(2) == '=')
+            {
+                TokenType t = current == '<' ? TokenType_LeftShiftEqual : TokenType_RightShiftEqual;
+                std::string text = current == '<' ? "<<=" : ">>=";
+                advance(); advance(); advance();
+                return {t, text, token_line};
+            }
+
             std::string two_char;
             two_char += current;
             two_char += peek();
@@ -379,6 +431,9 @@ const std::unordered_map<std::string, TokenType> Lexer::two_char_ops = {
     {"*=", TokenType_StarEqual},
     {"/=", TokenType_SlashEqual},
     {"%=", TokenType_PercentEqual},
+    {"&=", TokenType_AndEqual},
+    {"|=", TokenType_OrEqual},
+    {"^=", TokenType_XorEqual},
     {"&&", TokenType_AndAnd},
     {"||", TokenType_OrOr},
     {"++", TokenType_PlusPlus},

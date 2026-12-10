@@ -72,7 +72,7 @@ The types you'll use most:
 bool   char   i8  i16  i32  i64   u8  u16  u32  u64   usize  ssize   f32  f64
 ```
 
-Text is `const char*`, a C string.
+Text is `const char*`, a C string. Strings and characters understand the escapes `\n \t \r \0 \a \b \f \v \e \\ \' \"`, `\xHH` for a byte, and `\u{1F43E}` for a Unicode character (stored as UTF-8). Numbers can be written in hex, like `0xFF`.
 
 ---
 
@@ -116,9 +116,15 @@ FizzBuzz
 27 reaches 1 after 111 steps
 ```
 
-There's also `do { ... } while cond;`, along with `break` and `continue`.
+Chain conditions with `else if`:
 
-> **Note:** there is no `else if` yet. Put the next `if` inside the `else { }` block, or use `match` (section 6).
+```rust
+if n < 10 { println("small"); }
+else if n < 100 { println("medium"); }
+else { println("large"); }
+```
+
+There's also `do { ... } while cond;`, along with `break` and `continue`.
 
 ---
 
@@ -200,7 +206,7 @@ sum 10
 product 24
 ```
 
-Arrays are written as `type[size] name`. With `i32[] values = [...]`, the size is counted for you.
+Arrays are written as `type[size] name`. With `i32[] values = [...]`, the size is counted for you. A fixed array is passed to a function as a pointer to its first element, like in C, unless the parameter is itself an array type such as `i32[4]`. Then the whole array is copied, and functions can return arrays the same way.
 
 ---
 
@@ -989,9 +995,10 @@ enum Msg { Quit, Move(i32 x, i32 y) }   Msg m = Msg.Move(1, 2);
 
 // expressions
 cast(f32) count      sizeof(Vec2)      typeof(x) == i32      a > b ? a : b
+flags |= BIT;        mask &= 0xFF;     x <<= 2;              "tab\t\x41\u{e9}"
 
 // control flow
-if x > 0 { } else { }
+if x > 0 { } else if x < 0 { } else { }
 while running { }
 do { } while again;
 for i32 i = 0; i < n; i++ { }
@@ -1000,15 +1007,22 @@ match m { Msg.Move(x, y) { } Msg.Quit { } }
 if m == Msg.Move(x, y) { }          if m == Msg.Move(0, y) { }          if m == Msg.Move { }
 ```
 
-## Things to watch out for
+## Operator precedence
 
-These are rough edges in the current compiler:
+From loosest to tightest:
 
-- **No `else if`.** Nest the `if` inside `else { }`.
-- **Hex numbers ending in a letter** are read wrong (`0x1F` becomes `1`). Write them in decimal for now.
-- **No `|=`, `&=`, `^=`, `<<=` or `>>=`.** Write `flags = flags | BIT;`.
-- **A global can't start with an enum value that holds data**, like `Shape g = Shape.Circle(1);` outside a function. Values that hold nothing, like `Shape.Empty`, work. Set the others at the start of `main`.
-- **Supported escapes** are only `\n \t \r \\ \' \" \0`.
-- **`const char* s` makes `s` itself const**, so `s += 1` is an error. Walk the string with an index instead.
-- **Fixed arrays can't be passed by value** to functions. Pass a pointer and a count.
-- **Bitwise operators** (`&`, `|`, `^`) bind looser than comparisons, so write `(x & MASK) == 0` with parentheses.
+| Operators | |
+|---|---|
+| `= += -= *= /= %= &= \|= ^= <<= >>=` | assignment |
+| `? :` | ternary |
+| `\|\|` | logical or |
+| `&&` | logical and |
+| `== != < <= > >=` | comparison |
+| `\|` | bitwise or |
+| `^` | bitwise xor |
+| `&` | bitwise and |
+| `<< >>` | shift |
+| `+ -` | addition |
+| `* / %` | multiplication |
+
+Unlike C, the bitwise operators bind tighter than comparisons, so `x & MASK == 0` means `(x & MASK) == 0`.

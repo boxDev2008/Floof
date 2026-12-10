@@ -1288,7 +1288,7 @@ public:
 
         if (Match(TokenType_PlusEqual) || Match(TokenType_MinusEqual) || 
             Match(TokenType_StarEqual) || Match(TokenType_SlashEqual) || 
-            Match(TokenType_PercentEqual))
+            Match(TokenType_PercentEqual) || IsBitwiseAssign())
         {
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1342,7 +1342,7 @@ public:
 
     std::unique_ptr<ExprNode> ParseLogicalAnd(void)
     {
-        auto expr = ParseBitwiseOr();
+        auto expr = ParseComparison();
 
         while (true)
         {
@@ -1353,7 +1353,7 @@ public:
             binary->line = opLine;
             binary->left = std::move(expr);
             binary->op = TokenType_AndAnd;
-            binary->right = ParseBitwiseOr();
+            binary->right = ParseComparison();
             expr = std::move(binary);
         }
 
@@ -1402,7 +1402,7 @@ public:
 
     std::unique_ptr<ExprNode> ParseBitwiseAnd(void)
     {
-        auto expr = ParseComparison();
+        auto expr = ParseShift();
         
         while (true)
         {
@@ -1413,7 +1413,7 @@ public:
             binary->line = opLine;
             binary->left = std::move(expr);
             binary->op = '&';
-            binary->right = ParseComparison();
+            binary->right = ParseShift();
             expr = std::move(binary);
         }
         
@@ -1422,7 +1422,7 @@ public:
 
     std::unique_ptr<ExprNode> ParseComparison(void)
     {
-        auto expr = ParseShift();
+        auto expr = ParseBitwiseOr();
         
         while (true)
         {
@@ -1447,7 +1447,7 @@ public:
             else
                 binary->op = m_last.value[0];
             
-            binary->right = ParseShift();
+            binary->right = ParseBitwiseOr();
             expr = std::move(binary);
         }
         
@@ -1664,7 +1664,7 @@ public:
             bool isLong = false;
 
             size_t pos = value.size();
-            while (pos > 0 && !std::isdigit((unsigned char)value[pos - 1]))
+            while (pos > 0 && (std::tolower((unsigned char)value[pos - 1]) == 'u' || std::tolower((unsigned char)value[pos - 1]) == 'l'))
             {
                 char c = std::tolower((unsigned char)value[pos - 1]);
                 if (c == 'u') isUnsigned = true;
@@ -1673,7 +1673,7 @@ public:
             }
 
             outNumericPart = value.substr(0, pos);
-            int64_t intValue = std::stoll(outNumericPart, nullptr, 0);
+            int64_t intValue = (int64_t)std::stoull(outNumericPart, nullptr, 0);
 
             bool needsLong = isLong || intValue > INT32_MAX || intValue < INT32_MIN;
 
@@ -1901,7 +1901,17 @@ public:
             m_parsingStatement = false;
             statement->then_branch = ParseBlock();
             if (Match("else"))
-                statement->else_branch = ParseBlock();
+            {
+                if (Check(TokenType_Identifier) && m_current.value == "if")
+                {
+                    auto block = std::make_unique<BlockStmt>();
+                    block->line = CurrentLine();
+                    block->statements.push_back(ParseStmt());
+                    statement->else_branch = std::move(block);
+                }
+                else
+                    statement->else_branch = ParseBlock();
+            }
             return statement;
         }
         
@@ -1986,7 +1996,7 @@ public:
                 
                 uint32_t assignLine = CurrentLine();
                 if (Match('=') || Match(TokenType_PlusEqual) || Match(TokenType_MinusEqual) ||
-                    Match(TokenType_StarEqual) || Match(TokenType_SlashEqual) || Match(TokenType_PercentEqual))
+                    Match(TokenType_StarEqual) || Match(TokenType_SlashEqual) || Match(TokenType_PercentEqual) || IsBitwiseAssign())
                 {
                     auto binary = std::make_unique<BinaryExpr>();
                     binary->line = assignLine;
@@ -2517,6 +2527,12 @@ private:
             return true;
         }
         return false;
+    }
+
+    bool IsBitwiseAssign(void)
+    {
+        return Match(TokenType_AndEqual) || Match(TokenType_OrEqual) || Match(TokenType_XorEqual) ||
+               Match(TokenType_LeftShiftEqual) || Match(TokenType_RightShiftEqual);
     }
 
     bool Match(const char *name)

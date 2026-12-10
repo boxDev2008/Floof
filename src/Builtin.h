@@ -79,14 +79,14 @@ pub print(const char* fmt, ..any args)
     while fmt[i] != '\0'
     {
         char c = fmt[i];
-        if (c == '{' & fmt[i + 1] == '{') | (c == '}' & fmt[i + 1] == '}')
+        if (c == '{' && fmt[i + 1] == '{') || (c == '}' && fmt[i + 1] == '}')
         {
             write_text(fmt + run, i - run + 1);
             i += 2;
             run = i;
             continue;
         }
-        if c == '{' & fmt[i + 1] == '}'
+        if c == '{' && fmt[i + 1] == '}'
         {
             write_text(fmt + run, i - run);
             if next < args.len { write_value(args[next]); }
