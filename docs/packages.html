@@ -45,8 +45,8 @@ tailwind.config = {
   <main class="min-w-0 flex-1 max-w-[46rem] py-10">
     <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Core Packages</span></div>
     <h1 class="mt-3 text-4xl font-semibold text-fg">Core Packages</h1>
-    <p class="mt-3 text-lg text-dim leading-relaxed">Reference for the standard library: containers, string, math, hash and filesystem.</p>
-    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#filesystem" class="toc-link">filesystem</a></div>
+    <p class="mt-3 text-lg text-dim leading-relaxed">Reference for the standard library: containers, string, math, hash, filesystem and threading.</p>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a></div>
     <article class="prose-floof">
 <p>The core packages live in <code>lib/core</code>. Use one with <code>using</code>, for example <code>using containers as *;</code>. Functions that return memory say so: release it with <code>free</code>.</p>
 <h2 id="containers"><span><code class="pkg">containers</code></span> <a class="anchor" href="#containers">#</a></h2><p>Growable lists, hash maps and sorted maps.</p>
@@ -423,11 +423,134 @@ const f32 F32_MAX = 3.40282347e38;</code></pre></div>
 <div class="ref" id="filesystem.path_ext"><a class="ref-name" href="#filesystem.path_ext">path_ext</a><pre><code class="lang-floof">const char* path_ext(const char* path)</code></pre><p class="ref-doc">The extension including the dot, pointing into <code>path</code>: "a/b.tar.gz" gives ".gz", "a/.hidden" gives "".</p></div>
 <div class="ref" id="filesystem.path_stem"><a class="ref-name" href="#filesystem.path_stem">path_stem</a><pre><code class="lang-floof">char* path_stem(const char* path)</code></pre><p class="ref-doc">The last component without its extension: "a/b.tar.gz" gives "b.tar". Release with <code>free</code>.</p></div>
 <div class="ref" id="filesystem.path_dir"><a class="ref-name" href="#filesystem.path_dir">path_dir</a><pre><code class="lang-floof">char* path_dir(const char* path)</code></pre><p class="ref-doc">Everything before the last component: "a/b/c.txt" gives "a/b", "c.txt" gives ".". Release with <code>free</code>.</p></div>
+<h2 id="threading"><span><code class="pkg">threading</code></span> <a class="anchor" href="#threading">#</a></h2><p>Threads, locks, a thread pool and atomics, on Linux and Windows. The lock types are ready to use when zeroed: no init or destroy calls.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using threading;</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+using threading as *;
+
+struct Job { i32 index; i64 result; }
+
+void square(Job* job) { job.result = cast(i64) job.index * job.index; }
+
+i64 total = 0;
+Mutex total_lock;
+
+void add_up(Job* job)
+{
+    lock(&amp;total_lock);
+    total += job.result;
+    unlock(&amp;total_lock);
+}
+
+pub i32 main()
+{
+    Job[100] jobs;
+    Pool* pool = pool_new(0);
+    for i32 i = 0; i &lt; 100; i++
+    {
+        jobs[i].index = i;
+        pool_submit(pool, square, &amp;jobs[i]);
+    }
+    pool_wait(pool);
+    for i32 i = 0; i &lt; 100; i++ { pool_submit(pool, add_up, &amp;jobs[i]); }
+    pool_free(pool);
+    println("{}", total);
+    return 0;
+}</code></pre></div>
+<div class="code-output"><div class="out-head">output</div><pre>328350</pre></div>
+<h3 id="threading-type">Types <a class="anchor" href="#threading-type">#</a></h3>
+<div class="ref" id="threading.Thread"><a class="ref-name" href="#threading.Thread">Thread</a><pre><code class="lang-floof">struct Thread
+{
+    void* handle;
+}</code></pre><p class="ref-doc">A running thread. <code>handle</code> is null if it failed to start.</p></div>
+<div class="ref" id="threading.Mutex"><a class="ref-name" href="#threading.Mutex">Mutex</a><pre><code class="lang-floof">struct Mutex
+{
+    u32 state;
+}</code></pre><p class="ref-doc">Mutual exclusion lock. Zero-initialized means unlocked; needs no init or destroy.</p></div>
+<div class="ref" id="threading.Cond"><a class="ref-name" href="#threading.Cond">Cond</a><pre><code class="lang-floof">struct Cond
+{
+    u32 seq;
+}</code></pre><p class="ref-doc">Condition variable used together with a Mutex.</p></div>
+<div class="ref" id="threading.RwLock"><a class="ref-name" href="#threading.RwLock">RwLock</a><pre><code class="lang-floof">struct RwLock
+{
+    Mutex mutex;
+    Cond cond;
+    u32 readers;
+    u32 writers_waiting;
+    bool writer;
+}</code></pre><p class="ref-doc">Reader-writer lock: many readers or one writer. Writers are preferred.</p></div>
+<div class="ref" id="threading.Semaphore"><a class="ref-name" href="#threading.Semaphore">Semaphore</a><pre><code class="lang-floof">struct Semaphore
+{
+    u32 count;
+}</code></pre><p class="ref-doc">Counting semaphore. Set the starting count with <code>Semaphore s = { count: n };</code>.</p></div>
+<div class="ref" id="threading.WaitGroup"><a class="ref-name" href="#threading.WaitGroup">WaitGroup</a><pre><code class="lang-floof">struct WaitGroup
+{
+    u32 count;
+}</code></pre><p class="ref-doc">Waits until a group of tasks has finished: <code>add</code> before starting them, <code>done</code> in each, then <code>wait</code>.</p></div>
+<div class="ref" id="threading.Once"><a class="ref-name" href="#threading.Once">Once</a><pre><code class="lang-floof">struct Once
+{
+    u32 state;
+}</code></pre><p class="ref-doc">Runs a function exactly once, see <code>call_once</code>.</p></div>
+<div class="ref" id="threading.Pool"><a class="ref-name" href="#threading.Pool">Pool</a><pre><code class="lang-floof">struct Pool
+{
+    Thread* threads;
+    u32 thread_count;
+    Mutex mutex;
+    Cond work;
+    Cond idle;
+    Task* head;
+    Task* tail;
+    u32 pending;
+    bool stopping;
+}</code></pre><p class="ref-doc">A fixed set of worker threads running submitted tasks. Create with <code>pool_new</code>.</p></div>
+<h3 id="threading-func">Functions <a class="anchor" href="#threading-func">#</a></h3>
+<div class="ref" id="threading.spawn"><a class="ref-name" href="#threading.spawn">spawn</a><pre><code class="lang-floof">Thread spawn(void (void*) fn, void* arg)</code></pre><p class="ref-doc">Starts a thread running <code>fn(arg)</code>.</p></div>
+<div class="ref" id="threading.spawn-1"><a class="ref-name" href="#threading.spawn-1">spawn</a><pre><code class="lang-floof">Thread spawn&lt;T&gt;(void (T*) fn, T* arg)</code></pre><p class="ref-doc">Starts a thread running <code>fn(arg)</code> with a typed argument.</p></div>
+<div class="ref" id="threading.join"><a class="ref-name" href="#threading.join">join</a><pre><code class="lang-floof">bool join(Thread t)</code></pre><p class="ref-doc">Waits for the thread to finish and releases it.</p></div>
+<div class="ref" id="threading.detach"><a class="ref-name" href="#threading.detach">detach</a><pre><code class="lang-floof">detach(Thread t)</code></pre><p class="ref-doc">Lets the thread run on its own; it is released when it finishes.</p></div>
+<div class="ref" id="threading.thread_id"><a class="ref-name" href="#threading.thread_id">thread_id</a><pre><code class="lang-floof">u64 thread_id()</code></pre><p class="ref-doc">The calling thread's OS id.</p></div>
+<div class="ref" id="threading.sleep"><a class="ref-name" href="#threading.sleep">sleep</a><pre><code class="lang-floof">sleep(u64 ms)</code></pre><p class="ref-doc">Sleeps the calling thread for <code>ms</code> milliseconds.</p></div>
+<div class="ref" id="threading.ticks_ms"><a class="ref-name" href="#threading.ticks_ms">ticks_ms</a><pre><code class="lang-floof">u64 ticks_ms()</code></pre><p class="ref-doc">Milliseconds from a monotonic clock, for measuring elapsed time.</p></div>
+<div class="ref" id="threading.yield"><a class="ref-name" href="#threading.yield">yield</a><pre><code class="lang-floof">yield()</code></pre><p class="ref-doc">Gives the rest of the time slice to another thread.</p></div>
+<div class="ref" id="threading.cpu_count"><a class="ref-name" href="#threading.cpu_count">cpu_count</a><pre><code class="lang-floof">u32 cpu_count()</code></pre><p class="ref-doc">Number of logical CPUs, at least 1.</p></div>
+<div class="ref" id="threading.try_lock"><a class="ref-name" href="#threading.try_lock">try_lock</a><pre><code class="lang-floof">bool try_lock(Mutex* m)</code></pre></div>
+<div class="ref" id="threading.lock"><a class="ref-name" href="#threading.lock">lock</a><pre><code class="lang-floof">lock(Mutex* m)</code></pre></div>
+<div class="ref" id="threading.unlock"><a class="ref-name" href="#threading.unlock">unlock</a><pre><code class="lang-floof">unlock(Mutex* m)</code></pre></div>
+<div class="ref" id="threading.wait"><a class="ref-name" href="#threading.wait">wait</a><pre><code class="lang-floof">wait(Cond* c, Mutex* m)</code></pre><p class="ref-doc">Unlocks <code>m</code>, sleeps until signaled, then locks <code>m</code> again. May wake spuriously, so wait in a loop.</p></div>
+<div class="ref" id="threading.wait-1"><a class="ref-name" href="#threading.wait-1">wait</a><pre><code class="lang-floof">bool wait(Cond* c, Mutex* m, u64 ms)</code></pre><p class="ref-doc">Like <code>wait</code>, but gives up after <code>ms</code> milliseconds. Returns false if it timed out without a signal.</p></div>
+<div class="ref" id="threading.signal"><a class="ref-name" href="#threading.signal">signal</a><pre><code class="lang-floof">signal(Cond* c)</code></pre><p class="ref-doc">Wakes one thread waiting on <code>c</code>.</p></div>
+<div class="ref" id="threading.broadcast"><a class="ref-name" href="#threading.broadcast">broadcast</a><pre><code class="lang-floof">broadcast(Cond* c)</code></pre><p class="ref-doc">Wakes every thread waiting on <code>c</code>.</p></div>
+<div class="ref" id="threading.lock-1"><a class="ref-name" href="#threading.lock-1">lock</a><pre><code class="lang-floof">lock(RwLock* rw)</code></pre><p class="ref-doc">Locks for writing.</p></div>
+<div class="ref" id="threading.unlock-1"><a class="ref-name" href="#threading.unlock-1">unlock</a><pre><code class="lang-floof">unlock(RwLock* rw)</code></pre></div>
+<div class="ref" id="threading.lock_shared"><a class="ref-name" href="#threading.lock_shared">lock_shared</a><pre><code class="lang-floof">lock_shared(RwLock* rw)</code></pre><p class="ref-doc">Locks for reading.</p></div>
+<div class="ref" id="threading.unlock_shared"><a class="ref-name" href="#threading.unlock_shared">unlock_shared</a><pre><code class="lang-floof">unlock_shared(RwLock* rw)</code></pre></div>
+<div class="ref" id="threading.acquire"><a class="ref-name" href="#threading.acquire">acquire</a><pre><code class="lang-floof">acquire(Semaphore* s)</code></pre><p class="ref-doc">Takes one unit, blocking while the count is zero.</p></div>
+<div class="ref" id="threading.acquire-1"><a class="ref-name" href="#threading.acquire-1">acquire</a><pre><code class="lang-floof">bool acquire(Semaphore* s, u64 ms)</code></pre><p class="ref-doc">Like <code>acquire</code>, but gives up after <code>ms</code> milliseconds. Returns false on timeout.</p></div>
+<div class="ref" id="threading.try_acquire"><a class="ref-name" href="#threading.try_acquire">try_acquire</a><pre><code class="lang-floof">bool try_acquire(Semaphore* s)</code></pre></div>
+<div class="ref" id="threading.release"><a class="ref-name" href="#threading.release">release</a><pre><code class="lang-floof">release(Semaphore* s, u32 n = 1)</code></pre><p class="ref-doc">Returns <code>n</code> units, waking waiters.</p></div>
+<div class="ref" id="threading.add"><a class="ref-name" href="#threading.add">add</a><pre><code class="lang-floof">add(WaitGroup* wg, u32 n)</code></pre></div>
+<div class="ref" id="threading.done"><a class="ref-name" href="#threading.done">done</a><pre><code class="lang-floof">done(WaitGroup* wg)</code></pre></div>
+<div class="ref" id="threading.wait-2"><a class="ref-name" href="#threading.wait-2">wait</a><pre><code class="lang-floof">wait(WaitGroup* wg)</code></pre><p class="ref-doc">Blocks until the count drops to zero.</p></div>
+<div class="ref" id="threading.wait-3"><a class="ref-name" href="#threading.wait-3">wait</a><pre><code class="lang-floof">bool wait(WaitGroup* wg, u64 ms)</code></pre><p class="ref-doc">Like <code>wait</code>, but gives up after <code>ms</code> milliseconds. Returns false on timeout.</p></div>
+<div class="ref" id="threading.call_once"><a class="ref-name" href="#threading.call_once">call_once</a><pre><code class="lang-floof">call_once(Once* once, void () fn)</code></pre><p class="ref-doc">Calls <code>fn</code> the first time any thread reaches this <code>Once</code>; other callers wait until it has returned.</p></div>
+<div class="ref" id="threading.pool_new"><a class="ref-name" href="#threading.pool_new">pool_new</a><pre><code class="lang-floof">Pool* pool_new(u32 threads)</code></pre><p class="ref-doc">Starts a pool with <code>threads</code> workers, or one per CPU when <code>threads</code> is 0. Release with <code>pool_free</code>.</p></div>
+<div class="ref" id="threading.pool_submit"><a class="ref-name" href="#threading.pool_submit">pool_submit</a><pre><code class="lang-floof">pool_submit(Pool* p, void (void*) fn, void* arg)</code></pre><p class="ref-doc">Queues <code>fn(arg)</code> to run on one of the pool's threads.</p></div>
+<div class="ref" id="threading.pool_submit-1"><a class="ref-name" href="#threading.pool_submit-1">pool_submit</a><pre><code class="lang-floof">pool_submit&lt;T&gt;(Pool* p, void (T*) fn, T* arg)</code></pre></div>
+<div class="ref" id="threading.pool_wait"><a class="ref-name" href="#threading.pool_wait">pool_wait</a><pre><code class="lang-floof">pool_wait(Pool* p)</code></pre><p class="ref-doc">Blocks until every submitted task has finished.</p></div>
+<div class="ref" id="threading.pool_free"><a class="ref-name" href="#threading.pool_free">pool_free</a><pre><code class="lang-floof">pool_free(Pool* p)</code></pre><p class="ref-doc">Finishes the queued tasks, stops the threads and frees the pool.</p></div>
+<h3 id="threading-atomic">Atomics <a class="anchor" href="#threading-atomic">#</a></h3><p>Built into the compiler, so they need no <code>using</code>. They work on integers and pointers (not <code>bool</code>) and are sequentially consistent. A function of your own with the same name takes precedence.</p>
+<div class="ref" id="threading.atomic_load"><a class="ref-name" href="#threading.atomic_load">atomic_load</a><pre><code class="lang-floof">T atomic_load(T* p)</code></pre><p class="ref-doc">Reads <code>*p</code>.</p></div>
+<div class="ref" id="threading.atomic_store"><a class="ref-name" href="#threading.atomic_store">atomic_store</a><pre><code class="lang-floof">atomic_store(T* p, T value)</code></pre><p class="ref-doc">Writes <code>*p</code>.</p></div>
+<div class="ref" id="threading.atomic_exchange"><a class="ref-name" href="#threading.atomic_exchange">atomic_exchange</a><pre><code class="lang-floof">T atomic_exchange(T* p, T value)</code></pre><p class="ref-doc">Writes <code>*p</code> and returns the old value.</p></div>
+<div class="ref" id="threading.atomic_compare_exchange"><a class="ref-name" href="#threading.atomic_compare_exchange">atomic_compare_exchange</a><pre><code class="lang-floof">bool atomic_compare_exchange(T* p, T expected, T desired)</code></pre><p class="ref-doc">Sets <code>*p</code> to <code>desired</code> if it equals <code>expected</code>. Returns whether it did.</p></div>
+<div class="ref" id="threading.atomic_add"><a class="ref-name" href="#threading.atomic_add">atomic_add</a><pre><code class="lang-floof">T atomic_add(T* p, T value)</code></pre><p class="ref-doc">Adds to <code>*p</code> and returns the old value. <code>atomic_sub</code>, <code>atomic_and</code>, <code>atomic_or</code> and <code>atomic_xor</code> work the same way (integers only).</p></div>
+<div class="ref" id="threading.atomic_fence"><a class="ref-name" href="#threading.atomic_fence">atomic_fence</a><pre><code class="lang-floof">atomic_fence()</code></pre><p class="ref-doc">A full memory barrier.</p></div>
     </article>
     <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="examples.html" class="pager"><span>Previous</span>Examples</a><a href="vendor.html" class="pager text-right"><span>Next</span>Vendor Libraries</a></div>
   </main>
   <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
-      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#filesystem" class="toc-link">filesystem</a></nav></aside>
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a></nav></aside>
 </div>
 <footer class="border-t border-line mt-24">
   <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">

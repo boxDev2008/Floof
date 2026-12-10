@@ -590,7 +590,7 @@ evens: 0 2 4 6 8
 2 + 3 = 5</pre></div>
 <p>A <code>HashMap</code> has no fixed order, so the words may print in a different order. If you need sorted keys, use <code>Map</code> instead.</p>
 <p>To use your own struct as a key, add a file with <code>module hash;</code> that declares <code>pub u64 hash(Key k)</code> and <code>pub bool equal(Key a, Key b)</code> for it. For a <code>Map</code>, add a file with <code>module containers;</code> that declares <code>pub i32 compare(Key a, Key b)</code>.</p>
-<table><thead><tr><th>You want</th><th>Use</th></tr></thead><tbody><tr><td>A growable array</td><td><code>List&lt;T&gt;</code>: <code>list_push</code>, <code>list_pop</code>, <code>list_insert</code>, <code>list_remove_at</code>, and <code>list.data[i]</code> to read or write</td></tr><tr><td>Key → value lookup</td><td><code>HashMap&lt;K, V&gt;</code>: <code>hash_map_set</code>, <code>hash_map_get</code>, <code>hash_map_remove</code>, <code>hash_map_next</code></td></tr><tr><td>Key → value, sorted</td><td><code>Map&lt;K, V&gt;</code>: the same functions with a <code>map_</code> prefix</td></tr><tr><td>Text helpers</td><td><code>string.equal</code>, <code>has_prefix</code>, <code>contains</code>, <code>index</code>, <code>clone</code>, <code>format</code></td></tr><tr><td>Build up a string</td><td><code>string.Builder</code> with <code>write_string</code>, <code>write_int</code>, <code>write_format</code>, ...</td></tr><tr><td>Files and folders</td><td><code>filesystem.read_file</code>, <code>write_file</code>, <code>exists</code>, <code>dir_open</code>, <code>path_join</code>, ... (<code>using filesystem;</code>)</td></tr><tr><td>Vectors, matrices, random numbers</td><td><code>math.Vec2</code>, <code>Vec3</code>, <code>Mat4</code>, <code>Rng</code>, <code>lerp</code>, <code>clamp</code>, ... (<code>using math;</code>)</td></tr></tbody></table>
+<table><thead><tr><th>You want</th><th>Use</th></tr></thead><tbody><tr><td>A growable array</td><td><code>List&lt;T&gt;</code>: <code>list_push</code>, <code>list_pop</code>, <code>list_insert</code>, <code>list_remove_at</code>, and <code>list.data[i]</code> to read or write</td></tr><tr><td>Key → value lookup</td><td><code>HashMap&lt;K, V&gt;</code>: <code>hash_map_set</code>, <code>hash_map_get</code>, <code>hash_map_remove</code>, <code>hash_map_next</code></td></tr><tr><td>Key → value, sorted</td><td><code>Map&lt;K, V&gt;</code>: the same functions with a <code>map_</code> prefix</td></tr><tr><td>Text helpers</td><td><code>string.equal</code>, <code>has_prefix</code>, <code>contains</code>, <code>index</code>, <code>clone</code>, <code>format</code></td></tr><tr><td>Build up a string</td><td><code>string.Builder</code> with <code>write_string</code>, <code>write_int</code>, <code>write_format</code>, ...</td></tr><tr><td>Files and folders</td><td><code>filesystem.read_file</code>, <code>write_file</code>, <code>exists</code>, <code>dir_open</code>, <code>path_join</code>, ... (<code>using filesystem;</code>)</td></tr><tr><td>Vectors, matrices, random numbers</td><td><code>math.Vec2</code>, <code>Vec3</code>, <code>Mat4</code>, <code>Rng</code>, <code>lerp</code>, <code>clamp</code>, ... (<code>using math;</code>)</td></tr><tr><td>Threads and locks</td><td><code>threading.spawn</code>, <code>join</code>, <code>Mutex</code>, <code>Cond</code>, <code>Pool</code>, <code>WaitGroup</code>, ... (<code>using threading;</code>)</td></tr></tbody></table>
 <h2 id="11-modules-and-files"><span class="num">11.</span><span>Modules and files</span> <a class="anchor" href="#11-modules-and-files">#</a></h2>
 <p>Every file starts by naming the <strong>module</strong> it belongs to. A module can be one file or spread over many: all files that say <code>module zoo;</code> make up the module <code>zoo</code>, wherever they are in the folder you compile (<code>floof src -o zoo</code>).</p>
 <div class="file-label">src/zoo/cat.floof</div>
@@ -784,6 +784,7 @@ pub i32 main()
 f32 sq(f32 x) @inline { return x * x; }          // always inline
 crash() @noreturn { libc.exit(1); }              // never returns
 packed struct Header { u8 tag; u32 size; }       // no padding: 5 bytes
+i32 frame_count @thread_local = 0;                // one copy per thread
 
 attrdef @hot = @inline;                          // make your own attribute
 f32 cube(f32 x) @hot { return x * x * x; }</code></pre></div>
@@ -825,6 +826,7 @@ enum Msg { Quit, Move(i32 x, i32 y) }   Msg m = Msg.Move(1, 2);
 // expressions
 cast(f32) count      sizeof(Vec2)      typeof(x) == i32      a &gt; b ? a : b
 flags |= BIT;        mask &amp;= 0xFF;     x &lt;&lt;= 2;              "tab\t\x41\u{e9}"
+atomic_add(&amp;hits, 1)              atomic_compare_exchange(&amp;state, 0, 1)
 
 // control flow
 if x &gt; 0 { } else if x &lt; 0 { } else { }

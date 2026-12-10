@@ -114,7 +114,7 @@ The [**documentation**](https://boxdev2008.github.io/Floof/docs.html) on the web
 
 ```
 src/         the compiler (C++)
-lib/core/    standard library: containers, strings, math, hashing, filesystem
+lib/core/    standard library: containers, strings, math, hashing, filesystem, threading
 lib/libc/    C standard library bindings
 lib/vendor/  third-party library bindings
 tools/       binding generator and third-party build scripts

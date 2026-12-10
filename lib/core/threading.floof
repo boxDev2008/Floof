@@ -1,0 +1,528 @@
+module threading;
+
+using libc;
+
+require "synchronization" @feat(WIN32);
+
+// A running thread. `handle` is null if it failed to start.
+pub struct Thread
+{
+    void* handle;
+}
+
+// Mutual exclusion lock. Zero-initialized means unlocked; needs no init or destroy.
+pub struct Mutex
+{
+    u32 state;
+}
+
+// Condition variable used together with a Mutex.
+pub struct Cond
+{
+    u32 seq;
+}
+
+// Reader-writer lock: many readers or one writer. Writers are preferred.
+pub struct RwLock
+{
+    Mutex mutex;
+    Cond cond;
+    u32 readers;
+    u32 writers_waiting;
+    bool writer;
+}
+
+// Counting semaphore. Set the starting count with `Semaphore s = { count: n };`.
+pub struct Semaphore
+{
+    u32 count;
+}
+
+// Waits until a group of tasks has finished: `add` before starting them, `done` in each, then `wait`.
+pub struct WaitGroup
+{
+    u32 count;
+}
+
+// Runs a function exactly once, see `call_once`.
+pub struct Once
+{
+    u32 state;
+}
+
+// A fixed set of worker threads running submitted tasks. Create with `pool_new`.
+pub struct Pool
+{
+    Thread* threads;
+    u32 thread_count;
+    Mutex mutex;
+    Cond work;
+    Cond idle;
+    Task* head;
+    Task* tail;
+    u32 pending;
+    bool stopping;
+}
+
+struct Task
+{
+    void (void*) fn;
+    void* arg;
+    Task* next;
+}
+
+struct Start
+{
+    void (void*) fn;
+    void* arg;
+}
+
+Start* make_start(void (void*) fn, void* arg)
+{
+    Start* s = new Start;
+    s.fn = fn;
+    s.arg = arg;
+    return s;
+}
+
+void run_start(void* p)
+{
+    Start* s = cast(Start*) p;
+    void (void*) fn = s.fn;
+    void* arg = s.arg;
+    free s;
+    fn(arg);
+}
+
+void* thread_entry(void* p) @feat(POSIX)
+{
+    run_start(p);
+    return null;
+}
+
+u32 thread_entry(void* p) @feat(WIN32)
+{
+    run_start(p);
+    return 0;
+}
+
+// Blocks while `*addr == expected`. May return spuriously.
+void wait_on(u32* addr, u32 expected) @feat(LINUX)
+{
+    libc.syscall(libc.SYS_futex, cast(void*) addr, cast(i64) libc.FUTEX_WAIT_PRIVATE, cast(i64) expected, null, null, cast(i64) 0);
+}
+
+void wait_on(u32* addr, u32 expected) @feat(WIN32)
+{
+    u32 cmp = expected;
+    libc.WaitOnAddress(cast(void*) addr, cast(void*) &cmp, 4, libc.INFINITE);
+}
+
+// Like `wait_on`, giving up after `ms` milliseconds. Returns true if it timed out.
+bool wait_on(u32* addr, u32 expected, u64 ms) @feat(LINUX)
+{
+    libc.timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
+    i64 r = libc.syscall(libc.SYS_futex, cast(void*) addr, cast(i64) libc.FUTEX_WAIT_PRIVATE, cast(i64) expected, cast(void*) &t, null, cast(i64) 0);
+    return r != 0 && *libc.__errno_location() == libc.ETIMEDOUT;
+}
+
+bool wait_on(u32* addr, u32 expected, u64 ms) @feat(WIN32)
+{
+    u32 cmp = expected;
+    u32 limit = ms >= cast(u64) libc.INFINITE ? libc.INFINITE - 1 : cast(u32) ms;
+    return libc.WaitOnAddress(cast(void*) addr, cast(void*) &cmp, 4, limit) == 0 && libc.GetLastError() == libc.ERROR_TIMEOUT;
+}
+
+void wake_one(u32* addr) @feat(LINUX)
+{
+    libc.syscall(libc.SYS_futex, cast(void*) addr, cast(i64) libc.FUTEX_WAKE_PRIVATE, cast(i64) 1);
+}
+
+void wake_one(u32* addr) @feat(WIN32)
+{
+    libc.WakeByAddressSingle(cast(void*) addr);
+}
+
+void wake_all(u32* addr) @feat(LINUX)
+{
+    libc.syscall(libc.SYS_futex, cast(void*) addr, cast(i64) libc.FUTEX_WAKE_PRIVATE, cast(i64) 2147483647);
+}
+
+void wake_all(u32* addr) @feat(WIN32)
+{
+    libc.WakeByAddressAll(cast(void*) addr);
+}
+
+// Starts a thread running `fn(arg)`.
+pub Thread spawn(void (void*) fn, void* arg) @feat(POSIX)
+{
+    Start* s = make_start(fn, arg);
+    u64 id = 0;
+    if libc.pthread_create(&id, null, thread_entry, cast(void*) s) != 0
+    {
+        free s;
+        return Thread{null};
+    }
+    return Thread{cast(void*) id};
+}
+
+pub Thread spawn(void (void*) fn, void* arg) @feat(WIN32)
+{
+    Start* s = make_start(fn, arg);
+    void* handle = libc.CreateThread(null, 0, thread_entry, cast(void*) s, 0, null);
+    if handle == null { free s; }
+    return Thread{handle};
+}
+
+// Starts a thread running `fn(arg)` with a typed argument.
+pub Thread spawn<T>(void (T*) fn, T* arg)
+{
+    return spawn(cast(void (void*)) fn, cast(void*) arg);
+}
+
+// Waits for the thread to finish and releases it.
+pub bool join(Thread t) @feat(POSIX)
+{
+    if t.handle == null { return false; }
+    return libc.pthread_join(cast(u64) t.handle, null) == 0;
+}
+
+pub bool join(Thread t) @feat(WIN32)
+{
+    if t.handle == null { return false; }
+    bool ok = libc.WaitForSingleObject(t.handle, libc.INFINITE) == 0;
+    libc.CloseHandle(t.handle);
+    return ok;
+}
+
+// Lets the thread run on its own; it is released when it finishes.
+pub detach(Thread t) @feat(POSIX)
+{
+    if t.handle != null { libc.pthread_detach(cast(u64) t.handle); }
+}
+
+pub detach(Thread t) @feat(WIN32)
+{
+    if t.handle != null { libc.CloseHandle(t.handle); }
+}
+
+// The calling thread's OS id.
+pub u64 thread_id() @feat(LINUX)
+{
+    return cast(u64) libc.syscall(libc.SYS_gettid);
+}
+
+pub u64 thread_id() @feat(WIN32)
+{
+    return cast(u64) libc.GetCurrentThreadId();
+}
+
+// Sleeps the calling thread for `ms` milliseconds.
+pub sleep(u64 ms) @feat(POSIX)
+{
+    libc.timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
+    while libc.nanosleep(&t, &t) != 0 { }
+}
+
+pub sleep(u64 ms) @feat(WIN32)
+{
+    libc.Sleep(cast(u32) ms);
+}
+
+// Milliseconds from a monotonic clock, for measuring elapsed time.
+pub u64 ticks_ms() @feat(LINUX)
+{
+    libc.timespec t;
+    libc.clock_gettime(libc.CLOCK_MONOTONIC, &t);
+    return cast(u64) t.tv_sec * 1000 + cast(u64) t.tv_nsec / 1000000;
+}
+
+pub u64 ticks_ms() @feat(WIN32)
+{
+    return libc.GetTickCount64();
+}
+
+// Gives the rest of the time slice to another thread.
+pub yield() @feat(POSIX)
+{
+    libc.sched_yield();
+}
+
+pub yield() @feat(WIN32)
+{
+    libc.SwitchToThread();
+}
+
+// Number of logical CPUs, at least 1.
+pub u32 cpu_count() @feat(LINUX)
+{
+    i64 n = libc.sysconf(libc._SC_NPROCESSORS_ONLN);
+    return n < 1 ? 1 : cast(u32) n;
+}
+
+pub u32 cpu_count() @feat(WIN32)
+{
+    u32 n = libc.GetActiveProcessorCount(libc.ALL_PROCESSOR_GROUPS);
+    return n < 1 ? 1 : n;
+}
+
+pub bool try_lock(Mutex* m)
+{
+    return atomic_compare_exchange(&m.state, 0, 1);
+}
+
+pub lock(Mutex* m)
+{
+    if atomic_compare_exchange(&m.state, 0, 1) { return; }
+    for i32 i = 0; i < 100; i++
+    {
+        if atomic_load(&m.state) == 0 && atomic_compare_exchange(&m.state, 0, 1) { return; }
+    }
+    while atomic_exchange(&m.state, 2) != 0
+    {
+        wait_on(&m.state, 2);
+    }
+}
+
+pub unlock(Mutex* m)
+{
+    if atomic_exchange(&m.state, 0) == 2 { wake_one(&m.state); }
+}
+
+// Unlocks `m`, sleeps until signaled, then locks `m` again. May wake spuriously, so wait in a loop.
+pub wait(Cond* c, Mutex* m)
+{
+    u32 seq = atomic_load(&c.seq);
+    unlock(m);
+    wait_on(&c.seq, seq);
+    lock(m);
+}
+
+// Like `wait`, but gives up after `ms` milliseconds. Returns false if it timed out without a signal.
+pub bool wait(Cond* c, Mutex* m, u64 ms)
+{
+    u32 seq = atomic_load(&c.seq);
+    unlock(m);
+    bool timed_out = wait_on(&c.seq, seq, ms);
+    lock(m);
+    return !timed_out || atomic_load(&c.seq) != seq;
+}
+
+// Wakes one thread waiting on `c`.
+pub signal(Cond* c)
+{
+    atomic_add(&c.seq, 1);
+    wake_one(&c.seq);
+}
+
+// Wakes every thread waiting on `c`.
+pub broadcast(Cond* c)
+{
+    atomic_add(&c.seq, 1);
+    wake_all(&c.seq);
+}
+
+// Locks for writing.
+pub lock(RwLock* rw)
+{
+    lock(&rw.mutex);
+    rw.writers_waiting += 1;
+    while rw.writer || rw.readers > 0 { wait(&rw.cond, &rw.mutex); }
+    rw.writers_waiting -= 1;
+    rw.writer = true;
+    unlock(&rw.mutex);
+}
+
+pub unlock(RwLock* rw)
+{
+    lock(&rw.mutex);
+    rw.writer = false;
+    broadcast(&rw.cond);
+    unlock(&rw.mutex);
+}
+
+// Locks for reading.
+pub lock_shared(RwLock* rw)
+{
+    lock(&rw.mutex);
+    while rw.writer || rw.writers_waiting > 0 { wait(&rw.cond, &rw.mutex); }
+    rw.readers += 1;
+    unlock(&rw.mutex);
+}
+
+pub unlock_shared(RwLock* rw)
+{
+    lock(&rw.mutex);
+    rw.readers -= 1;
+    if rw.readers == 0 { broadcast(&rw.cond); }
+    unlock(&rw.mutex);
+}
+
+// Takes one unit, blocking while the count is zero.
+pub acquire(Semaphore* s)
+{
+    while true
+    {
+        u32 c = atomic_load(&s.count);
+        if c == 0 { wait_on(&s.count, 0); }
+        else if atomic_compare_exchange(&s.count, c, c - 1) { return; }
+    }
+}
+
+// Like `acquire`, but gives up after `ms` milliseconds. Returns false on timeout.
+pub bool acquire(Semaphore* s, u64 ms)
+{
+    u64 start = ticks_ms();
+    while true
+    {
+        if try_acquire(s) { return true; }
+        u64 elapsed = ticks_ms() - start;
+        if elapsed >= ms { return false; }
+        wait_on(&s.count, 0, ms - elapsed);
+    }
+    return false;
+}
+
+pub bool try_acquire(Semaphore* s)
+{
+    u32 c = atomic_load(&s.count);
+    while c > 0
+    {
+        if atomic_compare_exchange(&s.count, c, c - 1) { return true; }
+        c = atomic_load(&s.count);
+    }
+    return false;
+}
+
+// Returns `n` units, waking waiters.
+pub release(Semaphore* s, u32 n = 1)
+{
+    atomic_add(&s.count, n);
+    if n == 1 { wake_one(&s.count); }
+    else { wake_all(&s.count); }
+}
+
+pub add(WaitGroup* wg, u32 n)
+{
+    atomic_add(&wg.count, n);
+}
+
+pub done(WaitGroup* wg)
+{
+    if atomic_sub(&wg.count, 1) == 1 { wake_all(&wg.count); }
+}
+
+// Blocks until the count drops to zero.
+pub wait(WaitGroup* wg)
+{
+    while true
+    {
+        u32 c = atomic_load(&wg.count);
+        if c == 0 { return; }
+        wait_on(&wg.count, c);
+    }
+}
+
+// Like `wait`, but gives up after `ms` milliseconds. Returns false on timeout.
+pub bool wait(WaitGroup* wg, u64 ms)
+{
+    u64 start = ticks_ms();
+    while true
+    {
+        u32 c = atomic_load(&wg.count);
+        if c == 0 { return true; }
+        u64 elapsed = ticks_ms() - start;
+        if elapsed >= ms { return false; }
+        wait_on(&wg.count, c, ms - elapsed);
+    }
+    return false;
+}
+
+// Calls `fn` the first time any thread reaches this `Once`; other callers wait until it has returned.
+pub call_once(Once* once, void () fn)
+{
+    if atomic_load(&once.state) == 2 { return; }
+    if atomic_compare_exchange(&once.state, 0, 1)
+    {
+        fn();
+        atomic_store(&once.state, 2);
+        wake_all(&once.state);
+        return;
+    }
+    while atomic_load(&once.state) != 2 { wait_on(&once.state, 1); }
+}
+
+void pool_worker(Pool* p)
+{
+    lock(&p.mutex);
+    while true
+    {
+        while p.head == null && !p.stopping { wait(&p.work, &p.mutex); }
+        if p.head == null { break; }
+        Task* t = p.head;
+        p.head = t.next;
+        if p.head == null { p.tail = null; }
+        unlock(&p.mutex);
+
+        void (void*) fn = t.fn;
+        void* arg = t.arg;
+        free t;
+        fn(arg);
+
+        lock(&p.mutex);
+        p.pending -= 1;
+        if p.pending == 0 { broadcast(&p.idle); }
+    }
+    unlock(&p.mutex);
+}
+
+// Starts a pool with `threads` workers, or one per CPU when `threads` is 0. Release with `pool_free`.
+pub Pool* pool_new(u32 threads)
+{
+    u32 n = threads == 0 ? cpu_count() : threads;
+    Pool* p = new Pool;
+    p.threads = new Thread[n];
+    p.thread_count = n;
+    for u32 i = 0; i < n; i++ { p.threads[i] = spawn(pool_worker, p); }
+    return p;
+}
+
+// Queues `fn(arg)` to run on one of the pool's threads.
+pub pool_submit(Pool* p, void (void*) fn, void* arg)
+{
+    Task* t = new Task;
+    t.fn = fn;
+    t.arg = arg;
+    lock(&p.mutex);
+    if p.tail == null { p.head = t; }
+    else { p.tail.next = t; }
+    p.tail = t;
+    p.pending += 1;
+    signal(&p.work);
+    unlock(&p.mutex);
+}
+
+pub pool_submit<T>(Pool* p, void (T*) fn, T* arg)
+{
+    pool_submit(p, cast(void (void*)) fn, cast(void*) arg);
+}
+
+// Blocks until every submitted task has finished.
+pub pool_wait(Pool* p)
+{
+    lock(&p.mutex);
+    while p.pending > 0 { wait(&p.idle, &p.mutex); }
+    unlock(&p.mutex);
+}
+
+// Finishes the queued tasks, stops the threads and frees the pool.
+pub pool_free(Pool* p)
+{
+    lock(&p.mutex);
+    p.stopping = true;
+    broadcast(&p.work);
+    unlock(&p.mutex);
+    for u32 i = 0; i < p.thread_count; i++ { join(p.threads[i]); }
+    free p.threads;
+    free p;
+}

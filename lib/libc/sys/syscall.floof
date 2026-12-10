@@ -1,0 +1,13 @@
+module libc;
+
+pub const i64 SYS_futex @feat(X86_64) = 202;
+pub const i64 SYS_futex @feat(AARCH64) = 98;
+pub const i64 SYS_futex @feat(RISCV64) = 98;
+pub const i64 SYS_gettid @feat(X86_64) = 186;
+pub const i64 SYS_gettid @feat(AARCH64) = 178;
+pub const i64 SYS_gettid @feat(RISCV64) = 178;
+
+pub const i32 FUTEX_WAIT_PRIVATE = 128;
+pub const i32 FUTEX_WAKE_PRIVATE = 129;
+
+pub extern "C" i64 syscall(i64 number, ...) @feat(LINUX);

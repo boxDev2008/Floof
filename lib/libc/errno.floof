@@ -1,0 +1,5 @@
+module libc;
+
+pub const i32 ETIMEDOUT @feat(LINUX) = 110;
+
+pub extern "C" i32* __errno_location() @feat(LINUX);

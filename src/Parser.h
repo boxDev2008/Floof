@@ -414,7 +414,7 @@ public:
     static bool IsBuiltin(const std::string& name)
     {
         return name == "align" || name == "callconv" || name == "feat" ||
-               name == "noreturn" || name == "inline";
+               name == "noreturn" || name == "inline" || name == "thread_local";
     }
 
     static bool IsKnownCallConv(const std::string& name)
@@ -514,7 +514,7 @@ private:
                 Fail("Attribute '@" + attr.name + "' expects " + std::to_string(n) + " argument(s)", attr.line, module);
         };
 
-        if (attr.name == "noreturn" || attr.name == "inline")
+        if (attr.name == "noreturn" || attr.name == "inline" || attr.name == "thread_local")
             expectArgs(0);
         else if (attr.name == "align")
         {
@@ -602,6 +602,7 @@ private:
             const AttributeNode& attr = out[i];
             bool allowed = (attr.name == "feat" && kind != Decl_Field) ||
                 (attr.name == "align" && (kind == Decl_Proc || kind == Decl_Struct || kind == Decl_Global || kind == Decl_Field)) ||
+                (attr.name == "thread_local" && kind == Decl_Global) ||
                 (kind == Decl_Proc && (attr.name == "callconv" || attr.name == "noreturn" || attr.name == "inline"));
             if (!allowed)
                 Fail("Attribute '@" + attr.name + "' cannot be applied to " + kindNames[kind], attr.line, module);

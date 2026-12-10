@@ -24,3 +24,20 @@ pub extern "C" i32 FindNextFileW(void* handle, void* data) @feat(WIN32);
 pub extern "C" i32 FindClose(void* handle) @feat(WIN32);
 pub extern "C" u32 GetCurrentDirectoryW(u32 len, u16* buf) @feat(WIN32);
 pub extern "C" i32 SetCurrentDirectoryW(const u16* path) @feat(WIN32);
+
+pub const u32 INFINITE = 4294967295;
+pub const u16 ALL_PROCESSOR_GROUPS = 65535;
+pub const u32 ERROR_TIMEOUT = 1460;
+
+pub extern "C" void* CreateThread(void* security, usize stack_size, u32 (void*) start, void* param, u32 flags, u32* thread_id) @feat(WIN32);
+pub extern "C" u32 WaitForSingleObject(void* handle, u32 milliseconds) @feat(WIN32);
+pub extern "C" i32 CloseHandle(void* handle) @feat(WIN32);
+pub extern "C" u32 GetCurrentThreadId() @feat(WIN32);
+pub extern "C" Sleep(u32 milliseconds) @feat(WIN32);
+pub extern "C" i32 SwitchToThread() @feat(WIN32);
+pub extern "C" u32 GetActiveProcessorCount(u16 group) @feat(WIN32);
+pub extern "C" i32 WaitOnAddress(void* address, void* compare, usize size, u32 milliseconds) @feat(WIN32);
+pub extern "C" WakeByAddressSingle(void* address) @feat(WIN32);
+pub extern "C" WakeByAddressAll(void* address) @feat(WIN32);
+pub extern "C" u64 GetTickCount64() @feat(WIN32);
+pub extern "C" u32 GetLastError() @feat(WIN32);

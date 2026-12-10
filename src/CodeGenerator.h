@@ -343,6 +343,8 @@ private:
         );
         if (const AttributeNode* align = FindAttribute(decl->attributes, "align"))
             globalVar->setAlignment(Align(AttributeResolver::AlignValue(*align)));
+        if (FindAttribute(decl->attributes, "thread_local"))
+            globalVar->setThreadLocal(true);
         m_globals.vars[name] = {type, globalVar, IsTopLevelConst(decl->type.get())};
         return globalVar;
     }
@@ -777,6 +779,12 @@ private:
             );
             if (const AttributeNode* align = FindAttribute(decl->attributes, "align"))
                 globalVar->setAlignment(Align(AttributeResolver::AlignValue(*align)));
+            if (FindAttribute(decl->attributes, "thread_local"))
+            {
+                if (runtimeInit)
+                    Error("A '@thread_local' global must have a constant initializer", decl->line);
+                globalVar->setThreadLocal(true);
+            }
             m_globals.vars[name] = {type, globalVar, IsTopLevelConst(decl->type.get())};
             if (runtimeInit)
             {
@@ -3761,6 +3769,10 @@ private:
 
         if (auto* ident = dynamic_cast<Identifier*>(call->callee.get()))
         {
+            if (ident->generic_args.empty() && IsAtomicIntrinsic(ident->name) &&
+                !HasSymbol(m_functions.overloads, ident->name) && !HasSymbol(m_generics.procs, ident->name))
+                return EvaluateAtomicIntrinsic(ident->name, call);
+
             if (!ident->generic_args.empty() ||
                 HasSymbol(m_functions.overloads, ident->name) || HasSymbol(m_generics.procs, ident->name))
             {
@@ -3833,6 +3845,95 @@ private:
     bool IsMultiLevelPointer(const TypeInfo& type) const
     {
         return type.llvmType->isPointerTy() && type.pointerConst.size() > 1 && !type.functionInfo;
+    }
+
+    static bool IsAtomicIntrinsic(const std::string& name)
+    {
+        static const std::set<std::string> names = {
+            "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange",
+            "atomic_add", "atomic_sub", "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"};
+        return names.count(name) != 0;
+    }
+
+    // Sequentially consistent atomics on integers and pointers: atomic_load(p), atomic_store(p, v),
+    // atomic_exchange(p, v) and atomic_add/sub/and/or/xor(p, v) return the old value,
+    // atomic_compare_exchange(p, expected, desired) returns whether it swapped, atomic_fence().
+    TypedValue EvaluateAtomicIntrinsic(const std::string& name, CallExpr* call)
+    {
+        const auto ordering = AtomicOrdering::SequentiallyConsistent;
+        TypeInfo voidType(m_builder.getVoidTy(), false);
+
+        auto expectArgs = [&](size_t n)
+        {
+            if (call->args.size() != n)
+                Error("'" + name + "' takes " + std::to_string(n) + " argument" + (n == 1 ? "" : "s"), call->line);
+        };
+
+        if (name == "atomic_fence")
+        {
+            expectArgs(0);
+            m_builder.CreateFence(ordering);
+            return TypedValue(nullptr, voidType);
+        }
+
+        size_t argCount = name == "atomic_load" ? 1 : name == "atomic_compare_exchange" ? 3 : 2;
+        expectArgs(argCount);
+
+        TypedValue ptr = EvaluateRValue(call->args[0].get());
+        if (!ptr.type.llvmType->isPointerTy() || !ptr.type.pointeeType)
+            Error("The first argument of '" + name + "' must be a pointer", call->line);
+
+        TypeInfo elem = IsMultiLevelPointer(ptr.type)
+            ? PeelPointerLevel(ptr.type)
+            : TypeInfo(ptr.type.pointeeType, ptr.type.isUnsigned, !ptr.type.pointerConst.empty() && ptr.type.isConst);
+        Type* elemType = elem.llvmType;
+        bool isInt = elemType->isIntegerTy() && elemType->getIntegerBitWidth() >= 8 &&
+                     llvm::isPowerOf2_32(elemType->getIntegerBitWidth());
+        if (!isInt && !elemType->isPointerTy())
+            Error("'" + name + "' works on integers (not bool) and pointers only", call->line);
+        if (name != "atomic_load" && elem.isConst)
+            Error("'" + name + "' cannot write through a pointer to const", call->line);
+
+        Align align(m_module->getDataLayout().getTypeStoreSize(elemType));
+        TypeInfo valueType = elem;
+        valueType.isConst = false;
+        auto operand = [&](size_t i)
+        {
+            return CastIfNeeded(EvaluateRValue(call->args[i].get(), &valueType), valueType, call->args[i]->line).value;
+        };
+
+        if (name == "atomic_load")
+        {
+            LoadInst* load = m_builder.CreateLoad(elemType, ptr.value);
+            load->setAtomic(ordering);
+            load->setAlignment(align);
+            return TypedValue(load, valueType);
+        }
+        if (name == "atomic_store")
+        {
+            StoreInst* store = m_builder.CreateStore(operand(1), ptr.value);
+            store->setAtomic(ordering);
+            store->setAlignment(align);
+            return TypedValue(nullptr, voidType);
+        }
+        if (name == "atomic_compare_exchange")
+        {
+            Value* expected = operand(1);
+            Value* desired = operand(2);
+            Value* pair = m_builder.CreateAtomicCmpXchg(ptr.value, expected, desired, align, ordering, ordering);
+            return TypedValue(m_builder.CreateExtractValue(pair, 1), TypeInfo(m_builder.getInt1Ty(), false));
+        }
+
+        AtomicRMWInst::BinOp op = AtomicRMWInst::Xchg;
+        if (name == "atomic_add") op = AtomicRMWInst::Add;
+        else if (name == "atomic_sub") op = AtomicRMWInst::Sub;
+        else if (name == "atomic_and") op = AtomicRMWInst::And;
+        else if (name == "atomic_or") op = AtomicRMWInst::Or;
+        else if (name == "atomic_xor") op = AtomicRMWInst::Xor;
+        if (op != AtomicRMWInst::Xchg && !isInt)
+            Error("'" + name + "' works on integers only", call->line);
+        Value* old = m_builder.CreateAtomicRMW(op, ptr.value, operand(1), align, ordering);
+        return TypedValue(old, valueType);
     }
 
     TypeInfo PeelPointerLevel(const TypeInfo& type)

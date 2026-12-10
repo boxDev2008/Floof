@@ -1,0 +1,6 @@
+module libc;
+
+pub extern "C" i32 pthread_create(u64* thread, const void* attr, void* (void*) start, void* arg) @feat(POSIX);
+pub extern "C" i32 pthread_join(u64 thread, void** result) @feat(POSIX);
+pub extern "C" i32 pthread_detach(u64 thread) @feat(POSIX);
+pub extern "C" u64 pthread_self() @feat(POSIX);
