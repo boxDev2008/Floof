@@ -100,7 +100,7 @@ Run `floof --help` for all options.
 
 ## Learn
 
-[**DOCS.md**](DOCS.md) teaches the whole language through complete programs, from "Hello Floof!" to a small raylib game.
+The [**documentation**](https://boxdev2008.github.io/Floof/docs.html) on the website teaches the whole language through complete programs, from "Hello Floof!" to a small raylib game.
 
 ## Editor support
 
