@@ -88,7 +88,7 @@
       "patterns": [
         {
           "name": "keyword.control.flooflang",
-          "match": "\\b(if|else|while|for|match|break|continue|return|do)\\b"
+          "match": "\\b(if|else|while|for|match|is|break|continue|return|do)\\b"
         },
         {
           "name": "keyword.other.flooflang",

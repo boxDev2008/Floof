@@ -322,17 +322,27 @@ inline void FindConditionPatterns(const ExprNode* cond, std::vector<const CallEx
         FindConditionPatterns(b->right.get(), out);
         return;
     }
-    if (b->op != TokenType_EqualEqual)
+    if (b->op != TokenType_Is)
         return;
-    for (const ExprNode* side : { b->right.get(), b->left.get() })
+    auto* call = dynamic_cast<const CallExpr*>(b->right.get());
+    if (call && dynamic_cast<const MemberAccess*>(call->callee.get()))
+        out.push_back(call);
+}
+
+inline const Identifier* PatternBinding(const ExprNode* arg, bool* byRef = nullptr)
+{
+    bool ref = false;
+    if (auto* u = dynamic_cast<const UnaryExpr*>(arg); u && u->op == '&' && u->is_prefix)
     {
-        auto* call = dynamic_cast<const CallExpr*>(side);
-        if (call && dynamic_cast<const MemberAccess*>(call->callee.get()))
-        {
-            out.push_back(call);
-            return;
-        }
+        ref = true;
+        arg = u->operand.get();
     }
+    auto* id = dynamic_cast<const Identifier*>(arg);
+    if (!id || id->parenthesized || !id->generic_args.empty() || id->name.find('.') != std::string::npos)
+        return nullptr;
+    if (byRef)
+        *byRef = ref;
+    return id;
 }
 
 struct Parameter {
@@ -830,7 +840,7 @@ private:
         std::set<std::string> names;
         for (const auto* call : patterns)
             for (const auto& arg : call->args)
-                if (auto* id = dynamic_cast<const Identifier*>(arg.get()); id && !id->parenthesized)
+                if (auto* id = PatternBinding(arg.get()))
                     names.insert(id->name);
         return names;
     }
@@ -1431,7 +1441,7 @@ public:
             uint32_t opLine = CurrentLine();
             if (!Match(TokenType_EqualEqual) && !Match(TokenType_NotEqual) &&
                 !Match('<') && !Match(TokenType_LessEqual) &&
-                !Match('>') && !Match(TokenType_GreaterEqual))
+                !Match('>') && !Match(TokenType_GreaterEqual) && !Match("is"))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
@@ -1446,6 +1456,8 @@ public:
                 binary->op = TokenType_LessEqual;
             else if (m_last.type == TokenType_GreaterEqual)
                 binary->op = TokenType_GreaterEqual;
+            else if (m_last.type == TokenType_Identifier)
+                binary->op = TokenType_Is;
             else
                 binary->op = m_last.value[0];
             
@@ -2303,7 +2315,7 @@ private:
     static bool IsReservedWord(const std::string& word)
     {
         static const std::set<std::string> words = {
-            "return", "break", "continue", "if", "else", "while", "do", "for", "match",
+            "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is",
             "new", "cast", "sizeof", "typeof", "true", "false", "null", "using", "struct",
             "enum", "pub", "extern", "packed", "typename", "attrdef", "require"
         };

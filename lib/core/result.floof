@@ -10,6 +10,6 @@ pub enum Result<T, E>
 // Returns the value, or `fallback` when the result is an error.
 pub T unwrap_or<T, E>(Result<T, E> r, T fallback)
 {
-    if r == Result.Ok(value) { return value; }
+    if r is Result.Ok(value) { return value; }
     return fallback;
 }

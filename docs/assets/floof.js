@@ -1,5 +1,5 @@
 (() => {
-  const CONTROL = new Set(["if", "else", "while", "for", "match", "break", "continue", "return", "do"]);
+  const CONTROL = new Set(["if", "else", "while", "for", "match", "is", "break", "continue", "return", "do"]);
   const KEYWORDS = new Set(["module", "using", "as", "require", "pub", "struct", "enum", "const", "extern", "packed", "typename", "new", "free", "attrdef"]);
   const BUILTINS = new Set(["cast", "sizeof", "typeof"]);
   const LITERALS = new Set(["true", "false", "null"]);

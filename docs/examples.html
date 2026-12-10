@@ -238,7 +238,7 @@ Result&lt;i32, ParseError&gt; add(const char* a, const char* b)
 {
     Result&lt;i32, ParseError&gt; x = parse_number(a);
     Result&lt;i32, ParseError&gt; y = parse_number(b);
-    if x == Result.Ok(l) &amp;&amp; y == Result.Ok(r) { return Result.Ok(l + r); }
+    if x is Result.Ok(l) &amp;&amp; y is Result.Ok(r) { return Result.Ok(l + r); }
     return x != Result.Ok ? x : y;
 }
 
@@ -268,7 +268,7 @@ pub i32 main()
     println("12 + 30 = {}", unwrap_or(add("12", "30"), -1));
     println("12 + x = {}", unwrap_or(add("12", "x"), -1));
 
-    if add("1", "") == Result.Err(e) &amp;&amp; e == ParseError.Empty
+    if add("1", "") is Result.Err(e) &amp;&amp; e == ParseError.Empty
     {
         println("the second number was empty");
     }

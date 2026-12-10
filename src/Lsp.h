@@ -122,7 +122,7 @@ inline std::string OpToString(uint16_t op)
              {"&=", TokenType_AndEqual}, {"|=", TokenType_OrEqual}, {"^=", TokenType_XorEqual},
              {"<<=", TokenType_LeftShiftEqual}, {">>=", TokenType_RightShiftEqual},
              {"&&", TokenType_AndAnd}, {"||", TokenType_OrOr}, {"++", TokenType_PlusPlus},
-             {"--", TokenType_MinusMinus}})
+             {"--", TokenType_MinusMinus}, {"is", TokenType_Is}})
         if (type == op) return text;
     return "?";
 }
@@ -1446,8 +1446,8 @@ private:
             std::vector<std::string> names;
             for (const auto& arg : call->args)
             {
-                auto* id = dynamic_cast<const Identifier*>(arg.get());
-                names.push_back(id && !id->parenthesized && !IsGlobalName(f, id->name) ? id->name : "");
+                auto* id = PatternBinding(arg.get());
+                names.push_back(id ? id->name : "");
             }
             AddBindings(f, static_cast<const MemberAccess*>(call->callee.get()), names, scope, scopeIndex);
         }
@@ -1472,23 +1472,6 @@ private:
             for (const auto& [path, file] : proj->files)
                 search(*file);
         return value;
-    }
-
-    bool IsGlobalName(const SourceFile& f, const std::string& name) const
-    {
-        auto has = [&](const SourceFile& file) {
-            for (const auto& d : file.decls)
-                if (d.parent < 0 && (d.kind == Decl::Global || d.kind == Decl::Proc) && d.name == name)
-                    return true;
-            return false;
-        };
-        if (has(f) || (m_builtin && has(*m_builtin)))
-            return true;
-        for (const auto& [key, proj] : m_projects)
-            for (const auto& [path, file] : proj->files)
-                if (has(*file))
-                    return true;
-        return false;
     }
 
     const TypeNode* LocalType(const Decl& d) const
@@ -1518,6 +1501,8 @@ private:
             d.scope = scopeIndex;
             int tok = FindIdent(f, cursor, d.name, [&f](size_t k) {
                 int prev = k > 0 ? (int)f.tokens[k - 1].type : -1;
+                if (prev == '&' && k > 1)
+                    prev = (int)f.tokens[k - 2].type;
                 int next = k + 1 < f.tokens.size() ? (int)f.tokens[k + 1].type : -1;
                 return (prev == '(' || prev == ',') && (next == ',' || next == ')');
             });
@@ -2107,7 +2092,7 @@ private:
     static const std::vector<std::string>& Keywords(void)
     {
         static const std::vector<std::string> words = {
-            "return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "free",
+            "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "new", "free",
             "cast", "sizeof", "typeof", "true", "false", "null", "module", "using", "as", "struct", "enum", "pub",
             "extern", "packed", "typename", "attrdef", "require", "const"
         };

@@ -33,6 +33,7 @@ enum TokenType
     TokenType_OrOr,
     TokenType_PlusPlus,
     TokenType_MinusMinus,
+    TokenType_Is,
     TokenType_EOF
 };
 
