@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Getting Started · Floof</title>
+<meta name="description" content="Floof is a small compiled language that feels like C, with modules, generics, overloading, match and easy printing.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ["IBM Plex Sans", "ui-sans-serif", "system-ui"], mono: ["IBM Plex Mono", "ui-monospace", "monospace"] },
+      colors: {
+        bg: "#14111c", panel: "#1a1625", line: "#2a2338",
+        fg: "#dcd6ea", dim: "#958cae", faint: "#6a6282",
+        accent: "#b48cff", accent2: "#9a6ef0", ink: "#2b1f4a"
+      }
+    }
+  }
+};
+</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="bg-bg font-sans text-fg antialiased">
+<header class="sticky top-0 z-40 border-b border-line bg-bg">
+  <div class="mx-auto max-w-7xl px-6 h-14 flex items-center gap-8 text-[15px]">
+    <a href="index.html" class="flex items-center gap-2 font-semibold text-fg"><img src="assets/logo.svg" alt="" class="w-6 h-6">floof</a>
+    <nav class="hidden sm:flex items-center gap-6">
+      <a href="docs.html" class="text-fg">Docs</a><a href="install.html" class="text-dim hover:text-fg">Install</a><a href="packages.html" class="text-dim hover:text-fg">Packages</a><a href="examples.html" class="text-dim hover:text-fg">Examples</a>
+    </nav>
+    <a href="https://github.com/boxDev2008/Floof" class="ml-auto text-dim hover:text-fg">GitHub</a>
+  </div>
+</header>
+
+<div class="mx-auto max-w-7xl px-6 flex gap-10">
+  <aside class="hidden lg:block w-48 shrink-0">
+    <nav class="sticky top-14 py-10"><div class="text-xs uppercase tracking-wider text-faint mb-3"><a href="docs.html" class="hover:text-fg">Documentation</a></div><a href="install.html" class="side-link active">Getting Started</a><a href="overview.html" class="side-link">Overview</a><a href="examples.html" class="side-link">Examples</a><a href="packages.html" class="side-link">Core Packages</a><a href="vendor.html" class="side-link">Vendor Libraries</a><a href="compiler.html" class="side-link">Compiler & Tooling</a><a href="faq.html" class="side-link">FAQ</a></nav>
+  </aside>
+  <button data-menu-toggle class="lg:hidden fixed bottom-4 right-4 z-50 border border-line bg-panel text-fg px-3 py-2 text-sm">Docs</button>
+  <div data-menu class="hidden lg:hidden fixed inset-x-4 bottom-16 z-50 max-h-[65vh] overflow-y-auto border border-line bg-panel p-3"><a href="install.html" class="side-link active">Getting Started</a><a href="overview.html" class="side-link">Overview</a><a href="examples.html" class="side-link">Examples</a><a href="packages.html" class="side-link">Core Packages</a><a href="vendor.html" class="side-link">Vendor Libraries</a><a href="compiler.html" class="side-link">Compiler & Tooling</a><a href="faq.html" class="side-link">FAQ</a></div>
+  <main class="min-w-0 flex-1 max-w-[46rem] py-10">
+    <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Getting Started</span></div>
+    <h1 class="mt-3 text-4xl font-semibold text-fg">Getting Started</h1>
+    <p class="mt-3 text-lg text-dim leading-relaxed">Build the compiler from source, set it up and compile your first program.</p>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#requirements" class="toc-link">Requirements</a><a href="#building-from-source" class="toc-link">Building from source</a><a href="#linux" class="toc-link sub">Linux</a><a href="#windows" class="toc-link sub">Windows</a><a href="#updating" class="toc-link sub">Updating</a><a href="#setting-up" class="toc-link">Setting up</a><a href="#third-party-libraries" class="toc-link sub">Third-party libraries</a><a href="#your-first-program" class="toc-link">Your first program</a><a href="#editor-support" class="toc-link">Editor support</a><a href="#got-stuck" class="toc-link">Got stuck?</a><a href="#what-next" class="toc-link">What next?</a></div>
+    <article class="prose-floof">
+<h2 id="requirements"><span>Requirements</span> <a class="anchor" href="#requirements">#</a></h2>
+<p>Floof is built from source. You need:</p>
+<ul><li><strong>clang</strong> with C++20 support</li><li><strong>LLVM</strong>, with <code>llvm-config</code> on your <code>PATH</code> on Linux</li><li><strong>git</strong>, to fetch the third-party libraries used by the vendor bindings</li></ul>
+<table><thead><tr><th>Platform</th><th>Architecture</th><th>Status</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64</td><td>Supported</td></tr><tr><td>Windows</td><td>x86_64</td><td>Supported</td></tr><tr><td>macOS</td><td>—</td><td>Untested</td></tr></tbody></table>
+<h2 id="building-from-source"><span>Building from source</span> <a class="anchor" href="#building-from-source">#</a></h2>
+<p>Clone the repository:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">git clone https://github.com/boxDev2008/Floof.git
+cd Floof</code></pre></div>
+<h3 id="linux">Linux <a class="anchor" href="#linux">#</a></h3>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">./build.sh Release        # or Debug</code></pre></div>
+<p>The compiler is written to <code>bin/Release-Linux-x64/floof</code>.</p>
+<h3 id="windows">Windows <a class="anchor" href="#windows">#</a></h3>
+<p>Set <code>LLVM_DIR</code> to your LLVM install, then run:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">build.bat Release</code></pre></div>
+<p>The compiler is written to <code>bin/Release-Windows-x64/</code>.</p>
+<h3 id="updating">Updating <a class="anchor" href="#updating">#</a></h3>
+<p>Pull the latest changes and run the build script again:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">git pull
+./build.sh Release</code></pre></div>
+<h2 id="setting-up"><span>Setting up</span> <a class="anchor" href="#setting-up">#</a></h2>
+<p>The compiler looks for its standard library in the <code>lib/</code> folder next to the executable, or in <code>$FLOOF_HOME/lib</code>. If you move the binary out of the repository, point <code>FLOOF_HOME</code> at the repository:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">export FLOOF_HOME=~/Floof
+export PATH="$FLOOF_HOME/bin/Release-Linux-x64:$PATH"</code></pre></div>
+<h3 id="third-party-libraries">Third-party libraries <a class="anchor" href="#third-party-libraries">#</a></h3>
+<p>The bindings for Box2D, miniaudio, Dear ImGui, stb and Magma need static libraries built from pinned releases. This script fetches and builds them into <code>lib/build/third_party</code>:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">tools/thirdparty/build.sh</code></pre></div>
+<p>raylib, GLFW, Vulkan, SQLite and Lua are linked from your system, so install them with your package manager when you use them (for example <code>pacman -S raylib</code> or <code>apt install libraylib-dev</code>). See <a href="vendor.html">Vendor Libraries</a>.</p>
+<h2 id="your-first-program"><span>Your first program</span> <a class="anchor" href="#your-first-program">#</a></h2>
+<p>Save this as <code>main.floof</code>:</p>
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+pub i32 main()
+{
+    println("Hello Floof!");
+    return 0;
+}</code></pre></div>
+<p>Compile it and run it:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">floof main.floof
+./main</code></pre></div>
+<div class="code-output"><div class="out-head">output</div><pre>Hello Floof!</pre></div>
+<h2 id="editor-support"><span>Editor support</span> <a class="anchor" href="#editor-support">#</a></h2>
+<p><code>extensions/floof-lang-syntax</code> is a VS Code extension with syntax highlighting, a file icon and the language server: diagnostics, completion, hover, go to definition, references and rename. It starts <code>floof lsp</code>, so <code>floof</code> must be on your <code>PATH</code>, or set <code>floof.server.path</code>. See <a href="compiler.html#language-server">Compiler &amp; Tooling</a>.</p>
+<h2 id="got-stuck"><span>Got stuck?</span> <a class="anchor" href="#got-stuck">#</a></h2>
+<p>Read <a href="overview.html#things-to-watch-out-for">Things to watch out for</a> for the known rough edges, or <a href="https://github.com/boxDev2008/Floof/issues">open an issue</a> on GitHub.</p>
+<h2 id="what-next"><span>What next?</span> <a class="anchor" href="#what-next">#</a></h2>
+<ul><li>The <a href="overview.html">Overview</a> teaches the whole language through complete programs.</li><li><a href="examples.html">Examples</a> has programs to copy and modify.</li><li><a href="packages.html">Core Packages</a> lists everything in the standard library.</li></ul>
+    </article>
+    <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><span></span><a href="overview.html" class="pager text-right"><span>Next</span>Overview</a></div>
+  </main>
+  <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#requirements" class="toc-link">Requirements</a><a href="#building-from-source" class="toc-link">Building from source</a><a href="#linux" class="toc-link sub">Linux</a><a href="#windows" class="toc-link sub">Windows</a><a href="#updating" class="toc-link sub">Updating</a><a href="#setting-up" class="toc-link">Setting up</a><a href="#third-party-libraries" class="toc-link sub">Third-party libraries</a><a href="#your-first-program" class="toc-link">Your first program</a><a href="#editor-support" class="toc-link">Editor support</a><a href="#got-stuck" class="toc-link">Got stuck?</a><a href="#what-next" class="toc-link">What next?</a></nav></aside>
+</div>
+<footer class="border-t border-line mt-24">
+  <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">
+    <div><div class="text-fg font-medium mb-3">Learn</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="install.html">Getting Started</a></li><li><a class="hover:text-fg" href="overview.html">Overview</a></li><li><a class="hover:text-fg" href="examples.html">Examples</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Reference</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="packages.html">Core Packages</a></li><li><a class="hover:text-fg" href="vendor.html">Vendor Libraries</a></li><li><a class="hover:text-fg" href="compiler.html">Compiler &amp; Tooling</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Project</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof">Source on GitHub</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/issues">Report an issue</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/blob/main/LICENSE">Apache 2.0 license</a></li></ul></div>
+  </div>
+</footer>
+<script src="assets/floof.js"></script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documentation · Floof</title>
+<meta name="description" content="Floof is a small compiled language that feels like C, with modules, generics, overloading, match and easy printing.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ["IBM Plex Sans", "ui-sans-serif", "system-ui"], mono: ["IBM Plex Mono", "ui-monospace", "monospace"] },
+      colors: {
+        bg: "#14111c", panel: "#1a1625", line: "#2a2338",
+        fg: "#dcd6ea", dim: "#958cae", faint: "#6a6282",
+        accent: "#b48cff", accent2: "#9a6ef0", ink: "#2b1f4a"
+      }
+    }
+  }
+};
+</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="bg-bg font-sans text-fg antialiased">
+<header class="sticky top-0 z-40 border-b border-line bg-bg">
+  <div class="mx-auto max-w-7xl px-6 h-14 flex items-center gap-8 text-[15px]">
+    <a href="index.html" class="flex items-center gap-2 font-semibold text-fg"><img src="assets/logo.svg" alt="" class="w-6 h-6">floof</a>
+    <nav class="hidden sm:flex items-center gap-6">
+      <a href="docs.html" class="text-fg">Docs</a><a href="install.html" class="text-dim hover:text-fg">Install</a><a href="packages.html" class="text-dim hover:text-fg">Packages</a><a href="examples.html" class="text-dim hover:text-fg">Examples</a>
+    </nav>
+    <a href="https://github.com/boxDev2008/Floof" class="ml-auto text-dim hover:text-fg">GitHub</a>
+  </div>
+</header>
+
+<main class="mx-auto max-w-3xl px-6 py-14">
+  <h1 class="text-4xl font-semibold text-fg">Documentation</h1>
+  <p class="mt-4 text-lg text-dim leading-relaxed">New to Floof? Start with <a href="install.html" class="text-accent hover:underline">Getting Started</a>, then read the <a href="overview.html" class="text-accent hover:underline">Overview</a>. The reference pages are for looking things up later.</p>
+  <div class="mt-10 border-b border-line"><a href="install.html" class="block py-5 border-t border-line group"><div class="text-lg text-fg group-hover:text-accent">Getting Started</div><div class="mt-1 text-dim">Build the compiler from source, set it up and compile your first program.</div></a><a href="overview.html" class="block py-5 border-t border-line group"><div class="text-lg text-fg group-hover:text-accent">Overview</div><div class="mt-1 text-dim">A tour of the whole language through complete programs, from Hello Floof! to a raylib game.</div></a><a href="examples.html" class="block py-5 border-t border-line group"><div class="text-lg text-fg group-hover:text-accent">Examples</div><div class="mt-1 text-dim">Complete programs that show off the language and its libraries.</div></a><a href="packages.html" class="block py-5 border-t border-line group"><div class="text-lg text-fg group-hover:text-accent">Core Packages</div><div class="mt-1 text-dim">Reference for the standard library: containers, string, math, hash and filesystem.</div></a><a href="vendor.html" class="block py-5 border-t border-line group"><div class="text-lg text-fg group-hover:text-accent">Vendor Libraries</div><div class="mt-1 text-dim">Ready-made bindings for raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui, stb and Magma.</div></a><a href="compiler.html" class="block py-5 border-t border-line group"><div class="text-lg text-fg group-hover:text-accent">Compiler & Tooling</div><div class="mt-1 text-dim">Command-line options, build flags, the language server and the VS Code extension.</div></a><a href="faq.html" class="block py-5 border-t border-line group"><div class="text-lg text-fg group-hover:text-accent">FAQ</div><div class="mt-1 text-dim">Common questions and the current rough edges of the compiler.</div></a></div>
+</main>
+<footer class="border-t border-line mt-24">
+  <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">
+    <div><div class="text-fg font-medium mb-3">Learn</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="install.html">Getting Started</a></li><li><a class="hover:text-fg" href="overview.html">Overview</a></li><li><a class="hover:text-fg" href="examples.html">Examples</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Reference</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="packages.html">Core Packages</a></li><li><a class="hover:text-fg" href="vendor.html">Vendor Libraries</a></li><li><a class="hover:text-fg" href="compiler.html">Compiler &amp; Tooling</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Project</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof">Source on GitHub</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/issues">Report an issue</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/blob/main/LICENSE">Apache 2.0 license</a></li></ul></div>
+  </div>
+</footer>
+<script src="assets/floof.js"></script>
+</body>
+</html>

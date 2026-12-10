@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Examples · Floof</title>
+<meta name="description" content="Floof is a small compiled language that feels like C, with modules, generics, overloading, match and easy printing.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ["IBM Plex Sans", "ui-sans-serif", "system-ui"], mono: ["IBM Plex Mono", "ui-monospace", "monospace"] },
+      colors: {
+        bg: "#14111c", panel: "#1a1625", line: "#2a2338",
+        fg: "#dcd6ea", dim: "#958cae", faint: "#6a6282",
+        accent: "#b48cff", accent2: "#9a6ef0", ink: "#2b1f4a"
+      }
+    }
+  }
+};
+</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="bg-bg font-sans text-fg antialiased">
+<header class="sticky top-0 z-40 border-b border-line bg-bg">
+  <div class="mx-auto max-w-7xl px-6 h-14 flex items-center gap-8 text-[15px]">
+    <a href="index.html" class="flex items-center gap-2 font-semibold text-fg"><img src="assets/logo.svg" alt="" class="w-6 h-6">floof</a>
+    <nav class="hidden sm:flex items-center gap-6">
+      <a href="docs.html" class="text-fg">Docs</a><a href="install.html" class="text-dim hover:text-fg">Install</a><a href="packages.html" class="text-dim hover:text-fg">Packages</a><a href="examples.html" class="text-dim hover:text-fg">Examples</a>
+    </nav>
+    <a href="https://github.com/boxDev2008/Floof" class="ml-auto text-dim hover:text-fg">GitHub</a>
+  </div>
+</header>
+
+<div class="mx-auto max-w-7xl px-6 flex gap-10">
+  <aside class="hidden lg:block w-48 shrink-0">
+    <nav class="sticky top-14 py-10"><div class="text-xs uppercase tracking-wider text-faint mb-3"><a href="docs.html" class="hover:text-fg">Documentation</a></div><a href="install.html" class="side-link">Getting Started</a><a href="overview.html" class="side-link">Overview</a><a href="examples.html" class="side-link active">Examples</a><a href="packages.html" class="side-link">Core Packages</a><a href="vendor.html" class="side-link">Vendor Libraries</a><a href="compiler.html" class="side-link">Compiler & Tooling</a><a href="faq.html" class="side-link">FAQ</a></nav>
+  </aside>
+  <button data-menu-toggle class="lg:hidden fixed bottom-4 right-4 z-50 border border-line bg-panel text-fg px-3 py-2 text-sm">Docs</button>
+  <div data-menu class="hidden lg:hidden fixed inset-x-4 bottom-16 z-50 max-h-[65vh] overflow-y-auto border border-line bg-panel p-3"><a href="install.html" class="side-link">Getting Started</a><a href="overview.html" class="side-link">Overview</a><a href="examples.html" class="side-link active">Examples</a><a href="packages.html" class="side-link">Core Packages</a><a href="vendor.html" class="side-link">Vendor Libraries</a><a href="compiler.html" class="side-link">Compiler & Tooling</a><a href="faq.html" class="side-link">FAQ</a></div>
+  <main class="min-w-0 flex-1 max-w-[46rem] py-10">
+    <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Examples</span></div>
+    <h1 class="mt-3 text-4xl font-semibold text-fg">Examples</h1>
+    <p class="mt-3 text-lg text-dim leading-relaxed">Complete programs. Save one as <code>main.floof</code> and run <code>floof main.floof</code>.</p>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#raylib" class="toc-link">Bouncing balls</a><a href="#lists" class="toc-link">Word counter</a><a href="#data" class="toc-link">Tagged enums</a><a href="#generics" class="toc-link">Generic stack</a><a href="#arguments" class="toc-link">Variadic logging</a><a href="#memory" class="toc-link">Linked list</a><a href="#calling-c" class="toc-link">Talking to C</a><a href="#flags" class="toc-link">Platform flags</a></div>
+    <article class="prose-floof">
+<h2 id="raylib"><span>Bouncing balls</span> <a class="anchor" href="#raylib">#</a></h2><p>A complete little toy: hold the mouse button to spawn balls that fall and bounce off the walls.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+using raylib as *;
+using containers as *;
+
+struct Ball
+{
+    Vector2 pos;
+    Vector2 vel;
+    f32 radius;
+    Color color;
+}
+
+spawn(List&lt;Ball&gt;* balls, Vector2 at)
+{
+    Ball ball = {
+        pos: at,
+        vel: { cast(f32) GetRandomValue(-300, 300), cast(f32) GetRandomValue(-500, -200) },
+        radius: cast(f32) GetRandomValue(8, 24),
+        color: ColorFromHSV(cast(f32) GetRandomValue(0, 360), 0.7, 0.95)
+    };
+    list_push(balls, ball);
+}
+
+update(Ball* b, f32 dt)
+{
+    b.vel.y += 900 * dt;
+    b.pos.x += b.vel.x * dt;
+    b.pos.y += b.vel.y * dt;
+
+    f32 floor = cast(f32) GetScreenHeight() - b.radius;
+    if b.pos.y &gt; floor
+    {
+        b.pos.y = floor;
+        b.vel.y = -b.vel.y * 0.8;
+    }
+    if b.pos.x &lt; b.radius || b.pos.x &gt; cast(f32) GetScreenWidth() - b.radius
+    {
+        b.vel.x = -b.vel.x;
+    }
+}
+
+pub i32 main()
+{
+    InitWindow(800, 600, "Floof balls");
+    SetTargetFPS(60);
+
+    List&lt;Ball&gt; balls = list_new&lt;Ball&gt;();
+
+    while !WindowShouldClose()
+    {
+        if IsMouseButtonDown(MouseButton.MOUSE_BUTTON_LEFT)
+        {
+            spawn(&amp;balls, GetMousePosition());
+        }
+
+        f32 dt = GetFrameTime();
+        for usize i = 0; i &lt; balls.size; i++
+        {
+            update(&amp;balls.data[i], dt);
+        }
+
+        BeginDrawing();
+        ClearBackground(Color{ 24, 24, 32, 255 });
+        for usize i = 0; i &lt; balls.size; i++
+        {
+            Ball b = balls.data[i];
+            DrawCircleV(b.pos, b.radius, b.color);
+        }
+        DrawText("Hold the left mouse button", 20, 20, 20, RAYWHITE);
+        EndDrawing();
+    }
+
+    list_free(&amp;balls);
+    CloseWindow();
+    return 0;
+}</code></pre></div>
+<h2 id="lists"><span>Word counter</span> <a class="anchor" href="#lists">#</a></h2><p>Count words with a HashMap, gather numbers in a List and build text with a string Builder.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+using containers as *;
+using string;
+
+pub i32 main()
+{
+    const char*[] words = ["cat", "dog", "cat", "bird", "dog", "cat"];
+
+    HashMap&lt;const char*, i32&gt; counts = hash_map_new&lt;const char*, i32&gt;();
+    for usize i = 0; i &lt; 6; i++
+    {
+        i32* count = hash_map_get(&amp;counts, words[i]);
+        if count == null { hash_map_set(&amp;counts, words[i], 1); }
+        else { *count += 1; }
+    }
+
+    usize it = 0;
+    const char* word;
+    i32 count;
+    while hash_map_next&lt;const char*, i32&gt;(&amp;counts, &amp;it, &amp;word, &amp;count)
+    {
+        println("{}: {}", word, count);
+    }
+    hash_map_free(&amp;counts);
+
+    List&lt;i32&gt; evens = list_new&lt;i32&gt;();
+    for i32 i = 0; i &lt; 10; i += 2 { list_push(&amp;evens, i); }
+    println("{} evens, the last is {}", evens.size, evens.data[evens.size - 1]);
+    list_free(&amp;evens);
+
+    string.Builder b = string.builder_make();
+    string.write_string(&amp;b, "evens:");
+    for i32 i = 0; i &lt; 10; i += 2 { string.write_format(&amp;b, " {}", i); }
+    println(string.to_cstring(&amp;b));
+    string.builder_destroy(&amp;b);
+
+    char* msg = string.format("{} + {} = {}", 2, 3, 5);
+    println(msg);
+    free msg;
+    return 0;
+}</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>bird: 1
+cat: 3
+dog: 2
+5 evens, the last is 8
+evens: 0 2 4 6 8
+2 + 3 = 5</pre></div>
+<h2 id="data"><span>Tagged enums</span> <a class="anchor" href="#data">#</a></h2><p>Enums that carry data, taken apart again with match patterns.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+struct Vec2
+{
+    f32 x;
+    f32 y;
+}
+
+enum Shape
+{
+    Circle(f32 radius),
+    Rect(Vec2 size, bool filled),
+    Empty
+}
+
+f32 area(Shape s)
+{
+    match s
+    {
+        Shape.Circle(r)     { return 3.14159 * r * r; }
+        Shape.Rect(size, _) { return size.x * size.y; }
+        Shape.Empty         { return 0; }
+    }
+    return 0;
+}
+
+pub i32 main()
+{
+    Shape[] shapes = [ Shape.Circle(1), Shape.Rect({ 2, 3 }, true), Shape.Empty ];
+    for i32 i = 0; i &lt; 3; i++
+    {
+        println("area {}", area(shapes[i]));
+    }
+    return 0;
+}</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>area 3.14159
+area 6
+area 0</pre></div>
+<h2 id="generics"><span>Generic stack</span> <a class="anchor" href="#generics">#</a></h2><p>One struct and a few functions that work for every element type, plus a constraint.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+struct Stack&lt;T&gt;
+{
+    T[16] items;
+    i32 count;
+}
+
+push&lt;T&gt;(Stack&lt;T&gt;* s, T value)
+{
+    s.items[s.count] = value;
+    s.count++;
+}
+
+T pop&lt;T&gt;(Stack&lt;T&gt;* s)
+{
+    s.count--;
+    return s.items[s.count];
+}
+
+T biggest&lt;T: numeric&gt;(T a, T b)
+{
+    return a &gt; b ? a : b;
+}
+
+pub i32 main()
+{
+    Stack&lt;i32&gt; numbers = { count: 0 };
+    push(&amp;numbers, 1);
+    push(&amp;numbers, 2);
+    push(&amp;numbers, 3);
+    println("popped {}", pop(&amp;numbers));
+
+    Stack&lt;const char*&gt; words = { count: 0 };
+    push(&amp;words, "hello");
+    push(&amp;words, "world");
+    println("popped {}", pop(&amp;words));
+
+    println("{} {}", biggest(3, 9), biggest(2.5f, 1.5f));
+    return 0;
+}</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>popped 3
+popped world
+9 2.5</pre></div>
+<h2 id="arguments"><span>Variadic logging</span> <a class="anchor" href="#arguments">#</a></h2><p>Any number of arguments, forwarding them with ..args, and inspecting an any with typeof.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+i32 sum(..i32 numbers)
+{
+    i32 total = 0;
+    for usize i = 0; i &lt; numbers.len; i++
+    {
+        total += numbers[i];
+    }
+    return total;
+}
+
+log(const char* level, const char* fmt, ..any args)
+{
+    print("[{}] ", level);
+    println(fmt, ..args);
+}
+
+describe(any value)
+{
+    match typeof(value)
+    {
+        i32  { println("an i32: {}", cast(i32) value); }
+        f32  { println("an f32: {}", cast(f32) value); }
+        bool { println("a bool: {}", cast(bool) value); }
+        else { println("something else"); }
+    }
+}
+
+pub i32 main()
+{
+    println("sum = {}", sum(1, 2, 3, 4));
+    log("info", "loaded {} files in {} ms", 12, 3.5f);
+    log("warn", "disk is {}% full", 91);
+
+    describe(42);
+    describe(1.5f);
+    describe(true);
+    describe("text");
+    return 0;
+}</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>sum = 10
+[info] loaded 12 files in 3.5 ms
+[warn] disk is 91% full
+an i32: 42
+an f32: 1.5
+a bool: true
+something else</pre></div>
+<h2 id="memory"><span>Linked list</span> <a class="anchor" href="#memory">#</a></h2><p>Manual memory with new and free, and pointer field access without -&gt;.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+struct Node
+{
+    i32 value;
+    Node* next;
+}
+
+Node* push_front(Node* head, i32 value)
+{
+    Node* node = new Node;
+    node.value = value;
+    node.next = head;
+    return node;
+}
+
+pub i32 main()
+{
+    Node* list = null;
+    for i32 i = 1; i &lt;= 5; i++
+    {
+        list = push_front(list, i * 10);
+    }
+
+    for Node* n = list; n != null; n = n.next
+    {
+        print("{} ", n.value);
+    }
+    println("");
+
+    while list != null
+    {
+        Node* next = list.next;
+        free list;
+        list = next;
+    }
+
+    i32* squares = new i32[8];
+    for i32 i = 0; i &lt; 8; i++ { squares[i] = i * i; }
+    println("7 squared is {}", squares[7]);
+    free squares;
+    return 0;
+}</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>50 40 30 20 10
+7 squared is 49</pre></div>
+<h2 id="calling-c"><span>Talking to C</span> <a class="anchor" href="#calling-c">#</a></h2><p>Declare a C function with extern and call it directly, no glue code.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+extern i32 puts(const char* s);
+extern i32 printf(const char* fmt, ...);
+extern i32 abs(i32 x);
+
+pub i32 main()
+{
+    puts("straight from libc");
+    printf("%d + %d = %d\n", 2, 2, 4);
+    printf("abs(-7) = %d\n", abs(-7));
+    return 0;
+}</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>straight from libc
+2 + 2 = 4
+abs(-7) = 7</pre></div>
+<h2 id="flags"><span>Platform flags</span> <a class="anchor" href="#flags">#</a></h2><p>Pick a different implementation per OS or per build with @feat.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+const char* os_name() @feat(LINUX) { return "Linux"; }
+const char* os_name() @feat(WIN32) { return "Windows"; }
+
+trace(const char* msg) @feat(VERBOSE) { println("trace: {}", msg); }
+trace(const char* msg) @feat(QUIET) { }
+
+pub i32 main()
+{
+    println("running on {}", os_name());
+    return 0;
+}</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>running on Linux</pre></div>
+    </article>
+    <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="overview.html" class="pager"><span>Previous</span>Overview</a><a href="packages.html" class="pager text-right"><span>Next</span>Core Packages</a></div>
+  </main>
+  <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#raylib" class="toc-link">Bouncing balls</a><a href="#lists" class="toc-link">Word counter</a><a href="#data" class="toc-link">Tagged enums</a><a href="#generics" class="toc-link">Generic stack</a><a href="#arguments" class="toc-link">Variadic logging</a><a href="#memory" class="toc-link">Linked list</a><a href="#calling-c" class="toc-link">Talking to C</a><a href="#flags" class="toc-link">Platform flags</a></nav></aside>
+</div>
+<footer class="border-t border-line mt-24">
+  <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">
+    <div><div class="text-fg font-medium mb-3">Learn</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="install.html">Getting Started</a></li><li><a class="hover:text-fg" href="overview.html">Overview</a></li><li><a class="hover:text-fg" href="examples.html">Examples</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Reference</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="packages.html">Core Packages</a></li><li><a class="hover:text-fg" href="vendor.html">Vendor Libraries</a></li><li><a class="hover:text-fg" href="compiler.html">Compiler &amp; Tooling</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Project</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof">Source on GitHub</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/issues">Report an issue</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/blob/main/LICENSE">Apache 2.0 license</a></li></ul></div>
+  </div>
+</footer>
+<script src="assets/floof.js"></script>
+</body>
+</html>

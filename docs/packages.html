@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Core Packages · Floof</title>
+<meta name="description" content="Floof is a small compiled language that feels like C, with modules, generics, overloading, match and easy printing.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ["IBM Plex Sans", "ui-sans-serif", "system-ui"], mono: ["IBM Plex Mono", "ui-monospace", "monospace"] },
+      colors: {
+        bg: "#14111c", panel: "#1a1625", line: "#2a2338",
+        fg: "#dcd6ea", dim: "#958cae", faint: "#6a6282",
+        accent: "#b48cff", accent2: "#9a6ef0", ink: "#2b1f4a"
+      }
+    }
+  }
+};
+</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="bg-bg font-sans text-fg antialiased">
+<header class="sticky top-0 z-40 border-b border-line bg-bg">
+  <div class="mx-auto max-w-7xl px-6 h-14 flex items-center gap-8 text-[15px]">
+    <a href="index.html" class="flex items-center gap-2 font-semibold text-fg"><img src="assets/logo.svg" alt="" class="w-6 h-6">floof</a>
+    <nav class="hidden sm:flex items-center gap-6">
+      <a href="docs.html" class="text-fg">Docs</a><a href="install.html" class="text-dim hover:text-fg">Install</a><a href="packages.html" class="text-dim hover:text-fg">Packages</a><a href="examples.html" class="text-dim hover:text-fg">Examples</a>
+    </nav>
+    <a href="https://github.com/boxDev2008/Floof" class="ml-auto text-dim hover:text-fg">GitHub</a>
+  </div>
+</header>
+
+<div class="mx-auto max-w-7xl px-6 flex gap-10">
+  <aside class="hidden lg:block w-48 shrink-0">
+    <nav class="sticky top-14 py-10"><div class="text-xs uppercase tracking-wider text-faint mb-3"><a href="docs.html" class="hover:text-fg">Documentation</a></div><a href="install.html" class="side-link">Getting Started</a><a href="overview.html" class="side-link">Overview</a><a href="examples.html" class="side-link">Examples</a><a href="packages.html" class="side-link active">Core Packages</a><a href="vendor.html" class="side-link">Vendor Libraries</a><a href="compiler.html" class="side-link">Compiler & Tooling</a><a href="faq.html" class="side-link">FAQ</a></nav>
+  </aside>
+  <button data-menu-toggle class="lg:hidden fixed bottom-4 right-4 z-50 border border-line bg-panel text-fg px-3 py-2 text-sm">Docs</button>
+  <div data-menu class="hidden lg:hidden fixed inset-x-4 bottom-16 z-50 max-h-[65vh] overflow-y-auto border border-line bg-panel p-3"><a href="install.html" class="side-link">Getting Started</a><a href="overview.html" class="side-link">Overview</a><a href="examples.html" class="side-link">Examples</a><a href="packages.html" class="side-link active">Core Packages</a><a href="vendor.html" class="side-link">Vendor Libraries</a><a href="compiler.html" class="side-link">Compiler & Tooling</a><a href="faq.html" class="side-link">FAQ</a></div>
+  <main class="min-w-0 flex-1 max-w-[46rem] py-10">
+    <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Core Packages</span></div>
+    <h1 class="mt-3 text-4xl font-semibold text-fg">Core Packages</h1>
+    <p class="mt-3 text-lg text-dim leading-relaxed">Reference for the standard library: containers, string, math, hash and filesystem.</p>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#filesystem" class="toc-link">filesystem</a></div>
+    <article class="prose-floof">
+<p>The core packages live in <code>lib/core</code>. Use one with <code>using</code>, for example <code>using containers as *;</code>. Functions that return memory say so: release it with <code>free</code>.</p>
+<h2 id="containers"><span><code class="pkg">containers</code></span> <a class="anchor" href="#containers">#</a></h2><p>Growable lists, hash maps and sorted maps.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using containers;</code></pre></div>
+<h3 id="containers-type">Types <a class="anchor" href="#containers-type">#</a></h3>
+<div class="ref" id="containers.List"><a class="ref-name" href="#containers.List">List</a><pre><code class="lang-floof">struct List&lt;T&gt;
+{
+    T* data;
+    usize size;
+    usize cap;
+}</code></pre><p class="ref-doc">A growable array. Elements are read and written through <code>data[i]</code>.</p></div>
+<div class="ref" id="containers.HashMap"><a class="ref-name" href="#containers.HashMap">HashMap</a><pre><code class="lang-floof">struct HashMap&lt;K, V&gt;
+{
+    K* keys;
+    V* values;
+    u8* states;
+    usize size;
+    usize used;
+    usize cap;
+}</code></pre><p class="ref-doc">An unordered hash table with open addressing.</p></div>
+<div class="ref" id="containers.Map"><a class="ref-name" href="#containers.Map">Map</a><pre><code class="lang-floof">struct Map&lt;K, V&gt;
+{
+    K* keys;
+    V* values;
+    usize size;
+    usize cap;
+}</code></pre><p class="ref-doc">A map that keeps its keys sorted. Iterate in order with <code>keys[i]</code> and <code>values[i]</code>.</p></div>
+<h3 id="containers-func">Functions <a class="anchor" href="#containers-func">#</a></h3>
+<div class="ref" id="containers.compare"><a class="ref-name" href="#containers.compare">compare</a><pre><code class="lang-floof">i32 compare&lt;T: integer | float&gt;(T a, T b)</code></pre><p class="ref-doc">Ordering used by Map: negative, zero or positive. For your own key types, add an overload in a file that declares <code>module containers;</code>.</p></div>
+<div class="ref" id="containers.compare-1"><a class="ref-name" href="#containers.compare-1">compare</a><pre><code class="lang-floof">i32 compare(const char* a, const char* b)</code></pre></div>
+<div class="ref" id="containers.list_new"><a class="ref-name" href="#containers.list_new">list_new</a><pre><code class="lang-floof">List&lt;T&gt; list_new&lt;T&gt;()</code></pre></div>
+<div class="ref" id="containers.list_reserve"><a class="ref-name" href="#containers.list_reserve">list_reserve</a><pre><code class="lang-floof">list_reserve&lt;T&gt;(List&lt;T&gt;* list, usize cap)</code></pre><p class="ref-doc">Ensures room for at least <code>cap</code> elements.</p></div>
+<div class="ref" id="containers.list_resize"><a class="ref-name" href="#containers.list_resize">list_resize</a><pre><code class="lang-floof">list_resize&lt;T&gt;(List&lt;T&gt;* list, usize size)</code></pre><p class="ref-doc">Sets the size to <code>size</code>. New elements are zeroed.</p></div>
+<div class="ref" id="containers.list_push"><a class="ref-name" href="#containers.list_push">list_push</a><pre><code class="lang-floof">list_push&lt;T&gt;(List&lt;T&gt;* list, T value)</code></pre></div>
+<div class="ref" id="containers.list_pop"><a class="ref-name" href="#containers.list_pop">list_pop</a><pre><code class="lang-floof">T list_pop&lt;T&gt;(List&lt;T&gt;* list)</code></pre></div>
+<div class="ref" id="containers.list_insert"><a class="ref-name" href="#containers.list_insert">list_insert</a><pre><code class="lang-floof">list_insert&lt;T&gt;(List&lt;T&gt;* list, usize index, T value)</code></pre><p class="ref-doc">Inserts <code>value</code> at <code>index</code>, shifting later elements up.</p></div>
+<div class="ref" id="containers.list_remove_at"><a class="ref-name" href="#containers.list_remove_at">list_remove_at</a><pre><code class="lang-floof">T list_remove_at&lt;T&gt;(List&lt;T&gt;* list, usize index)</code></pre><p class="ref-doc">Removes the element at <code>index</code>, keeping the order of the rest.</p></div>
+<div class="ref" id="containers.list_swap_remove"><a class="ref-name" href="#containers.list_swap_remove">list_swap_remove</a><pre><code class="lang-floof">T list_swap_remove&lt;T&gt;(List&lt;T&gt;* list, usize index)</code></pre><p class="ref-doc">Removes the element at <code>index</code> by moving the last element into its place.</p></div>
+<div class="ref" id="containers.list_clear"><a class="ref-name" href="#containers.list_clear">list_clear</a><pre><code class="lang-floof">list_clear&lt;T&gt;(List&lt;T&gt;* list)</code></pre></div>
+<div class="ref" id="containers.list_free"><a class="ref-name" href="#containers.list_free">list_free</a><pre><code class="lang-floof">list_free&lt;T&gt;(List&lt;T&gt;* list)</code></pre></div>
+<div class="ref" id="containers.hash_map_new"><a class="ref-name" href="#containers.hash_map_new">hash_map_new</a><pre><code class="lang-floof">HashMap&lt;K, V&gt; hash_map_new&lt;K, V&gt;()</code></pre></div>
+<div class="ref" id="containers.hash_map_slot"><a class="ref-name" href="#containers.hash_map_slot">hash_map_slot</a><pre><code class="lang-floof">usize hash_map_slot&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, K key, bool* found)</code></pre><p class="ref-doc">Index of the slot holding <code>key</code>, or of the slot where it would be inserted.</p></div>
+<div class="ref" id="containers.hash_map_rehash"><a class="ref-name" href="#containers.hash_map_rehash">hash_map_rehash</a><pre><code class="lang-floof">hash_map_rehash&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, usize cap)</code></pre><p class="ref-doc">Reallocates to <code>cap</code> slots (a power of two) and reinserts every entry.</p></div>
+<div class="ref" id="containers.hash_map_set"><a class="ref-name" href="#containers.hash_map_set">hash_map_set</a><pre><code class="lang-floof">hash_map_set&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, K key, V value)</code></pre><p class="ref-doc">Inserts <code>key</code> or replaces its value.</p></div>
+<div class="ref" id="containers.hash_map_get"><a class="ref-name" href="#containers.hash_map_get">hash_map_get</a><pre><code class="lang-floof">V* hash_map_get&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, K key)</code></pre><p class="ref-doc">Pointer to the value stored for <code>key</code>, or null.</p></div>
+<div class="ref" id="containers.hash_map_has"><a class="ref-name" href="#containers.hash_map_has">hash_map_has</a><pre><code class="lang-floof">bool hash_map_has&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, K key)</code></pre></div>
+<div class="ref" id="containers.hash_map_remove"><a class="ref-name" href="#containers.hash_map_remove">hash_map_remove</a><pre><code class="lang-floof">bool hash_map_remove&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, K key)</code></pre><p class="ref-doc">Removes <code>key</code>. Returns false if it was not present.</p></div>
+<div class="ref" id="containers.hash_map_next"><a class="ref-name" href="#containers.hash_map_next">hash_map_next</a><pre><code class="lang-floof">bool hash_map_next&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, usize* it, K* key, V* value)</code></pre><p class="ref-doc">Visits every entry: <code>usize it = 0; while hash_map_next(&amp;map, &amp;it, &amp;key, &amp;value) { ... }</code></p></div>
+<div class="ref" id="containers.hash_map_clear"><a class="ref-name" href="#containers.hash_map_clear">hash_map_clear</a><pre><code class="lang-floof">hash_map_clear&lt;K, V&gt;(HashMap&lt;K, V&gt;* map)</code></pre></div>
+<div class="ref" id="containers.hash_map_free"><a class="ref-name" href="#containers.hash_map_free">hash_map_free</a><pre><code class="lang-floof">hash_map_free&lt;K, V&gt;(HashMap&lt;K, V&gt;* map)</code></pre></div>
+<div class="ref" id="containers.map_new"><a class="ref-name" href="#containers.map_new">map_new</a><pre><code class="lang-floof">Map&lt;K, V&gt; map_new&lt;K, V&gt;()</code></pre></div>
+<div class="ref" id="containers.map_search"><a class="ref-name" href="#containers.map_search">map_search</a><pre><code class="lang-floof">usize map_search&lt;K, V&gt;(Map&lt;K, V&gt;* map, K key, bool* found)</code></pre><p class="ref-doc">Binary search: index of <code>key</code>, or of where it would be inserted.</p></div>
+<div class="ref" id="containers.map_set"><a class="ref-name" href="#containers.map_set">map_set</a><pre><code class="lang-floof">map_set&lt;K, V&gt;(Map&lt;K, V&gt;* map, K key, V value)</code></pre><p class="ref-doc">Inserts <code>key</code> or replaces its value.</p></div>
+<div class="ref" id="containers.map_get"><a class="ref-name" href="#containers.map_get">map_get</a><pre><code class="lang-floof">V* map_get&lt;K, V&gt;(Map&lt;K, V&gt;* map, K key)</code></pre><p class="ref-doc">Pointer to the value stored for <code>key</code>, or null.</p></div>
+<div class="ref" id="containers.map_has"><a class="ref-name" href="#containers.map_has">map_has</a><pre><code class="lang-floof">bool map_has&lt;K, V&gt;(Map&lt;K, V&gt;* map, K key)</code></pre></div>
+<div class="ref" id="containers.map_remove"><a class="ref-name" href="#containers.map_remove">map_remove</a><pre><code class="lang-floof">bool map_remove&lt;K, V&gt;(Map&lt;K, V&gt;* map, K key)</code></pre><p class="ref-doc">Removes <code>key</code>. Returns false if it was not present.</p></div>
+<div class="ref" id="containers.map_clear"><a class="ref-name" href="#containers.map_clear">map_clear</a><pre><code class="lang-floof">map_clear&lt;K, V&gt;(Map&lt;K, V&gt;* map)</code></pre></div>
+<div class="ref" id="containers.map_free"><a class="ref-name" href="#containers.map_free">map_free</a><pre><code class="lang-floof">map_free&lt;K, V&gt;(Map&lt;K, V&gt;* map)</code></pre></div>
+<h2 id="string"><span><code class="pkg">string</code></span> <a class="anchor" href="#string">#</a></h2><p>Helpers for C strings and a string builder.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using string;</code></pre></div>
+<h3 id="string-type">Types <a class="anchor" href="#string-type">#</a></h3>
+<div class="ref" id="string.Builder"><a class="ref-name" href="#string.Builder">Builder</a><pre><code class="lang-floof">struct Builder
+{
+    char* data;
+    usize len;
+    usize cap;
+}</code></pre><p class="ref-doc">A growable byte buffer for building strings.</p></div>
+<h3 id="string-func">Functions <a class="anchor" href="#string-func">#</a></h3>
+<div class="ref" id="string.equal"><a class="ref-name" href="#string.equal">equal</a><pre><code class="lang-floof">bool equal(const char* a, const char* b)</code></pre></div>
+<div class="ref" id="string.has_prefix"><a class="ref-name" href="#string.has_prefix">has_prefix</a><pre><code class="lang-floof">bool has_prefix(const char* s, const char* prefix)</code></pre></div>
+<div class="ref" id="string.has_suffix"><a class="ref-name" href="#string.has_suffix">has_suffix</a><pre><code class="lang-floof">bool has_suffix(const char* s, const char* suffix)</code></pre></div>
+<div class="ref" id="string.index"><a class="ref-name" href="#string.index">index</a><pre><code class="lang-floof">ssize index(const char* s, const char* substr)</code></pre><p class="ref-doc">Byte offset of the first occurrence of <code>substr</code>, or -1.</p></div>
+<div class="ref" id="string.contains"><a class="ref-name" href="#string.contains">contains</a><pre><code class="lang-floof">bool contains(const char* s, const char* substr)</code></pre></div>
+<div class="ref" id="string.clone"><a class="ref-name" href="#string.clone">clone</a><pre><code class="lang-floof">char* clone(const char* s)</code></pre><p class="ref-doc">Allocates a copy of <code>s</code>. Release with <code>free</code>.</p></div>
+<div class="ref" id="string.builder_make"><a class="ref-name" href="#string.builder_make">builder_make</a><pre><code class="lang-floof">Builder builder_make()</code></pre></div>
+<div class="ref" id="string.builder_make-1"><a class="ref-name" href="#string.builder_make-1">builder_make</a><pre><code class="lang-floof">Builder builder_make(usize cap)</code></pre><p class="ref-doc">A builder with room for <code>cap</code> bytes.</p></div>
+<div class="ref" id="string.builder_destroy"><a class="ref-name" href="#string.builder_destroy">builder_destroy</a><pre><code class="lang-floof">builder_destroy(Builder* b)</code></pre><p class="ref-doc">Frees the builder's buffer.</p></div>
+<div class="ref" id="string.builder_reset"><a class="ref-name" href="#string.builder_reset">builder_reset</a><pre><code class="lang-floof">builder_reset(Builder* b)</code></pre><p class="ref-doc">Empties the builder, keeping its buffer.</p></div>
+<div class="ref" id="string.builder_grow"><a class="ref-name" href="#string.builder_grow">builder_grow</a><pre><code class="lang-floof">builder_grow(Builder* b, usize cap)</code></pre><p class="ref-doc">Ensures room for at least <code>cap</code> bytes in total.</p></div>
+<div class="ref" id="string.to_cstring"><a class="ref-name" href="#string.to_cstring">to_cstring</a><pre><code class="lang-floof">const char* to_cstring(Builder* b)</code></pre><p class="ref-doc">The contents as a NUL-terminated string owned by the builder.</p></div>
+<div class="ref" id="string.write_byte"><a class="ref-name" href="#string.write_byte">write_byte</a><pre><code class="lang-floof">write_byte(Builder* b, char c)</code></pre></div>
+<div class="ref" id="string.write_bytes"><a class="ref-name" href="#string.write_bytes">write_bytes</a><pre><code class="lang-floof">write_bytes(Builder* b, const char* bytes, usize n)</code></pre></div>
+<div class="ref" id="string.write_string"><a class="ref-name" href="#string.write_string">write_string</a><pre><code class="lang-floof">write_string(Builder* b, const char* s)</code></pre></div>
+<div class="ref" id="string.write_uint"><a class="ref-name" href="#string.write_uint">write_uint</a><pre><code class="lang-floof">write_uint(Builder* b, u64 v)</code></pre></div>
+<div class="ref" id="string.write_int"><a class="ref-name" href="#string.write_int">write_int</a><pre><code class="lang-floof">write_int(Builder* b, i64 v)</code></pre></div>
+<div class="ref" id="string.write_float"><a class="ref-name" href="#string.write_float">write_float</a><pre><code class="lang-floof">write_float(Builder* b, f64 v)</code></pre><p class="ref-doc">The shortest text that reads back as the same value.</p></div>
+<div class="ref" id="string.write_format"><a class="ref-name" href="#string.write_format">write_format</a><pre><code class="lang-floof">write_format(Builder* b, const char* fmt, ..any args)</code></pre><p class="ref-doc">Appends <code>fmt</code> with each <code>{}</code> replaced by the next argument.</p></div>
+<div class="ref" id="string.format"><a class="ref-name" href="#string.format">format</a><pre><code class="lang-floof">char* format(const char* fmt, ..any args)</code></pre><p class="ref-doc">Allocates a formatted string. Release with <code>free</code>.</p></div>
+<h2 id="math"><span><code class="pkg">math</code></span> <a class="anchor" href="#math">#</a></h2><p>Vectors, matrices, quaternions, rectangles, random numbers and float helpers.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using math;</code></pre></div>
+<h3 id="math-const">Constants <a class="anchor" href="#math-const">#</a></h3>
+<div class="ref-block"><pre><code class="lang-floof">const f32 PI = 3.14159265358979323846;
+const f32 TAU = 6.28318530717958647692;
+const f32 HALF_PI = 1.57079632679489661923;
+const f32 E = 2.71828182845904523536;
+const f32 SQRT2 = 1.41421356237309504880;
+const f32 DEG2RAD = 0.01745329251994329577;
+const f32 RAD2DEG = 57.2957795130823208768;
+const f32 EPSILON = 0.000001;
+const f32 F32_MAX = 3.40282347e38;</code></pre></div>
+<h3 id="math-type">Types <a class="anchor" href="#math-type">#</a></h3>
+<div class="ref" id="math.Vec2"><a class="ref-name" href="#math.Vec2">Vec2</a><pre><code class="lang-floof">struct Vec2
+{
+    f32 x;
+    f32 y;
+}</code></pre></div>
+<div class="ref" id="math.Vec3"><a class="ref-name" href="#math.Vec3">Vec3</a><pre><code class="lang-floof">struct Vec3
+{
+    f32 x;
+    f32 y;
+    f32 z;
+}</code></pre></div>
+<div class="ref" id="math.Vec4"><a class="ref-name" href="#math.Vec4">Vec4</a><pre><code class="lang-floof">struct Vec4
+{
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 w;
+}</code></pre></div>
+<div class="ref" id="math.Quat"><a class="ref-name" href="#math.Quat">Quat</a><pre><code class="lang-floof">typename Quat = Vec4;</code></pre></div>
+<div class="ref" id="math.Mat4"><a class="ref-name" href="#math.Mat4">Mat4</a><pre><code class="lang-floof">struct Mat4
+{
+    f32[16] m;
+}</code></pre><p class="ref-doc">Column-major: m[column * 4 + row].</p></div>
+<div class="ref" id="math.Rect"><a class="ref-name" href="#math.Rect">Rect</a><pre><code class="lang-floof">struct Rect
+{
+    f32 x;
+    f32 y;
+    f32 w;
+    f32 h;
+}</code></pre></div>
+<div class="ref" id="math.Rng"><a class="ref-name" href="#math.Rng">Rng</a><pre><code class="lang-floof">struct Rng
+{
+    u64 state;
+    u64 inc;
+}</code></pre><p class="ref-doc">PCG32 random number generator.</p></div>
+<h3 id="math-func">Functions <a class="anchor" href="#math-func">#</a></h3>
+<div class="ref" id="math.sqrt"><a class="ref-name" href="#math.sqrt">sqrt</a><pre><code class="lang-floof">f32 sqrt(f32 x)</code></pre></div>
+<div class="ref" id="math.sin"><a class="ref-name" href="#math.sin">sin</a><pre><code class="lang-floof">f32 sin(f32 x)</code></pre></div>
+<div class="ref" id="math.cos"><a class="ref-name" href="#math.cos">cos</a><pre><code class="lang-floof">f32 cos(f32 x)</code></pre></div>
+<div class="ref" id="math.tan"><a class="ref-name" href="#math.tan">tan</a><pre><code class="lang-floof">f32 tan(f32 x)</code></pre></div>
+<div class="ref" id="math.asin"><a class="ref-name" href="#math.asin">asin</a><pre><code class="lang-floof">f32 asin(f32 x)</code></pre></div>
+<div class="ref" id="math.acos"><a class="ref-name" href="#math.acos">acos</a><pre><code class="lang-floof">f32 acos(f32 x)</code></pre></div>
+<div class="ref" id="math.atan"><a class="ref-name" href="#math.atan">atan</a><pre><code class="lang-floof">f32 atan(f32 x)</code></pre></div>
+<div class="ref" id="math.exp"><a class="ref-name" href="#math.exp">exp</a><pre><code class="lang-floof">f32 exp(f32 x)</code></pre></div>
+<div class="ref" id="math.log"><a class="ref-name" href="#math.log">log</a><pre><code class="lang-floof">f32 log(f32 x)</code></pre></div>
+<div class="ref" id="math.log2"><a class="ref-name" href="#math.log2">log2</a><pre><code class="lang-floof">f32 log2(f32 x)</code></pre></div>
+<div class="ref" id="math.log10"><a class="ref-name" href="#math.log10">log10</a><pre><code class="lang-floof">f32 log10(f32 x)</code></pre></div>
+<div class="ref" id="math.floor"><a class="ref-name" href="#math.floor">floor</a><pre><code class="lang-floof">f32 floor(f32 x)</code></pre></div>
+<div class="ref" id="math.ceil"><a class="ref-name" href="#math.ceil">ceil</a><pre><code class="lang-floof">f32 ceil(f32 x)</code></pre></div>
+<div class="ref" id="math.round"><a class="ref-name" href="#math.round">round</a><pre><code class="lang-floof">f32 round(f32 x)</code></pre></div>
+<div class="ref" id="math.trunc"><a class="ref-name" href="#math.trunc">trunc</a><pre><code class="lang-floof">f32 trunc(f32 x)</code></pre></div>
+<div class="ref" id="math.atan2"><a class="ref-name" href="#math.atan2">atan2</a><pre><code class="lang-floof">f32 atan2(f32 y, f32 x)</code></pre></div>
+<div class="ref" id="math.pow"><a class="ref-name" href="#math.pow">pow</a><pre><code class="lang-floof">f32 pow(f32 x, f32 y)</code></pre></div>
+<div class="ref" id="math.mod"><a class="ref-name" href="#math.mod">mod</a><pre><code class="lang-floof">f32 mod(f32 x, f32 y)</code></pre><p class="ref-doc">Remainder of x / y with the sign of x.</p></div>
+<div class="ref" id="math.abs"><a class="ref-name" href="#math.abs">abs</a><pre><code class="lang-floof">f32 abs(f32 x)</code></pre></div>
+<div class="ref" id="math.abs-1"><a class="ref-name" href="#math.abs-1">abs</a><pre><code class="lang-floof">i32 abs(i32 x)</code></pre></div>
+<div class="ref" id="math.sign"><a class="ref-name" href="#math.sign">sign</a><pre><code class="lang-floof">f32 sign(f32 x)</code></pre></div>
+<div class="ref" id="math.sign-1"><a class="ref-name" href="#math.sign-1">sign</a><pre><code class="lang-floof">i32 sign(i32 x)</code></pre></div>
+<div class="ref" id="math.min"><a class="ref-name" href="#math.min">min</a><pre><code class="lang-floof">f32 min(f32 a, f32 b)</code></pre></div>
+<div class="ref" id="math.min-1"><a class="ref-name" href="#math.min-1">min</a><pre><code class="lang-floof">i32 min(i32 a, i32 b)</code></pre></div>
+<div class="ref" id="math.max"><a class="ref-name" href="#math.max">max</a><pre><code class="lang-floof">f32 max(f32 a, f32 b)</code></pre></div>
+<div class="ref" id="math.max-1"><a class="ref-name" href="#math.max-1">max</a><pre><code class="lang-floof">i32 max(i32 a, i32 b)</code></pre></div>
+<div class="ref" id="math.clamp"><a class="ref-name" href="#math.clamp">clamp</a><pre><code class="lang-floof">f32 clamp(f32 x, f32 lo, f32 hi)</code></pre></div>
+<div class="ref" id="math.clamp-1"><a class="ref-name" href="#math.clamp-1">clamp</a><pre><code class="lang-floof">i32 clamp(i32 x, i32 lo, i32 hi)</code></pre></div>
+<div class="ref" id="math.saturate"><a class="ref-name" href="#math.saturate">saturate</a><pre><code class="lang-floof">f32 saturate(f32 x)</code></pre><p class="ref-doc">Clamps x to [0, 1].</p></div>
+<div class="ref" id="math.lerp"><a class="ref-name" href="#math.lerp">lerp</a><pre><code class="lang-floof">f32 lerp(f32 a, f32 b, f32 t)</code></pre></div>
+<div class="ref" id="math.inverse_lerp"><a class="ref-name" href="#math.inverse_lerp">inverse_lerp</a><pre><code class="lang-floof">f32 inverse_lerp(f32 a, f32 b, f32 x)</code></pre><p class="ref-doc">The t for which lerp(a, b, t) == x.</p></div>
+<div class="ref" id="math.remap"><a class="ref-name" href="#math.remap">remap</a><pre><code class="lang-floof">f32 remap(f32 x, f32 in_lo, f32 in_hi, f32 out_lo, f32 out_hi)</code></pre><p class="ref-doc">Maps x from [in_lo, in_hi] to [out_lo, out_hi].</p></div>
+<div class="ref" id="math.smoothstep"><a class="ref-name" href="#math.smoothstep">smoothstep</a><pre><code class="lang-floof">f32 smoothstep(f32 edge0, f32 edge1, f32 x)</code></pre></div>
+<div class="ref" id="math.smootherstep"><a class="ref-name" href="#math.smootherstep">smootherstep</a><pre><code class="lang-floof">f32 smootherstep(f32 edge0, f32 edge1, f32 x)</code></pre></div>
+<div class="ref" id="math.fract"><a class="ref-name" href="#math.fract">fract</a><pre><code class="lang-floof">f32 fract(f32 x)</code></pre><p class="ref-doc">The fractional part, always in [0, 1).</p></div>
+<div class="ref" id="math.wrap"><a class="ref-name" href="#math.wrap">wrap</a><pre><code class="lang-floof">f32 wrap(f32 x, f32 lo, f32 hi)</code></pre><p class="ref-doc">Wraps x into [lo, hi).</p></div>
+<div class="ref" id="math.wrap-1"><a class="ref-name" href="#math.wrap-1">wrap</a><pre><code class="lang-floof">i32 wrap(i32 x, i32 lo, i32 hi)</code></pre><p class="ref-doc">Wraps x into [lo, hi).</p></div>
+<div class="ref" id="math.ping_pong"><a class="ref-name" href="#math.ping_pong">ping_pong</a><pre><code class="lang-floof">f32 ping_pong(f32 t, f32 len)</code></pre><p class="ref-doc">Moves t back and forth between 0 and len.</p></div>
+<div class="ref" id="math.snap"><a class="ref-name" href="#math.snap">snap</a><pre><code class="lang-floof">f32 snap(f32 x, f32 grid)</code></pre><p class="ref-doc">Rounds x to the nearest multiple of grid.</p></div>
+<div class="ref" id="math.to_radians"><a class="ref-name" href="#math.to_radians">to_radians</a><pre><code class="lang-floof">f32 to_radians(f32 degrees)</code></pre></div>
+<div class="ref" id="math.to_degrees"><a class="ref-name" href="#math.to_degrees">to_degrees</a><pre><code class="lang-floof">f32 to_degrees(f32 radians)</code></pre></div>
+<div class="ref" id="math.approx_eq"><a class="ref-name" href="#math.approx_eq">approx_eq</a><pre><code class="lang-floof">bool approx_eq(f32 a, f32 b)</code></pre><p class="ref-doc">Equality with a tolerance relative to the size of the values.</p></div>
+<div class="ref" id="math.move_towards"><a class="ref-name" href="#math.move_towards">move_towards</a><pre><code class="lang-floof">f32 move_towards(f32 current, f32 target, f32 max_delta)</code></pre><p class="ref-doc">Moves current towards target by at most max_delta.</p></div>
+<div class="ref" id="math.wrap_angle"><a class="ref-name" href="#math.wrap_angle">wrap_angle</a><pre><code class="lang-floof">f32 wrap_angle(f32 radians)</code></pre><p class="ref-doc">Wraps an angle into [-PI, PI).</p></div>
+<div class="ref" id="math.angle_difference"><a class="ref-name" href="#math.angle_difference">angle_difference</a><pre><code class="lang-floof">f32 angle_difference(f32 from, f32 to)</code></pre><p class="ref-doc">The shortest signed rotation from one angle to another.</p></div>
+<div class="ref" id="math.lerp_angle"><a class="ref-name" href="#math.lerp_angle">lerp_angle</a><pre><code class="lang-floof">f32 lerp_angle(f32 a, f32 b, f32 t)</code></pre><p class="ref-doc">Interpolates between angles along the shortest path.</p></div>
+<div class="ref" id="math.damp"><a class="ref-name" href="#math.damp">damp</a><pre><code class="lang-floof">f32 damp(f32 current, f32 target, f32 rate, f32 dt)</code></pre><p class="ref-doc">Frame-rate independent smoothing towards target; higher rate is faster.</p></div>
+<div class="ref" id="math.add"><a class="ref-name" href="#math.add">add</a><pre><code class="lang-floof">Vec2 add(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.sub"><a class="ref-name" href="#math.sub">sub</a><pre><code class="lang-floof">Vec2 sub(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.mul"><a class="ref-name" href="#math.mul">mul</a><pre><code class="lang-floof">Vec2 mul(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.div"><a class="ref-name" href="#math.div">div</a><pre><code class="lang-floof">Vec2 div(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.scale"><a class="ref-name" href="#math.scale">scale</a><pre><code class="lang-floof">Vec2 scale(Vec2 v, f32 s)</code></pre></div>
+<div class="ref" id="math.negate"><a class="ref-name" href="#math.negate">negate</a><pre><code class="lang-floof">Vec2 negate(Vec2 v)</code></pre></div>
+<div class="ref" id="math.dot"><a class="ref-name" href="#math.dot">dot</a><pre><code class="lang-floof">f32 dot(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.length_squared"><a class="ref-name" href="#math.length_squared">length_squared</a><pre><code class="lang-floof">f32 length_squared(Vec2 v)</code></pre></div>
+<div class="ref" id="math.length"><a class="ref-name" href="#math.length">length</a><pre><code class="lang-floof">f32 length(Vec2 v)</code></pre></div>
+<div class="ref" id="math.distance"><a class="ref-name" href="#math.distance">distance</a><pre><code class="lang-floof">f32 distance(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.distance_squared"><a class="ref-name" href="#math.distance_squared">distance_squared</a><pre><code class="lang-floof">f32 distance_squared(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.normalize"><a class="ref-name" href="#math.normalize">normalize</a><pre><code class="lang-floof">Vec2 normalize(Vec2 v)</code></pre><p class="ref-doc">Unit vector in the direction of v; the zero vector stays zero.</p></div>
+<div class="ref" id="math.lerp-1"><a class="ref-name" href="#math.lerp-1">lerp</a><pre><code class="lang-floof">Vec2 lerp(Vec2 a, Vec2 b, f32 t)</code></pre></div>
+<div class="ref" id="math.min-2"><a class="ref-name" href="#math.min-2">min</a><pre><code class="lang-floof">Vec2 min(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.max-2"><a class="ref-name" href="#math.max-2">max</a><pre><code class="lang-floof">Vec2 max(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.clamp-2"><a class="ref-name" href="#math.clamp-2">clamp</a><pre><code class="lang-floof">Vec2 clamp(Vec2 v, Vec2 lo, Vec2 hi)</code></pre></div>
+<div class="ref" id="math.abs-2"><a class="ref-name" href="#math.abs-2">abs</a><pre><code class="lang-floof">Vec2 abs(Vec2 v)</code></pre></div>
+<div class="ref" id="math.floor-1"><a class="ref-name" href="#math.floor-1">floor</a><pre><code class="lang-floof">Vec2 floor(Vec2 v)</code></pre></div>
+<div class="ref" id="math.ceil-1"><a class="ref-name" href="#math.ceil-1">ceil</a><pre><code class="lang-floof">Vec2 ceil(Vec2 v)</code></pre></div>
+<div class="ref" id="math.round-1"><a class="ref-name" href="#math.round-1">round</a><pre><code class="lang-floof">Vec2 round(Vec2 v)</code></pre></div>
+<div class="ref" id="math.approx_eq-1"><a class="ref-name" href="#math.approx_eq-1">approx_eq</a><pre><code class="lang-floof">bool approx_eq(Vec2 a, Vec2 b)</code></pre></div>
+<div class="ref" id="math.move_towards-1"><a class="ref-name" href="#math.move_towards-1">move_towards</a><pre><code class="lang-floof">Vec2 move_towards(Vec2 current, Vec2 target, f32 max_delta)</code></pre><p class="ref-doc">Moves current towards target by at most max_delta.</p></div>
+<div class="ref" id="math.reflect"><a class="ref-name" href="#math.reflect">reflect</a><pre><code class="lang-floof">Vec2 reflect(Vec2 v, Vec2 normal)</code></pre><p class="ref-doc">Reflects v off a surface with the given unit normal.</p></div>
+<div class="ref" id="math.project"><a class="ref-name" href="#math.project">project</a><pre><code class="lang-floof">Vec2 project(Vec2 v, Vec2 onto)</code></pre><p class="ref-doc">The component of v along onto.</p></div>
+<div class="ref" id="math.cross"><a class="ref-name" href="#math.cross">cross</a><pre><code class="lang-floof">f32 cross(Vec2 a, Vec2 b)</code></pre><p class="ref-doc">The z component of the 3D cross product; positive when b is counter-clockwise from a.</p></div>
+<div class="ref" id="math.perpendicular"><a class="ref-name" href="#math.perpendicular">perpendicular</a><pre><code class="lang-floof">Vec2 perpendicular(Vec2 v)</code></pre><p class="ref-doc">v rotated 90 degrees counter-clockwise.</p></div>
+<div class="ref" id="math.rotate"><a class="ref-name" href="#math.rotate">rotate</a><pre><code class="lang-floof">Vec2 rotate(Vec2 v, f32 radians)</code></pre></div>
+<div class="ref" id="math.angle"><a class="ref-name" href="#math.angle">angle</a><pre><code class="lang-floof">f32 angle(Vec2 v)</code></pre><p class="ref-doc">Angle of v from the +x axis, in [-PI, PI].</p></div>
+<div class="ref" id="math.angle_between"><a class="ref-name" href="#math.angle_between">angle_between</a><pre><code class="lang-floof">f32 angle_between(Vec2 a, Vec2 b)</code></pre><p class="ref-doc">Signed angle from a to b.</p></div>
+<div class="ref" id="math.from_angle"><a class="ref-name" href="#math.from_angle">from_angle</a><pre><code class="lang-floof">Vec2 from_angle(f32 radians)</code></pre><p class="ref-doc">Unit vector at the given angle from the +x axis.</p></div>
+<div class="ref" id="math.add-1"><a class="ref-name" href="#math.add-1">add</a><pre><code class="lang-floof">Vec3 add(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.sub-1"><a class="ref-name" href="#math.sub-1">sub</a><pre><code class="lang-floof">Vec3 sub(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.mul-1"><a class="ref-name" href="#math.mul-1">mul</a><pre><code class="lang-floof">Vec3 mul(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.div-1"><a class="ref-name" href="#math.div-1">div</a><pre><code class="lang-floof">Vec3 div(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.scale-1"><a class="ref-name" href="#math.scale-1">scale</a><pre><code class="lang-floof">Vec3 scale(Vec3 v, f32 s)</code></pre></div>
+<div class="ref" id="math.negate-1"><a class="ref-name" href="#math.negate-1">negate</a><pre><code class="lang-floof">Vec3 negate(Vec3 v)</code></pre></div>
+<div class="ref" id="math.dot-1"><a class="ref-name" href="#math.dot-1">dot</a><pre><code class="lang-floof">f32 dot(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.length_squared-1"><a class="ref-name" href="#math.length_squared-1">length_squared</a><pre><code class="lang-floof">f32 length_squared(Vec3 v)</code></pre></div>
+<div class="ref" id="math.length-1"><a class="ref-name" href="#math.length-1">length</a><pre><code class="lang-floof">f32 length(Vec3 v)</code></pre></div>
+<div class="ref" id="math.distance-1"><a class="ref-name" href="#math.distance-1">distance</a><pre><code class="lang-floof">f32 distance(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.distance_squared-1"><a class="ref-name" href="#math.distance_squared-1">distance_squared</a><pre><code class="lang-floof">f32 distance_squared(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.normalize-1"><a class="ref-name" href="#math.normalize-1">normalize</a><pre><code class="lang-floof">Vec3 normalize(Vec3 v)</code></pre><p class="ref-doc">Unit vector in the direction of v; the zero vector stays zero.</p></div>
+<div class="ref" id="math.lerp-2"><a class="ref-name" href="#math.lerp-2">lerp</a><pre><code class="lang-floof">Vec3 lerp(Vec3 a, Vec3 b, f32 t)</code></pre></div>
+<div class="ref" id="math.min-3"><a class="ref-name" href="#math.min-3">min</a><pre><code class="lang-floof">Vec3 min(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.max-3"><a class="ref-name" href="#math.max-3">max</a><pre><code class="lang-floof">Vec3 max(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.clamp-3"><a class="ref-name" href="#math.clamp-3">clamp</a><pre><code class="lang-floof">Vec3 clamp(Vec3 v, Vec3 lo, Vec3 hi)</code></pre></div>
+<div class="ref" id="math.abs-3"><a class="ref-name" href="#math.abs-3">abs</a><pre><code class="lang-floof">Vec3 abs(Vec3 v)</code></pre></div>
+<div class="ref" id="math.floor-2"><a class="ref-name" href="#math.floor-2">floor</a><pre><code class="lang-floof">Vec3 floor(Vec3 v)</code></pre></div>
+<div class="ref" id="math.ceil-2"><a class="ref-name" href="#math.ceil-2">ceil</a><pre><code class="lang-floof">Vec3 ceil(Vec3 v)</code></pre></div>
+<div class="ref" id="math.round-2"><a class="ref-name" href="#math.round-2">round</a><pre><code class="lang-floof">Vec3 round(Vec3 v)</code></pre></div>
+<div class="ref" id="math.approx_eq-2"><a class="ref-name" href="#math.approx_eq-2">approx_eq</a><pre><code class="lang-floof">bool approx_eq(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.move_towards-2"><a class="ref-name" href="#math.move_towards-2">move_towards</a><pre><code class="lang-floof">Vec3 move_towards(Vec3 current, Vec3 target, f32 max_delta)</code></pre></div>
+<div class="ref" id="math.reflect-1"><a class="ref-name" href="#math.reflect-1">reflect</a><pre><code class="lang-floof">Vec3 reflect(Vec3 v, Vec3 normal)</code></pre></div>
+<div class="ref" id="math.project-1"><a class="ref-name" href="#math.project-1">project</a><pre><code class="lang-floof">Vec3 project(Vec3 v, Vec3 onto)</code></pre></div>
+<div class="ref" id="math.cross-1"><a class="ref-name" href="#math.cross-1">cross</a><pre><code class="lang-floof">Vec3 cross(Vec3 a, Vec3 b)</code></pre></div>
+<div class="ref" id="math.angle_between-1"><a class="ref-name" href="#math.angle_between-1">angle_between</a><pre><code class="lang-floof">f32 angle_between(Vec3 a, Vec3 b)</code></pre><p class="ref-doc">Unsigned angle between a and b.</p></div>
+<div class="ref" id="math.add-2"><a class="ref-name" href="#math.add-2">add</a><pre><code class="lang-floof">Vec4 add(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.sub-2"><a class="ref-name" href="#math.sub-2">sub</a><pre><code class="lang-floof">Vec4 sub(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.mul-2"><a class="ref-name" href="#math.mul-2">mul</a><pre><code class="lang-floof">Vec4 mul(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.div-2"><a class="ref-name" href="#math.div-2">div</a><pre><code class="lang-floof">Vec4 div(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.scale-2"><a class="ref-name" href="#math.scale-2">scale</a><pre><code class="lang-floof">Vec4 scale(Vec4 v, f32 s)</code></pre></div>
+<div class="ref" id="math.negate-2"><a class="ref-name" href="#math.negate-2">negate</a><pre><code class="lang-floof">Vec4 negate(Vec4 v)</code></pre></div>
+<div class="ref" id="math.dot-2"><a class="ref-name" href="#math.dot-2">dot</a><pre><code class="lang-floof">f32 dot(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.length_squared-2"><a class="ref-name" href="#math.length_squared-2">length_squared</a><pre><code class="lang-floof">f32 length_squared(Vec4 v)</code></pre></div>
+<div class="ref" id="math.length-2"><a class="ref-name" href="#math.length-2">length</a><pre><code class="lang-floof">f32 length(Vec4 v)</code></pre></div>
+<div class="ref" id="math.distance-2"><a class="ref-name" href="#math.distance-2">distance</a><pre><code class="lang-floof">f32 distance(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.distance_squared-2"><a class="ref-name" href="#math.distance_squared-2">distance_squared</a><pre><code class="lang-floof">f32 distance_squared(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.normalize-2"><a class="ref-name" href="#math.normalize-2">normalize</a><pre><code class="lang-floof">Vec4 normalize(Vec4 v)</code></pre><p class="ref-doc">Unit vector in the direction of v; the zero vector stays zero.</p></div>
+<div class="ref" id="math.lerp-3"><a class="ref-name" href="#math.lerp-3">lerp</a><pre><code class="lang-floof">Vec4 lerp(Vec4 a, Vec4 b, f32 t)</code></pre></div>
+<div class="ref" id="math.min-4"><a class="ref-name" href="#math.min-4">min</a><pre><code class="lang-floof">Vec4 min(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.max-4"><a class="ref-name" href="#math.max-4">max</a><pre><code class="lang-floof">Vec4 max(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.clamp-4"><a class="ref-name" href="#math.clamp-4">clamp</a><pre><code class="lang-floof">Vec4 clamp(Vec4 v, Vec4 lo, Vec4 hi)</code></pre></div>
+<div class="ref" id="math.abs-4"><a class="ref-name" href="#math.abs-4">abs</a><pre><code class="lang-floof">Vec4 abs(Vec4 v)</code></pre></div>
+<div class="ref" id="math.floor-3"><a class="ref-name" href="#math.floor-3">floor</a><pre><code class="lang-floof">Vec4 floor(Vec4 v)</code></pre></div>
+<div class="ref" id="math.ceil-3"><a class="ref-name" href="#math.ceil-3">ceil</a><pre><code class="lang-floof">Vec4 ceil(Vec4 v)</code></pre></div>
+<div class="ref" id="math.round-3"><a class="ref-name" href="#math.round-3">round</a><pre><code class="lang-floof">Vec4 round(Vec4 v)</code></pre></div>
+<div class="ref" id="math.approx_eq-3"><a class="ref-name" href="#math.approx_eq-3">approx_eq</a><pre><code class="lang-floof">bool approx_eq(Vec4 a, Vec4 b)</code></pre></div>
+<div class="ref" id="math.move_towards-3"><a class="ref-name" href="#math.move_towards-3">move_towards</a><pre><code class="lang-floof">Vec4 move_towards(Vec4 current, Vec4 target, f32 max_delta)</code></pre></div>
+<div class="ref" id="math.quat_identity"><a class="ref-name" href="#math.quat_identity">quat_identity</a><pre><code class="lang-floof">Quat quat_identity()</code></pre></div>
+<div class="ref" id="math.quat_from_axis_angle"><a class="ref-name" href="#math.quat_from_axis_angle">quat_from_axis_angle</a><pre><code class="lang-floof">Quat quat_from_axis_angle(Vec3 axis, f32 radians)</code></pre></div>
+<div class="ref" id="math.quat_from_euler"><a class="ref-name" href="#math.quat_from_euler">quat_from_euler</a><pre><code class="lang-floof">Quat quat_from_euler(f32 pitch, f32 yaw, f32 roll)</code></pre><p class="ref-doc">Rotation from Euler angles in radians: pitch about x, yaw about y, roll about z.</p></div>
+<div class="ref" id="math.quat_mul"><a class="ref-name" href="#math.quat_mul">quat_mul</a><pre><code class="lang-floof">Quat quat_mul(Quat a, Quat b)</code></pre><p class="ref-doc">Applies b first, then a.</p></div>
+<div class="ref" id="math.quat_conjugate"><a class="ref-name" href="#math.quat_conjugate">quat_conjugate</a><pre><code class="lang-floof">Quat quat_conjugate(Quat q)</code></pre></div>
+<div class="ref" id="math.quat_inverse"><a class="ref-name" href="#math.quat_inverse">quat_inverse</a><pre><code class="lang-floof">Quat quat_inverse(Quat q)</code></pre></div>
+<div class="ref" id="math.quat_rotate"><a class="ref-name" href="#math.quat_rotate">quat_rotate</a><pre><code class="lang-floof">Vec3 quat_rotate(Quat q, Vec3 v)</code></pre><p class="ref-doc">Rotates v by q.</p></div>
+<div class="ref" id="math.quat_slerp"><a class="ref-name" href="#math.quat_slerp">quat_slerp</a><pre><code class="lang-floof">Quat quat_slerp(Quat a, Quat b, f32 t)</code></pre><p class="ref-doc">Spherical interpolation along the shortest path.</p></div>
+<div class="ref" id="math.quat_from_to"><a class="ref-name" href="#math.quat_from_to">quat_from_to</a><pre><code class="lang-floof">Quat quat_from_to(Vec3 from, Vec3 to)</code></pre><p class="ref-doc">The shortest rotation that turns direction from into direction to.</p></div>
+<div class="ref" id="math.mat4_identity"><a class="ref-name" href="#math.mat4_identity">mat4_identity</a><pre><code class="lang-floof">Mat4 mat4_identity()</code></pre></div>
+<div class="ref" id="math.mul-3"><a class="ref-name" href="#math.mul-3">mul</a><pre><code class="lang-floof">Mat4 mul(Mat4 a, Mat4 b)</code></pre><p class="ref-doc">a * b: applies b first, then a.</p></div>
+<div class="ref" id="math.mul-4"><a class="ref-name" href="#math.mul-4">mul</a><pre><code class="lang-floof">Vec4 mul(Mat4 a, Vec4 v)</code></pre></div>
+<div class="ref" id="math.transform_point"><a class="ref-name" href="#math.transform_point">transform_point</a><pre><code class="lang-floof">Vec3 transform_point(Mat4 a, Vec3 p)</code></pre><p class="ref-doc">Transforms a position, including translation and the perspective divide.</p></div>
+<div class="ref" id="math.transform_direction"><a class="ref-name" href="#math.transform_direction">transform_direction</a><pre><code class="lang-floof">Vec3 transform_direction(Mat4 a, Vec3 d)</code></pre><p class="ref-doc">Transforms a direction, ignoring translation.</p></div>
+<div class="ref" id="math.transpose"><a class="ref-name" href="#math.transpose">transpose</a><pre><code class="lang-floof">Mat4 transpose(Mat4 a)</code></pre></div>
+<div class="ref" id="math.determinant"><a class="ref-name" href="#math.determinant">determinant</a><pre><code class="lang-floof">f32 determinant(Mat4 a)</code></pre></div>
+<div class="ref" id="math.inverse"><a class="ref-name" href="#math.inverse">inverse</a><pre><code class="lang-floof">Mat4 inverse(Mat4 a)</code></pre><p class="ref-doc">The inverse of a, or the identity if a is not invertible.</p></div>
+<div class="ref" id="math.mat4_translate"><a class="ref-name" href="#math.mat4_translate">mat4_translate</a><pre><code class="lang-floof">Mat4 mat4_translate(Vec3 t)</code></pre></div>
+<div class="ref" id="math.mat4_scale"><a class="ref-name" href="#math.mat4_scale">mat4_scale</a><pre><code class="lang-floof">Mat4 mat4_scale(Vec3 s)</code></pre></div>
+<div class="ref" id="math.mat4_rotate"><a class="ref-name" href="#math.mat4_rotate">mat4_rotate</a><pre><code class="lang-floof">Mat4 mat4_rotate(Vec3 axis, f32 radians)</code></pre></div>
+<div class="ref" id="math.mat4_rotate_x"><a class="ref-name" href="#math.mat4_rotate_x">mat4_rotate_x</a><pre><code class="lang-floof">Mat4 mat4_rotate_x(f32 radians)</code></pre></div>
+<div class="ref" id="math.mat4_rotate_y"><a class="ref-name" href="#math.mat4_rotate_y">mat4_rotate_y</a><pre><code class="lang-floof">Mat4 mat4_rotate_y(f32 radians)</code></pre></div>
+<div class="ref" id="math.mat4_rotate_z"><a class="ref-name" href="#math.mat4_rotate_z">mat4_rotate_z</a><pre><code class="lang-floof">Mat4 mat4_rotate_z(f32 radians)</code></pre></div>
+<div class="ref" id="math.quat_to_mat4"><a class="ref-name" href="#math.quat_to_mat4">quat_to_mat4</a><pre><code class="lang-floof">Mat4 quat_to_mat4(Quat q)</code></pre></div>
+<div class="ref" id="math.mat4_from_trs"><a class="ref-name" href="#math.mat4_from_trs">mat4_from_trs</a><pre><code class="lang-floof">Mat4 mat4_from_trs(Vec3 position, Quat rotation, Vec3 size)</code></pre><p class="ref-doc">Model matrix that scales, then rotates, then translates.</p></div>
+<div class="ref" id="math.mat4_perspective"><a class="ref-name" href="#math.mat4_perspective">mat4_perspective</a><pre><code class="lang-floof">Mat4 mat4_perspective(f32 fovy, f32 aspect, f32 near, f32 far)</code></pre><p class="ref-doc">OpenGL-style right-handed projection, clip z in [-1, 1]. fovy is vertical, in radians.</p></div>
+<div class="ref" id="math.mat4_ortho"><a class="ref-name" href="#math.mat4_ortho">mat4_ortho</a><pre><code class="lang-floof">Mat4 mat4_ortho(f32 left, f32 right, f32 bottom, f32 top, f32 near, f32 far)</code></pre><p class="ref-doc">OpenGL-style orthographic projection, clip z in [-1, 1].</p></div>
+<div class="ref" id="math.mat4_look_at"><a class="ref-name" href="#math.mat4_look_at">mat4_look_at</a><pre><code class="lang-floof">Mat4 mat4_look_at(Vec3 eye, Vec3 target, Vec3 up)</code></pre><p class="ref-doc">Right-handed view matrix looking from eye towards target.</p></div>
+<div class="ref" id="math.rect_center"><a class="ref-name" href="#math.rect_center">rect_center</a><pre><code class="lang-floof">Vec2 rect_center(Rect r)</code></pre></div>
+<div class="ref" id="math.rect_contains"><a class="ref-name" href="#math.rect_contains">rect_contains</a><pre><code class="lang-floof">bool rect_contains(Rect r, Vec2 p)</code></pre></div>
+<div class="ref" id="math.rect_overlaps"><a class="ref-name" href="#math.rect_overlaps">rect_overlaps</a><pre><code class="lang-floof">bool rect_overlaps(Rect a, Rect b)</code></pre></div>
+<div class="ref" id="math.rect_intersection"><a class="ref-name" href="#math.rect_intersection">rect_intersection</a><pre><code class="lang-floof">Rect rect_intersection(Rect a, Rect b)</code></pre><p class="ref-doc">The overlapping area of a and b, with zero size if they do not overlap.</p></div>
+<div class="ref" id="math.circles_overlap"><a class="ref-name" href="#math.circles_overlap">circles_overlap</a><pre><code class="lang-floof">bool circles_overlap(Vec2 a, f32 ra, Vec2 b, f32 rb)</code></pre></div>
+<div class="ref" id="math.circle_rect_overlap"><a class="ref-name" href="#math.circle_rect_overlap">circle_rect_overlap</a><pre><code class="lang-floof">bool circle_rect_overlap(Vec2 c, f32 radius, Rect r)</code></pre></div>
+<div class="ref" id="math.ease_in_quad"><a class="ref-name" href="#math.ease_in_quad">ease_in_quad</a><pre><code class="lang-floof">f32 ease_in_quad(f32 t)</code></pre><p class="ref-doc">Easing curves map t in [0, 1] to [0, 1].</p></div>
+<div class="ref" id="math.ease_out_quad"><a class="ref-name" href="#math.ease_out_quad">ease_out_quad</a><pre><code class="lang-floof">f32 ease_out_quad(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_in_out_quad"><a class="ref-name" href="#math.ease_in_out_quad">ease_in_out_quad</a><pre><code class="lang-floof">f32 ease_in_out_quad(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_in_cubic"><a class="ref-name" href="#math.ease_in_cubic">ease_in_cubic</a><pre><code class="lang-floof">f32 ease_in_cubic(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_out_cubic"><a class="ref-name" href="#math.ease_out_cubic">ease_out_cubic</a><pre><code class="lang-floof">f32 ease_out_cubic(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_in_out_cubic"><a class="ref-name" href="#math.ease_in_out_cubic">ease_in_out_cubic</a><pre><code class="lang-floof">f32 ease_in_out_cubic(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_in_sine"><a class="ref-name" href="#math.ease_in_sine">ease_in_sine</a><pre><code class="lang-floof">f32 ease_in_sine(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_out_sine"><a class="ref-name" href="#math.ease_out_sine">ease_out_sine</a><pre><code class="lang-floof">f32 ease_out_sine(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_in_out_sine"><a class="ref-name" href="#math.ease_in_out_sine">ease_in_out_sine</a><pre><code class="lang-floof">f32 ease_in_out_sine(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_in_expo"><a class="ref-name" href="#math.ease_in_expo">ease_in_expo</a><pre><code class="lang-floof">f32 ease_in_expo(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_out_expo"><a class="ref-name" href="#math.ease_out_expo">ease_out_expo</a><pre><code class="lang-floof">f32 ease_out_expo(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_in_back"><a class="ref-name" href="#math.ease_in_back">ease_in_back</a><pre><code class="lang-floof">f32 ease_in_back(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_out_back"><a class="ref-name" href="#math.ease_out_back">ease_out_back</a><pre><code class="lang-floof">f32 ease_out_back(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_out_elastic"><a class="ref-name" href="#math.ease_out_elastic">ease_out_elastic</a><pre><code class="lang-floof">f32 ease_out_elastic(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_out_bounce"><a class="ref-name" href="#math.ease_out_bounce">ease_out_bounce</a><pre><code class="lang-floof">f32 ease_out_bounce(f32 t)</code></pre></div>
+<div class="ref" id="math.ease_in_bounce"><a class="ref-name" href="#math.ease_in_bounce">ease_in_bounce</a><pre><code class="lang-floof">f32 ease_in_bounce(f32 t)</code></pre></div>
+<div class="ref" id="math.rng_make"><a class="ref-name" href="#math.rng_make">rng_make</a><pre><code class="lang-floof">Rng rng_make(u64 seed)</code></pre></div>
+<div class="ref" id="math.rng_u32"><a class="ref-name" href="#math.rng_u32">rng_u32</a><pre><code class="lang-floof">u32 rng_u32(Rng* r)</code></pre></div>
+<div class="ref" id="math.rng_f32"><a class="ref-name" href="#math.rng_f32">rng_f32</a><pre><code class="lang-floof">f32 rng_f32(Rng* r)</code></pre><p class="ref-doc">Uniform in [0, 1).</p></div>
+<div class="ref" id="math.rng_range"><a class="ref-name" href="#math.rng_range">rng_range</a><pre><code class="lang-floof">f32 rng_range(Rng* r, f32 lo, f32 hi)</code></pre><p class="ref-doc">Uniform in [lo, hi).</p></div>
+<div class="ref" id="math.rng_range-1"><a class="ref-name" href="#math.rng_range-1">rng_range</a><pre><code class="lang-floof">i32 rng_range(Rng* r, i32 lo, i32 hi)</code></pre><p class="ref-doc">Uniform in [lo, hi], both inclusive.</p></div>
+<div class="ref" id="math.rng_bool"><a class="ref-name" href="#math.rng_bool">rng_bool</a><pre><code class="lang-floof">bool rng_bool(Rng* r)</code></pre></div>
+<div class="ref" id="math.rng_chance"><a class="ref-name" href="#math.rng_chance">rng_chance</a><pre><code class="lang-floof">bool rng_chance(Rng* r, f32 probability)</code></pre></div>
+<div class="ref" id="math.rng_unit_vec2"><a class="ref-name" href="#math.rng_unit_vec2">rng_unit_vec2</a><pre><code class="lang-floof">Vec2 rng_unit_vec2(Rng* r)</code></pre><p class="ref-doc">Random direction of length 1.</p></div>
+<div class="ref" id="math.rng_unit_vec3"><a class="ref-name" href="#math.rng_unit_vec3">rng_unit_vec3</a><pre><code class="lang-floof">Vec3 rng_unit_vec3(Rng* r)</code></pre><p class="ref-doc">Random direction of length 1.</p></div>
+<div class="ref" id="math.rng_in_circle"><a class="ref-name" href="#math.rng_in_circle">rng_in_circle</a><pre><code class="lang-floof">Vec2 rng_in_circle(Rng* r, f32 radius)</code></pre><p class="ref-doc">Uniformly distributed point inside a circle around the origin.</p></div>
+<div class="ref" id="math.perlin"><a class="ref-name" href="#math.perlin">perlin</a><pre><code class="lang-floof">f32 perlin(f32 x, f32 y)</code></pre><p class="ref-doc">2D gradient noise, roughly in [-1, 1].</p></div>
+<div class="ref" id="math.fbm"><a class="ref-name" href="#math.fbm">fbm</a><pre><code class="lang-floof">f32 fbm(f32 x, f32 y, i32 octaves)</code></pre><p class="ref-doc">Layered perlin noise for terrain and clouds, roughly in [-1, 1].</p></div>
+<h2 id="hash"><span><code class="pkg">hash</code></span> <a class="anchor" href="#hash">#</a></h2><p>Hash functions used by <code>HashMap</code>. Add overloads here for your own key types.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using hash;</code></pre></div>
+<h3 id="hash-func">Functions <a class="anchor" href="#hash-func">#</a></h3>
+<div class="ref" id="hash.hash"><a class="ref-name" href="#hash.hash">hash</a><pre><code class="lang-floof">u64 hash&lt;T: integer&gt;(T x)</code></pre><p class="ref-doc">Hash used by HashMap. For your own key types, add an overload in a file that declares <code>module hash;</code>.</p></div>
+<div class="ref" id="hash.hash-1"><a class="ref-name" href="#hash.hash-1">hash</a><pre><code class="lang-floof">u64 hash(const char* s)</code></pre></div>
+<div class="ref" id="hash.equal"><a class="ref-name" href="#hash.equal">equal</a><pre><code class="lang-floof">bool equal&lt;T: integer | float&gt;(T a, T b)</code></pre><p class="ref-doc">Equality used by HashMap. For your own key types, add an overload in a file that declares <code>module hash;</code>.</p></div>
+<div class="ref" id="hash.equal-1"><a class="ref-name" href="#hash.equal-1">equal</a><pre><code class="lang-floof">bool equal(const char* a, const char* b)</code></pre></div>
+<h2 id="filesystem"><span><code class="pkg">filesystem</code></span> <a class="anchor" href="#filesystem">#</a></h2><p>Reading and writing files, directories and paths.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using filesystem;</code></pre></div>
+<h3 id="filesystem-const">Constants <a class="anchor" href="#filesystem-const">#</a></h3>
+<div class="ref-block"><pre><code class="lang-floof">const char SEPARATOR = '/';</code></pre></div>
+<h3 id="filesystem-type">Types <a class="anchor" href="#filesystem-type">#</a></h3>
+<div class="ref" id="filesystem.DirEntry"><a class="ref-name" href="#filesystem.DirEntry">DirEntry</a><pre><code class="lang-floof">struct DirEntry
+{
+    const char* name;
+    bool is_dir;
+}</code></pre><p class="ref-doc">One entry of a directory listing.</p></div>
+<div class="ref" id="filesystem.Dir"><a class="ref-name" href="#filesystem.Dir">Dir</a><pre><code class="lang-floof">struct Dir
+{
+    void* handle;
+    const char* path;
+    void* find_data;
+    char* name;
+    bool pending;
+}</code></pre><p class="ref-doc">An open directory, read with <code>dir_next</code>.</p></div>
+<h3 id="filesystem-func">Functions <a class="anchor" href="#filesystem-func">#</a></h3>
+<div class="ref" id="filesystem.exists"><a class="ref-name" href="#filesystem.exists">exists</a><pre><code class="lang-floof">bool exists(const char* path)</code></pre></div>
+<div class="ref" id="filesystem.is_dir"><a class="ref-name" href="#filesystem.is_dir">is_dir</a><pre><code class="lang-floof">bool is_dir(const char* path)</code></pre></div>
+<div class="ref" id="filesystem.is_file"><a class="ref-name" href="#filesystem.is_file">is_file</a><pre><code class="lang-floof">bool is_file(const char* path)</code></pre></div>
+<div class="ref" id="filesystem.file_size"><a class="ref-name" href="#filesystem.file_size">file_size</a><pre><code class="lang-floof">i64 file_size(const char* path)</code></pre><p class="ref-doc">Size of the file in bytes, or -1 if it cannot be read.</p></div>
+<div class="ref" id="filesystem.modified_time"><a class="ref-name" href="#filesystem.modified_time">modified_time</a><pre><code class="lang-floof">i64 modified_time(const char* path)</code></pre><p class="ref-doc">Last modification time in seconds since the Unix epoch, or -1. Useful for hot reloading.</p></div>
+<div class="ref" id="filesystem.read_file"><a class="ref-name" href="#filesystem.read_file">read_file</a><pre><code class="lang-floof">char* read_file(const char* path, usize* size)</code></pre><p class="ref-doc">Reads a whole file into a NUL-terminated buffer and stores its length in <code>*size</code>. Returns null on failure. Release with <code>free</code>.</p></div>
+<div class="ref" id="filesystem.read_file-1"><a class="ref-name" href="#filesystem.read_file-1">read_file</a><pre><code class="lang-floof">char* read_file(const char* path)</code></pre><p class="ref-doc">Reads a whole file as text. Returns null on failure. Release with <code>free</code>.</p></div>
+<div class="ref" id="filesystem.write_file"><a class="ref-name" href="#filesystem.write_file">write_file</a><pre><code class="lang-floof">bool write_file(const char* path, const void* data, usize size)</code></pre><p class="ref-doc">Creates or overwrites a file with <code>size</code> bytes from <code>data</code>.</p></div>
+<div class="ref" id="filesystem.write_file-1"><a class="ref-name" href="#filesystem.write_file-1">write_file</a><pre><code class="lang-floof">bool write_file(const char* path, const char* text)</code></pre></div>
+<div class="ref" id="filesystem.append_file"><a class="ref-name" href="#filesystem.append_file">append_file</a><pre><code class="lang-floof">bool append_file(const char* path, const char* text)</code></pre></div>
+<div class="ref" id="filesystem.copy_file"><a class="ref-name" href="#filesystem.copy_file">copy_file</a><pre><code class="lang-floof">bool copy_file(const char* from, const char* to)</code></pre><p class="ref-doc">Copies a file, overwriting <code>to</code> if it exists.</p></div>
+<div class="ref" id="filesystem.move"><a class="ref-name" href="#filesystem.move">move</a><pre><code class="lang-floof">bool move(const char* from, const char* to)</code></pre><p class="ref-doc">Renames or moves a file or directory, replacing <code>to</code> if it is a file.</p></div>
+<div class="ref" id="filesystem.make_dir"><a class="ref-name" href="#filesystem.make_dir">make_dir</a><pre><code class="lang-floof">bool make_dir(const char* path)</code></pre></div>
+<div class="ref" id="filesystem.make_dirs"><a class="ref-name" href="#filesystem.make_dirs">make_dirs</a><pre><code class="lang-floof">bool make_dirs(const char* path)</code></pre><p class="ref-doc">Creates a directory and any missing parents. Succeeds if it already exists.</p></div>
+<div class="ref" id="filesystem.remove"><a class="ref-name" href="#filesystem.remove">remove</a><pre><code class="lang-floof">bool remove(const char* path)</code></pre><p class="ref-doc">Removes a file or an empty directory.</p></div>
+<div class="ref" id="filesystem.remove_all"><a class="ref-name" href="#filesystem.remove_all">remove_all</a><pre><code class="lang-floof">bool remove_all(const char* path)</code></pre><p class="ref-doc">Removes a file, or a directory and everything in it. Symbolic links are removed, not followed.</p></div>
+<div class="ref" id="filesystem.current_dir"><a class="ref-name" href="#filesystem.current_dir">current_dir</a><pre><code class="lang-floof">char* current_dir()</code></pre><p class="ref-doc">The working directory. Release with <code>free</code>.</p></div>
+<div class="ref" id="filesystem.set_current_dir"><a class="ref-name" href="#filesystem.set_current_dir">set_current_dir</a><pre><code class="lang-floof">bool set_current_dir(const char* path)</code></pre></div>
+<div class="ref" id="filesystem.dir_open"><a class="ref-name" href="#filesystem.dir_open">dir_open</a><pre><code class="lang-floof">Dir dir_open(const char* path)</code></pre><p class="ref-doc">Opens a directory for listing. <code>handle</code> is null on failure.</p></div>
+<div class="ref" id="filesystem.dir_next"><a class="ref-name" href="#filesystem.dir_next">dir_next</a><pre><code class="lang-floof">bool dir_next(Dir* dir, DirEntry* out)</code></pre><p class="ref-doc">Reads the next entry, skipping "." and "..". <code>out.name</code> is valid until the next call.</p></div>
+<div class="ref" id="filesystem.dir_close"><a class="ref-name" href="#filesystem.dir_close">dir_close</a><pre><code class="lang-floof">dir_close(Dir* dir)</code></pre></div>
+<div class="ref" id="filesystem.path_join"><a class="ref-name" href="#filesystem.path_join">path_join</a><pre><code class="lang-floof">char* path_join(const char* a, const char* b)</code></pre><p class="ref-doc"><code>a</code> and <code>b</code> joined with one separator. An absolute <code>b</code> is returned as is. Release with <code>free</code>.</p></div>
+<div class="ref" id="filesystem.path_base"><a class="ref-name" href="#filesystem.path_base">path_base</a><pre><code class="lang-floof">const char* path_base(const char* path)</code></pre><p class="ref-doc">The last component of <code>path</code>, pointing into <code>path</code>: "a/b.txt" gives "b.txt".</p></div>
+<div class="ref" id="filesystem.path_ext"><a class="ref-name" href="#filesystem.path_ext">path_ext</a><pre><code class="lang-floof">const char* path_ext(const char* path)</code></pre><p class="ref-doc">The extension including the dot, pointing into <code>path</code>: "a/b.tar.gz" gives ".gz", "a/.hidden" gives "".</p></div>
+<div class="ref" id="filesystem.path_stem"><a class="ref-name" href="#filesystem.path_stem">path_stem</a><pre><code class="lang-floof">char* path_stem(const char* path)</code></pre><p class="ref-doc">The last component without its extension: "a/b.tar.gz" gives "b.tar". Release with <code>free</code>.</p></div>
+<div class="ref" id="filesystem.path_dir"><a class="ref-name" href="#filesystem.path_dir">path_dir</a><pre><code class="lang-floof">char* path_dir(const char* path)</code></pre><p class="ref-doc">Everything before the last component: "a/b/c.txt" gives "a/b", "c.txt" gives ".". Release with <code>free</code>.</p></div>
+    </article>
+    <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="examples.html" class="pager"><span>Previous</span>Examples</a><a href="vendor.html" class="pager text-right"><span>Next</span>Vendor Libraries</a></div>
+  </main>
+  <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#filesystem" class="toc-link">filesystem</a></nav></aside>
+</div>
+<footer class="border-t border-line mt-24">
+  <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">
+    <div><div class="text-fg font-medium mb-3">Learn</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="install.html">Getting Started</a></li><li><a class="hover:text-fg" href="overview.html">Overview</a></li><li><a class="hover:text-fg" href="examples.html">Examples</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Reference</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="packages.html">Core Packages</a></li><li><a class="hover:text-fg" href="vendor.html">Vendor Libraries</a></li><li><a class="hover:text-fg" href="compiler.html">Compiler &amp; Tooling</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Project</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof">Source on GitHub</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/issues">Report an issue</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/blob/main/LICENSE">Apache 2.0 license</a></li></ul></div>
+  </div>
+</footer>
+<script src="assets/floof.js"></script>
+</body>
+</html>

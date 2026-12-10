@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compiler & Tooling · Floof</title>
+<meta name="description" content="Floof is a small compiled language that feels like C, with modules, generics, overloading, match and easy printing.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: { sans: ["IBM Plex Sans", "ui-sans-serif", "system-ui"], mono: ["IBM Plex Mono", "ui-monospace", "monospace"] },
+      colors: {
+        bg: "#14111c", panel: "#1a1625", line: "#2a2338",
+        fg: "#dcd6ea", dim: "#958cae", faint: "#6a6282",
+        accent: "#b48cff", accent2: "#9a6ef0", ink: "#2b1f4a"
+      }
+    }
+  }
+};
+</script>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body class="bg-bg font-sans text-fg antialiased">
+<header class="sticky top-0 z-40 border-b border-line bg-bg">
+  <div class="mx-auto max-w-7xl px-6 h-14 flex items-center gap-8 text-[15px]">
+    <a href="index.html" class="flex items-center gap-2 font-semibold text-fg"><img src="assets/logo.svg" alt="" class="w-6 h-6">floof</a>
+    <nav class="hidden sm:flex items-center gap-6">
+      <a href="docs.html" class="text-fg">Docs</a><a href="install.html" class="text-dim hover:text-fg">Install</a><a href="packages.html" class="text-dim hover:text-fg">Packages</a><a href="examples.html" class="text-dim hover:text-fg">Examples</a>
+    </nav>
+    <a href="https://github.com/boxDev2008/Floof" class="ml-auto text-dim hover:text-fg">GitHub</a>
+  </div>
+</header>
+
+<div class="mx-auto max-w-7xl px-6 flex gap-10">
+  <aside class="hidden lg:block w-48 shrink-0">
+    <nav class="sticky top-14 py-10"><div class="text-xs uppercase tracking-wider text-faint mb-3"><a href="docs.html" class="hover:text-fg">Documentation</a></div><a href="install.html" class="side-link">Getting Started</a><a href="overview.html" class="side-link">Overview</a><a href="examples.html" class="side-link">Examples</a><a href="packages.html" class="side-link">Core Packages</a><a href="vendor.html" class="side-link">Vendor Libraries</a><a href="compiler.html" class="side-link active">Compiler & Tooling</a><a href="faq.html" class="side-link">FAQ</a></nav>
+  </aside>
+  <button data-menu-toggle class="lg:hidden fixed bottom-4 right-4 z-50 border border-line bg-panel text-fg px-3 py-2 text-sm">Docs</button>
+  <div data-menu class="hidden lg:hidden fixed inset-x-4 bottom-16 z-50 max-h-[65vh] overflow-y-auto border border-line bg-panel p-3"><a href="install.html" class="side-link">Getting Started</a><a href="overview.html" class="side-link">Overview</a><a href="examples.html" class="side-link">Examples</a><a href="packages.html" class="side-link">Core Packages</a><a href="vendor.html" class="side-link">Vendor Libraries</a><a href="compiler.html" class="side-link active">Compiler & Tooling</a><a href="faq.html" class="side-link">FAQ</a></div>
+  <main class="min-w-0 flex-1 max-w-[46rem] py-10">
+    <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Compiler & Tooling</span></div>
+    <h1 class="mt-3 text-4xl font-semibold text-fg">Compiler & Tooling</h1>
+    <p class="mt-3 text-lg text-dim leading-relaxed">Command-line options, build flags, the language server and the VS Code extension.</p>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#usage" class="toc-link">Usage</a><a href="#options" class="toc-link">Options</a><a href="#build-flags" class="toc-link">Build flags</a><a href="#attributes" class="toc-link">Attributes</a><a href="#linking-c-libraries" class="toc-link">Linking C libraries</a><a href="#standard-library-lookup" class="toc-link">Standard library lookup</a><a href="#language-server" class="toc-link">Language server</a><a href="#vs-code" class="toc-link sub">VS Code</a></div>
+    <article class="prose-floof">
+<h2 id="usage"><span>Usage</span> <a class="anchor" href="#usage">#</a></h2>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">floof [options] &lt;file.floof | dir&gt;...
+floof lsp</code></pre></div>
+<p><code>floof</code> works like a C compiler. Give it source files, folders, or both:</p>
+<ul><li><code>file.floof</code> compiles that file.</li><li><code>dir</code> compiles every <code>.floof</code> file under <code>dir</code>.</li><li>Any other file, like <code>file.o</code> or <code>lib.a</code>, is passed to the linker.</li></ul>
+<p>The executable is named after the first input unless you give <code>-o</code>.</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">floof main.floof                      # one file: builds ./main
+floof main.floof util.floof -o app    # several files
+floof mygame                          # every .floof file under mygame/
+floof mygame -g -D VERBOSE -o bin/mygame
+floof mygame -L third_party -l mylib  # link a C library
+floof mygame extra.o                  # other files go straight to the linker</code></pre></div>
+<h2 id="options"><span>Options</span> <a class="anchor" href="#options">#</a></h2>
+<table><thead><tr><th>Option</th><th>What it does</th></tr></thead><tbody><tr><td><code>-o &lt;file&gt;</code></td><td>Output executable (default: the first input's name)</td></tr><tr><td><code>-D &lt;flag&gt;</code></td><td>Define a <code>@feat</code> flag</td></tr><tr><td><code>-L &lt;dir&gt;</code></td><td>Add a library search path</td></tr><tr><td><code>-l &lt;lib&gt;</code></td><td>Link a library</td></tr><tr><td><code>-g</code></td><td>Debug build with debug info. Also defines <code>DEBUG</code></td></tr><tr><td><code>-h</code>, <code>--help</code></td><td>Show the help</td></tr></tbody></table>
+<h2 id="build-flags"><span>Build flags</span> <a class="anchor" href="#build-flags">#</a></h2>
+<p>A declaration followed by <code>@feat(FLAG)</code> is only compiled when <code>FLAG</code> is defined:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">const char* os_name() @feat(LINUX) { return "Linux"; }
+const char* os_name() @feat(WIN32) { return "Windows"; }
+trace(const char* msg) @feat(VERBOSE) { println("trace: {}", msg); }</code></pre></div>
+<p>These flags are defined for you:</p>
+<table><thead><tr><th>Flag</th><th>Defined when</th></tr></thead><tbody><tr><td><code>LINUX</code>, <code>WIN32</code>, <code>DARWIN</code></td><td>Compiling for that OS</td></tr><tr><td><code>POSIX</code></td><td>Compiling for a POSIX system</td></tr><tr><td><code>X86_64</code>, <code>AARCH64</code></td><td>Compiling for that architecture</td></tr><tr><td><code>ARCH_64_BIT</code></td><td>The target has 64-bit pointers</td></tr><tr><td><code>LITTLE_ENDIAN</code></td><td>The target is little-endian</td></tr><tr><td><code>DEBUG</code></td><td>Compiling with <code>-g</code></td></tr></tbody></table>
+<p>Define your own with <code>-D</code>, for example <code>floof mygame -D VERBOSE</code>.</p>
+<h2 id="attributes"><span>Attributes</span> <a class="anchor" href="#attributes">#</a></h2>
+<table><thead><tr><th>Attribute</th><th>Effect</th></tr></thead><tbody><tr><td><code>@feat(FLAG)</code></td><td>Keep the declaration only when <code>FLAG</code> is defined</td></tr><tr><td><code>@inline</code></td><td>Always inline the function</td></tr><tr><td><code>@noreturn</code></td><td>The function never returns</td></tr><tr><td><code>@align(n)</code></td><td>Align a struct to <code>n</code> bytes</td></tr></tbody></table>
+<p><code>packed struct</code> removes padding between fields. <code>attrdef</code> makes a new attribute from existing ones:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">attrdef @hot = @inline;
+f32 cube(f32 x) @hot { return x * x * x; }</code></pre></div>
+<h2 id="linking-c-libraries"><span>Linking C libraries</span> <a class="anchor" href="#linking-c-libraries">#</a></h2>
+<p>A file can ask for a library with <code>require</code>. Floof passes it to the linker as <code>-lname</code>, but only when the file is part of the program:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">require "sqlite3";</code></pre></div>
+<p>For libraries without a <code>require</code>, use <code>-L</code> and <code>-l</code> on the command line.</p>
+<h2 id="standard-library-lookup"><span>Standard library lookup</span> <a class="anchor" href="#standard-library-lookup">#</a></h2>
+<p>The compiler finds its standard library in the <code>lib/</code> folder next to the executable, or in <code>$FLOOF_HOME/lib</code>. The whole library (<code>libc</code>, <code>core</code>, <code>vendor</code>) is always available, and only the modules your program uses are compiled.</p>
+<h2 id="language-server"><span>Language server</span> <a class="anchor" href="#language-server">#</a></h2>
+<p><code>floof lsp</code> starts a language server over standard input and output. It treats each workspace folder as one program.</p>
+<h3 id="vs-code">VS Code <a class="anchor" href="#vs-code">#</a></h3>
+<p>The extension in <code>extensions/floof-lang-syntax</code> adds highlighting, a file icon and the language server. Its settings:</p>
+<table><thead><tr><th>Setting</th><th>Default</th><th>Description</th></tr></thead><tbody><tr><td><code>floof.server.path</code></td><td><code>floof</code></td><td>Path to the compiler. A bare name is looked up on <code>PATH</code></td></tr><tr><td><code>floof.server.enabled</code></td><td><code>true</code></td><td>Start the language server</td></tr><tr><td><code>floof.defines</code></td><td><code>[]</code></td><td><code>@feat</code> flags to treat as defined, like <code>-D</code></td></tr><tr><td><code>floof.trace.server</code></td><td><code>off</code></td><td>Log messages between VS Code and the server</td></tr></tbody></table>
+<p>Set <code>floof.defines</code> to the <code>-D</code> flags you build with, so the editor sees the same code as the compiler.</p>
+    </article>
+    <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="vendor.html" class="pager"><span>Previous</span>Vendor Libraries</a><a href="faq.html" class="pager text-right"><span>Next</span>FAQ</a></div>
+  </main>
+  <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#usage" class="toc-link">Usage</a><a href="#options" class="toc-link">Options</a><a href="#build-flags" class="toc-link">Build flags</a><a href="#attributes" class="toc-link">Attributes</a><a href="#linking-c-libraries" class="toc-link">Linking C libraries</a><a href="#standard-library-lookup" class="toc-link">Standard library lookup</a><a href="#language-server" class="toc-link">Language server</a><a href="#vs-code" class="toc-link sub">VS Code</a></nav></aside>
+</div>
+<footer class="border-t border-line mt-24">
+  <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">
+    <div><div class="text-fg font-medium mb-3">Learn</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="install.html">Getting Started</a></li><li><a class="hover:text-fg" href="overview.html">Overview</a></li><li><a class="hover:text-fg" href="examples.html">Examples</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Reference</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="packages.html">Core Packages</a></li><li><a class="hover:text-fg" href="vendor.html">Vendor Libraries</a></li><li><a class="hover:text-fg" href="compiler.html">Compiler &amp; Tooling</a></li></ul></div>
+    <div><div class="text-fg font-medium mb-3">Project</div><ul class="space-y-1.5 text-dim">
+      <li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof">Source on GitHub</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/issues">Report an issue</a></li><li><a class="hover:text-fg" href="https://github.com/boxDev2008/Floof/blob/main/LICENSE">Apache 2.0 license</a></li></ul></div>
+  </div>
+</footer>
+<script src="assets/floof.js"></script>
+</body>
+</html>
