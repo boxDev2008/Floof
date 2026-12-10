@@ -123,7 +123,7 @@ html { scroll-padding-top: 5rem; }
 .ref:target { background: #1a1625; box-shadow: -12px 0 0 #1a1625, 12px 0 0 #1a1625; }
 
 /* mascot */
-#mascot { position: relative; width: 168px; height: 168px; touch-action: none; user-select: none; -webkit-user-select: none; }
+#mascot { position: relative; width: 128px; height: 128px; touch-action: none; user-select: none; -webkit-user-select: none; }
 .m-svg { width: 100%; height: 100%; overflow: visible; cursor: grab; display: block; }
 .m-svg:active { cursor: grabbing; }
 .m-body { transform-origin: 256px 460px; transition: transform .25s; }
