@@ -34,8 +34,6 @@ static void EnableConsoleFeatures(void)
     GetConsoleMode(hOut, &dwMode);
     SetConsoleMode(hOut, dwMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
     SetConsoleOutputCP(CP_UTF8);
-    std::cout.imbue(std::locale("en_US.UTF-8"));
-    std::cerr.imbue(std::locale("en_US.UTF-8"));
 #endif
 }
 

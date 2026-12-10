@@ -114,7 +114,7 @@ inline std::string TokenText(const Token& t)
 inline std::string OpToString(uint16_t op)
 {
     if (op < 256) return std::string(1, (char)op);
-    for (const auto& [text, type] : std::unordered_map<std::string, TokenType>{
+    for (const auto& [text, type] : std::unordered_map<std::string, enum TokenType>{
              {"->", TokenType_Arrow}, {"==", TokenType_EqualEqual}, {"!=", TokenType_NotEqual},
              {"<=", TokenType_LessEqual}, {">=", TokenType_GreaterEqual}, {"<<", TokenType_LeftShift},
              {">>", TokenType_RightShift}, {"+=", TokenType_PlusEqual}, {"-=", TokenType_MinusEqual},
@@ -635,7 +635,7 @@ private:
         char buf[65536];
 #ifdef _WIN32
         DWORD n = 0;
-        if (!ReadFile(GetStdHandle(STD_INPUT_HANDLE), buf, sizeof(buf), &n, nullptr) || n == 0) return false;
+        if (!::ReadFile(GetStdHandle(STD_INPUT_HANDLE), buf, sizeof(buf), &n, nullptr) || n == 0) return false;
 #else
         ssize_t n = read(0, buf, sizeof(buf));
         if (n <= 0) return false;
