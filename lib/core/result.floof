@@ -1,0 +1,15 @@
+module result;
+
+// Either a value or an error.
+pub enum Result<T, E>
+{
+    Ok(T value),
+    Err(E error)
+}
+
+// Returns the value, or `fallback` when the result is an error.
+pub T unwrap_or<T, E>(Result<T, E> r, T fallback)
+{
+    if r == Result.Ok(value) { return value; }
+    return fallback;
+}

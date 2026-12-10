@@ -280,6 +280,8 @@ struct EnumValue
 struct EnumDecl : ASTNode
 {
     std::string name;
+    std::vector<std::string> generic_params;
+    std::vector<GenericConstraint> generic_constraints;
     std::vector<EnumValue> values;
     std::unique_ptr<TypeNode> base_type;
     AttributeList attributes;
@@ -2045,6 +2047,7 @@ public:
         Expect(TokenType_Identifier, "Expected enum name");
         enum_decl->name = m_last.value;
         enum_decl->line = m_lexer.GetCurrentLine();
+        enum_decl->generic_params = ParseGenericParams(enum_decl->generic_constraints);
 
         if (Match(':'))
             enum_decl->base_type = ParseType();
@@ -2085,6 +2088,8 @@ public:
         }
         
         Expect('}', "Expected '}'");
+        if (!enum_decl->generic_params.empty() && !enum_decl->IsTagged())
+            Fail("Generic enum '" + enum_decl->name + "' must have a value that holds data", enum_decl->line);
         return enum_decl;
     }
 
@@ -2388,7 +2393,7 @@ private:
             } while (Match(','));
             ExpectCloseAngle("Expected '>' after type arguments");
 
-            if (Check('(') || Check(')') || Check(',') || Check(';') || (Check('{') && !m_parsingStatement))
+            if (Check('(') || Check(')') || Check(',') || Check(';') || Check('.') || (Check('{') && !m_parsingStatement))
             {
                 out = std::move(args);
                 return true;

@@ -46,7 +46,7 @@ tailwind.config = {
     <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Examples</span></div>
     <h1 class="mt-3 text-4xl font-semibold text-fg">Examples</h1>
     <p class="mt-3 text-lg text-dim leading-relaxed">Complete programs. Save one as <code>main.floof</code> and run <code>floof main.floof</code>.</p>
-    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#raylib" class="toc-link">Bouncing balls</a><a href="#lists" class="toc-link">Word counter</a><a href="#data" class="toc-link">Tagged enums</a><a href="#generics" class="toc-link">Generic stack</a><a href="#arguments" class="toc-link">Variadic logging</a><a href="#memory" class="toc-link">Linked list</a><a href="#calling-c" class="toc-link">Talking to C</a><a href="#flags" class="toc-link">Platform flags</a></div>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#raylib" class="toc-link">Bouncing balls</a><a href="#lists" class="toc-link">Word counter</a><a href="#data" class="toc-link">Tagged enums</a><a href="#result" class="toc-link">Errors with Result</a><a href="#generics" class="toc-link">Generic stack</a><a href="#arguments" class="toc-link">Variadic logging</a><a href="#memory" class="toc-link">Linked list</a><a href="#calling-c" class="toc-link">Talking to C</a><a href="#flags" class="toc-link">Platform flags</a></div>
     <article class="prose-floof">
 <h2 id="raylib"><span>Bouncing balls</span> <a class="anchor" href="#raylib">#</a></h2><p>A complete little toy: hold the mouse button to spawn balls that fall and bounce off the walls.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
 
@@ -209,6 +209,81 @@ pub i32 main()
 }</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>area 3.14159
 area 6
 area 0</pre></div>
+<h2 id="result"><span>Errors with Result</span> <a class="anchor" href="#result">#</a></h2><p>Return a value or an error with <code>Result&lt;T, E&gt;</code> from the <code>result</code> module, then check it with match, an <code>==</code> test or <code>unwrap_or</code>.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+using result as *;
+
+enum ParseError
+{
+    Empty,
+    BadChar(char c),
+    TooBig
+}
+
+Result&lt;i32, ParseError&gt; parse_number(const char* s)
+{
+    if s[0] == '\0' { return Result.Err(ParseError.Empty); }
+
+    i32 n = 0;
+    for i32 i = 0; s[i] != '\0'; i++
+    {
+        if s[i] &lt; '0' || s[i] &gt; '9' { return Result.Err(ParseError.BadChar(s[i])); }
+        n = n * 10 + (s[i] - '0');
+        if n &gt; 10000 { return Result.Err(ParseError.TooBig); }
+    }
+    return Result.Ok(n);
+}
+
+Result&lt;i32, ParseError&gt; add(const char* a, const char* b)
+{
+    Result&lt;i32, ParseError&gt; x = parse_number(a);
+    Result&lt;i32, ParseError&gt; y = parse_number(b);
+    if x == Result.Ok(l) &amp;&amp; y == Result.Ok(r) { return Result.Ok(l + r); }
+    return x != Result.Ok ? x : y;
+}
+
+print_error(ParseError e)
+{
+    match e
+    {
+        ParseError.Empty      { println("  error: empty input"); }
+        ParseError.BadChar(c) { println("  error: unexpected '{}'", c); }
+        ParseError.TooBig     { println("  error: number too big"); }
+    }
+}
+
+pub i32 main()
+{
+    const char*[] inputs = [ "42", "", "4x2", "99999" ];
+    for i32 i = 0; i &lt; 4; i++
+    {
+        println("\"{}\"", inputs[i]);
+        match parse_number(inputs[i])
+        {
+            Result.Ok(n)  { println("  ok: {}", n); }
+            Result.Err(e) { print_error(e); }
+        }
+    }
+
+    println("12 + 30 = {}", unwrap_or(add("12", "30"), -1));
+    println("12 + x = {}", unwrap_or(add("12", "x"), -1));
+
+    if add("1", "") == Result.Err(e) &amp;&amp; e == ParseError.Empty
+    {
+        println("the second number was empty");
+    }
+    return 0;
+}</code></pre></div><div class="code-output"><div class="out-head">output</div><pre>"42"
+  ok: 42
+""
+  error: empty input
+"4x2"
+  error: unexpected 'x'
+"99999"
+  error: number too big
+12 + 30 = 42
+12 + x = -1
+the second number was empty</pre></div>
 <h2 id="generics"><span>Generic stack</span> <a class="anchor" href="#generics">#</a></h2><p>One struct and a few functions that work for every element type, plus a constraint.</p><div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
 
 struct Stack&lt;T&gt;
@@ -375,7 +450,7 @@ pub i32 main()
     <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="overview.html" class="pager"><span>Previous</span>Overview</a><a href="packages.html" class="pager text-right"><span>Next</span>Core Packages</a></div>
   </main>
   <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
-      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#raylib" class="toc-link">Bouncing balls</a><a href="#lists" class="toc-link">Word counter</a><a href="#data" class="toc-link">Tagged enums</a><a href="#generics" class="toc-link">Generic stack</a><a href="#arguments" class="toc-link">Variadic logging</a><a href="#memory" class="toc-link">Linked list</a><a href="#calling-c" class="toc-link">Talking to C</a><a href="#flags" class="toc-link">Platform flags</a></nav></aside>
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#raylib" class="toc-link">Bouncing balls</a><a href="#lists" class="toc-link">Word counter</a><a href="#data" class="toc-link">Tagged enums</a><a href="#result" class="toc-link">Errors with Result</a><a href="#generics" class="toc-link">Generic stack</a><a href="#arguments" class="toc-link">Variadic logging</a><a href="#memory" class="toc-link">Linked list</a><a href="#calling-c" class="toc-link">Talking to C</a><a href="#flags" class="toc-link">Platform flags</a></nav></aside>
 </div>
 <footer class="border-t border-line mt-24">
   <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">

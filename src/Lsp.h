@@ -2021,7 +2021,7 @@ private:
         }
         case Decl::Enum:
         {
-            std::string s = pub + "enum " + d.qualified;
+            std::string s = pub + "enum " + d.qualified + GenericParamsToString(d.en->generic_params, d.en->generic_constraints);
             if (d.en->base_type) s += " : " + TypeToString(d.en->base_type.get());
             s += AttributesToString(d.en->attributes) + "\n{\n";
             for (size_t i = 0; i < d.en->values.size(); i++)

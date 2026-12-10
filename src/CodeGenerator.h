@@ -108,6 +108,8 @@ class CodeGenerator
         unsigned payloadIndex = 0;
         std::vector<std::string> order;
         std::unordered_map<std::string, EnumVariant> variants;
+        const EnumDecl* genericDecl = nullptr;
+        std::vector<TypeInfo> genericArgs;
     };
 
     struct FunctionInfo
@@ -269,7 +271,11 @@ private:
             {
                 auto* decl = static_cast<const EnumDecl*>(entry.decl);
                 RejectDuplicate(m_enums, decl->ns, decl->name, entry);
-                RegisterEnum(decl);
+                RejectDuplicate(m_genericEnums, decl->ns, decl->name, entry);
+                if (!decl->generic_params.empty())
+                    m_genericEnums[QualifyName(decl->ns, decl->name)] = decl;
+                else
+                    RegisterEnum(decl);
                 break;
             }
             case DeclKind::Struct:
@@ -351,7 +357,7 @@ private:
     DeclKind KindOfTable(const void* table) const
     {
         if (table == &m_structs || table == &m_genericStructs) return DeclKind::Struct;
-        if (table == &m_enums)   return DeclKind::Enum;
+        if (table == &m_enums || table == &m_genericEnums) return DeclKind::Enum;
         if (table == &m_aliases) return DeclKind::Alias;
         if (table == &m_globals) return DeclKind::Global;
         return DeclKind::Proc;
@@ -476,7 +482,11 @@ private:
     void RegisterEnums(const ModuleAST& ast)
     {
         for (const auto& decl : ast.enums)
-            RegisterEnum(decl.get());
+            if (!decl->generic_params.empty())
+                m_genericEnums[QualifyName(decl->ns, decl->name)] = decl.get();
+        for (const auto& decl : ast.enums)
+            if (decl->generic_params.empty())
+                RegisterEnum(decl.get());
     }
 
     void RegisterStructs(const ModuleAST& ast)
@@ -501,11 +511,11 @@ private:
             m_aliases[QualifyName(decl->ns, decl->name)] = decl.get();
     }
 
-    void RegisterEnum(const EnumDecl* decl)
+    void RegisterEnum(const EnumDecl* decl, const std::string& instanceName = "")
     {
         ScopeGuard guard(*this, decl->ns);
         EnumInfo info;
-        info.name = QualifyName(decl->ns, decl->name);
+        info.name = instanceName.empty() ? QualifyName(decl->ns, decl->name) : instanceName;
         info.shortName = decl->name;
 
         TypeInfo baseType = decl->base_type
@@ -542,7 +552,7 @@ private:
 
         std::string name = info.name;
         m_enums[name] = std::move(info);
-        if (m_structsRegistered)
+        if (m_structsRegistered || !instanceName.empty())
             DefinePendingEnum(name);
     }
 
@@ -1012,7 +1022,7 @@ private:
 
         if (auto* member = dynamic_cast<MemberAccess*>(node))
         {
-            if (auto enumValue = TryEnumValue(member))
+            if (auto enumValue = TryEnumValue(member, expectedType))
                 return *enumValue;
             Error("Expected constant expression", member->line);
         }
@@ -1062,7 +1072,7 @@ private:
         if (auto* call = dynamic_cast<CallExpr*>(node))
         {
             auto* access = dynamic_cast<MemberAccess*>(call->callee.get());
-            if (access && FindEnumOf(access))
+            if (access && NamesEnum(access))
             {
                 if (m_allowRuntimeInit)
                     throw NeedsRuntimeInit{};
@@ -1290,7 +1300,8 @@ private:
     {
         bool isUnsigned;
         return GetBuiltinType(name, isUnsigned) || m_typeBindings.count(name) || HasSymbol(m_structs, name) ||
-            HasSymbol(m_enums, name) || HasSymbol(m_aliases, name) || HasSymbol(m_genericStructs, name);
+            HasSymbol(m_enums, name) || HasSymbol(m_aliases, name) || HasSymbol(m_genericStructs, name) ||
+            HasSymbol(m_genericEnums, name);
     }
 
     std::optional<TypedValue> TryTypeNameAsValue(Identifier* id)
@@ -1991,6 +2002,48 @@ private:
         return instanceName;
     }
 
+    std::string InstantiateGenericEnum(
+        const std::string& name,
+        const std::vector<std::unique_ptr<TypeNode>>& argNodes,
+        uint32_t line)
+    {
+        std::string key;
+        auto* found = FindSymbol(m_genericEnums, name, &key);
+        if (!found)
+            Error("Type '" + name + "' is not a generic enum", line);
+
+        const EnumDecl* decl = *found;
+        if (argNodes.size() != decl->generic_params.size())
+            Error("Generic enum '" + name + "' expects " + std::to_string(decl->generic_params.size())
+                + " type argument(s), got " + std::to_string(argNodes.size()), line);
+
+        std::vector<TypeInfo> typeArgs;
+        for (const auto& arg : argNodes)
+            typeArgs.push_back(ResolveType(arg.get()));
+
+        std::string instanceName = key + "<" + MangleTypeArgs(typeArgs) + ">";
+        if (m_enums.find(instanceName) != m_enums.end())
+            return instanceName;
+
+        std::string failure;
+        {
+            ScopeGuard guard(*this, decl->ns);
+            failure = CheckGenericConstraints(name, decl->generic_params, decl->generic_constraints, typeArgs);
+        }
+        if (!failure.empty())
+            Error(failure, line);
+
+        auto savedBindings = std::move(m_typeBindings);
+        m_typeBindings = BindTypeParams(decl->generic_params, typeArgs);
+        RegisterEnum(decl, instanceName);
+        m_typeBindings = std::move(savedBindings);
+
+        EnumInfo& info = m_enums[instanceName];
+        info.genericDecl = decl;
+        info.genericArgs = typeArgs;
+        return instanceName;
+    }
+
     std::string TypeDisplayName(const TypeInfo& type) const
     {
         if (type.llvmType->isStructTy())
@@ -2140,6 +2193,19 @@ private:
             if (!arg.llvmType->isPointerTy() || !arg.pointeeType)
                 return true;
             arg = TypeInfo(arg.pointeeType, arg.isUnsigned);
+        }
+
+        if (!param->generic_args.empty() && HasSymbol(m_genericEnums, param->name))
+        {
+            const EnumInfo* info = TaggedEnumOf(arg.llvmType);
+            const EnumDecl** decl = FindSymbol(m_genericEnums, param->name);
+            if (!info || !info->genericDecl || *decl != info->genericDecl || info->genericArgs.size() != param->generic_args.size())
+                return true;
+
+            for (size_t i = 0; i < param->generic_args.size(); i++)
+                if (!UnifyTypeParam(param->generic_args[i].get(), info->genericArgs[i], typeParams, inferred))
+                    return false;
+            return true;
         }
 
         if (!param->generic_args.empty())
@@ -3108,7 +3174,8 @@ private:
             if (tagged)
             {
                 auto* access = dynamic_cast<MemberAccess*>(case_stmt->value.get());
-                if (!access || FindEnumOf(access) != tagged)
+                TypeInfo taggedType(tagged->taggedType, false);
+                if (!access || !NamesEnum(access) || FindEnumOf(access, &taggedType) != tagged)
                     Error("A case of a match on '" + tagged->shortName + "' must be one of its values, like '" +
                           tagged->shortName + "." + tagged->order[0] + "'", case_stmt->value->line);
                 if (!handled.insert(access->member).second)
@@ -3157,6 +3224,7 @@ private:
     
     std::optional<TypedValue> TryEnumTest(BinaryExpr* binary)
     {
+        std::optional<TypedValue> preEvaluated;
         ExprNode* valueNode = nullptr;
         CallExpr* call = nullptr;
         MemberAccess* access = nullptr;
@@ -3166,12 +3234,22 @@ private:
         {
             call = dynamic_cast<CallExpr*>(side);
             access = dynamic_cast<MemberAccess*>(call ? call->callee.get() : side);
-            info = access ? FindEnumOf(access) : nullptr;
+            if (!access || !NamesEnum(access))
+                continue;
+            auto* id = static_cast<Identifier*>(access->object.get());
+            if (id->generic_args.empty() && HasSymbol(m_genericEnums, id->name))
+            {
+                preEvaluated = EvaluateRValue(other);
+                info = FindEnumOf(access, &preEvaluated->type);
+            }
+            else
+                info = FindEnumOf(access);
             if (info && info->taggedType)
             {
                 valueNode = other;
                 break;
             }
+            preEvaluated.reset();
         }
         if (!info || !info->taggedType)
             return std::nullopt;
@@ -3233,7 +3311,7 @@ private:
                       "condition, or part of one joined by '&&'", binary->line);
         }
 
-        TypedValue value = EvaluateRValue(valueNode);
+        TypedValue value = preEvaluated ? *preEvaluated : EvaluateRValue(valueNode);
         if (value.type.llvmType != info->taggedType)
             Error("Cannot compare '" + TypeDisplayName(value.type) + "' with '" + name + "'", binary->line);
 
@@ -3435,7 +3513,7 @@ private:
         
         if (auto* member = dynamic_cast<MemberAccess*>(node))
         {
-            if (auto enumValue = TryEnumValue(member))
+            if (auto enumValue = TryEnumValue(member, expectedType))
                 return *enumValue;
             TypedValue ptr = EvaluateLValue(member);
             return TypedValue(m_builder.CreateLoad(ptr.type.llvmType, ptr.value), ptr.type);
@@ -3454,7 +3532,7 @@ private:
         
         if (auto* call = dynamic_cast<CallExpr*>(node))
         {
-            if (auto value = TryEnumConstruct(call))
+            if (auto value = TryEnumConstruct(call, expectedType))
                 return *value;
             return EvaluateFunctionCall(call);
         }
@@ -3475,7 +3553,7 @@ private:
             return EvaluateBinaryExpr(binary);
 
         if (auto* ternary = dynamic_cast<TernaryExpr*>(node))
-            return EvaluateTernary(ternary);
+            return EvaluateTernary(ternary, expectedType);
 
         if (auto* typeofExpr = dynamic_cast<TypeofExpr*>(node))
             return EvaluateTypeof(typeofExpr);
@@ -3545,7 +3623,7 @@ private:
 
         auto* member = dynamic_cast<MemberAccess*>(cast->operand.get());
         auto* element = dynamic_cast<ArrayAccess*>(cast->operand.get());
-        if (targetType.llvmType->isPointerTy() && (element || (member && !TryEnumValue(member))))
+        if (targetType.llvmType->isPointerTy() && (element || (member && !NamesEnum(member))))
         {
             TypedValue place = EvaluateLValue(cast->operand.get());
             if (place.type.llvmType->isArrayTy())
@@ -3845,13 +3923,31 @@ private:
         Error("Cannot index non-array/non-pointer type", access->line);
     }
 
-    EnumInfo* FindEnumOf(MemberAccess* access)
+    EnumInfo* FindEnumOf(MemberAccess* access, const TypeInfo* hint = nullptr)
     {
         auto* id = dynamic_cast<Identifier*>(access->object.get());
-        if (!id || !id->generic_args.empty() || IsValueName(id->name))
+        if (!id || IsValueName(id->name))
             return nullptr;
 
-        EnumInfo* info = FindSymbol(m_enums, id->name);
+        EnumInfo* info = nullptr;
+        if (const EnumDecl** generic = FindSymbol(m_genericEnums, id->name))
+        {
+            if (!id->generic_args.empty())
+                info = &m_enums[InstantiateGenericEnum(id->name, id->generic_args, access->line)];
+            else
+            {
+                info = hint ? TaggedEnumOf(hint->llvmType) : nullptr;
+                if (info && info->genericDecl != *generic)
+                    Error("'" + id->name + "." + access->member + "' is not a '" + TypeDisplayName(*hint) + "'",
+                          access->line);
+                if (!info)
+                    Error("Cannot tell which '" + id->name + "' is meant by '" + id->name + "." + access->member +
+                          "'; use it where its type is known, or write '" + id->name + "<...>." + access->member + "'",
+                          access->line);
+            }
+        }
+        else if (id->generic_args.empty())
+            info = FindSymbol(m_enums, id->name);
         if (info && !info->values.count(access->member))
             Error("Unknown enum value: " + id->name + "." + access->member, access->line);
         return info;
@@ -3873,9 +3969,19 @@ private:
         return it == m_taggedEnums.end() ? nullptr : &m_enums[it->second];
     }
 
-    std::optional<TypedValue> TryEnumValue(MemberAccess* access)
+    bool NamesEnum(MemberAccess* access)
     {
-        EnumInfo* info = FindEnumOf(access);
+        auto* id = dynamic_cast<Identifier*>(access->object.get());
+        if (!id || IsValueName(id->name))
+            return false;
+        if (HasSymbol(m_genericEnums, id->name))
+            return true;
+        return id->generic_args.empty() && HasSymbol(m_enums, id->name);
+    }
+
+    std::optional<TypedValue> TryEnumValue(MemberAccess* access, const TypeInfo* hint = nullptr)
+    {
+        EnumInfo* info = FindEnumOf(access, hint);
         if (!info)
             return std::nullopt;
 
@@ -3894,12 +4000,12 @@ private:
         return TypedValue(ConstantStruct::get(info->taggedType, elements), TypeInfo(info->taggedType, false));
     }
 
-    std::optional<TypedValue> TryEnumConstruct(CallExpr* call)
+    std::optional<TypedValue> TryEnumConstruct(CallExpr* call, const TypeInfo* hint = nullptr)
     {
         auto* access = dynamic_cast<MemberAccess*>(call->callee.get());
         if (!access)
             return std::nullopt;
-        EnumInfo* info = FindEnumOf(access);
+        EnumInfo* info = FindEnumOf(access, hint);
         if (!info)
             return std::nullopt;
 
@@ -3927,7 +4033,7 @@ private:
 
     TypedValue EvaluateMemberAccess(MemberAccess* access)
     {
-        if (TryEnumValue(access))
+        if (NamesEnum(access))
             Error("Cannot assign to or take the address of enum value " + access->member, access->line);
 
         bool inPlace = IsLValueNode(access->object.get());
@@ -4087,12 +4193,13 @@ private:
         return TypedValue(structValue, TypeInfo(info.type, false));
     }
 
-    TypedValue EvaluateTernary(TernaryExpr* ternary)
+    TypedValue EvaluateTernary(TernaryExpr* ternary, const TypeInfo* expectedType = nullptr)
     {
         TypedValue cond = EvaluateRValue(ternary->condition.get());
         cond = EnsureBooleanType(cond, ternary->condition->line);
-        TypedValue thenVal = EvaluateRValue(ternary->then_expr.get());
-        TypedValue elseVal = EvaluateRValue(ternary->else_expr.get());
+        const TypeInfo* hint = expectedType && TaggedEnumOf(expectedType->llvmType) ? expectedType : nullptr;
+        TypedValue thenVal = EvaluateRValue(ternary->then_expr.get(), hint);
+        TypedValue elseVal = EvaluateRValue(ternary->else_expr.get(), hint);
         if (elseVal.type != thenVal.type)
             elseVal = CastValue(elseVal, thenVal.type, ternary->else_expr->line);
         return TypedValue(m_builder.CreateSelect(cond.value, thenVal.value, elseVal.value), thenVal.type);
@@ -4228,7 +4335,7 @@ private:
                                             dynamic_cast<CallExpr*>(binary->right.get()) != nullptr ||
                                             dynamic_cast<TernaryExpr*>(binary->right.get()) != nullptr;
                 if (auto* member = dynamic_cast<MemberAccess*>(binary->right.get()))
-                    rhsIsAggregateRValue |= FindEnumOf(member) != nullptr;
+                    rhsIsAggregateRValue |= NamesEnum(member);
 
                 TypedValue rhs = rhsIsAggregateRValue 
                     ? EvaluateRValue(binary->right.get(), &lhs.type)
@@ -4586,6 +4693,8 @@ private:
 
             baseType = GetBuiltinType(node->name, isUnsigned);
         }
+        else if (HasSymbol(m_genericEnums, node->name))
+            baseType = m_enums[InstantiateGenericEnum(node->name, node->generic_args, node->line)].taggedType;
         else
             baseType = m_structs[InstantiateGenericStruct(node->name, node->generic_args, node->line)].type;
         
@@ -4612,6 +4721,9 @@ private:
 
         if (!baseType && HasSymbol(m_genericStructs, node->name))
             Error("Generic struct '" + node->name + "' requires type arguments", node->line);
+
+        if (!baseType && HasSymbol(m_genericEnums, node->name))
+            Error("Generic enum '" + node->name + "' requires type arguments", node->line);
 
         if (!baseType)
             Error("Unknown type: " + node->name + LookupHint(node->name), node->line);
@@ -4960,6 +5072,7 @@ private:
     std::vector<PendingInstance> m_pendingInstances;
     std::unordered_map<std::string, TypeInfo> m_typeBindings;
     std::unordered_map<std::string, EnumInfo> m_enums;
+    std::unordered_map<std::string, const EnumDecl*> m_genericEnums;
     std::unordered_map<std::string, AliasDecl*> m_aliases;
     std::vector<std::string> m_aliasResolutionStack;
     std::unordered_map<std::string, Variable> m_locals;
