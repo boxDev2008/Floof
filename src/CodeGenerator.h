@@ -69,6 +69,7 @@ class CodeGenerator
         TypeInfo type;
         Value* storage;
         bool isConst;
+        bool byPointer = false;
 
         Variable() = default;
         Variable(const TypeInfo& t, Value* s, bool c) : type(t), storage(s), isConst(c) {}
@@ -3099,10 +3100,11 @@ private:
         TypedValue matchValue = EvaluateRValue(stmt->value.get());
 
         EnumInfo* tagged = TaggedEnumOf(matchValue.type.llvmType);
+        const bool inPlace = !tagged && (tagged = TaggedEnumBehind(matchValue.type));
         Value* payload = nullptr;
         if (tagged)
         {
-            Value* slot = SpillToTemporary(matchValue.value, tagged->taggedType);
+            Value* slot = inPlace ? matchValue.value : SpillToTemporary(matchValue.value, tagged->taggedType);
             payload = m_builder.CreateStructGEP(tagged->taggedType, slot, tagged->payloadIndex);
             matchValue = TypedValue(
                 m_builder.CreateLoad(tagged->baseType.llvmType, m_builder.CreateStructGEP(tagged->taggedType, slot, tagged->tagIndex)),
@@ -3192,7 +3194,7 @@ private:
             
             m_builder.SetInsertPoint(caseBB);
             if (variant)
-                BindPatternValues(case_stmt.get(), *variant, payload);
+                BindPatternValues(case_stmt.get(), *variant, payload, inPlace);
             GenerateBlock(case_stmt->body.get(), returnType);
             if (!m_builder.GetInsertBlock()->hasTerminator())
                 m_builder.CreateBr(endBB);
@@ -3230,7 +3232,10 @@ private:
             if (id->generic_args.empty() && HasSymbol(m_generics.enums, id->name))
             {
                 preEvaluated = EvaluateRValue(other);
-                info = FindEnumOf(access, &preEvaluated->type);
+                TypeInfo hint = preEvaluated->type;
+                if (EnumInfo* behind = TaggedEnumBehind(hint))
+                    hint = TypeInfo(behind->taggedType, false);
+                info = FindEnumOf(access, &hint);
             }
             else
                 info = FindEnumOf(access);
@@ -3302,10 +3307,11 @@ private:
         }
 
         TypedValue value = preEvaluated ? *preEvaluated : EvaluateRValue(valueNode);
-        if (value.type.llvmType != info->taggedType)
+        const bool inPlace = value.type.llvmType != info->taggedType && TaggedEnumBehind(value.type) == info;
+        if (value.type.llvmType != info->taggedType && !inPlace)
             Error("Cannot compare '" + TypeDisplayName(value.type) + "' with '" + name + "'", binary->line);
 
-        Value* slot = SpillToTemporary(value.value, info->taggedType);
+        Value* slot = inPlace ? value.value : SpillToTemporary(value.value, info->taggedType);
         Value* tag = m_builder.CreateLoad(info->baseType.llvmType,
             m_builder.CreateStructGEP(info->taggedType, slot, info->tagIndex));
         Value* matched = m_builder.CreateICmpEQ(tag, EnumTag(*info, access->member));
@@ -3313,15 +3319,13 @@ private:
         if (call)
         {
             Value* payload = m_builder.CreateStructGEP(info->taggedType, slot, info->payloadIndex);
-            Function* function = m_builder.GetInsertBlock()->getParent();
             Value* fieldsMatch = m_builder.getTrue();
             for (size_t i = 0; i < call->args.size(); i++)
             {
                 if (args[i] == Arg::Skip)
                     continue;
                 const TypeInfo& field = variant.fields[i];
-                Value* stored = m_builder.CreateLoad(field.llvmType,
-                    m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i));
+                Value* address = m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i);
 
                 if (args[i] == Arg::Compare)
                 {
@@ -3331,17 +3335,14 @@ private:
                     TypedValue expected = EvaluateRValue(call->args[i].get(), &field);
                     if (expected.type != field)
                         expected = CastValue(expected, field, call->args[i]->line);
+                    Value* stored = m_builder.CreateLoad(field.llvmType, address);
                     Value* same = CreateEquality(stored, expected.value, field.llvmType->isFloatingPointTy(), true);
                     fieldsMatch = m_builder.CreateAnd(fieldsMatch, same);
                     continue;
                 }
 
                 const std::string& local = static_cast<Identifier*>(call->args[i].get())->name;
-                IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
-                std::string scopedName = local + '.' + std::to_string(m_fn.currentScope);
-                AllocaInst* storage = entry.CreateAlloca(field.llvmType, nullptr, scopedName);
-                m_builder.CreateStore(stored, storage);
-                m_fn.locals[scopedName] = Variable(field, storage, false);
+                BindPatternName(local, field, address, inPlace);
             }
             matched = m_builder.CreateSelect(matched, fieldsMatch, m_builder.getFalse());
         }
@@ -3350,9 +3351,8 @@ private:
         return TypedValue(result, TypeInfo(m_builder.getInt1Ty(), false));
     }
 
-    void BindPatternValues(MatchCase* case_stmt, const EnumVariant& variant, Value* payload)
+    void BindPatternValues(MatchCase* case_stmt, const EnumVariant& variant, Value* payload, bool inPlace)
     {
-        Function* function = m_builder.GetInsertBlock()->getParent();
         for (size_t i = 0; i < case_stmt->bindings.size(); i++)
         {
             const std::string& name = case_stmt->bindings[i];
@@ -3363,12 +3363,8 @@ private:
             if (m_fn.locals.count(scopedName))
                 Error("'" + name + "' is declared twice in this match case", case_stmt->value->line);
 
-            const TypeInfo& field = variant.fields[i];
-            IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
-            AllocaInst* storage = entry.CreateAlloca(field.llvmType, nullptr, scopedName);
-            Value* source = m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i);
-            m_builder.CreateStore(m_builder.CreateLoad(field.llvmType, source), storage);
-            m_fn.locals[scopedName] = Variable(field, storage, false);
+            BindPatternName(name, variant.fields[i], m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i),
+                            inPlace);
         }
     }
 
@@ -3957,6 +3953,32 @@ private:
     {
         auto it = m_types.taggedEnums.find(type);
         return it == m_types.taggedEnums.end() ? nullptr : &m_types.enums[it->second];
+    }
+
+    EnumInfo* TaggedEnumBehind(const TypeInfo& type)
+    {
+        if (!type.llvmType->isPointerTy() || !type.pointeeType || type.functionInfo || IsMultiLevelPointer(type))
+            return nullptr;
+        return TaggedEnumOf(type.pointeeType);
+    }
+
+    void BindPatternName(const std::string& name, const TypeInfo& field, Value* address, bool inPlace)
+    {
+        Function* function = m_builder.GetInsertBlock()->getParent();
+        IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
+        std::string scopedName = name + '.' + std::to_string(m_fn.currentScope);
+        if (inPlace)
+        {
+            AllocaInst* slot = entry.CreateAlloca(m_builder.getPtrTy(), nullptr, scopedName + ".addr");
+            m_builder.CreateStore(address, slot);
+            Variable var(field, slot, false);
+            var.byPointer = true;
+            m_fn.locals[scopedName] = var;
+            return;
+        }
+        AllocaInst* storage = entry.CreateAlloca(field.llvmType, nullptr, scopedName);
+        m_builder.CreateStore(m_builder.CreateLoad(field.llvmType, address), storage);
+        m_fn.locals[scopedName] = Variable(field, storage, false);
     }
 
     bool NamesEnum(MemberAccess* access)
@@ -4936,7 +4958,15 @@ private:
             Scope& scope = m_fn.scopes[scopeIdx];
             std::string scopedName = name + '.' + std::to_string(scope.id);
             if (m_fn.locals.find(scopedName) != m_fn.locals.end())
-                return m_fn.locals[scopedName];
+            {
+                Variable var = m_fn.locals[scopedName];
+                if (var.byPointer)
+                {
+                    var.storage = m_builder.CreateLoad(m_builder.getPtrTy(), var.storage, name + ".addr");
+                    var.byPointer = false;
+                }
+                return var;
+            }
             scopeIdx = scope.parent;
         }
         
