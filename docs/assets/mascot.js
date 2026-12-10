@@ -3,7 +3,7 @@
   if (!root) return;
 
   const INK = "#2B1F4A";
-  const TEAR = "#8fd0ff";
+  const BUBBLE = "#8fd0ff";
   const EAR_OUTER = "M136,236 C80,184 52,114 64,44 C72,22 102,18 114,36 C130,16 168,22 174,46 C206,44 228,72 216,100 C244,118 270,140 288,168 Z";
   const EAR_INNER = "M142,196 C112,156 92,110 94,66 C144,92 196,124 232,160 Z";
   const BODY = "M256,126 C260,88 328,102 317,138 C335,105 393,143 369,173 C399,149 437,207 404,225 C440,214 454,282 416,286 C454,290 440,358 404,347 C437,365 399,423 369,399 C393,429 335,467 317,434 C328,470 260,484 256,446 C252,484 184,470 195,434 C177,467 119,429 143,399 C113,423 75,365 108,347 C72,358 58,290 96,286 C58,282 72,214 108,225 C75,207 113,149 143,173 C119,143 177,105 195,138 C184,102 252,88 256,126 Z";
@@ -33,7 +33,6 @@
     sleepy:    both((x) => `<path d="M${x - 20},304 L${x + 20},304" ${line}/>`),
     half:      both(halfEye),
     annoyed:   both(halfEye) + brows(268, 282),
-    sad:       both((x) => dot(x, 304, 19, true)) + brows(276, 262) + `<ellipse class="m-tear" cx="186" cy="328" rx="6" ry="8" fill="${TEAR}"/>`,
     shy:       both((x, s) => `<path d="M${x - 16 * s},288 L${x + 14 * s},302 L${x - 16 * s},316" ${line} stroke-width="11"/>` +
                  [-1, 0, 1].map((i) => `<path d="M${x - 24 * s + i * 14 - 5},352 L${x - 24 * s + i * 14 + 5},332" fill="none" stroke="#ff6fa8" stroke-width="6" stroke-linecap="round"/>`).join("")),
     squeeze:   both((x, s) => `<path d="M${x - 18 * s},284 L${x + 18 * s},300 L${x - 18 * s},316" ${line}/>`),
@@ -46,7 +45,7 @@
     wobbly: `<path d="M222,306 Q234,294 246,306 Q258,318 270,306 Q282,294 292,304" ${line} stroke-width="10"/>`,
     pout:   `<path d="M238,314 Q256,298 274,314" ${line} stroke-width="10"/>`,
     yawn:   `<ellipse class="m-yawn" cx="256" cy="316" rx="20" ry="28" fill="${INK}"/><ellipse cx="256" cy="334" rx="12" ry="7" fill="#ff8fb8"/>`,
-    snore:  `<path d="M242,304 Q256,311 270,304" ${line} stroke-width="10"/><g class="m-bubble"><circle cx="294" cy="318" r="18" fill="#bfe6ff" fill-opacity=".6" stroke="${TEAR}" stroke-width="4"/><circle cx="288" cy="311" r="4" fill="#fff"/></g>`,
+    snore:  `<path d="M242,304 Q256,311 270,304" ${line} stroke-width="10"/><g class="m-bubble"><circle cx="294" cy="318" r="18" fill="#bfe6ff" fill-opacity=".6" stroke="${BUBBLE}" stroke-width="4"/><circle cx="288" cy="311" r="4" fill="#fff"/></g>`,
     tiny:   `<path d="M244,306 Q250,313 256,306 Q262,313 268,306" ${line} stroke-width="8"/>`,
   };
 
@@ -85,7 +84,6 @@
     deepsleep: { eyes: "closed",    mouth: "snore" },
     yawn:      { eyes: "sleepy",    mouth: "yawn" },
     shy:       { eyes: "shy",       mouth: "tiny",   blush: true },
-    sad:       { eyes: "sad",       mouth: "pout" },
   };
   const SLEEPING = new Set(["drowsy", "sleepy", "deepsleep"]);
   const PETTED = new Set(["petting", "love", "bliss"]);
@@ -129,7 +127,6 @@
   const HEART = '<svg viewBox="-16 -20 32 32" width="22" height="22"><path d="M0,9 C-15,-3 -12,-19 0,-11 C12,-19 15,-3 0,9 Z" fill="#ff8fb8"/></svg>';
   const sparkSvg = (c, s) => `<svg viewBox="0 0 20 20" width="${s}" height="${s}"><path d="M10 0 L12 8 L20 10 L12 12 L10 20 L8 12 L0 10 L8 8 Z" fill="${c}"/></svg>`;
   const SPARK = sparkSvg("#b48cff", 16);
-  const DROP = `<svg viewBox="0 0 12 18" width="10" height="15"><path d="M6 0 C6 0 12 8 12 12 A6 6 0 0 1 0 12 C0 8 6 0 6 0Z" fill="${TEAR}"/></svg>`;
   const PUFF = '<svg viewBox="0 0 34 20" width="30" height="18"><circle cx="9" cy="12" r="7" fill="#d6cfe8"/><circle cx="18" cy="8" r="8" fill="#d6cfe8"/><circle cx="26" cy="12" r="6" fill="#d6cfe8"/></svg>';
   const word = (w) => `<span class="z">${w}</span>`;
 
@@ -206,8 +203,9 @@
     particle(SPARK, "spark");
   });
 
-  // eyes follow the cursor (except when shy)
+  // eyes follow the cursor (except when shy); touch input doesn't count
   document.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
     const r = svg.getBoundingClientRect();
     const cx = r.left + r.width / 2, cy = r.top + r.height * 0.58;
     const dx = e.clientX - cx, dy = e.clientY - cy;
@@ -217,20 +215,16 @@
     if ((mood === "drowsy" && d < 220) || (mood === "sleepy" && d < 140)) wake();
   });
 
-  // leaving the page makes it sad, and if you stay away it falls asleep
+  // if you leave the page for a while it falls asleep
   let awayAt = 0;
   const leave = () => { if (!awayAt) awayAt = performance.now(); };
-  function back() {
-    if (!awayAt) return;
-    awayAt = 0;
-    if (mood === "sad") { lastActive = performance.now(); setMood("idle"); }
-  }
+  const back = () => { awayAt = 0; };
   document.addEventListener("pointerout", (e) => { if (!e.relatedTarget) leave(); });
   document.addEventListener("pointerover", back);
   document.addEventListener("visibilitychange", () => document.hidden ? leave() : back());
 
-  // mood loop: blinking, calming down, missing you, falling asleep
-  let nextBlink = performance.now() + 2500, lastZ = 0, lastTear = 0;
+  // mood loop: blinking, calming down, falling asleep
+  let nextBlink = performance.now() + 2500, lastZ = 0;
   function tick(now) {
     petScore *= 0.94;
     if (moodUntil && now > moodUntil) { moodUntil = 0; next(); }
@@ -241,11 +235,7 @@
       play(["blink", 140]);
       nextBlink = now + 2200 + Math.random() * 3800;
     }
-    if (awayAt) {
-      if (now - awayAt > 2500 && (mood === "idle" || mood === "content")) setMood("sad");
-      if (mood === "sad" && now - awayAt > 9000) { lastActive = now - 12000; setMood("drowsy"); }
-    }
-    if (mood === "sad" && now - lastTear > 2600) { particle(DROP, "tear", 31, 62); lastTear = now; }
+    if (awayAt && now - awayAt > 9000 && (mood === "idle" || mood === "content")) { lastActive = now - 12000; setMood("drowsy"); }
     const idleFor = now - lastActive;
     if (mood === "idle" && idleFor > 12000) setMood("drowsy");
     if (mood === "drowsy" && idleFor > 22000) setMood("sleepy");

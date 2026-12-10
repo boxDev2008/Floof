@@ -132,7 +132,7 @@ html { scroll-padding-top: 5rem; }
 .m-blush ellipse { transition: fill .3s; }
 #mascot.blushing .m-blush { opacity: .6; }
 .m-eyes { transition: transform .12s ease-out; }
-.m-spin, .m-pulse, .m-bubble, .m-tear, .m-yawn { transform-box: fill-box; transform-origin: center; }
+.m-spin, .m-pulse, .m-bubble, .m-yawn { transform-box: fill-box; transform-origin: center; }
 
 /* happy */
 .is-idle .m-body, .is-blink .m-body { animation: m-breathe 3.2s ease-in-out infinite; }
@@ -154,11 +154,6 @@ html { scroll-padding-top: 5rem; }
 .is-annoyed .m-ear { transform: rotate(-14deg); }
 .is-dizzy .m-body { animation: m-dizzy .6s ease-in-out infinite; }
 .m-spin { animation: m-spin 1s linear infinite; }
-
-/* sad */
-.is-sad .m-body { transform: translateY(8px) scale(.98, .97); animation: m-breathe 4s ease-in-out infinite; }
-.is-sad .m-ear { transform: rotate(-22deg); }
-.m-tear { animation: m-well 1.6s ease-in-out infinite; }
 
 /* sleepy */
 .is-drowsy .m-body { animation: m-nod 3.4s ease-in-out infinite; }
@@ -182,7 +177,6 @@ html { scroll-padding-top: 5rem; }
 @keyframes m-giggle { 0%,100% { transform: scale(1.03,.97) rotate(-4deg); } 50% { transform: scale(1.03,.97) rotate(4deg); } }
 @keyframes m-sway { 0%,100% { transform: rotate(-5deg) translateY(2px); } 50% { transform: rotate(-2deg) translateY(2px); } }
 @keyframes m-pulse { 50% { transform: scale(1.18); } }
-@keyframes m-well { 0%,100% { transform: scale(.7); } 50% { transform: scale(1.1) translateY(3px); } }
 @keyframes m-nod { 0%,45%,100% { transform: none; } 75% { transform: rotate(4deg) translateY(5px); } 82% { transform: rotate(-1deg) translateY(-2px); } }
 @keyframes m-deep { 0%,100% { transform: translateY(10px) scale(1.04,.94); } 50% { transform: translateY(10px) scale(1.07,.9); } }
 @keyframes m-bubble { 0%,100% { transform: scale(.35); } 60% { transform: scale(1.15); } }
@@ -197,13 +191,11 @@ html { scroll-padding-top: 5rem; }
 .m-particle.ha { top: 5%; animation-duration: 1s; }
 .m-particle .z { font: 600 18px "IBM Plex Mono", monospace; color: #958cae; }
 .m-particle.ha .z { color: #ff8fb8; font-size: 15px; }
-.m-particle.tear { animation: m-fall .9s ease-in forwards; }
 .m-particle.puff { animation: m-puff 1s ease-out forwards; }
 @keyframes m-float {
   0% { opacity: 0; transform: translate(0, 0) scale(.6) rotate(0); }
   15% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--dx), -90px) scale(1.1) rotate(var(--rot)); }
 }
-@keyframes m-fall { 0% { opacity: 0; transform: scale(.5); } 20% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translate(calc(var(--dx) * .3), 60px); } }
 @keyframes m-puff { 0% { opacity: 0; transform: scale(.4); } 25% { opacity: .9; } 100% { opacity: 0; transform: translate(var(--dx), -30px) scale(1.4); } }
 @media (prefers-reduced-motion: reduce) { .m-body, .m-ear, .m-particle, .m-svg * { animation: none !important; } }
