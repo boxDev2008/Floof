@@ -70,7 +70,7 @@ pub i32 main()
 
 ## Building
 
-You need **clang** and **LLVM**.
+You need **clang** and the **LLVM** and **LLD** libraries. Compiled Floof programs are linked by an LLD built into the compiler, so using Floof needs no clang, only the system C libraries (libc development files on Linux, the MSVC build tools and Windows SDK on Windows).
 
 **Linux**
 

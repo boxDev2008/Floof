@@ -2,6 +2,7 @@
 #include "CodeGenerator.h"
 #include "Lsp.h"
 #include "Stdlib.h"
+#include "Linker.h"
 
 #include <iostream>
 #include <filesystem>
@@ -18,8 +19,6 @@
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#else
-#include <sys/wait.h>
 #endif
 
 namespace fs = std::filesystem;
@@ -334,29 +333,31 @@ static std::vector<CompileTask> compileReachable(const std::vector<std::string>&
     return all;
 }
 
-static void link(const std::vector<fs::path>& objects, const Options& opt, const std::set<std::string>& requiredLibraries)
+static void link(const std::vector<fs::path>& objects, const Options& opt, const std::set<std::string>& requiredLibraries,
+                 const llvm::Triple& triple)
 {
-    auto quote = [](const fs::path& p) { return "\"" + p.string() + "\""; };
-
-    std::string cmd = "clang -o " + quote(opt.output);
-    for (const auto& o : objects)          cmd += " " + quote(o);
-    for (const auto& i : opt.linkInputs)   cmd += " " + quote(i);
-    if (opt.debug) cmd += " -g -O0";
-    for (const auto& p : opt.libraryPaths) cmd += " -L" + quote(p);
+    linker::Job job;
+    job.triple = triple;
+    job.output = opt.output;
+    job.debug = opt.debug;
+    job.runtimeDir = stdlib::Root() / "build" / "runtime";
+    job.inputs = objects;
+    job.inputs.insert(job.inputs.end(), opt.linkInputs.begin(), opt.linkInputs.end());
+    job.libraryPaths = opt.libraryPaths;
     if (fs::path thirdParty = stdlib::Root() / "build" / "third_party"; fs::is_directory(thirdParty))
-        cmd += " -L" + quote(thirdParty);
-    for (const auto& l : requiredLibraries) cmd += " -l" + l;
-    for (const auto& l : opt.libraries)     cmd += " -l" + l;
+        job.libraryPaths.push_back(thirdParty.string());
+    job.libraries.assign(requiredLibraries.begin(), requiredLibraries.end());
+    job.libraries.insert(job.libraries.end(), opt.libraries.begin(), opt.libraries.end());
 
-    std::cout << C::DIM << "  └─ " << C::RESET << "Linking...";
+    std::cout << C::DIM << "  └─ " << C::RESET << "Linking..." << std::flush;
     auto t0 = Clock::now();
-    int rc = system(cmd.c_str());
+    std::string warnings;
+    try { warnings = linker::Link(job); }
+    catch (...) { std::cout << "\n"; throw; }
     double elapsed = Seconds(Clock::now() - t0).count();
 
-    if (rc != 0)
-        throw std::runtime_error("Linking failed with code: " + std::to_string(rc));
-
     std::cout << C::DIM << " (" << fmtSeconds(elapsed) << ")" << C::RESET << "\n";
+    if (!warnings.empty()) std::cout << C::BYELLOW << warnings << C::RESET << "\n";
 }
 
 static fs::path makeTempDir(void)
@@ -428,7 +429,7 @@ static void compile(Options opt)
     }
     if (!opt.output.parent_path().empty())
         fs::create_directories(opt.output.parent_path());
-    link(objects, opt, collectRequiredLibraries(modules, used));
+    link(objects, opt, collectRequiredLibraries(modules, used), tm->getTargetTriple());
 
     double total = Seconds(Clock::now() - t0).count();
     std::cout << "\n" << C::BGREEN << "✓ " << C::BOLD << "Build completed successfully! " << C::DIM << '(' << fmtSeconds(total) << ")\n\n" << C::RESET;

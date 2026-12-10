@@ -46,7 +46,8 @@ zstd_sources() {
 fetch_llvm() {
     local archive="$1" dir="$2"
     shift 2
-    if [ -f "$CACHE/$dir/.done" ]; then return; fi
+    # .done records the extracted patterns, so adding a pattern re-extracts the archive
+    if [ -f "$CACHE/$dir/.done" ] && [ "$(cat "$CACHE/$dir/.done")" = "$*" ]; then return; fi
     if [ ! -f "$CACHE/$archive" ]; then
         echo "downloading $archive"
         curl -fsSL -o "$CACHE/$archive.part" "$LLVM_URL/$archive"
@@ -56,7 +57,7 @@ fetch_llvm() {
     rm -rf "$CACHE/$dir"
     mkdir -p "$CACHE/$dir"
     tar --use-compress-program="zstd -d --long=31" -xf "$CACHE/$archive" -C "$CACHE/$dir" --strip-components=1 --wildcards "$@"
-    touch "$CACHE/$dir/.done"
+    echo "$*" > "$CACHE/$dir/.done"
     rm -f "$CACHE/$archive"
 }
 
@@ -99,7 +100,8 @@ linux_lib() {
 build_linux() {
     local llvm="$CACHE/llvm-linux" out="$DIST/floof-linux-x64"
     fetch_llvm "LLVM-$LLVM_VERSION-Linux-X64.tar.zst" llvm-linux \
-        '*/include/llvm/*' '*/include/llvm-c/*' '*/lib/libLLVM*.a' '*/bin/llvm-config'
+        '*/include/llvm/*' '*/include/llvm-c/*' '*/include/lld/*' '*/lib/libLLVM*.a' '*/lib/liblld*.a' '*/bin/llvm-config' \
+        '*/lib/clang/*/lib/*/libclang_rt.builtins.a' '*/lib/clang/*/lib/*/clang_rt.crt*.o'
 
     echo "building linux third-party libraries"
     "$TP/build.sh" > /dev/null
@@ -114,11 +116,16 @@ build_linux() {
     echo "building floof (linux)"
     stage "$out"
     clang++ -std=c++20 -O2 -DNDEBUG -fPIC -fexceptions -I"$ROOT/src" -I"$llvm/include" \
-        "$ROOT/src/main.cpp" -o "$out/floof" \
+        "$ROOT/src/main.cpp" "$ROOT/tools/dist/polly_stub.cpp" -o "$out/floof" \
+        "$llvm/lib/liblldELF.a" "$llvm/lib/liblldCommon.a" \
         $("$llvm/bin/llvm-config" --link-static --ldflags --libs all | sed 's/-lPolly[A-Za-z]*//g') \
         "$CACHE/linux-deps/libz.a" "$CACHE/linux-deps/libzstd.a" -lrt -ldl -lm -lpthread \
         -static-libstdc++ -static-libgcc
     strip "$out/floof"
+    local rt
+    rt="$(dirname "$(find "$llvm/lib/clang" -path '*x86_64*' -name libclang_rt.builtins.a | head -1)")"
+    mkdir -p "$out/lib/build/runtime"
+    cp "$rt/libclang_rt.builtins.a" "$rt/clang_rt.crtbegin.o" "$rt/clang_rt.crtend.o" "$out/lib/build/runtime/"
     cp "$ROOT"/lib/build/third_party/*.a "$out/lib/build/third_party/"
     package floof-linux-x64
 }
@@ -186,7 +193,8 @@ build_windows() {
     local llvm="$CACHE/llvm-windows" out="$DIST/floof-windows-x64"
     setup_windows_sdk
     fetch_llvm "clang+llvm-$LLVM_VERSION-x86_64-pc-windows-msvc.tar.zst" llvm-windows \
-        '*/include/llvm/*' '*/include/llvm-c/*' '*/lib/LLVM*.lib'
+        '*/include/llvm/*' '*/include/llvm-c/*' '*/include/lld/*' '*/lib/LLVM*.lib' '*/lib/lld*.lib' \
+        '*/lib/clang/*/lib/windows/clang_rt.builtins-x86_64.lib'
 
     [ -d "$TP_SRC/box2d" ] || "$TP/build.sh" > /dev/null
 
@@ -201,6 +209,7 @@ build_windows() {
     win_lib "$CACHE/win-deps/zlib.lib" "$CACHE/win-deps/zlib" /MT \
         -- $(printf "$CACHE/src/zlib/%s.c " "${ZLIB_SOURCES[@]}")
     win_lib "$CACHE/win-deps/zstd.lib" "$CACHE/win-deps/zstd" /MT -DZSTD_DISABLE_ASM -- $(zstd_sources)
+    win_lib "$CACHE/win-deps/libxml2_stub.lib" "$CACHE/win-deps/libxml2_stub" /MT -- "$ROOT/tools/dist/libxml2_stub.c"
 
     echo "building floof (windows)"
     local llvm_libs=()
@@ -210,9 +219,11 @@ build_windows() {
     clang-cl --target=x86_64-pc-windows-msvc -fuse-ld=lld /nologo /std:c++20 /O2 /MT /EHsc /DNDEBUG /D_CRT_SECURE_NO_WARNINGS \
         "${WIN_INCLUDES[@]}" /I"$ROOT/src" /I"$llvm/include" \
         /Fo"$CACHE/floof-main.obj" /Fe"$out/floof.exe" "$ROOT/src/main.cpp" \
-        /link "${WIN_LIBPATHS[@]}" /libpath:"$llvm/lib" "${llvm_libs[@]}" \
-        "$CACHE/win-deps/zlib.lib" "$CACHE/win-deps/zstd.lib" version.lib ntdll.lib
+        /link "${WIN_LIBPATHS[@]}" /libpath:"$llvm/lib" lldCOFF.lib lldCommon.lib "${llvm_libs[@]}" \
+        "$CACHE/win-deps/zlib.lib" "$CACHE/win-deps/zstd.lib" "$CACHE/win-deps/libxml2_stub.lib" version.lib ntdll.lib
     rm -f "$out/floof.lib" "$out/floof.exp"
+    mkdir -p "$out/lib/build/runtime"
+    cp "$(find "$llvm/lib/clang" -name clang_rt.builtins-x86_64.lib | head -1)" "$out/lib/build/runtime/clang_rt.builtins.lib"
     package floof-windows-x64
 }
 
