@@ -163,7 +163,7 @@ public:
     CodeGenerator(LLVMContext& ctx, const ModuleAST& ast, const std::string& moduleName, 
                   std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable,
                   const Triple& triple, const DataLayout& dataLayout) 
-        : m_context(ctx), m_builder(ctx), m_loopContext()
+        : m_context(ctx), m_builder(ctx)
     {
         m_module = std::make_unique<Module>(moduleName, ctx);
         m_module->setTargetTriple(triple);
@@ -187,7 +187,7 @@ public:
     std::set<std::string> UsedModules() const
     {
         std::set<std::string> used;
-        for (const auto& [value, owners] : m_importOwners)
+        for (const auto& [value, owners] : m_imports.owners)
             if (!value->use_empty())
                 used.insert(owners.begin(), owners.end());
         return used;
@@ -219,7 +219,7 @@ private:
                 continue;
 
             auto add = [&](const auto& decl, DeclKind kind) {
-                m_declIndex[QualifyName(decl->ns, decl->name)].push_back(
+                m_imports.declIndex[QualifyName(decl->ns, decl->name)].push_back(
                     {&name, decl.get(), kind, &decl->ns->path, decl->is_pub});
             };
             for (const auto& decl : module->structs) add(decl, DeclKind::Struct);
@@ -239,8 +239,8 @@ private:
 
     void ImportIndexed(const std::string& key, DeclKind kind)
     {
-        auto it = m_declIndex.find(key);
-        if (it == m_declIndex.end())
+        auto it = m_imports.declIndex.find(key);
+        if (it == m_imports.declIndex.end())
             return;
         for (const auto& entry : it->second)
             if (entry.kind == kind && IsVisible(*entry.module, entry.isPub))
@@ -249,31 +249,31 @@ private:
 
     void ImportDecl(const ImportableDecl& entry)
     {
-        if (!m_importedDecls.insert(entry.decl).second)
+        if (!m_imports.decls.insert(entry.decl).second)
             return;
 
         if (entry.isPub)
-            m_privateKeys.erase(KeyOf(entry));
-        else if (!m_importedKeys.count(KeyOf(entry)))
-            m_privateKeys[KeyOf(entry)] = *entry.module;
-        m_importedKeys.insert(KeyOf(entry));
+            m_imports.privateKeys.erase(KeyOf(entry));
+        else if (!m_imports.keys.count(KeyOf(entry)))
+            m_imports.privateKeys[KeyOf(entry)] = *entry.module;
+        m_imports.keys.insert(KeyOf(entry));
 
         switch (entry.kind)
         {
             case DeclKind::Alias:
             {
                 auto* decl = static_cast<const AliasDecl*>(entry.decl);
-                RejectDuplicate(m_aliases, decl->ns, decl->name, entry);
-                m_aliases[QualifyName(decl->ns, decl->name)] = const_cast<AliasDecl*>(decl);
+                RejectDuplicate(m_types.aliases, decl->ns, decl->name, entry);
+                m_types.aliases[QualifyName(decl->ns, decl->name)] = const_cast<AliasDecl*>(decl);
                 break;
             }
             case DeclKind::Enum:
             {
                 auto* decl = static_cast<const EnumDecl*>(entry.decl);
-                RejectDuplicate(m_enums, decl->ns, decl->name, entry);
-                RejectDuplicate(m_genericEnums, decl->ns, decl->name, entry);
+                RejectDuplicate(m_types.enums, decl->ns, decl->name, entry);
+                RejectDuplicate(m_generics.enums, decl->ns, decl->name, entry);
                 if (!decl->generic_params.empty())
-                    m_genericEnums[QualifyName(decl->ns, decl->name)] = decl;
+                    m_generics.enums[QualifyName(decl->ns, decl->name)] = decl;
                 else
                     RegisterEnum(decl);
                 break;
@@ -281,11 +281,11 @@ private:
             case DeclKind::Struct:
             {
                 auto* decl = static_cast<const StructDecl*>(entry.decl);
-                RejectDuplicate(m_structs, decl->ns, decl->name, entry);
-                RejectDuplicate(m_genericStructs, decl->ns, decl->name, entry);
+                RejectDuplicate(m_types.structs, decl->ns, decl->name, entry);
+                RejectDuplicate(m_generics.structs, decl->ns, decl->name, entry);
                 if (!decl->generic_params.empty())
-                    m_genericStructs[QualifyName(decl->ns, decl->name)] = decl;
-                else if (m_deferStructBodies)
+                    m_generics.structs[QualifyName(decl->ns, decl->name)] = decl;
+                else if (m_types.deferStructBodies)
                     DeclareStruct(decl, QualifyName(decl->ns, decl->name));
                 else
                     RegisterStruct(decl, QualifyName(decl->ns, decl->name));
@@ -294,17 +294,17 @@ private:
             case DeclKind::Global:
             {
                 auto* decl = static_cast<const GlobalVarDecl*>(entry.decl);
-                RejectDuplicate(m_globals, decl->ns, decl->name, entry);
-                m_importOwners[ImportGlobal(decl)].insert(*entry.unit);
+                RejectDuplicate(m_globals.vars, decl->ns, decl->name, entry);
+                m_imports.owners[ImportGlobal(decl)].insert(*entry.unit);
                 break;
             }
             case DeclKind::Proc:
             {
                 auto* proc = static_cast<const ProcDecl*>(entry.decl);
                 if (proc->generic_params.empty())
-                    m_importOwners[DeclareFunction(proc, GlobalValue::ExternalLinkage).function].insert(*entry.unit);
+                    m_imports.owners[DeclareFunction(proc, GlobalValue::ExternalLinkage).function].insert(*entry.unit);
                 else
-                    m_genericProcs[QualifyName(proc->ns, proc->name)].push_back(proc);
+                    m_generics.procs[QualifyName(proc->ns, proc->name)].push_back(proc);
                 break;
             }
         }
@@ -342,7 +342,7 @@ private:
         );
         if (const AttributeNode* align = FindAttribute(decl->attributes, "align"))
             globalVar->setAlignment(Align(AttributeResolver::AlignValue(*align)));
-        m_globals[name] = {type, globalVar, IsTopLevelConst(decl->type.get())};
+        m_globals.vars[name] = {type, globalVar, IsTopLevelConst(decl->type.get())};
         return globalVar;
     }
 
@@ -356,10 +356,10 @@ private:
 
     DeclKind KindOfTable(const void* table) const
     {
-        if (table == &m_structs || table == &m_genericStructs) return DeclKind::Struct;
-        if (table == &m_enums || table == &m_genericEnums) return DeclKind::Enum;
-        if (table == &m_aliases) return DeclKind::Alias;
-        if (table == &m_globals) return DeclKind::Global;
+        if (table == &m_types.structs || table == &m_generics.structs) return DeclKind::Struct;
+        if (table == &m_types.enums || table == &m_generics.enums) return DeclKind::Enum;
+        if (table == &m_types.aliases) return DeclKind::Alias;
+        if (table == &m_globals.vars) return DeclKind::Global;
         return DeclKind::Proc;
     }
 
@@ -374,7 +374,7 @@ private:
             auto it = table.find(key);
             if (it == table.end())
                 return nullptr;
-            if (auto priv = m_privateKeys.find(key); priv != m_privateKeys.end() && priv->second != m_ns->path)
+            if (auto priv = m_imports.privateKeys.find(key); priv != m_imports.privateKeys.end() && priv->second != m_ns->path)
                 return nullptr;
             if (outKey)
                 *outKey = key;
@@ -423,7 +423,7 @@ private:
         const std::string module = alias != m_ns->aliases.end() ? alias->second : prefix;
 
         const bool imported = m_ns->Imports(module);
-        for (const auto& [key, entries] : m_declIndex)
+        for (const auto& [key, entries] : m_imports.declIndex)
             for (const auto& entry : entries)
             {
                 if (*entry.module != module)
@@ -436,7 +436,7 @@ private:
 
         if (dot == std::string::npos)
             for (const auto& [use, target] : m_ns->aliases)
-                if (auto it = m_declIndex.find(target + "." + name); it != m_declIndex.end())
+                if (auto it = m_imports.declIndex.find(target + "." + name); it != m_imports.declIndex.end())
                     for (const auto& entry : it->second)
                         if (entry.isPub)
                             return " (did you mean '" + use + "." + name + "'? Write 'using " + target +
@@ -453,14 +453,14 @@ private:
         {
             if (!proc->generic_params.empty())
             {
-                m_genericProcs[QualifyName(proc->ns, proc->name)].push_back(proc.get());
+                m_generics.procs[QualifyName(proc->ns, proc->name)].push_back(proc.get());
                 continue;
             }
 
             auto linkage = (proc->is_pub || proc->is_extern || !proc->ns->path.empty())
                 ? Function::ExternalLinkage
                 : Function::InternalLinkage;
-            m_declaredProcInfo[proc.get()] = DeclareFunction(proc.get(), linkage);
+            m_functions.byDecl[proc.get()] = DeclareFunction(proc.get(), linkage);
         }
     }
 
@@ -470,8 +470,8 @@ private:
         {
             if (!proc->is_extern && proc->generic_params.empty())
             {
-                auto it = m_declaredProcInfo.find(proc.get());
-                if (it == m_declaredProcInfo.end())
+                auto it = m_functions.byDecl.find(proc.get());
+                if (it == m_functions.byDecl.end())
                     Error("Function not declared: " + proc->name, proc->line);
                 
                 DefineFunctionBody(proc.get(), it->second);
@@ -483,7 +483,7 @@ private:
     {
         for (const auto& decl : ast.enums)
             if (!decl->generic_params.empty())
-                m_genericEnums[QualifyName(decl->ns, decl->name)] = decl.get();
+                m_generics.enums[QualifyName(decl->ns, decl->name)] = decl.get();
         for (const auto& decl : ast.enums)
             if (decl->generic_params.empty())
                 RegisterEnum(decl.get());
@@ -493,22 +493,22 @@ private:
     {
         for (const auto& decl : ast.structs)
             if (!decl->generic_params.empty())
-                m_genericStructs[QualifyName(decl->ns, decl->name)] = decl.get();
+                m_generics.structs[QualifyName(decl->ns, decl->name)] = decl.get();
 
         for (const auto& decl : ast.structs)
             if (decl->generic_params.empty())
                 DeclareStruct(decl.get(), QualifyName(decl->ns, decl->name));
         DefinePendingStructs();
 
-        m_structsRegistered = true;
-        while (!m_pendingEnumBodies.empty())
-            DefinePendingEnum(m_pendingEnumBodies.begin()->first);
+        m_types.structsRegistered = true;
+        while (!m_types.pendingEnumBodies.empty())
+            DefinePendingEnum(m_types.pendingEnumBodies.begin()->first);
     }
 
     void RegisterAliases(const ModuleAST& ast)
     {
         for (const auto& decl : ast.aliases)
-            m_aliases[QualifyName(decl->ns, decl->name)] = decl.get();
+            m_types.aliases[QualifyName(decl->ns, decl->name)] = decl.get();
     }
 
     void RegisterEnum(const EnumDecl* decl, const std::string& instanceName = "")
@@ -546,30 +546,30 @@ private:
         if (decl->IsTagged())
         {
             info.taggedType = StructType::create(m_context, info.name);
-            m_taggedEnums[info.taggedType] = info.name;
-            m_pendingEnumBodies[info.name] = decl;
+            m_types.taggedEnums[info.taggedType] = info.name;
+            m_types.pendingEnumBodies[info.name] = decl;
         }
 
         std::string name = info.name;
-        m_enums[name] = std::move(info);
-        if (m_structsRegistered || !instanceName.empty())
+        m_types.enums[name] = std::move(info);
+        if (m_types.structsRegistered || !instanceName.empty())
             DefinePendingEnum(name);
     }
 
     void DefinePendingEnum(std::string name)
     {
-        auto it = m_pendingEnumBodies.find(name);
-        if (it == m_pendingEnumBodies.end())
+        auto it = m_types.pendingEnumBodies.find(name);
+        if (it == m_types.pendingEnumBodies.end())
             return;
         const EnumDecl* decl = it->second;
-        m_pendingEnumBodies.erase(it);
+        m_types.pendingEnumBodies.erase(it);
         DefineEnumBody(decl, name);
     }
 
     void DefineEnumBody(const EnumDecl* decl, const std::string& name)
     {
         ScopeGuard guard(*this, decl->ns);
-        EnumInfo& info = m_enums[name];
+        EnumInfo& info = m_types.enums[name];
         const DataLayout& dl = m_module->getDataLayout();
 
         uint64_t size = 0;
@@ -606,26 +606,26 @@ private:
 
     void DeclareStruct(const StructDecl* decl, const std::string& name)
     {
-        StructInfo& info = m_structs[name];
+        StructInfo& info = m_types.structs[name];
         info.type = StructType::create(m_context, name);
         info.ns = decl->ns;
-        m_pendingStructBodies[name] = decl;
+        m_types.pendingStructBodies[name] = decl;
     }
 
     void DefinePendingStruct(std::string name)
     {
-        auto it = m_pendingStructBodies.find(name);
-        if (it == m_pendingStructBodies.end())
+        auto it = m_types.pendingStructBodies.find(name);
+        if (it == m_types.pendingStructBodies.end())
             return;
         const StructDecl* decl = it->second;
-        m_pendingStructBodies.erase(it);
+        m_types.pendingStructBodies.erase(it);
         DefineStructBody(decl, name);
     }
 
     void DefinePendingStructs(void)
     {
-        while (!m_pendingStructBodies.empty())
-            DefinePendingStruct(m_pendingStructBodies.begin()->first);
+        while (!m_types.pendingStructBodies.empty())
+            DefinePendingStruct(m_types.pendingStructBodies.begin()->first);
     }
 
     void RegisterStruct(const StructDecl* decl, const std::string& name)
@@ -642,8 +642,8 @@ private:
         if (!st || !st->isOpaque())
             return;
         std::string dep = StructNameFor(st);
-        const bool isEnum = m_taggedEnums.count(st) != 0;
-        if (!(isEnum ? m_pendingEnumBodies.count(dep) : m_pendingStructBodies.count(dep)))
+        const bool isEnum = m_types.taggedEnums.count(st) != 0;
+        if (!(isEnum ? m_types.pendingEnumBodies.count(dep) : m_types.pendingStructBodies.count(dep)))
             Error("'" + owner + "' contains '" + dep + "' by value, which contains '"
                 + owner + "' again; use a pointer", line);
         if (isEnum)
@@ -655,7 +655,7 @@ private:
     void DefineStructBody(const StructDecl* decl, const std::string& name)
     {
         ScopeGuard guard(*this, decl->ns);
-        StructType* structType = m_structs[name].type;
+        StructType* structType = m_types.structs[name].type;
 
         StructInfo info;
         info.type = structType;
@@ -708,7 +708,7 @@ private:
 
         structType->setBody(memberTypes, decl->is_packed);
 
-        StructInfo& stored = m_structs[name];
+        StructInfo& stored = m_types.structs[name];
         stored.fieldIndices = std::move(info.fieldIndices);
         stored.fieldOrder = std::move(info.fieldOrder);
         stored.fieldTypes = std::move(info.fieldTypes);
@@ -776,11 +776,11 @@ private:
             );
             if (const AttributeNode* align = FindAttribute(decl->attributes, "align"))
                 globalVar->setAlignment(Align(AttributeResolver::AlignValue(*align)));
-            m_globals[name] = {type, globalVar, IsTopLevelConst(decl->type.get())};
+            m_globals.vars[name] = {type, globalVar, IsTopLevelConst(decl->type.get())};
             if (runtimeInit)
             {
                 globalVar->setConstant(false);
-                m_runtimeGlobalInits.push_back({decl.get(), globalVar, type});
+                m_globals.runtimeInits.push_back({decl.get(), globalVar, type});
             }
         }
     }
@@ -795,13 +795,13 @@ private:
             if (const FunctionInfo* chosen = PickFunctionValueOverload(id->name, expectedType, id->line))
                 return MakeFunctionValue(*chosen, expectedType, id->line);
 
-            if (Variable* global = FindSymbol(m_globals, id->name))
+            if (Variable* global = FindSymbol(m_globals.vars, id->name))
             {
                 GlobalVariable* globalVar = cast<GlobalVariable>(global->storage);
-                for (const auto& pending : m_runtimeGlobalInits)
+                for (const auto& pending : m_globals.runtimeInits)
                     if (pending.global == globalVar)
                     {
-                        if (m_allowRuntimeInit)
+                        if (m_globals.allowRuntimeInit)
                             throw NeedsRuntimeInit{};
                         Error("'" + id->name + "' is set when the program starts, so it is not a constant", id->line);
                     }
@@ -975,8 +975,8 @@ private:
         {
             auto inferred = InferStructInitType(structInit, expectedType);
             std::string structName = ResolveStructInitName(structInit);
-            auto it = m_structs.find(structName);
-            if (it == m_structs.end())
+            auto it = m_types.structs.find(structName);
+            if (it == m_types.structs.end())
                 Error("Unknown struct: " + structName, structInit->line);
 
             const StructInfo& info = it->second;
@@ -1074,7 +1074,7 @@ private:
             auto* access = dynamic_cast<MemberAccess*>(call->callee.get());
             if (access && NamesEnum(access))
             {
-                if (m_allowRuntimeInit)
+                if (m_globals.allowRuntimeInit)
                     throw NeedsRuntimeInit{};
                 Error("'" + EnumValueName(access) + "(...)' is not a constant here", call->line);
             }
@@ -1093,28 +1093,25 @@ private:
         TypeInfo type;
     };
 
-    bool m_allowRuntimeInit = false;
-    std::vector<RuntimeGlobalInit> m_runtimeGlobalInits;
-
     // Fold a global's initializer, or zero it and queue it for the startup initializer when it can't be folded.
     Constant* GlobalInitializer(const GlobalVarDecl* decl, const TypeInfo& type, bool& runtime)
     {
-        m_allowRuntimeInit = true;
+        m_globals.allowRuntimeInit = true;
         try
         {
             TypedValue value = EvaluateConstantExpr(decl->init.get(), &type);
-            m_allowRuntimeInit = false;
+            m_globals.allowRuntimeInit = false;
             return cast<Constant>(value.value);
         }
         catch (const NeedsRuntimeInit&)
         {
-            m_allowRuntimeInit = false;
+            m_globals.allowRuntimeInit = false;
             runtime = true;
             return Constant::getNullValue(type.llvmType);
         }
         catch (...)
         {
-            m_allowRuntimeInit = false;
+            m_globals.allowRuntimeInit = false;
             throw;
         }
     }
@@ -1122,19 +1119,16 @@ private:
     // Globals whose values need code (like enum values that hold data) are set by a function that runs before main.
     void DefineGlobalInitializer(void)
     {
-        if (m_runtimeGlobalInits.empty())
+        if (m_globals.runtimeInits.empty())
             return;
 
         auto* fnType = FunctionType::get(m_builder.getVoidTy(), false);
         auto* fn = Function::Create(fnType, GlobalValue::InternalLinkage, "floof.global_init." + m_module->getName().str(), m_module.get());
-        m_scopes.clear();
-        m_locals.clear();
-        m_scopes.push_back(Scope{ -1, 0 });
-        m_currentScope = 0;
-        m_scopeCount = 0;
+        m_fn = {};
+        m_fn.scopes.push_back(Scope{ -1, 0 });
         m_builder.SetInsertPoint(BasicBlock::Create(m_context, "entry", fn));
 
-        for (const RuntimeGlobalInit& init : m_runtimeGlobalInits)
+        for (const RuntimeGlobalInit& init : m_globals.runtimeInits)
         {
             ScopeGuard guard(*this, init.decl->ns);
             TypedValue value = EvaluateRValue(init.decl->init.get(), &init.type);
@@ -1233,10 +1227,10 @@ private:
     
     void RegisterBuiltinTypes(void)
     {
-        m_anyType = StructType::create(m_context, {m_builder.getInt64Ty(), m_builder.getPtrTy()}, "any");
+        m_types.anyType = StructType::create(m_context, {m_builder.getInt64Ty(), m_builder.getPtrTy()}, "any");
 
-        StructInfo& info = m_structs["any"];
-        info.type = m_anyType;
+        StructInfo& info = m_types.structs["any"];
+        info.type = m_types.anyType;
         info.fieldIndices = {{"type", 0}, {"data", 1}};
         info.fieldTypes = {
             {"type", TypeIdType()},
@@ -1246,7 +1240,7 @@ private:
 
     TypeInfo TypeIdType(void) { return TypeInfo(m_builder.getInt64Ty(), true); }
 
-    bool IsAnyType(const TypeInfo& type) const { return type.llvmType == m_anyType; }
+    bool IsAnyType(const TypeInfo& type) const { return type.llvmType == m_types.anyType; }
 
     const StructInfo* FindPackInfo(const TypeInfo& type) const
     {
@@ -1259,11 +1253,11 @@ private:
     TypeInfo GetPackType(const TypeInfo& elem)
     {
         std::string name = ".." + MangleTypeSuffix(elem);
-        auto it = m_structs.find(name);
-        if (it != m_structs.end())
+        auto it = m_types.structs.find(name);
+        if (it != m_types.structs.end())
             return TypeInfo(it->second.type, false);
 
-        StructInfo& info = m_structs[name];
+        StructInfo& info = m_types.structs[name];
         info.type = StructType::create(m_context, {m_builder.getPtrTy(), m_builder.getInt64Ty()}, name);
         info.fieldIndices = {{"data", 0}, {"len", 1}};
         info.fieldTypes = {
@@ -1292,16 +1286,16 @@ private:
 
     bool IsValueName(const std::string& name)
     {
-        return (!m_scopes.empty() && IsVariableAccessibleInCurrentScope(name)) ||
-            HasSymbol(m_globals, name) || HasSymbol(m_functions, name) || HasSymbol(m_genericProcs, name);
+        return (!m_fn.scopes.empty() && IsVariableAccessibleInCurrentScope(name)) ||
+            HasSymbol(m_globals.vars, name) || HasSymbol(m_functions.overloads, name) || HasSymbol(m_generics.procs, name);
     }
 
     bool IsTypeName(const std::string& name)
     {
         bool isUnsigned;
-        return GetBuiltinType(name, isUnsigned) || m_typeBindings.count(name) || HasSymbol(m_structs, name) ||
-            HasSymbol(m_enums, name) || HasSymbol(m_aliases, name) || HasSymbol(m_genericStructs, name) ||
-            HasSymbol(m_genericEnums, name);
+        return GetBuiltinType(name, isUnsigned) || m_generics.typeBindings.count(name) || HasSymbol(m_types.structs, name) ||
+            HasSymbol(m_types.enums, name) || HasSymbol(m_types.aliases, name) || HasSymbol(m_generics.structs, name) ||
+            HasSymbol(m_generics.enums, name);
     }
 
     std::optional<TypedValue> TryTypeNameAsValue(Identifier* id)
@@ -1351,10 +1345,10 @@ private:
         Value* slot = CreateEntryAlloca(value.type.llvmType, "any.value");
         m_builder.CreateStore(value.value, slot);
 
-        Value* boxed = PoisonValue::get(m_anyType);
+        Value* boxed = PoisonValue::get(m_types.anyType);
         boxed = m_builder.CreateInsertValue(boxed, m_builder.getInt64(TypeIdOf(value.type)), 0);
         boxed = m_builder.CreateInsertValue(boxed, slot, 1);
-        return TypedValue(boxed, TypeInfo(m_anyType, false));
+        return TypedValue(boxed, TypeInfo(m_types.anyType, false));
     }
 
     TypedValue BuildPack(const FunctionInfo& funcInfo, const std::vector<TypedValue>& values, uint32_t line)
@@ -1458,7 +1452,7 @@ private:
             ? ResolveType(proc->return_type.get())
             : TypeInfo(Type::getVoidTy(m_context), false);
 
-        auto& overloads = m_functions[qualifiedName];
+        auto& overloads = m_functions.overloads[qualifiedName];
 
         if (proc->is_extern)
             for (const auto& existing : overloads)
@@ -1761,7 +1755,7 @@ private:
         const TypeInfo* expectedType,
         uint32_t line)
     {
-        auto* overloads = FindSymbol(m_functions, name);
+        auto* overloads = FindSymbol(m_functions.overloads, name);
         if (!overloads)
             return nullptr;
 
@@ -1822,11 +1816,11 @@ private:
         std::vector<OverloadCandidate> candidates;
 
         if (callee->generic_args.empty())
-            if (auto* overloads = FindSymbol(m_functions, name))
+            if (auto* overloads = FindSymbol(m_functions.overloads, name))
                 for (const auto& f : *overloads)
                     candidates.push_back({f});
 
-        auto* genericSet = FindSymbol(m_genericProcs, name);
+        auto* genericSet = FindSymbol(m_generics.procs, name);
         if (!genericSet && !callee->generic_args.empty())
             Error("'" + name + "' is not a generic function", line);
 
@@ -1965,7 +1959,7 @@ private:
         uint32_t line)
     {
         std::string key;
-        auto* found = FindSymbol(m_genericStructs, name, &key);
+        auto* found = FindSymbol(m_generics.structs, name, &key);
         if (!found)
             Error("Type '" + name + "' is not a generic struct", line);
 
@@ -1979,7 +1973,7 @@ private:
             typeArgs.push_back(ResolveType(arg.get()));
 
         std::string instanceName = key + "<" + MangleTypeArgs(typeArgs) + ">";
-        if (m_structs.find(instanceName) != m_structs.end())
+        if (m_types.structs.find(instanceName) != m_types.structs.end())
             return instanceName;
 
         std::string failure;
@@ -1990,15 +1984,15 @@ private:
         if (!failure.empty())
             Error(failure, line);
 
-        auto savedBindings = std::move(m_typeBindings);
-        m_typeBindings = BindTypeParams(decl->generic_params, typeArgs);
+        auto savedBindings = std::move(m_generics.typeBindings);
+        m_generics.typeBindings = BindTypeParams(decl->generic_params, typeArgs);
 
         RegisterStruct(decl, instanceName);
-        StructInfo& info = m_structs[instanceName];
+        StructInfo& info = m_types.structs[instanceName];
         info.genericDecl = decl;
         info.genericArgs = typeArgs;
 
-        m_typeBindings = std::move(savedBindings);
+        m_generics.typeBindings = std::move(savedBindings);
         return instanceName;
     }
 
@@ -2008,7 +2002,7 @@ private:
         uint32_t line)
     {
         std::string key;
-        auto* found = FindSymbol(m_genericEnums, name, &key);
+        auto* found = FindSymbol(m_generics.enums, name, &key);
         if (!found)
             Error("Type '" + name + "' is not a generic enum", line);
 
@@ -2022,7 +2016,7 @@ private:
             typeArgs.push_back(ResolveType(arg.get()));
 
         std::string instanceName = key + "<" + MangleTypeArgs(typeArgs) + ">";
-        if (m_enums.find(instanceName) != m_enums.end())
+        if (m_types.enums.find(instanceName) != m_types.enums.end())
             return instanceName;
 
         std::string failure;
@@ -2033,12 +2027,12 @@ private:
         if (!failure.empty())
             Error(failure, line);
 
-        auto savedBindings = std::move(m_typeBindings);
-        m_typeBindings = BindTypeParams(decl->generic_params, typeArgs);
+        auto savedBindings = std::move(m_generics.typeBindings);
+        m_generics.typeBindings = BindTypeParams(decl->generic_params, typeArgs);
         RegisterEnum(decl, instanceName);
-        m_typeBindings = std::move(savedBindings);
+        m_generics.typeBindings = std::move(savedBindings);
 
-        EnumInfo& info = m_enums[instanceName];
+        EnumInfo& info = m_types.enums[instanceName];
         info.genericDecl = decl;
         info.genericArgs = typeArgs;
         return instanceName;
@@ -2106,8 +2100,8 @@ private:
         const std::vector<GenericConstraint>& constraints,
         const std::vector<TypeInfo>& typeArgs)
     {
-        auto savedBindings = std::move(m_typeBindings);
-        m_typeBindings = BindTypeParams(params, typeArgs);
+        auto savedBindings = std::move(m_generics.typeBindings);
+        m_generics.typeBindings = BindTypeParams(params, typeArgs);
 
         std::string failure;
         for (size_t i = 0; i < constraints.size() && failure.empty(); i++)
@@ -2129,7 +2123,7 @@ private:
                     + params[i] + " = " + TypeDisplayName(typeArgs[i]);
         }
 
-        m_typeBindings = std::move(savedBindings);
+        m_generics.typeBindings = std::move(savedBindings);
         return failure;
     }
 
@@ -2160,15 +2154,15 @@ private:
         if (!init->type_args.empty())
             return InstantiateGenericStruct(init->type_name, init->type_args, init->line);
 
-        auto bindingIt = m_typeBindings.find(init->type_name);
-        if (bindingIt != m_typeBindings.end() && bindingIt->second.llvmType->isStructTy())
+        auto bindingIt = m_generics.typeBindings.find(init->type_name);
+        if (bindingIt != m_generics.typeBindings.end() && bindingIt->second.llvmType->isStructTy())
             return StructNameFor(bindingIt->second.llvmType);
 
         std::string key;
-        if (FindSymbol(m_structs, init->type_name, &key))
+        if (FindSymbol(m_types.structs, init->type_name, &key))
             return key;
 
-        if (AliasDecl** alias = FindSymbol(m_aliases, init->type_name))
+        if (AliasDecl** alias = FindSymbol(m_types.aliases, init->type_name))
         {
             ScopeGuard guard(*this, (*alias)->ns);
             TypeInfo aliased = ResolveType((*alias)->target.get());
@@ -2195,10 +2189,10 @@ private:
             arg = TypeInfo(arg.pointeeType, arg.isUnsigned);
         }
 
-        if (!param->generic_args.empty() && HasSymbol(m_genericEnums, param->name))
+        if (!param->generic_args.empty() && HasSymbol(m_generics.enums, param->name))
         {
             const EnumInfo* info = TaggedEnumOf(arg.llvmType);
-            const EnumDecl** decl = FindSymbol(m_genericEnums, param->name);
+            const EnumDecl** decl = FindSymbol(m_generics.enums, param->name);
             if (!info || !info->genericDecl || *decl != info->genericDecl || info->genericArgs.size() != param->generic_args.size())
                 return true;
 
@@ -2211,7 +2205,7 @@ private:
         if (!param->generic_args.empty())
         {
             const StructInfo* info = arg.llvmType->isStructTy() ? FindStructInfo(arg.llvmType) : nullptr;
-            const StructDecl** decl = info && info->genericDecl ? FindSymbol(m_genericStructs, param->name) : nullptr;
+            const StructDecl** decl = info && info->genericDecl ? FindSymbol(m_generics.structs, param->name) : nullptr;
             if (!decl || *decl != info->genericDecl || info->genericArgs.size() != param->generic_args.size())
                 return true;
 
@@ -2295,8 +2289,8 @@ private:
     FunctionInfo ResolveGenericSignature(const ProcDecl* proc, const std::vector<TypeInfo>& typeArgs)
     {
         ScopeGuard guard(*this, proc->ns);
-        auto savedBindings = std::move(m_typeBindings);
-        m_typeBindings = BindTypeParams(proc->generic_params, typeArgs);
+        auto savedBindings = std::move(m_generics.typeBindings);
+        m_generics.typeBindings = BindTypeParams(proc->generic_params, typeArgs);
 
         FunctionInfo info;
         info.isVarArg = proc->is_vararg;
@@ -2312,7 +2306,7 @@ private:
             : TypeInfo(Type::getVoidTy(m_context), false);
         SetPackInfo(info, proc);
 
-        m_typeBindings = std::move(savedBindings);
+        m_generics.typeBindings = std::move(savedBindings);
         return info;
     }
 
@@ -2321,8 +2315,8 @@ private:
         std::string argKey = MangleTypeArgs(typeArgs);
         auto key = std::make_pair(proc, argKey);
 
-        auto it = m_genericInstances.find(key);
-        if (it != m_genericInstances.end())
+        auto it = m_generics.instances.find(key);
+        if (it != m_generics.instances.end())
             return it->second;
 
         FunctionInfo info = ResolveGenericSignature(proc, typeArgs);
@@ -2340,14 +2334,14 @@ private:
         for (auto& arg : info.function->args())
             arg.setName(proc->params[idx++].name);
 
-        m_genericInstances.emplace(key, info);
-        m_pendingInstances.push_back({proc, typeArgs, info});
+        m_generics.instances.emplace(key, info);
+        m_generics.pendingInstances.push_back({proc, typeArgs, info});
         return info;
     }
 
     FunctionInfo InstantiateGenericFunctionValue(Identifier* id, const TypeInfo* expectedType)
     {
-        auto* genericSet = FindSymbol(m_genericProcs, id->name);
+        auto* genericSet = FindSymbol(m_generics.procs, id->name);
         if (!genericSet)
             Error("'" + id->name + "' is not a generic function", id->line);
         const std::vector<const ProcDecl*> templates = *genericSet;
@@ -2389,12 +2383,12 @@ private:
 
     void DefineGenericInstanceBodies(void)
     {
-        while (!m_pendingInstances.empty())
+        while (!m_generics.pendingInstances.empty())
         {
-            PendingInstance inst = std::move(m_pendingInstances.back());
-            m_pendingInstances.pop_back();
+            PendingInstance inst = std::move(m_generics.pendingInstances.back());
+            m_generics.pendingInstances.pop_back();
 
-            m_typeBindings = BindTypeParams(inst.decl->generic_params, inst.typeArgs);
+            m_generics.typeBindings = BindTypeParams(inst.decl->generic_params, inst.typeArgs);
             try
             {
                 DefineFunctionBody(inst.decl, inst.info);
@@ -2404,19 +2398,15 @@ private:
                 throw std::runtime_error(std::string(e.what()) + "\n  (while instantiating '"
                     + inst.decl->name + "<" + MangleTypeArgs(inst.typeArgs) + ">')");
             }
-            m_typeBindings.clear();
+            m_generics.typeBindings.clear();
         }
     }
 
     void DefineFunctionBody(const ProcDecl* proc, const FunctionInfo& funcInfo)
     {
         ScopeGuard guard(*this, proc->ns);
-        m_scopes.clear();
-        m_locals.clear();
-
-        m_scopes.push_back(Scope{ -1, 0 });
-        m_currentScope = 0;
-        m_scopeCount = 0;
+        m_fn = {};
+        m_fn.scopes.push_back(Scope{ -1, 0 });
         auto* entry = BasicBlock::Create(m_context, "entry", funcInfo.function);
         m_builder.SetInsertPoint(entry);
         
@@ -2428,13 +2418,13 @@ private:
             std::string name = arg.getName().str() + ".0";
             auto* alloca = m_builder.CreateAlloca(paramType.llvmType, nullptr, name);
             m_builder.CreateStore(&arg, alloca);
-            m_locals[name] = Variable(paramType, alloca, IsTopLevelConst(param.type.get()));
+            m_fn.locals[name] = Variable(paramType, alloca, IsTopLevelConst(param.type.get()));
         }
         
         GenerateHostingAllocs(proc->body.get());
 
-        m_currentScope = 0;
-        m_scopeCount = 0;
+        m_fn.currentScope = 0;
+        m_fn.scopeCount = 0;
         GenerateBlock(proc->body.get(), funcInfo.returnType);
         
         if (!m_builder.GetInsertBlock()->hasTerminator())
@@ -2448,11 +2438,11 @@ private:
 
     bool IsVariableAccessibleInCurrentScope(const std::string& name)
     {
-        int32_t scopeIdx = m_currentScope;
+        int32_t scopeIdx = m_fn.currentScope;
         while (scopeIdx >= 0)
         {
-            Scope& scope = m_scopes[scopeIdx];
-            if (m_locals.find(name + '.' + std::to_string(scope.id)) != m_locals.end())
+            Scope& scope = m_fn.scopes[scopeIdx];
+            if (m_fn.locals.find(name + '.' + std::to_string(scope.id)) != m_fn.locals.end())
                 return true;
             scopeIdx = scope.parent;
         }
@@ -2551,64 +2541,64 @@ private:
         else
             Error("Variable '" + decl->name + "' must have a type", decl->line);
 
-        std::string scopedName = decl->name + '.' + std::to_string(m_currentScope);
+        std::string scopedName = decl->name + '.' + std::to_string(m_fn.currentScope);
         auto* alloca = m_builder.CreateAlloca(type.llvmType, nullptr, scopedName);
-        m_locals[scopedName] = Variable(type, alloca, IsTopLevelConst(decl->type.get()));
+        m_fn.locals[scopedName] = Variable(type, alloca, IsTopLevelConst(decl->type.get()));
     }
 
     void GenerateHostingAllocs(BlockStmt* block)
     {
         ScopeGuard guard(*this, nullptr);
-        uint32_t scopeId = m_currentScope;
+        uint32_t scopeId = m_fn.currentScope;
         for (const auto& stmt : block->statements)
         {
             if (auto* decl = dynamic_cast<VarDecl*>(stmt.get()))
                 GenerateVarDeclHosingAlloc(decl);
             else if (auto* s = dynamic_cast<IfStmt*>(stmt.get()))
             {
-                m_scopes.push_back(Scope{ (int32_t)scopeId, ++m_scopeCount });
-                m_currentScope = m_scopeCount;
+                m_fn.scopes.push_back(Scope{ (int32_t)scopeId, ++m_fn.scopeCount });
+                m_fn.currentScope = m_fn.scopeCount;
                 GenerateHostingAllocs(s->then_branch.get());
                 if (s->else_branch)
                 {
-                    m_scopes.push_back(Scope{ (int32_t)scopeId, ++m_scopeCount });
-                    m_currentScope = m_scopeCount;
+                    m_fn.scopes.push_back(Scope{ (int32_t)scopeId, ++m_fn.scopeCount });
+                    m_fn.currentScope = m_fn.scopeCount;
                     GenerateHostingAllocs(s->else_branch.get());
                 }
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
             else if (auto* s = dynamic_cast<WhileStmt*>(stmt.get()))
             {
-                m_scopes.push_back(Scope{ (int32_t)scopeId, ++m_scopeCount });
-                m_currentScope = m_scopeCount;
+                m_fn.scopes.push_back(Scope{ (int32_t)scopeId, ++m_fn.scopeCount });
+                m_fn.currentScope = m_fn.scopeCount;
                 GenerateHostingAllocs(s->then_branch.get());
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
             else if (auto* s = dynamic_cast<DoWhileStmt*>(stmt.get()))
             {
-                m_scopes.push_back(Scope{ (int32_t)scopeId, ++m_scopeCount });
-                m_currentScope = m_scopeCount;
+                m_fn.scopes.push_back(Scope{ (int32_t)scopeId, ++m_fn.scopeCount });
+                m_fn.currentScope = m_fn.scopeCount;
                 GenerateHostingAllocs(s->then_branch.get());
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
             else if (auto* s = dynamic_cast<ForStmt*>(stmt.get()))
             {
-                m_scopes.push_back(Scope{ (int32_t)scopeId, ++m_scopeCount });
-                m_currentScope = m_scopeCount;
+                m_fn.scopes.push_back(Scope{ (int32_t)scopeId, ++m_fn.scopeCount });
+                m_fn.currentScope = m_fn.scopeCount;
                 if (s->init_decl)
                     GenerateVarDeclHosingAlloc(s->init_decl.get());
                 GenerateHostingAllocs(s->body.get());
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
             else if (auto* s = dynamic_cast<MatchStmt*>(stmt.get()))
             {
                 for (auto &c : s->cases)
                 {
-                    m_scopes.push_back(Scope{ (int32_t)scopeId, ++m_scopeCount });
-                    m_currentScope = m_scopeCount;
+                    m_fn.scopes.push_back(Scope{ (int32_t)scopeId, ++m_fn.scopeCount });
+                    m_fn.currentScope = m_fn.scopeCount;
                     GenerateHostingAllocs(c->body.get());
                 }
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
         }
     }
@@ -2616,7 +2606,7 @@ private:
     void GenerateBlock(BlockStmt* block, const TypeInfo& returnType)
     {
         ScopeGuard guard(*this, nullptr);
-        uint32_t scopeId = m_currentScope;
+        uint32_t scopeId = m_fn.currentScope;
         for (const auto& stmt : block->statements)
         {
             if (m_builder.GetInsertBlock()->hasTerminator())
@@ -2630,27 +2620,27 @@ private:
                 GenerateReturn(s, returnType);
             else if (auto* s = dynamic_cast<IfStmt*>(stmt.get()))
             {
-                m_currentScope = ++m_scopeCount;
+                m_fn.currentScope = ++m_fn.scopeCount;
                 GenerateIf(s, returnType);
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
             else if (auto* s = dynamic_cast<WhileStmt*>(stmt.get()))
             {
-                m_currentScope = ++m_scopeCount;
+                m_fn.currentScope = ++m_fn.scopeCount;
                 GenerateWhile(s, returnType);
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
             else if (auto* s = dynamic_cast<DoWhileStmt*>(stmt.get()))
             {
-                m_currentScope = ++m_scopeCount;
+                m_fn.currentScope = ++m_fn.scopeCount;
                 GenerateDoWhile(s, returnType);
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
             else if (auto* s = dynamic_cast<ForStmt*>(stmt.get()))
             {
-                m_currentScope = ++m_scopeCount;
+                m_fn.currentScope = ++m_fn.scopeCount;
                 GenerateFor(s, returnType);
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
             else if (auto* s = dynamic_cast<BreakStmt*>(stmt.get()))
                 GenerateBreak(s);
@@ -2661,15 +2651,15 @@ private:
             else if (auto* s = dynamic_cast<MatchStmt*>(stmt.get()))
             {
                 GenerateMatch(s, returnType);
-                m_currentScope = scopeId;
+                m_fn.currentScope = scopeId;
             }
         }
     }
 
     void GenerateVarDecl(VarDecl* decl)
     {
-        std::string scopedName = decl->name + '.' + std::to_string(m_currentScope);
-        Variable& variable = m_locals[scopedName];
+        std::string scopedName = decl->name + '.' + std::to_string(m_fn.currentScope);
+        Variable& variable = m_fn.locals[scopedName];
         
         if (!decl->init)
         {
@@ -2767,8 +2757,8 @@ private:
     {
         auto inferred = InferStructInitType(init, &structTypeInfo);
         std::string structName = ResolveStructInitName(init);
-        auto it = m_structs.find(structName);
-        if (it == m_structs.end())
+        auto it = m_types.structs.find(structName);
+        if (it == m_types.structs.end())
             Error("Unknown struct: " + structName, init->line);
 
         const StructInfo& info = it->second;
@@ -2962,7 +2952,7 @@ private:
         if (elseBB)
         {
             m_builder.SetInsertPoint(elseBB);
-            m_currentScope = ++m_scopeCount;
+            m_fn.currentScope = ++m_fn.scopeCount;
             GenerateBlock(stmt->else_branch.get(), returnType);
             if (!m_builder.GetInsertBlock()->hasTerminator())
                 m_builder.CreateBr(mergeBB);
@@ -3028,7 +3018,7 @@ private:
 
         if (stmt->init_decl)
         {
-            Variable variable = m_locals[stmt->init_decl->name + '.' + std::to_string(m_currentScope)];
+            Variable variable = m_fn.locals[stmt->init_decl->name + '.' + std::to_string(m_fn.currentScope)];
             if (stmt->init_decl->init)
             {
                 TypedValue initValue = EvaluateRValue(stmt->init_decl->init.get(), &variable.type);
@@ -3083,24 +3073,24 @@ private:
             AllowConditionPatterns(b->right.get());
         }
         else if (b->op == TokenType_EqualEqual)
-            m_conditionPatterns.insert(b);
+            m_fn.conditionPatterns.insert(b);
     }
 
     void GenerateBreak(BreakStmt* stmt)
     {
-        if (!m_loopContext.breakTarget)
+        if (!m_fn.loop.breakTarget)
             Error("'break' outside of loop", stmt->line);
         
-        m_builder.CreateBr(m_loopContext.breakTarget);
+        m_builder.CreateBr(m_fn.loop.breakTarget);
         CreateUnreachableBlock();
     }
 
     void GenerateContinue(ContinueStmt* stmt)
     {
-        if (!m_loopContext.continueTarget)
+        if (!m_fn.loop.continueTarget)
             Error("'continue' outside of loop", stmt->line);
         
-        m_builder.CreateBr(m_loopContext.continueTarget);
+        m_builder.CreateBr(m_fn.loop.continueTarget);
         CreateUnreachableBlock();
     }
 
@@ -3150,7 +3140,7 @@ private:
         {
             const auto& case_stmt = stmt->cases[i];
             
-            m_currentScope = ++m_scopeCount;
+            m_fn.currentScope = ++m_fn.scopeCount;
             
             if (case_stmt->is_else)
             {
@@ -3237,7 +3227,7 @@ private:
             if (!access || !NamesEnum(access))
                 continue;
             auto* id = static_cast<Identifier*>(access->object.get());
-            if (id->generic_args.empty() && HasSymbol(m_genericEnums, id->name))
+            if (id->generic_args.empty() && HasSymbol(m_generics.enums, id->name))
             {
                 preEvaluated = EvaluateRValue(other);
                 info = FindEnumOf(access, &preEvaluated->type);
@@ -3284,7 +3274,7 @@ private:
                 if (IsVariableAccessibleInCurrentScope(id->name))
                     Error("'" + id->name + "' already exists; write '(" + id->name + ")' to compare against it, "
                           "or pick a new name", id->line);
-                if (Variable* global = FindSymbol(m_globals, id->name))
+                if (Variable* global = FindSymbol(m_globals.vars, id->name))
                 {
                     if (!global->isConst)
                         Error("'" + id->name + "' already exists; write '(" + id->name + ")' to compare against it, "
@@ -3292,7 +3282,7 @@ private:
                     args.push_back(Arg::Compare);
                     continue;
                 }
-                if (HasSymbol(m_functions, id->name) || HasSymbol(m_genericProcs, id->name))
+                if (HasSymbol(m_functions.overloads, id->name) || HasSymbol(m_generics.procs, id->name))
                 {
                     args.push_back(Arg::Compare);
                     continue;
@@ -3306,7 +3296,7 @@ private:
         {
             if (binary->op != TokenType_EqualEqual)
                 Error("A test that fills in names like '" + name + "(...)' must use '=='", binary->line);
-            if (!m_conditionPatterns.count(binary))
+            if (!m_fn.conditionPatterns.count(binary))
                 Error("A test that fills in names like '" + name + "(...)' can only be an if, while or for "
                       "condition, or part of one joined by '&&'", binary->line);
         }
@@ -3348,10 +3338,10 @@ private:
 
                 const std::string& local = static_cast<Identifier*>(call->args[i].get())->name;
                 IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
-                std::string scopedName = local + '.' + std::to_string(m_currentScope);
+                std::string scopedName = local + '.' + std::to_string(m_fn.currentScope);
                 AllocaInst* storage = entry.CreateAlloca(field.llvmType, nullptr, scopedName);
                 m_builder.CreateStore(stored, storage);
-                m_locals[scopedName] = Variable(field, storage, false);
+                m_fn.locals[scopedName] = Variable(field, storage, false);
             }
             matched = m_builder.CreateSelect(matched, fieldsMatch, m_builder.getFalse());
         }
@@ -3369,8 +3359,8 @@ private:
             if (name == "_")
                 continue;
 
-            std::string scopedName = name + '.' + std::to_string(m_currentScope);
-            if (m_locals.count(scopedName))
+            std::string scopedName = name + '.' + std::to_string(m_fn.currentScope);
+            if (m_fn.locals.count(scopedName))
                 Error("'" + name + "' is declared twice in this match case", case_stmt->value->line);
 
             const TypeInfo& field = variant.fields[i];
@@ -3378,7 +3368,7 @@ private:
             AllocaInst* storage = entry.CreateAlloca(field.llvmType, nullptr, scopedName);
             Value* source = m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i);
             m_builder.CreateStore(m_builder.CreateLoad(field.llvmType, source), storage);
-            m_locals[scopedName] = Variable(field, storage, false);
+            m_fn.locals[scopedName] = Variable(field, storage, false);
         }
     }
 
@@ -3771,18 +3761,18 @@ private:
         if (auto* ident = dynamic_cast<Identifier*>(call->callee.get()))
         {
             if (!ident->generic_args.empty() ||
-                HasSymbol(m_functions, ident->name) || HasSymbol(m_genericProcs, ident->name))
+                HasSymbol(m_functions.overloads, ident->name) || HasSymbol(m_generics.procs, ident->name))
             {
                 const std::vector<TypeInfo>* params = nullptr;
                 std::vector<TypeInfo> explicitParams;
-                if (ident->generic_args.empty() && !HasSymbol(m_genericProcs, ident->name))
+                if (ident->generic_args.empty() && !HasSymbol(m_generics.procs, ident->name))
                 {
-                    if (auto* overloads = FindSymbol(m_functions, ident->name); overloads && overloads->size() == 1)
+                    if (auto* overloads = FindSymbol(m_functions.overloads, ident->name); overloads && overloads->size() == 1)
                         params = &overloads->front().paramTypes;
                 }
                 else if (!ident->generic_args.empty())
                 {
-                    if (auto* genericSet = FindSymbol(m_genericProcs, ident->name))
+                    if (auto* genericSet = FindSymbol(m_generics.procs, ident->name))
                     {
                         const ProcDecl* only = nullptr;
                         int matches = 0;
@@ -3930,10 +3920,10 @@ private:
             return nullptr;
 
         EnumInfo* info = nullptr;
-        if (const EnumDecl** generic = FindSymbol(m_genericEnums, id->name))
+        if (const EnumDecl** generic = FindSymbol(m_generics.enums, id->name))
         {
             if (!id->generic_args.empty())
-                info = &m_enums[InstantiateGenericEnum(id->name, id->generic_args, access->line)];
+                info = &m_types.enums[InstantiateGenericEnum(id->name, id->generic_args, access->line)];
             else
             {
                 info = hint ? TaggedEnumOf(hint->llvmType) : nullptr;
@@ -3947,7 +3937,7 @@ private:
             }
         }
         else if (id->generic_args.empty())
-            info = FindSymbol(m_enums, id->name);
+            info = FindSymbol(m_types.enums, id->name);
         if (info && !info->values.count(access->member))
             Error("Unknown enum value: " + id->name + "." + access->member, access->line);
         return info;
@@ -3965,8 +3955,8 @@ private:
 
     EnumInfo* TaggedEnumOf(Type* type)
     {
-        auto it = m_taggedEnums.find(type);
-        return it == m_taggedEnums.end() ? nullptr : &m_enums[it->second];
+        auto it = m_types.taggedEnums.find(type);
+        return it == m_types.taggedEnums.end() ? nullptr : &m_types.enums[it->second];
     }
 
     bool NamesEnum(MemberAccess* access)
@@ -3974,9 +3964,9 @@ private:
         auto* id = dynamic_cast<Identifier*>(access->object.get());
         if (!id || IsValueName(id->name))
             return false;
-        if (HasSymbol(m_genericEnums, id->name))
+        if (HasSymbol(m_generics.enums, id->name))
             return true;
-        return id->generic_args.empty() && HasSymbol(m_enums, id->name);
+        return id->generic_args.empty() && HasSymbol(m_types.enums, id->name);
     }
 
     std::optional<TypedValue> TryEnumValue(MemberAccess* access, const TypeInfo* hint = nullptr)
@@ -4180,8 +4170,8 @@ private:
     {
         auto inferred = InferStructInitType(init, expectedType);
         std::string structName = ResolveStructInitName(init);
-        auto it = m_structs.find(structName);
-        if (it == m_structs.end())
+        auto it = m_types.structs.find(structName);
+        if (it == m_types.structs.end())
             Error("Unknown struct: " + structName, init->line);
         
         const StructInfo& info = it->second;
@@ -4645,15 +4635,15 @@ private:
 
     TypeInfo ResolveAliasedType(TypeNode* useNode, AliasDecl* alias)
     {
-        if (std::find(m_aliasResolutionStack.begin(), m_aliasResolutionStack.end(), alias->name) != m_aliasResolutionStack.end())
+        if (std::find(m_types.aliasResolutionStack.begin(), m_types.aliasResolutionStack.end(), alias->name) != m_types.aliasResolutionStack.end())
         {
             std::string cycle;
-            for (const auto& n : m_aliasResolutionStack) cycle += n + " -> ";
+            for (const auto& n : m_types.aliasResolutionStack) cycle += n + " -> ";
             cycle += alias->name;
             Error("Circular type alias detected: " + cycle, useNode->line);
         }
 
-        m_aliasResolutionStack.push_back(alias->name);
+        m_types.aliasResolutionStack.push_back(alias->name);
         TypeInfo resolved;
         try
         {
@@ -4662,10 +4652,10 @@ private:
         }
         catch (...)
         {
-            m_aliasResolutionStack.pop_back();
+            m_types.aliasResolutionStack.pop_back();
             throw;
         }
-        m_aliasResolutionStack.pop_back();
+        m_types.aliasResolutionStack.pop_back();
 
         resolved = ApplyPointerDepth(resolved, useNode);
 
@@ -4682,8 +4672,8 @@ private:
 
         if (node->generic_args.empty())
         {
-            auto bindingIt = m_typeBindings.find(node->name);
-            if (bindingIt != m_typeBindings.end())
+            auto bindingIt = m_generics.typeBindings.find(node->name);
+            if (bindingIt != m_generics.typeBindings.end())
             {
                 TypeInfo bound = ApplyPointerDepth(bindingIt->second, node);
                 if (node->is_const)
@@ -4693,20 +4683,20 @@ private:
 
             baseType = GetBuiltinType(node->name, isUnsigned);
         }
-        else if (HasSymbol(m_genericEnums, node->name))
-            baseType = m_enums[InstantiateGenericEnum(node->name, node->generic_args, node->line)].taggedType;
+        else if (HasSymbol(m_generics.enums, node->name))
+            baseType = m_types.enums[InstantiateGenericEnum(node->name, node->generic_args, node->line)].taggedType;
         else
-            baseType = m_structs[InstantiateGenericStruct(node->name, node->generic_args, node->line)].type;
+            baseType = m_types.structs[InstantiateGenericStruct(node->name, node->generic_args, node->line)].type;
         
         if (!baseType)
         {
-            if (StructInfo* info = FindSymbol(m_structs, node->name))
+            if (StructInfo* info = FindSymbol(m_types.structs, node->name))
                 baseType = info->type;
         }
         
         if (!baseType)
         {
-            if (EnumInfo* info = FindSymbol(m_enums, node->name))
+            if (EnumInfo* info = FindSymbol(m_types.enums, node->name))
             {
                 baseType = info->taggedType ? info->taggedType : info->baseType.llvmType;
                 isUnsigned = info->taggedType ? false : info->baseType.isUnsigned;
@@ -4715,14 +4705,14 @@ private:
 
         if (!baseType)
         {
-            if (AliasDecl** alias = FindSymbol(m_aliases, node->name))
+            if (AliasDecl** alias = FindSymbol(m_types.aliases, node->name))
                 return ResolveAliasedType(node, *alias);
         }
 
-        if (!baseType && HasSymbol(m_genericStructs, node->name))
+        if (!baseType && HasSymbol(m_generics.structs, node->name))
             Error("Generic struct '" + node->name + "' requires type arguments", node->line);
 
-        if (!baseType && HasSymbol(m_genericEnums, node->name))
+        if (!baseType && HasSymbol(m_generics.enums, node->name))
             Error("Generic enum '" + node->name + "' requires type arguments", node->line);
 
         if (!baseType)
@@ -4940,17 +4930,17 @@ private:
     
     Variable LookupVariable(const std::string& name, uint32_t line = 0)
     {
-        int32_t scopeIdx = m_currentScope;
+        int32_t scopeIdx = m_fn.currentScope;
         while (scopeIdx >= 0)
         {
-            Scope& scope = m_scopes[scopeIdx];
+            Scope& scope = m_fn.scopes[scopeIdx];
             std::string scopedName = name + '.' + std::to_string(scope.id);
-            if (m_locals.find(scopedName) != m_locals.end())
-                return m_locals[scopedName];
+            if (m_fn.locals.find(scopedName) != m_fn.locals.end())
+                return m_fn.locals[scopedName];
             scopeIdx = scope.parent;
         }
         
-        if (Variable* global = FindSymbol(m_globals, name))
+        if (Variable* global = FindSymbol(m_globals.vars, name))
             return *global;
         
         Error("Unknown variable: " + name + LookupHint(name), line);
@@ -4958,7 +4948,7 @@ private:
 
     const StructInfo* FindStructInfo(Type* structType) const
     {
-        for (const auto& [name, info] : m_structs)
+        for (const auto& [name, info] : m_types.structs)
         {
             if (info.type == structType)
                 return &info;
@@ -4968,10 +4958,10 @@ private:
 
     std::string StructNameFor(Type* structType) const
     {
-        for (const auto& [name, info] : m_structs)
+        for (const auto& [name, info] : m_types.structs)
             if (info.type == structType)
                 return name;
-        if (auto it = m_taggedEnums.find(structType); it != m_taggedEnums.end())
+        if (auto it = m_types.taggedEnums.find(structType); it != m_types.taggedEnums.end())
             return it->second;
         return "<unknown>";
     }
@@ -4988,14 +4978,14 @@ private:
 
     LoopContext PushLoop(BasicBlock* continueTarget, BasicBlock* breakTarget)
     {
-        LoopContext prev = m_loopContext;
-        m_loopContext = {continueTarget, breakTarget};
+        LoopContext prev = m_fn.loop;
+        m_fn.loop = {continueTarget, breakTarget};
         return prev;
     }
 
     void PopLoop(const LoopContext& prev)
     {
-        m_loopContext = prev;
+        m_fn.loop = prev;
     }
 
     void CreateUnreachableBlock()
@@ -5056,42 +5046,71 @@ private:
         throw std::runtime_error(msg + location);
     }
     
-    std::vector<Scope> m_scopes;
-    std::unordered_map<std::string, std::vector<FunctionInfo>> m_functions;
-    std::unordered_map<const ProcDecl*, FunctionInfo> m_declaredProcInfo;
-    std::unordered_map<std::string, StructInfo> m_structs;
-    std::map<std::string, const StructDecl*> m_pendingStructBodies;
-    bool m_deferStructBodies = false;
-    bool m_structsRegistered = false;
-    std::unordered_set<const BinaryExpr*> m_conditionPatterns;
-    std::map<std::string, const EnumDecl*> m_pendingEnumBodies;
-    std::unordered_map<Type*, std::string> m_taggedEnums;
-    std::unordered_map<std::string, std::vector<const ProcDecl*>> m_genericProcs;
-    std::unordered_map<std::string, const StructDecl*> m_genericStructs;
-    std::map<std::pair<const ProcDecl*, std::string>, FunctionInfo> m_genericInstances;
-    std::vector<PendingInstance> m_pendingInstances;
-    std::unordered_map<std::string, TypeInfo> m_typeBindings;
-    std::unordered_map<std::string, EnumInfo> m_enums;
-    std::unordered_map<std::string, const EnumDecl*> m_genericEnums;
-    std::unordered_map<std::string, AliasDecl*> m_aliases;
-    std::vector<std::string> m_aliasResolutionStack;
-    std::unordered_map<std::string, Variable> m_locals;
-    std::unordered_map<std::string, Variable> m_globals;
-    StructType* m_anyType = nullptr;
+    struct Imports
+    {
+        std::unordered_map<std::string, std::vector<ImportableDecl>> declIndex;
+        std::unordered_set<const ASTNode*> decls;
+        std::unordered_set<std::string> keys;
+        std::unordered_map<std::string, std::string> privateKeys;
+        std::map<GlobalValue*, std::set<std::string>> owners;
+    };
 
-    const ModuleScope* m_ns = nullptr;
-    std::unordered_map<std::string, std::vector<ImportableDecl>> m_declIndex;
-    std::map<GlobalValue*, std::set<std::string>> m_importOwners;
-    std::unordered_set<const ASTNode*> m_importedDecls;
-    std::unordered_set<std::string> m_importedKeys;
-    std::unordered_map<std::string, std::string> m_privateKeys;
-    
+    struct TypeTables
+    {
+        std::unordered_map<std::string, StructInfo> structs;
+        std::map<std::string, const StructDecl*> pendingStructBodies;
+        bool deferStructBodies = false;
+        bool structsRegistered = false;
+        std::unordered_map<std::string, EnumInfo> enums;
+        std::map<std::string, const EnumDecl*> pendingEnumBodies;
+        std::unordered_map<Type*, std::string> taggedEnums;
+        std::unordered_map<std::string, AliasDecl*> aliases;
+        std::vector<std::string> aliasResolutionStack;
+        StructType* anyType = nullptr;
+    };
+
+    struct Generics
+    {
+        std::unordered_map<std::string, const StructDecl*> structs;
+        std::unordered_map<std::string, const EnumDecl*> enums;
+        std::unordered_map<std::string, std::vector<const ProcDecl*>> procs;
+        std::map<std::pair<const ProcDecl*, std::string>, FunctionInfo> instances;
+        std::vector<PendingInstance> pendingInstances;
+        std::unordered_map<std::string, TypeInfo> typeBindings;
+    };
+
+    struct Functions
+    {
+        std::unordered_map<std::string, std::vector<FunctionInfo>> overloads;
+        std::unordered_map<const ProcDecl*, FunctionInfo> byDecl;
+    };
+
+    struct Globals
+    {
+        std::unordered_map<std::string, Variable> vars;
+        std::vector<RuntimeGlobalInit> runtimeInits;
+        bool allowRuntimeInit = false;
+    };
+
+    struct FunctionState
+    {
+        std::unordered_map<std::string, Variable> locals;
+        std::vector<Scope> scopes;
+        uint32_t currentScope = 0;
+        uint32_t scopeCount = 0;
+        LoopContext loop;
+        std::unordered_set<const BinaryExpr*> conditionPatterns;
+    };
+
     LLVMContext& m_context;
     IRBuilder<> m_builder;
     std::unique_ptr<Module> m_module;
+    const ModuleScope* m_ns = nullptr;
 
-    uint32_t m_currentScope = 0;
-    uint32_t m_scopeCount = 0;
-
-    LoopContext m_loopContext;
+    Imports m_imports;
+    TypeTables m_types;
+    Generics m_generics;
+    Functions m_functions;
+    Globals m_globals;
+    FunctionState m_fn;
 };
