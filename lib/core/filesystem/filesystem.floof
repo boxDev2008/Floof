@@ -1,0 +1,224 @@
+module filesystem;
+
+using libc;
+
+// One entry of a directory listing.
+pub struct DirEntry
+{
+    const char* name;
+    bool is_dir;
+}
+
+// An open directory, read with `dir_next`.
+pub struct Dir
+{
+    void* handle;
+    const char* path;
+    void* find_data;
+    char* name;
+    bool pending;
+}
+
+char* copy_n(const char* s, usize n)
+{
+    char* r = cast(char*) libc.malloc(n + 1);
+    libc.memcpy(cast(void*) r, cast(const void*) s, n);
+    r[n] = '\0';
+    return r;
+}
+
+bool is_dot(const char* name)
+{
+    return name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'));
+}
+
+ssize last_sep(const char* p)
+{
+    ssize last = -1;
+    for usize i = 0; p[i] != '\0'; i++
+    {
+        if is_sep(p[i]) { last = cast(ssize) i; }
+    }
+    return last;
+}
+
+pub bool is_file(const char* path)
+{
+    return exists(path) && !is_dir(path);
+}
+
+// Reads a whole file into a NUL-terminated buffer and stores its length in `*size`.
+// Returns null on failure. Release with `free`.
+pub char* read_file(const char* path, usize* size)
+{
+    if is_dir(path) { return null; }
+    void* f = open_file(path, "rb");
+    if f == null { return null; }
+
+    i64 len = stream_size(f);
+    if len < 0
+    {
+        libc.fclose(f);
+        return null;
+    }
+
+    char* data = cast(char*) libc.malloc(cast(usize) len + 1);
+    usize got = libc.fread(cast(void*) data, 1, cast(usize) len, f);
+    libc.fclose(f);
+    data[got] = '\0';
+    if size != null { *size = got; }
+    return data;
+}
+
+// Reads a whole file as text. Returns null on failure. Release with `free`.
+pub char* read_file(const char* path)
+{
+    return read_file(path, null);
+}
+
+// Creates or overwrites a file with `size` bytes from `data`.
+pub bool write_file(const char* path, const void* data, usize size)
+{
+    void* f = open_file(path, "wb");
+    if f == null { return false; }
+    usize n = libc.fwrite(data, 1, size, f);
+    return libc.fclose(f) == 0 && n == size;
+}
+
+pub bool write_file(const char* path, const char* text)
+{
+    return write_file(path, cast(const void*) text, libc.strlen(text));
+}
+
+pub bool append_file(const char* path, const char* text)
+{
+    void* f = open_file(path, "ab");
+    if f == null { return false; }
+    usize size = libc.strlen(text);
+    usize n = libc.fwrite(cast(const void*) text, 1, size, f);
+    return libc.fclose(f) == 0 && n == size;
+}
+
+// Copies a file, overwriting `to` if it exists.
+pub bool copy_file(const char* from, const char* to)
+{
+    void* src = open_file(from, "rb");
+    if src == null { return false; }
+    void* dst = open_file(to, "wb");
+    if dst == null
+    {
+        libc.fclose(src);
+        return false;
+    }
+
+    usize chunk = 65536;
+    void* buf = libc.malloc(chunk);
+    bool ok = true;
+    while true
+    {
+        usize n = libc.fread(buf, 1, chunk, src);
+        if n == 0 { break; }
+        if libc.fwrite(cast(const void*) buf, 1, n, dst) != n
+        {
+            ok = false;
+            break;
+        }
+    }
+    free buf;
+    libc.fclose(src);
+    return libc.fclose(dst) == 0 && ok;
+}
+
+// Creates a directory and any missing parents. Succeeds if it already exists.
+pub bool make_dirs(const char* path)
+{
+    if is_dir(path) { return true; }
+    usize n = libc.strlen(path);
+    char* p = copy_n(path, n);
+    for usize i = root_length(p); i <= n; i++
+    {
+        if i > 0 && (p[i] == '\0' || is_sep(p[i]))
+        {
+            char saved = p[i];
+            p[i] = '\0';
+            if !is_dir(p) { make_dir(p); }
+            p[i] = saved;
+        }
+    }
+    free p;
+    return is_dir(path);
+}
+
+bool remove_children(const char* path)
+{
+    Dir d = dir_open(path);
+    if d.handle == null { return false; }
+    bool ok = true;
+    DirEntry e;
+    while dir_next(&d, &e)
+    {
+        char* child = path_join(path, e.name);
+        if !remove_all(child) { ok = false; }
+        free child;
+    }
+    dir_close(&d);
+    return ok;
+}
+
+// `a` and `b` joined with one separator. An absolute `b` is returned as is. Release with `free`.
+pub char* path_join(const char* a, const char* b)
+{
+    usize na = libc.strlen(a);
+    usize nb = libc.strlen(b);
+    if na == 0 || root_length(b) > 0 { return copy_n(b, nb); }
+
+    usize sep = is_sep(a[na - 1]) ? 0 : 1;
+    char* r = cast(char*) libc.malloc(na + sep + nb + 1);
+    libc.memcpy(cast(void*) r, cast(const void*) a, na);
+    if sep == 1 { r[na] = SEPARATOR; }
+    libc.memcpy(cast(void*) (r + na + sep), cast(const void*) b, nb + 1);
+    return r;
+}
+
+// The last component of `path`, pointing into `path`: "a/b.txt" gives "b.txt".
+pub const char* path_base(const char* path)
+{
+    ssize last = last_sep(path);
+    if last < 0
+    {
+        return path + root_length(path);
+    }
+    return path + cast(usize) last + 1;
+}
+
+// The extension including the dot, pointing into `path`: "a/b.tar.gz" gives ".gz", "a/.hidden" gives "".
+pub const char* path_ext(const char* path)
+{
+    const char* base = path_base(path);
+    char* dot = libc.strrchr(base, '.');
+    if dot == null || dot == base { return base + libc.strlen(base); }
+    return dot;
+}
+
+// The last component without its extension: "a/b.tar.gz" gives "b.tar". Release with `free`.
+pub char* path_stem(const char* path)
+{
+    const char* base = path_base(path);
+    const char* ext = path_ext(path);
+    return copy_n(base, cast(usize) (ext - base));
+}
+
+// Everything before the last component: "a/b/c.txt" gives "a/b", "c.txt" gives ".". Release with `free`.
+pub char* path_dir(const char* path)
+{
+    usize root = root_length(path);
+    ssize last = last_sep(path);
+    if last < 0
+    {
+        if root > 0 { return copy_n(path, root); }
+        return copy_n(".", 1);
+    }
+    usize end = cast(usize) last;
+    if end < root { return copy_n(path, root); }
+    return copy_n(path, end);
+}

@@ -6,8 +6,8 @@ pub struct timespec
     i64 tv_nsec;
 }
 
-pub extern "C" i32 nanosleep(const timespec* request, timespec* remaining) @feat(POSIX);
+pub extern "C" i32 nanosleep(const timespec* request, timespec* remaining);
 
 pub const i32 CLOCK_MONOTONIC @feat(LINUX) = 1;
 
-pub extern "C" i32 clock_gettime(i32 clock, timespec* out) @feat(POSIX);
+pub extern "C" i32 clock_gettime(i32 clock, timespec* out);

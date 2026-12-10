@@ -404,12 +404,13 @@ struct ModuleAST : ASTNode {
     std::vector<std::unique_ptr<ProcDecl>> procs;
     std::vector<std::unique_ptr<RequireDecl>> requires_;
     std::vector<std::unique_ptr<AttrDef>> attrdefs;
+    AttributeList attributes;
 };
 
 class AttributeResolver
 {
 public:
-    enum DeclKind { Decl_Proc, Decl_Struct, Decl_Enum, Decl_Global, Decl_Require, Decl_Field };
+    enum DeclKind { Decl_Proc, Decl_Struct, Decl_Enum, Decl_Global, Decl_Require, Decl_Field, Decl_Module };
 
     static bool IsBuiltin(const std::string& name)
     {
@@ -448,6 +449,7 @@ public:
 
         for (auto& [name, module] : m_modules)
         {
+            Resolve(module->attributes, Decl_Module, name);
             for (auto& d : module->procs)     Resolve(d->attributes, Decl_Proc, name);
             for (auto& d : module->structs)
             {
@@ -596,7 +598,7 @@ private:
             Expand(attr, m_scopes.at(module), stack, module, out);
         }
 
-        static const char* kindNames[] = { "functions", "structs", "enums", "global variables", "require declarations", "struct fields" };
+        static const char* kindNames[] = { "functions", "structs", "enums", "global variables", "require declarations", "struct fields", "module declarations" };
         for (size_t i = 0; i < out.size(); i++)
         {
             const AttributeNode& attr = out[i];
@@ -625,6 +627,16 @@ public:
 
     void FilterModule(ModuleAST& module) const
     {
+        if (!ShouldKeepItem(module.attributes))
+        {
+            module.structs.clear();
+            module.enums.clear();
+            module.procs.clear();
+            module.requires_.clear();
+            module.globals.clear();
+            module.aliases.clear();
+            return;
+        }
         FilterItems(module.structs);
         FilterItems(module.enums);
         FilterItems(module.procs);
@@ -1015,7 +1027,7 @@ public:
         return name;
     }
 
-    void ParseModuleDecl(const ModuleAST& module)
+    void ParseModuleDecl(ModuleAST& module)
     {
         uint32_t line = CurrentLine();
         Advance();
@@ -1025,6 +1037,7 @@ public:
             !module.globals.empty() || !module.procs.empty() || !module.attrdefs.empty() || !module.requires_.empty())
             Fail("The module declaration must come first in the file", line);
         m_ns->path = ParseModuleName("module");
+        module.attributes = ParseAttributeList();
         Expect(';', "Expected ';' after module declaration");
     }
 

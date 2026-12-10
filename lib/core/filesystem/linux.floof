@@ -1,0 +1,133 @@
+module filesystem @feat(LINUX);
+
+using libc;
+
+pub const char SEPARATOR = '/';
+
+bool is_sep(char c)
+{
+    return c == '/';
+}
+
+usize root_length(const char* p)
+{
+    return p[0] == '/' ? 1 : 0;
+}
+
+void* open_file(const char* path, const char* mode)
+{
+    return libc.fopen(path, mode);
+}
+
+i64 stream_size(void* f)
+{
+    libc.fseek(f, 0, libc.SEEK_END);
+    i64 len = libc.ftell(f);
+    libc.fseek(f, 0, libc.SEEK_SET);
+    return len;
+}
+
+pub bool exists(const char* path)
+{
+    return libc.access(path, libc.F_OK) == 0;
+}
+
+pub bool is_dir(const char* path)
+{
+    void* d = libc.opendir(path);
+    if d == null { return false; }
+    libc.closedir(d);
+    return true;
+}
+
+// Size of the file in bytes, or -1 if it cannot be read.
+pub i64 file_size(const char* path)
+{
+    i64[18] st;
+    if libc.stat(path, cast(void*) st) != 0 { return -1; }
+    return st[6];
+}
+
+// Last modification time in seconds since the Unix epoch, or -1. Useful for hot reloading.
+pub i64 modified_time(const char* path)
+{
+    i64[18] st;
+    if libc.stat(path, cast(void*) st) != 0 { return -1; }
+    return st[11];
+}
+
+// Renames or moves a file or directory, replacing `to` if it is a file.
+pub bool move(const char* from, const char* to)
+{
+    return libc.rename(from, to) == 0;
+}
+
+pub bool make_dir(const char* path)
+{
+    return libc.mkdir(path, 0755) == 0;
+}
+
+// Removes a file or an empty directory.
+pub bool remove(const char* path)
+{
+    if libc.unlink(path) == 0 { return true; }
+    return libc.rmdir(path) == 0;
+}
+
+// Removes a file, or a directory and everything in it. Symbolic links are removed, not followed.
+pub bool remove_all(const char* path)
+{
+    if libc.unlink(path) == 0 { return true; }
+    if !is_dir(path) { return false; }
+    bool ok = remove_children(path);
+    return libc.rmdir(path) == 0 && ok;
+}
+
+// The working directory. Release with `free`.
+pub char* current_dir()
+{
+    return libc.getcwd(null, 0);
+}
+
+pub bool set_current_dir(const char* path)
+{
+    return libc.chdir(path) == 0;
+}
+
+// Opens a directory for listing. `handle` is null on failure.
+pub Dir dir_open(const char* path)
+{
+    return Dir{libc.opendir(path), path, null, null, false};
+}
+
+// Reads the next entry, skipping "." and "..". `out.name` is valid until the next call.
+pub bool dir_next(Dir* dir, DirEntry* out)
+{
+    if dir.handle == null { return false; }
+    while true
+    {
+        void* ent = libc.readdir(dir.handle);
+        if ent == null { return false; }
+        const char* raw = cast(const char*) ent;
+        const char* name = raw + 19;
+        if is_dot(name) { continue; }
+
+        u8 kind = cast(u8) raw[18];
+        bool directory = kind == 4;
+        if kind == 0 || kind == 10
+        {
+            char* full = path_join(dir.path, name);
+            directory = is_dir(full);
+            free full;
+        }
+        *out = DirEntry{name, directory};
+        return true;
+    }
+    return false;
+}
+
+pub dir_close(Dir* dir)
+{
+    if dir.handle != null { libc.closedir(dir.handle); }
+    dir.handle = null;
+}

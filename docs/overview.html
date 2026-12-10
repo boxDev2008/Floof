@@ -777,6 +777,10 @@ pub i32 main()
     return 0;
 }</code></pre></div>
 <div class="code-output"><div class="out-head">output</div><pre>running on Linux</pre></div>
+<p>Put it on the module declaration to keep or drop a whole file. This is the easy way to give a module one file per platform:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module platform @feat(WIN32);    // platform/windows.floof: compiled only for Windows
+
+const char* os_name() { return "Windows"; }</code></pre></div>
 <p>These flags are set for you, based on the target and build: <code>LINUX</code>, <code>WIN32</code>, <code>DARWIN</code>, <code>POSIX</code>, <code>X86_64</code>, <code>AARCH64</code>, <code>ARCH_64_BIT</code>, <code>LITTLE_ENDIAN</code>, and <code>DEBUG</code> (when you compile with <code>-g</code>). Define your own with <code>-D</code>:</p>
 <div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">floof mygame -D VERBOSE</code></pre></div>
 <h3 id="other-attributes">Other attributes <a class="anchor" href="#other-attributes">#</a></h3>

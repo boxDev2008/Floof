@@ -10,4 +10,4 @@ pub const i64 SYS_gettid @feat(RISCV64) = 178;
 pub const i32 FUTEX_WAIT_PRIVATE = 128;
 pub const i32 FUTEX_WAKE_PRIVATE = 129;
 
-pub extern "C" i64 syscall(i64 number, ...) @feat(LINUX);
+pub extern "C" i64 syscall(i64 number, ...);

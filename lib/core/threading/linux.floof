@@ -1,0 +1,93 @@
+module threading @feat(LINUX);
+
+using libc;
+
+void* thread_entry(void* p)
+{
+    run_start(p);
+    return null;
+}
+
+// Blocks while `*addr == expected`. May return spuriously.
+void wait_on(u32* addr, u32 expected)
+{
+    libc.syscall(libc.SYS_futex, cast(void*) addr, cast(i64) libc.FUTEX_WAIT_PRIVATE, cast(i64) expected, null, null, cast(i64) 0);
+}
+
+// Like `wait_on`, giving up after `ms` milliseconds. Returns true if it timed out.
+bool wait_on(u32* addr, u32 expected, u64 ms)
+{
+    libc.timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
+    i64 r = libc.syscall(libc.SYS_futex, cast(void*) addr, cast(i64) libc.FUTEX_WAIT_PRIVATE, cast(i64) expected, cast(void*) &t, null, cast(i64) 0);
+    return r != 0 && *libc.__errno_location() == libc.ETIMEDOUT;
+}
+
+void wake_one(u32* addr)
+{
+    libc.syscall(libc.SYS_futex, cast(void*) addr, cast(i64) libc.FUTEX_WAKE_PRIVATE, cast(i64) 1);
+}
+
+void wake_all(u32* addr)
+{
+    libc.syscall(libc.SYS_futex, cast(void*) addr, cast(i64) libc.FUTEX_WAKE_PRIVATE, cast(i64) 2147483647);
+}
+
+// Starts a thread running `fn(arg)`.
+pub Thread spawn(void (void*) fn, void* arg)
+{
+    Start* s = make_start(fn, arg);
+    u64 id = 0;
+    if libc.pthread_create(&id, null, thread_entry, cast(void*) s) != 0
+    {
+        free s;
+        return Thread{null};
+    }
+    return Thread{cast(void*) id};
+}
+
+// Waits for the thread to finish and releases it.
+pub bool join(Thread t)
+{
+    if t.handle == null { return false; }
+    return libc.pthread_join(cast(u64) t.handle, null) == 0;
+}
+
+// Lets the thread run on its own; it is released when it finishes.
+pub detach(Thread t)
+{
+    if t.handle != null { libc.pthread_detach(cast(u64) t.handle); }
+}
+
+// The calling thread's OS id.
+pub u64 thread_id()
+{
+    return cast(u64) libc.syscall(libc.SYS_gettid);
+}
+
+// Sleeps the calling thread for `ms` milliseconds.
+pub sleep(u64 ms)
+{
+    libc.timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
+    while libc.nanosleep(&t, &t) != 0 { }
+}
+
+// Milliseconds from a monotonic clock, for measuring elapsed time.
+pub u64 ticks_ms()
+{
+    libc.timespec t;
+    libc.clock_gettime(libc.CLOCK_MONOTONIC, &t);
+    return cast(u64) t.tv_sec * 1000 + cast(u64) t.tv_nsec / 1000000;
+}
+
+// Gives the rest of the time slice to another thread.
+pub yield()
+{
+    libc.sched_yield();
+}
+
+// Number of logical CPUs, at least 1.
+pub u32 cpu_count()
+{
+    i64 n = libc.sysconf(libc._SC_NPROCESSORS_ONLN);
+    return n < 1 ? 1 : cast(u32) n;
+}
