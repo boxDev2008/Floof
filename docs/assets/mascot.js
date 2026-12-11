@@ -99,6 +99,7 @@
     const m = MOODS[name];
     show(".m-eye", m.eyes);
     show(".m-mo", m.mouth);
+    if (SLEEPING.has(name)) eyesG.removeAttribute("transform");
     root.classList.toggle("blushing", !!m.blush);
     svg.setAttribute("class", "m-svg");
     void svg.getBoundingClientRect();
@@ -203,7 +204,7 @@
     particle(SPARK, "spark");
   });
 
-  // eyes follow the cursor (except when shy); touch input doesn't count
+  // eyes follow the cursor (except when shy or asleep); touch input doesn't count
   document.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") return;
     const r = svg.getBoundingClientRect();
@@ -211,7 +212,7 @@
     const dx = e.clientX - cx, dy = e.clientY - cy;
     const d = Math.hypot(dx, dy) || 1;
     const k = Math.min(d / 300, 1) * 9;
-    eyesG.setAttribute("transform", mood === "shy" ? "translate(0,2)" : `translate(${(dx / d * k).toFixed(1)},${(dy / d * k).toFixed(1)})`);
+    if (!SLEEPING.has(mood)) eyesG.setAttribute("transform", mood === "shy" ? "translate(0,2)" : `translate(${(dx / d * k).toFixed(1)},${(dy / d * k).toFixed(1)})`);
     if ((mood === "drowsy" && d < 220) || (mood === "sleepy" && d < 140)) wake();
   });
 
