@@ -45,43 +45,34 @@ tailwind.config = {
   <main class="min-w-0 flex-1 max-w-[46rem] py-10">
     <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Getting Started</span></div>
     <h1 class="mt-3 text-4xl font-semibold text-fg">Getting Started</h1>
-    <p class="mt-3 text-lg text-dim leading-relaxed">Download a prebuilt release or build the compiler from source, set it up and compile your first program.</p>
-    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#requirements" class="toc-link">Requirements</a><a href="#downloading-a-release" class="toc-link">Downloading a release</a><a href="#building-from-source" class="toc-link">Building from source</a><a href="#linux" class="toc-link sub">Linux</a><a href="#windows" class="toc-link sub">Windows</a><a href="#updating" class="toc-link sub">Updating</a><a href="#setting-up" class="toc-link">Setting up</a><a href="#third-party-libraries" class="toc-link sub">Third-party libraries</a><a href="#your-first-program" class="toc-link">Your first program</a><a href="#editor-support" class="toc-link">Editor support</a><a href="#got-stuck" class="toc-link">Got stuck?</a><a href="#what-next" class="toc-link">What next?</a></div>
+    <p class="mt-3 text-lg text-dim leading-relaxed">Download the latest prebuilt release, set it up and compile your first program.</p>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#requirements" class="toc-link">Requirements</a><a href="#installing" class="toc-link">Installing</a><a href="#linux" class="toc-link sub">Linux</a><a href="#windows" class="toc-link sub">Windows</a><a href="#updating" class="toc-link sub">Updating</a><a href="#your-first-program" class="toc-link">Your first program</a><a href="#third-party-libraries" class="toc-link">Third-party libraries</a><a href="#editor-support" class="toc-link">Editor support</a><a href="#building-from-source" class="toc-link">Building from source</a><a href="#got-stuck" class="toc-link">Got stuck?</a><a href="#what-next" class="toc-link">What next?</a></div>
     <article class="prose-floof">
 <h2 id="requirements"><span>Requirements</span> <a class="anchor" href="#requirements">#</a></h2>
-<p>The compiler links your programs itself with a built-in copy of LLD, so you do not need clang or any other linker installed. It still needs the system C libraries to link against: on Linux, your distribution's C library development files (for example <code>libc6-dev</code> on Debian and Ubuntu, or <code>glibc</code> on Arch), and on Windows, the MSVC build tools and Windows SDK. To build Floof from source you also need:</p>
-<ul><li><strong>clang</strong> with C++20 support</li><li><strong>LLVM</strong> and <strong>LLD</strong> libraries and headers, with <code>llvm-config</code> on your <code>PATH</code> on Linux</li><li><strong>git</strong>, to fetch the third-party libraries used by the vendor bindings</li></ul>
-<table><thead><tr><th>Platform</th><th>Architecture</th><th>Status</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64</td><td>Supported</td></tr><tr><td>Windows</td><td>x86_64</td><td>Supported</td></tr><tr><td>macOS</td><td>—</td><td>Untested</td></tr></tbody></table>
-<h2 id="downloading-a-release"><span>Downloading a release</span> <a class="anchor" href="#downloading-a-release">#</a></h2>
-<p>The quickest way to get Floof is a prebuilt release from <a href="https://github.com/boxDev2008/Floof/releases">GitHub Releases</a>. Download <code>floof-linux-x64.zip</code> or <code>floof-windows-x64.zip</code> from the newest release and unzip it anywhere. Each archive has the compiler, the standard library in <code>lib/</code> and the prebuilt third-party libraries, so you can skip building from source and the third-party build step below.</p>
-<p>On Linux:</p>
-<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">curl -LO https://github.com/boxDev2008/Floof/releases/download/floof-0.3b/floof-linux-x64.zip
-unzip floof-linux-x64.zip -d ~
-export PATH="$HOME/floof-linux-x64:$PATH"</code></pre></div>
-<p>On Windows, unzip <code>floof-windows-x64.zip</code> and add the <code>floof-windows-x64</code> folder to your <code>PATH</code>. Keep <code>lib/</code> next to the executable, or set <code>FLOOF_HOME</code> to the unzipped folder. To update, download the newest release and replace the folder.</p>
-<h2 id="building-from-source"><span>Building from source</span> <a class="anchor" href="#building-from-source">#</a></h2>
-<p>Clone the repository:</p>
-<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">git clone https://github.com/boxDev2008/Floof.git
-cd Floof</code></pre></div>
+<p>The compiler links your programs itself with a built-in copy of LLD, so you do not need clang or any other linker installed. It still needs the system C libraries to link against: on Linux, your distribution's C library development files (for example <code>libc6-dev</code> on Debian and Ubuntu, or <code>glibc</code> on Arch), and on Windows, the MSVC build tools and Windows SDK.</p>
+<table><thead><tr><th>Platform</th><th>Architecture</th><th>Status</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64</td><td>Prebuilt release</td></tr><tr><td>Windows</td><td>x86_64</td><td>Prebuilt release</td></tr><tr><td>macOS</td><td>—</td><td>Untested</td></tr></tbody></table>
+<h2 id="installing"><span>Installing</span> <a class="anchor" href="#installing">#</a></h2>
+<p>The latest release is <a href="https://github.com/boxDev2008/Floof/releases/tag/floof-0.3.2b"><strong>Floof 0.3.2b</strong></a>. Each archive has the compiler, the standard library in <code>lib/</code> and the prebuilt third-party libraries, so there is nothing to build. Older versions are on <a href="https://github.com/boxDev2008/Floof/releases">GitHub Releases</a>.</p>
+<table><thead><tr><th>Platform</th><th>Download</th></tr></thead><tbody><tr><td>Linux x86_64</td><td><a href="https://github.com/boxDev2008/Floof/releases/download/floof-0.3.2b/floof-linux-x64.zip"><code>floof-linux-x64.zip</code></a></td></tr><tr><td>Windows x86_64</td><td><a href="https://github.com/boxDev2008/Floof/releases/download/floof-0.3.2b/floof-windows-x64.zip"><code>floof-windows-x64.zip</code></a></td></tr></tbody></table>
 <h3 id="linux">Linux <a class="anchor" href="#linux">#</a></h3>
-<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">./build.sh Release        # or Debug</code></pre></div>
-<p>The compiler is written to <code>bin/Release-Linux-x64/floof</code>.</p>
+<p>Download and unzip the release, then put the folder on your <code>PATH</code>:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">curl -LO https://github.com/boxDev2008/Floof/releases/download/floof-0.3.2b/floof-linux-x64.zip
+unzip floof-linux-x64.zip -d ~
+echo 'export PATH="$HOME/floof-linux-x64:$PATH"' &gt;&gt; ~/.bashrc
+source ~/.bashrc</code></pre></div>
+<p>Use <code>~/.zshrc</code> or your shell's config file in place of <code>~/.bashrc</code> if you do not use bash.</p>
 <h3 id="windows">Windows <a class="anchor" href="#windows">#</a></h3>
-<p>Set <code>LLVM_DIR</code> to your LLVM install, then run:</p>
-<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">build.bat Release</code></pre></div>
-<p>The compiler is written to <code>bin/Release-Windows-x64/</code>.</p>
+<p>In PowerShell, download and unzip the release, then add the folder to your user <code>PATH</code>:</p>
+<div class="code-block"><div class="code-head"><span class="label">powershell</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">Invoke-WebRequest https://github.com/boxDev2008/Floof/releases/download/floof-0.3.2b/floof-windows-x64.zip -OutFile floof-windows-x64.zip
+Expand-Archive floof-windows-x64.zip -DestinationPath $HOME
+$path = [Environment]::GetEnvironmentVariable("Path", "User")
+[Environment]::SetEnvironmentVariable("Path", "$path;$HOME\floof-windows-x64", "User")</code></pre></div>
+<p>Open a new terminal so the new <code>PATH</code> is picked up.</p>
+<p>Check that it works:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">floof --help</code></pre></div>
+<p>Keep <code>lib/</code> next to the executable. If you move the executable somewhere else, set <code>FLOOF_HOME</code> to the unzipped folder so the compiler can find <code>$FLOOF_HOME/lib</code>.</p>
 <h3 id="updating">Updating <a class="anchor" href="#updating">#</a></h3>
-<p>Pull the latest changes and run the build script again:</p>
-<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">git pull
-./build.sh Release</code></pre></div>
-<h2 id="setting-up"><span>Setting up</span> <a class="anchor" href="#setting-up">#</a></h2>
-<p>The compiler looks for its standard library in the <code>lib/</code> folder next to the executable, or in <code>$FLOOF_HOME/lib</code>. If you move the binary out of the repository, point <code>FLOOF_HOME</code> at the repository:</p>
-<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">export FLOOF_HOME=~/Floof
-export PATH="$FLOOF_HOME/bin/Release-Linux-x64:$PATH"</code></pre></div>
-<h3 id="third-party-libraries">Third-party libraries <a class="anchor" href="#third-party-libraries">#</a></h3>
-<p>The bindings for Box2D, miniaudio, Dear ImGui, stb and Magma need static libraries built from pinned releases. This script fetches and builds them into <code>lib/build/third_party</code>:</p>
-<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">tools/thirdparty/build.sh</code></pre></div>
-<p>raylib, GLFW, Vulkan, SQLite and Lua are linked from your system, so install them with your package manager when you use them (for example <code>pacman -S raylib</code> or <code>apt install libraylib-dev</code>). See <a href="vendor.html">Vendor Libraries</a>.</p>
+<p>Download the newest release from <a href="https://github.com/boxDev2008/Floof/releases">GitHub Releases</a> and replace the <code>floof-linux-x64</code> or <code>floof-windows-x64</code> folder with it.</p>
 <h2 id="your-first-program"><span>Your first program</span> <a class="anchor" href="#your-first-program">#</a></h2>
 <p>Save this as <code>main.floof</code>:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
@@ -95,8 +86,20 @@ pub i32 main()
 <div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">floof main.floof
 ./main</code></pre></div>
 <div class="code-output"><div class="out-head">output</div><pre>Hello Floof!</pre></div>
+<h2 id="third-party-libraries"><span>Third-party libraries</span> <a class="anchor" href="#third-party-libraries">#</a></h2>
+<p>The release already contains Box2D, miniaudio, Dear ImGui, stb and Magma, built in <code>lib/build/third_party</code>. raylib, GLFW, Vulkan, SQLite and Lua are linked from your system, so install them with your package manager when you use them (for example <code>pacman -S raylib</code> or <code>apt install libraylib-dev</code>). See <a href="vendor.html">Vendor Libraries</a>.</p>
 <h2 id="editor-support"><span>Editor support</span> <a class="anchor" href="#editor-support">#</a></h2>
-<p><code>extensions/floof-lang-syntax</code> is a VS Code extension with syntax highlighting, a file icon and the language server: diagnostics, completion, hover, go to definition, references and rename. It starts <code>floof lsp</code>, so <code>floof</code> must be on your <code>PATH</code>, or set <code>floof.server.path</code>. See <a href="compiler.html#language-server">Compiler &amp; Tooling</a>.</p>
+<p><a href="https://github.com/boxDev2008/Floof/tree/main/extensions/floof-lang-syntax"><code>extensions/floof-lang-syntax</code></a> in the repository is a VS Code extension with syntax highlighting, a file icon and the language server: diagnostics, completion, hover, go to definition, references and rename. It starts <code>floof lsp</code>, so <code>floof</code> must be on your <code>PATH</code>, or set <code>floof.server.path</code>. See <a href="compiler.html#language-server">Compiler &amp; Tooling</a>.</p>
+<h2 id="building-from-source"><span>Building from source</span> <a class="anchor" href="#building-from-source">#</a></h2>
+<p>You only need this to work on the compiler itself or to try changes that are not in a release yet. You need:</p>
+<ul><li><strong>clang</strong> with C++20 support</li><li><strong>LLVM</strong> and <strong>LLD</strong> libraries and headers, with <code>llvm-config</code> on your <code>PATH</code> on Linux</li><li><strong>git</strong>, to fetch the third-party libraries used by the vendor bindings</li></ul>
+<p>Clone the repository and build. On Linux:</p>
+<div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">git clone https://github.com/boxDev2008/Floof.git
+cd Floof
+./build.sh Release        # or Debug
+tools/thirdparty/build.sh</code></pre></div>
+<p>On Windows, set <code>LLVM_DIR</code> to your LLVM install and run <code>build.bat Release</code>.</p>
+<p>The compiler is written to <code>bin/Release-Linux-x64/</code> or <code>bin/Release-Windows-x64/</code>, and <code>tools/thirdparty/build.sh</code> builds the third-party libraries into <code>lib/build/third_party</code>. If you move the binary out of the repository, point <code>FLOOF_HOME</code> at the repository. To update, run <code>git pull</code> and build again.</p>
 <h2 id="got-stuck"><span>Got stuck?</span> <a class="anchor" href="#got-stuck">#</a></h2>
 <p>Check the <a href="faq.html">FAQ</a>, or <a href="https://github.com/boxDev2008/Floof/issues">open an issue</a> on GitHub.</p>
 <h2 id="what-next"><span>What next?</span> <a class="anchor" href="#what-next">#</a></h2>
@@ -105,7 +108,7 @@ pub i32 main()
     <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><span></span><a href="overview.html" class="pager text-right"><span>Next</span>Overview</a></div>
   </main>
   <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
-      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#requirements" class="toc-link">Requirements</a><a href="#downloading-a-release" class="toc-link">Downloading a release</a><a href="#building-from-source" class="toc-link">Building from source</a><a href="#linux" class="toc-link sub">Linux</a><a href="#windows" class="toc-link sub">Windows</a><a href="#updating" class="toc-link sub">Updating</a><a href="#setting-up" class="toc-link">Setting up</a><a href="#third-party-libraries" class="toc-link sub">Third-party libraries</a><a href="#your-first-program" class="toc-link">Your first program</a><a href="#editor-support" class="toc-link">Editor support</a><a href="#got-stuck" class="toc-link">Got stuck?</a><a href="#what-next" class="toc-link">What next?</a></nav></aside>
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#requirements" class="toc-link">Requirements</a><a href="#installing" class="toc-link">Installing</a><a href="#linux" class="toc-link sub">Linux</a><a href="#windows" class="toc-link sub">Windows</a><a href="#updating" class="toc-link sub">Updating</a><a href="#your-first-program" class="toc-link">Your first program</a><a href="#third-party-libraries" class="toc-link">Third-party libraries</a><a href="#editor-support" class="toc-link">Editor support</a><a href="#building-from-source" class="toc-link">Building from source</a><a href="#got-stuck" class="toc-link">Got stuck?</a><a href="#what-next" class="toc-link">What next?</a></nav></aside>
 </div>
 <footer class="border-t border-line mt-24">
   <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">

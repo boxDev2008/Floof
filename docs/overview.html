@@ -760,7 +760,7 @@ pub i32 main()
     return 0;
 }</code></pre></div>
 <p>Each library is its own module: <code>raylib</code>, <code>glfw</code>, <code>vulkan</code>, <code>sqlite</code>, <code>lua</code>, <code>box2d</code>, <code>miniaudio</code> and <code>imgui</code>, and one per stb library, named after its header: <code>stb_image</code>, <code>stb_truetype</code>, <code>stb_rect_pack</code>, and so on.</p>
-<p>raylib itself must be installed on your system (for example <code>pacman -S raylib</code> or <code>apt install libraylib-dev</code>). Box2D, miniaudio, ImGui and stb are built by <code>tools/thirdparty/build.sh</code>.</p>
+<p>raylib itself must be installed on your system (for example <code>pacman -S raylib</code> or <code>apt install libraylib-dev</code>). Box2D, miniaudio, ImGui and stb come prebuilt in the <a href="install.html#installing">release</a>, or are built by <code>tools/thirdparty/build.sh</code> when you build from source.</p>
 <h2 id="14-windows-linux-and-build-flags"><span class="num">14.</span><span>Windows, Linux and build flags</span> <a class="anchor" href="#14-windows-linux-and-build-flags">#</a></h2>
 <p>Add <code>@feat(...)</code> after a declaration to keep it only on certain platforms or builds:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
