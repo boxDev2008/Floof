@@ -40,7 +40,7 @@ EXTERNAL = {
 SIZES = {"void": (0, 1), "char": (1, 1), "f32": (4, 4), "f64": (8, 8), "i8": (1, 1), "u8": (1, 1),
          "i16": (2, 2), "u16": (2, 2), "i32": (4, 4), "u32": (4, 4), "i64": (8, 8), "u64": (8, 8), "usize": (8, 8)}
 RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "cast", "sizeof",
-            "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern", "packed",
+            "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern",
             "typename", "attrdef", "require", "const", "free", "any", "typeid"}
 
 

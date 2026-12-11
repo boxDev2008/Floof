@@ -45,7 +45,7 @@ TARGETS = {
 }
 
 RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "cast", "sizeof",
-            "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern", "packed",
+            "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern",
             "typename", "attrdef", "require", "const", "free", "any", "typeid"}
 FLOOF_BUILTINS = {"void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "ssize",
                   "f32", "f64", "typeid", "any"}

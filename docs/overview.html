@@ -787,7 +787,7 @@ const char* os_name() { return "Windows"; }</code></pre></div>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">struct Particle @align(16) { f32 x; f32 y; }     // align to 16 bytes
 f32 sq(f32 x) @inline { return x * x; }          // always inline
 crash() @noreturn { libc.exit(1); }              // never returns
-packed struct Header { u8 tag; u32 size; }       // no padding: 5 bytes
+struct Header @packed { u8 tag; u32 size; }      // no padding: 5 bytes
 i32 frame_count @thread_local = 0;                // one copy per thread
 
 attrdef @hot = @inline;                          // make your own attribute

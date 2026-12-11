@@ -669,18 +669,19 @@ private:
         uint64_t offset = 0;
         uint64_t maxAlign = 1;
         bool explicitAlign = false;
+        const bool packed = HasAttribute(decl->attributes, "packed");
 
         for (const auto& field : decl->fields)
         {
             TypeInfo fieldType = ResolveType(field->type.get());
             EnsureStructBody(fieldType.llvmType, decl->name, decl->line);
-            uint64_t natural = decl->is_packed ? 1 : dl.getABITypeAlign(fieldType.llvmType).value();
+            uint64_t natural = packed ? 1 : dl.getABITypeAlign(fieldType.llvmType).value();
             uint64_t wanted = natural;
 
             if (const AttributeNode* align = FindAttribute(field->attributes, "align"))
             {
-                if (decl->is_packed)
-                    Error("'@align' cannot be used on fields of packed struct '" + decl->name + "'", align->line);
+                if (packed)
+                    Error("'@align' cannot be used on fields of '@packed' struct '" + decl->name + "'", align->line);
                 wanted = std::max(natural, AttributeResolver::AlignValue(*align));
                 explicitAlign = true;
             }
@@ -700,8 +701,8 @@ private:
 
         if (const AttributeNode* align = FindAttribute(decl->attributes, "align"))
         {
-            if (decl->is_packed)
-                Error("'@align' cannot be combined with 'packed' on struct '" + decl->name + "'", decl->line);
+            if (packed)
+                Error("'@align' cannot be combined with '@packed' on struct '" + decl->name + "'", decl->line);
             maxAlign = std::max(maxAlign, AttributeResolver::AlignValue(*align));
             explicitAlign = true;
         }
@@ -709,7 +710,7 @@ private:
         if (explicitAlign && maxAlign > 1)
             memberTypes.push_back(ArrayType::get(FixedVectorType::get(m_builder.getInt8Ty(), (unsigned)maxAlign), 0));
 
-        structType->setBody(memberTypes, decl->is_packed);
+        structType->setBody(memberTypes, packed);
 
         StructInfo& stored = m_types.structs[name];
         stored.fieldIndices = std::move(info.fieldIndices);

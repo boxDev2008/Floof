@@ -265,7 +265,6 @@ struct StructDecl : ASTNode {
     std::vector<std::unique_ptr<StructField>> fields;
     AttributeList attributes;
     const ModuleScope* ns = nullptr;
-    bool is_packed = false;
     bool is_pub = false;
 };
 
@@ -415,7 +414,7 @@ public:
     static bool IsBuiltin(const std::string& name)
     {
         return name == "align" || name == "callconv" || name == "feat" ||
-               name == "noreturn" || name == "inline" || name == "thread_local";
+               name == "noreturn" || name == "inline" || name == "thread_local" || name == "packed";
     }
 
     static bool IsKnownCallConv(const std::string& name)
@@ -516,7 +515,7 @@ private:
                 Fail("Attribute '@" + attr.name + "' expects " + std::to_string(n) + " argument(s)", attr.line, module);
         };
 
-        if (attr.name == "noreturn" || attr.name == "inline" || attr.name == "thread_local")
+        if (attr.name == "noreturn" || attr.name == "inline" || attr.name == "thread_local" || attr.name == "packed")
             expectArgs(0);
         else if (attr.name == "align")
         {
@@ -605,6 +604,7 @@ private:
             bool allowed = (attr.name == "feat" && kind != Decl_Field) ||
                 (attr.name == "align" && (kind == Decl_Proc || kind == Decl_Struct || kind == Decl_Global || kind == Decl_Field)) ||
                 (attr.name == "thread_local" && kind == Decl_Global) ||
+                (attr.name == "packed" && kind == Decl_Struct) ||
                 (kind == Decl_Proc && (attr.name == "callconv" || attr.name == "noreturn" || attr.name == "inline"));
             if (!allowed)
                 Fail("Attribute '@" + attr.name + "' cannot be applied to " + kindNames[kind], attr.line, module);
@@ -1107,13 +1107,11 @@ public:
                         + std::to_string(declLine) + " in module " + m_moduleName);
                 is_c_abi = true;
             }
-            const bool is_packed = Match("packed");
 
             if (Match("struct"))
             {
                 std::unique_ptr<StructDecl> decl = ParseStructDecl();
                 decl->is_pub = is_pub;
-                decl->is_packed = is_packed;
                 decl->line = declLine;
                 decl->ns = m_ns;
                 module->structs.push_back(std::move(decl));
@@ -2331,7 +2329,7 @@ private:
         static const std::set<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is",
             "new", "cast", "sizeof", "typeof", "true", "false", "null", "using", "struct",
-            "enum", "pub", "extern", "packed", "typename", "attrdef", "require"
+            "enum", "pub", "extern", "typename", "attrdef", "require"
         };
         return words.count(word) > 0;
     }

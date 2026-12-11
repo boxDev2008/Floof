@@ -1993,7 +1993,7 @@ private:
         case Decl::Proc: return ProcSignature(d.proc);
         case Decl::Struct:
         {
-            std::string s = pub + (d.st->is_packed ? "packed " : "") + "struct " + d.qualified +
+            std::string s = pub + "struct " + d.qualified +
                 GenericParamsToString(d.st->generic_params, d.st->generic_constraints) + AttributesToString(d.st->attributes) + "\n{\n";
             for (size_t i = 0; i < d.st->fields.size(); i++)
             {
@@ -2094,7 +2094,7 @@ private:
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "new", "free",
             "cast", "sizeof", "typeof", "true", "false", "null", "module", "using", "as", "struct", "enum", "pub",
-            "extern", "packed", "typename", "attrdef", "require", "const",
+            "extern", "typename", "attrdef", "require", "const",
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange", "atomic_add", "atomic_sub",
             "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"
         };
@@ -2110,6 +2110,7 @@ private:
             {"noreturn", "@noreturn: the function never returns"},
             {"inline", "@inline: always inline the function"},
             {"thread_local", "@thread_local: every thread gets its own copy of the global"},
+            {"packed", "@packed: lay out the struct's fields with no padding"},
         };
         return attrs;
     }

@@ -128,7 +128,7 @@ pub i32 main()
 const char* os_name() @feat(WIN32) { return "Windows"; }
 
 f32 sq(f32 x) @inline { return x * x; }
-packed struct Header { u8 tag; u32 size; }</code></pre></div></div>
+struct Header @packed { u8 tag; u32 size; }</code></pre></div></div>
     </div>
   </section>
 
