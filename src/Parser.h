@@ -931,7 +931,7 @@ public:
         Advance();
     }
 
-    AttributeList ParseAttributeList(bool commaSeparated = false)
+    AttributeList ParseAttributeList(void)
     {
         AttributeList attributes;
 
@@ -959,10 +959,9 @@ public:
 
             attributes.push_back(std::move(attr));
 
-            if (commaSeparated && !Match(','))
-                break;
-            if (!commaSeparated && Check(',') && PeekIs('@'))
-                Advance();
+            if (Check(',') && PeekIs('@'))
+                throw std::runtime_error("Attributes are separated by spaces, not commas (write '@" + attributes.back().name
+                    + " @...'), on line " + std::to_string(CurrentLine()) + " in module " + m_moduleName);
         }
 
         return attributes;
@@ -992,7 +991,7 @@ public:
         }
 
         Expect('=', "Expected '=' after attrdef name");
-        def->attributes = ParseAttributeList(true);
+        def->attributes = ParseAttributeList();
         if (def->attributes.empty())
             throw std::runtime_error("attrdef '@" + def->name + "' must contain at least one attribute on line "
                 + std::to_string(def->line) + " in module " + m_moduleName);

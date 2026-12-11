@@ -790,7 +790,7 @@ crash() @noreturn { libc.exit(1); }              // never returns
 struct Header @packed { u8 tag; u32 size; }      // no padding: 5 bytes
 i32 frame_count @thread_local = 0;                // one copy per thread
 
-attrdef @hot = @inline;                          // make your own attribute
+attrdef @hot = @inline @feat(RELEASE);           // combine attributes, separated by spaces
 f32 cube(f32 x) @hot { return x * x * x; }</code></pre></div>
 <h2 id="15-compiling"><span class="num">15.</span><span>Compiling</span> <a class="anchor" href="#15-compiling">#</a></h2>
 <div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">floof main.floof                      # one file: builds ./main

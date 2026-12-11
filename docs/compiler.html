@@ -76,8 +76,10 @@ const char* os_name() { return "Windows"; }</code></pre></div>
 <p>Define your own with <code>-D</code>, for example <code>floof mygame -D VERBOSE</code>.</p>
 <h2 id="attributes"><span>Attributes</span> <a class="anchor" href="#attributes">#</a></h2>
 <table><thead><tr><th>Attribute</th><th>Effect</th></tr></thead><tbody><tr><td><code>@feat(FLAG)</code></td><td>Keep the declaration only when <code>FLAG</code> is defined</td></tr><tr><td><code>@inline</code></td><td>Always inline the function</td></tr><tr><td><code>@noreturn</code></td><td>The function never returns</td></tr><tr><td><code>@align(n)</code></td><td>Align a struct to <code>n</code> bytes</td></tr><tr><td><code>@packed</code></td><td>Lay out a struct with no padding between fields</td></tr><tr><td><code>@thread_local</code></td><td>Give every thread its own copy of a global</td></tr></tbody></table>
-<p><code>@packed</code> on a struct removes padding between its fields. <code>attrdef</code> makes a new attribute from existing ones:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">attrdef @hot = @inline;
+<p><code>@packed</code> on a struct removes padding between its fields. To use several attributes, separate them with spaces:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">struct Header @packed @feat(LINUX) { u8 tag; u32 size; }</code></pre></div>
+<p><code>attrdef</code> makes a new attribute from existing ones, written the same way:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">attrdef @hot = @inline @feat(RELEASE);
 f32 cube(f32 x) @hot { return x * x * x; }</code></pre></div>
 <h2 id="linking-c-libraries"><span>Linking C libraries</span> <a class="anchor" href="#linking-c-libraries">#</a></h2>
 <p>A file can ask for a library with <code>require</code>. Floof passes it to the linker as <code>-lname</code>, but only when the file is part of the program:</p>
