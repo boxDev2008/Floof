@@ -1719,7 +1719,7 @@ private:
             {kindOffset + kindLayout->getElementOffset(kindEnum.tagIndex), EnumTag(kindEnum, variant)},
         }, dl.getTypeAllocSize(infoStruct.type));
 
-        auto* global = new GlobalVariable(*m_module, init->getType(), true, GlobalValue::LinkOnceODRLinkage, init, "");
+        auto* global = new GlobalVariable(*m_module, init->getType(), true, GlobalValue::WeakODRLinkage, init, "");
         global->setAlignment(dl.getABITypeAlign(infoStruct.type));
         placeholder->replaceAllUsesWith(global);
         placeholder->eraseFromParent();

@@ -15,6 +15,8 @@
 #include <chrono>
 #include <random>
 
+#include <llvm/Passes/PassBuilder.h>
+
 #ifdef _WIN32
 #define NOMINMAX
 #define WIN32_LEAN_AND_MEAN
@@ -60,6 +62,16 @@ static void step(const std::string& msg)
     std::cout << C::DIM << "  └─ " << C::RESET << msg << "\n";
 }
 
+enum class OptLevel { None, Minimal, Aggressive };
+
+static OptLevel parseOptLevel(const std::string& name)
+{
+    if (name == "none")       return OptLevel::None;
+    if (name == "minimal")    return OptLevel::Minimal;
+    if (name == "aggressive") return OptLevel::Aggressive;
+    throw std::runtime_error("Unknown optimization level '" + name + "' (expected none, minimal or aggressive)");
+}
+
 struct Options
 {
     std::vector<fs::path> inputs;
@@ -69,6 +81,7 @@ struct Options
     std::set<std::string> flags;
     fs::path output;
     bool debug = false;
+    OptLevel opt = OptLevel::None;
 };
 
 static void initLLVM(void)
@@ -108,7 +121,18 @@ static void addTargetFlags(std::set<std::string>& flags, const llvm::Triple& tri
     flags.insert(triple.isLittleEndian() ? "LITTLE_ENDIAN" : "BIG_ENDIAN");
 }
 
-static llvm::TargetMachine* makeTargetMachine(void)
+static llvm::CodeGenOptLevel codeGenLevel(OptLevel level)
+{
+    switch (level)
+    {
+        case OptLevel::None:       return llvm::CodeGenOptLevel::None;
+        case OptLevel::Minimal:    return llvm::CodeGenOptLevel::Default;
+        case OptLevel::Aggressive: return llvm::CodeGenOptLevel::Aggressive;
+    }
+    return llvm::CodeGenOptLevel::None;
+}
+
+static llvm::TargetMachine* makeTargetMachine(OptLevel level = OptLevel::None)
 {
     std::string triple = llvm::sys::getDefaultTargetTriple();
     std::string error;
@@ -119,7 +143,7 @@ static llvm::TargetMachine* makeTargetMachine(void)
     llvm::TargetOptions opt;
     return target->createTargetMachine(
         llvm::Triple(triple), "generic", "", opt,
-        llvm::Reloc::PIC_, llvm::CodeModel::Small, llvm::CodeGenOptLevel::Aggressive);
+        llvm::Reloc::PIC_, llvm::CodeModel::Small, codeGenLevel(level));
 }
 
 using ModuleMap = std::map<std::string, std::unique_ptr<ModuleAST>>;
@@ -159,7 +183,24 @@ static SourceList collectInputs(const std::vector<fs::path>& inputs)
     return out;
 }
 
-static ModuleMap parseSourceFiles(SourceList& files, const AttributeFilter& filter)
+static std::string readFile(const fs::path& path)
+{
+    std::ifstream file(path, std::ios::binary);
+    std::stringstream buf;
+    buf << file.rdbuf();
+    return buf.str();
+}
+
+static std::string declaredModule(const std::string& text)
+{
+    Lexer lexer(text);
+    Token first = lexer.Next();
+    if (first.type != TokenType_Identifier || first.value != "module") return {};
+    Token name = lexer.Next();
+    return name.type == TokenType_Identifier ? name.value : std::string();
+}
+
+static ModuleMap parseSourceFiles(SourceList& files, const SourceList& library, const AttributeFilter& filter)
 {
     ModuleMap modules;
 
@@ -171,27 +212,63 @@ static ModuleMap parseSourceFiles(SourceList& files, const AttributeFilter& filt
     }
 
     std::set<fs::path> seen;
-    SourceList unique;
-    for (auto& [key, path] : files)
-    {
-        if (!seen.insert(fs::weakly_canonical(path)).second)
-            continue;
+    SourceList parsed;
+    std::vector<std::string> wanted;
 
+    auto parse = [&](const std::string& key, const fs::path& path, const std::string& text)
+    {
         std::string name = key;
         for (int n = 2; modules.count(name); ++n)
             name = key + "~" + std::to_string(n);
 
-        std::ifstream file(path);
-        std::stringstream buf;
-        buf << file.rdbuf();
-
         auto slot = modules.emplace(name, nullptr).first;
-        Lexer lexer(buf.str());
+        Lexer lexer(text);
         Parser parser(lexer, slot->first);
         slot->second = parser.ParseModule();
-        unique.emplace_back(name, path);
+        parsed.emplace_back(name, path);
+
+        wanted.push_back(slot->second->scope->path);
+        for (const auto& use : slot->second->usings)
+            wanted.push_back(use->name);
+    };
+
+    for (const auto& use : modules.at(BUILTIN_MODULE_NAME)->usings)
+        wanted.push_back(use->name);
+
+    for (auto& [key, path] : files)
+        if (seen.insert(fs::weakly_canonical(path)).second)
+            parse(key, path, readFile(path));
+
+    struct LibraryFile { std::string key; fs::path path; std::string text; };
+    std::map<std::string, std::vector<LibraryFile>> byModule;
+    for (const auto& [key, path] : library)
+    {
+        if (!seen.insert(fs::weakly_canonical(path)).second)
+            continue;
+        std::string text = readFile(path);
+        std::string module = declaredModule(text);
+        byModule[module].push_back({key, path, std::move(text)});
     }
-    files = std::move(unique);
+
+    std::set<std::string> loaded;
+    while (!wanted.empty())
+    {
+        std::string module = std::move(wanted.back());
+        wanted.pop_back();
+        if (!loaded.insert(module).second)
+            continue;
+        auto it = byModule.find(module);
+        if (it == byModule.end())
+            continue;
+        for (auto& file : it->second)
+            parse(file.key, file.path, file.text);
+    }
+
+    if (auto it = byModule.find(""); it != byModule.end())
+        for (auto& file : it->second)
+            parse(file.key, file.path, file.text);
+
+    files = std::move(parsed);
 
     ModuleResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
     AttributeResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
@@ -219,6 +296,26 @@ struct ModuleOutput
     std::set<uint64_t> reflected;
 };
 
+static void optimizeModule(llvm::Module& mod, llvm::TargetMachine& tm, OptLevel level)
+{
+    if (level == OptLevel::None) return;
+
+    llvm::LoopAnalysisManager lam;
+    llvm::FunctionAnalysisManager fam;
+    llvm::CGSCCAnalysisManager cgam;
+    llvm::ModuleAnalysisManager mam;
+
+    llvm::PassBuilder pb(&tm);
+    pb.registerModuleAnalyses(mam);
+    pb.registerCGSCCAnalyses(cgam);
+    pb.registerFunctionAnalyses(fam);
+    pb.registerLoopAnalyses(lam);
+    pb.crossRegisterProxies(lam, fam, cgam, mam);
+
+    auto ol = level == OptLevel::Aggressive ? llvm::OptimizationLevel::O3 : llvm::OptimizationLevel::O2;
+    pb.buildPerModuleDefaultPipeline(ol).run(mod, mam);
+}
+
 static void emitObject(llvm::Module& mod, llvm::TargetMachine& tm, const fs::path& obj)
 {
     std::error_code ec;
@@ -237,7 +334,8 @@ static ModuleOutput compileModule(
     const ModuleAST& ast,
     const ModuleMap& allModules,
     const fs::path& obj,
-    const llvm::TargetMachine& baseTM)
+    const llvm::TargetMachine& baseTM,
+    OptLevel level)
 {
     llvm::LLVMContext ctx;
 
@@ -254,6 +352,7 @@ static ModuleOutput compileModule(
 
     ModuleOutput out{cg.UsedModules(), cg.ReflectedTypes()};
     auto mod = cg.GetModule();
+    optimizeModule(*mod, *tm, level);
     emitObject(*mod, *tm, obj);
     return out;
 }
@@ -265,7 +364,7 @@ struct CompileTask
 };
 
 static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, const ModuleMap& modules, llvm::TargetMachine* baseTM,
-                                        std::set<uint64_t>& reflected)
+                                        OptLevel level, std::set<uint64_t>& reflected)
 {
     std::set<std::string> used;
     if (tasks.empty()) return used;
@@ -286,7 +385,7 @@ static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, c
             auto t0 = Clock::now();
             try
             {
-                auto out = compileModule(task.name, *modules.at(task.name), modules, task.obj, *baseTM);
+                auto out = compileModule(task.name, *modules.at(task.name), modules, task.obj, *baseTM, level);
                 std::lock_guard lk(errorMx);
                 used.insert(out.used.begin(), out.used.end());
                 reflected.insert(out.reflected.begin(), out.reflected.end());
@@ -314,7 +413,8 @@ static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, c
 
 static std::vector<CompileTask> compileReachable(const std::vector<std::string>& roots, const ModuleMap& modules,
                                                  std::set<uint64_t>& reflected,
-                                                 const fs::path& objDir, llvm::TargetMachine* tm)
+                                                 const fs::path& objDir, llvm::TargetMachine* tm,
+                                                 OptLevel level)
 {
     auto t0 = Clock::now();
     std::vector<CompileTask> all;
@@ -328,7 +428,7 @@ static std::vector<CompileTask> compileReachable(const std::vector<std::string>&
             if (scheduled.insert(name).second)
                 tasks.push_back({name, objDir / (name + ".o")});
 
-        auto used = compileAll(tasks, modules, tm, reflected);
+        auto used = compileAll(tasks, modules, tm, level, reflected);
         all.insert(all.end(), tasks.begin(), tasks.end());
 
         wave.clear();
@@ -404,7 +504,7 @@ static void compile(Options opt)
     auto t0 = Clock::now();
 
     if (opt.debug) opt.flags.insert("DEBUG");
-    auto tm = std::unique_ptr<llvm::TargetMachine>(makeTargetMachine());
+    auto tm = std::unique_ptr<llvm::TargetMachine>(makeTargetMachine(opt.opt));
     addTargetFlags(opt.flags, tm->getTargetTriple());
 
     if (stdlib::Root().empty())
@@ -414,14 +514,15 @@ static void compile(Options opt)
     const size_t userCount = files.size();
     if (userCount == 0)
         throw std::runtime_error("No .floof source files found");
+    SourceList library;
     for (const auto& lib : stdlib::Libraries())
-        collectDir(stdlib::Root() / lib.name, stdlib::Root(), files);
+        collectDir(stdlib::Root() / lib.name, stdlib::Root(), library);
 
     std::set<fs::path> userPaths;
     for (size_t i = 0; i < userCount; ++i)
         userPaths.insert(fs::weakly_canonical(files[i].second));
 
-    auto modules = parseSourceFiles(files, AttributeFilter(opt.flags));
+    auto modules = parseSourceFiles(files, library, AttributeFilter(opt.flags));
 
     std::vector<std::string> entry = {BUILTIN_MODULE_NAME};
     for (const auto& [name, path] : files)
@@ -430,7 +531,7 @@ static void compile(Options opt)
 
     TempDir objDir;
     std::set<uint64_t> reflected;
-    auto tasks = compileReachable(entry, modules, reflected, objDir.path, tm.get());
+    auto tasks = compileReachable(entry, modules, reflected, objDir.path, tm.get(), opt.opt);
 
     std::vector<fs::path> objects;
     std::vector<std::string> used;
@@ -467,6 +568,7 @@ static void printUsage(std::ostream& out)
         << C::CYAN << "  -L <dir>" << C::RESET  << "        Add a library search path\n"
         << C::CYAN << "  -l <lib>" << C::RESET  << "        Link a library\n"
         << C::CYAN << "  -g" << C::RESET        << "              Debug build (also defines DEBUG)\n"
+        << C::CYAN << "  -O <level>" << C::RESET << "      Optimization: none (default), minimal or aggressive\n"
         << C::CYAN << "  -h, --help" << C::RESET << "      Show this help\n";
 }
 
@@ -484,6 +586,7 @@ static Options parseArgs(int argc, char** argv)
         };
 
         if      (arg == "-g")                     opt.debug = true;
+        else if (arg.rfind("-O", 0) == 0)         opt.opt = parseOptLevel(value("-O"));
         else if (arg.rfind("-o", 0) == 0)         opt.output = value("-o");
         else if (arg.rfind("-D", 0) == 0)         opt.flags.insert(value("-D"));
         else if (arg.rfind("-L", 0) == 0)         opt.libraryPaths.push_back(value("-L"));
