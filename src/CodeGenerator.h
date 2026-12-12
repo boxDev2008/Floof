@@ -39,8 +39,14 @@ class CodeGenerator
         std::string enumName;
 
         TypeInfo() : llvmType(nullptr), isUnsigned(false), isConst(false), pointeeType(nullptr) {}
-        TypeInfo(Type* t, bool u, bool c = false, Type* pt = nullptr, std::shared_ptr<FunctionInfo> fi = nullptr,
-                std::vector<bool> ptrConst = {}) 
+        TypeInfo(
+            Type* t,
+            bool u,
+            bool c = false,
+            Type* pt = nullptr,
+            std::shared_ptr<FunctionInfo> fi = nullptr,
+            std::vector<bool> ptrConst = {}
+        )
         : llvmType(t), isUnsigned(u), isConst(c), pointeeType(pt), functionInfo(fi), pointerConst(ptrConst) {}
 
         bool operator==(const TypeInfo& other) const {
@@ -132,9 +138,15 @@ class CodeGenerator
 
         FunctionInfo() : function(nullptr), isVarArg(false) {}
         
-        FunctionInfo(Function* fn, const std::vector<TypeInfo>& params, const TypeInfo& ret,
-                    bool varArg = false, std::vector<ExprNode*> defaults = {}, std::string srcName = "",
-                    bool externFn = false)
+        FunctionInfo(
+            Function* fn,
+            const std::vector<TypeInfo>& params,
+            const TypeInfo& ret,
+            bool varArg = false,
+            std::vector<ExprNode*> defaults = {},
+            std::string srcName = "",
+            bool externFn = false
+        )
             : function(fn), paramTypes(params), returnType(ret), isVarArg(varArg),
             isExtern(externFn), defaultValues(std::move(defaults)), sourceName(std::move(srcName)) {}
     };
@@ -164,9 +176,14 @@ class CodeGenerator
     };
 
 public:
-    CodeGenerator(LLVMContext& ctx, const ModuleAST& ast, const std::string& moduleName, 
-                  std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable,
-                  const Triple& triple, const DataLayout& dataLayout) 
+    CodeGenerator(
+        LLVMContext& ctx,
+        const ModuleAST& ast,
+        const std::string& moduleName,
+        std::map<std::string, std::unique_ptr<ModuleAST>>& moduleTable,
+        const Triple& triple,
+        const DataLayout& dataLayout
+    )
         : m_context(ctx), m_builder(ctx)
     {
         m_module = std::make_unique<Module>(moduleName, ctx);
@@ -199,8 +216,12 @@ public:
 
     const std::set<uint64_t>& ReflectedTypes() const { return m_reflect.defined; }
 
-    static std::unique_ptr<Module> BuildTypeRegistry(LLVMContext& ctx, const std::set<uint64_t>& ids,
-                                                     const Triple& triple, const DataLayout& dataLayout)
+    static std::unique_ptr<Module> BuildTypeRegistry(
+        LLVMContext& ctx,
+        const std::set<uint64_t>& ids,
+        const Triple& triple,
+        const DataLayout& dataLayout
+    )
     {
         auto module = std::make_unique<Module>("__floof_types", ctx);
         module->setTargetTriple(triple);
@@ -257,11 +278,16 @@ private:
                 m_imports.declIndex[QualifyName(decl->ns, decl->name)].push_back(
                     {&name, decl.get(), kind, &decl->ns->path, decl->is_pub});
             };
-            for (const auto& decl : module->structs) add(decl, DeclKind::Struct);
-            for (const auto& decl : module->enums)   add(decl, DeclKind::Enum);
-            for (const auto& decl : module->aliases) add(decl, DeclKind::Alias);
-            for (const auto& decl : module->globals) add(decl, DeclKind::Global);
-            for (const auto& decl : module->procs)   add(decl, DeclKind::Proc);
+            for (const auto& decl : module->structs)
+                add(decl, DeclKind::Struct);
+            for (const auto& decl : module->enums)
+                add(decl, DeclKind::Enum);
+            for (const auto& decl : module->aliases)
+                add(decl, DeclKind::Alias);
+            for (const auto& decl : module->globals)
+                add(decl, DeclKind::Global);
+            for (const auto& decl : module->procs)
+                add(decl, DeclKind::Proc);
         }
     }
 
@@ -393,10 +419,14 @@ private:
 
     DeclKind KindOfTable(const void* table) const
     {
-        if (table == &m_types.structs || table == &m_generics.structs) return DeclKind::Struct;
-        if (table == &m_types.enums || table == &m_generics.enums) return DeclKind::Enum;
-        if (table == &m_types.aliases) return DeclKind::Alias;
-        if (table == &m_globals.vars) return DeclKind::Global;
+        if (table == &m_types.structs || table == &m_generics.structs)
+            return DeclKind::Struct;
+        if (table == &m_types.enums || table == &m_generics.enums)
+            return DeclKind::Enum;
+        if (table == &m_types.aliases)
+            return DeclKind::Alias;
+        if (table == &m_globals.vars)
+            return DeclKind::Global;
         return DeclKind::Proc;
     }
 
@@ -953,7 +983,8 @@ private:
                 llvm::cast<Constant>(cond.value),
                 llvm::cast<Constant>(thenVal.value),
                 llvm::cast<Constant>(elseVal.value));
-            if (!result) Error("Could not constant-fold ternary expression", ternary->line);
+            if (!result)
+                Error("Could not constant-fold ternary expression", ternary->line);
             return TypedValue(result, thenVal.type);
         }
 
@@ -1064,7 +1095,8 @@ private:
                     TypedValue defVal = EvaluateConstantExpr(defaultExpr, ft);
                     fieldValues[idx] = llvm::cast<Constant>(defVal.value);
                 }
-                else fieldValues[idx] = Constant::getNullValue(ft->llvmType);
+                else
+                    fieldValues[idx] = Constant::getNullValue(ft->llvmType);
             }
 
             for (unsigned i = 0; i < fieldValues.size(); i++)
@@ -1534,12 +1566,18 @@ private:
         if (!type.enumName.empty())
             if (auto it = m_types.enums.find(type.enumName); it != m_types.enums.end())
                 return ReflectGenericName(it->second.shortName, it->second.genericArgs);
-        if (t->isVoidTy())        return "void";
-        if (t->isIntegerTy(1))    return "bool";
-        if (t->isIntegerTy(8) && !type.isUnsigned) return "char";
-        if (t->isIntegerTy())     return (type.isUnsigned ? "u" : "i") + std::to_string(t->getIntegerBitWidth());
-        if (t->isFloatTy())       return "f32";
-        if (t->isDoubleTy())      return "f64";
+        if (t->isVoidTy())
+            return "void";
+        if (t->isIntegerTy(1))
+            return "bool";
+        if (t->isIntegerTy(8) && !type.isUnsigned)
+            return "char";
+        if (t->isIntegerTy())
+            return (type.isUnsigned ? "u" : "i") + std::to_string(t->getIntegerBitWidth());
+        if (t->isFloatTy())
+            return "f32";
+        if (t->isDoubleTy())
+            return "f64";
         if (t->isPointerTy() && type.functionInfo)
         {
             std::string text = ReflectName(type.functionInfo->returnType) + " (";
@@ -1566,8 +1604,13 @@ private:
         return "?";
     }
 
-    Constant* ReflectEnumValue(const StructInfo& valueInfo, const std::string& name, int64_t tag,
-                               const std::vector<Constant*>& fields, Type* fieldType)
+    Constant* ReflectEnumValue(
+        const StructInfo& valueInfo,
+        const std::string& name,
+        int64_t tag,
+        const std::vector<Constant*>& fields,
+        Type* fieldType
+    )
     {
         return StructConstant(valueInfo, {
             {"name", ReflectString(name)},
@@ -1810,9 +1853,12 @@ private:
         {
             base = (type.isUnsigned ? "u" : "i") + std::to_string(t->getIntegerBitWidth());
         }
-        else if (t->isFloatTy())      base = "f32";
-        else if (t->isDoubleTy())     base = "f64";
-        else if (t->isVoidTy())       base = "void";
+        else if (t->isFloatTy())
+            base = "f32";
+        else if (t->isDoubleTy())
+            base = "f64";
+        else if (t->isVoidTy())
+            base = "void";
         else if (t->isPointerTy())
         {
             base = type.pointeeType ? "ptr_" + MangleTypeSuffix(TypeInfo(type.pointeeType, type.isUnsigned)) : "ptr";
@@ -1929,12 +1975,18 @@ private:
 
     static CallingConv::ID ResolveCallConv(const std::string& name)
     {
-        if (name == "stdcall")    return CallingConv::X86_StdCall;
-        if (name == "fastcall")   return CallingConv::X86_FastCall;
-        if (name == "vectorcall") return CallingConv::X86_VectorCall;
-        if (name == "thiscall")   return CallingConv::X86_ThisCall;
-        if (name == "win64")      return CallingConv::Win64;
-        if (name == "sysv")       return CallingConv::X86_64_SysV;
+        if (name == "stdcall")
+            return CallingConv::X86_StdCall;
+        if (name == "fastcall")
+            return CallingConv::X86_FastCall;
+        if (name == "vectorcall")
+            return CallingConv::X86_VectorCall;
+        if (name == "thiscall")
+            return CallingConv::X86_ThisCall;
+        if (name == "win64")
+            return CallingConv::Win64;
+        if (name == "sysv")
+            return CallingConv::X86_64_SysV;
         return CallingConv::C;
     }
 
@@ -1944,8 +1996,11 @@ private:
         return cc ? ResolveCallConv(cc->args[0].value) : CallingConv::C;
     }
 
-    cabi::FunctionAbi LowerExternSignature(const ProcDecl* proc, const TypeInfo& returnType,
-                                           const std::vector<TypeInfo>& paramTypes)
+    cabi::FunctionAbi LowerExternSignature(
+        const ProcDecl* proc,
+        const TypeInfo& returnType,
+        const std::vector<TypeInfo>& paramTypes
+    )
     {
         const Triple& triple = m_module->getTargetTriple();
         cabi::Flavor flavor = cabi::FlavorFor(triple, ProcCallConv(proc));
@@ -1960,8 +2015,10 @@ private:
 
     static void AddExtAttr(AttrBuilder& b, cabi::Ext ext)
     {
-        if (ext == cabi::Ext::ZExt) b.addAttribute(llvm::Attribute::ZExt);
-        if (ext == cabi::Ext::SExt) b.addAttribute(llvm::Attribute::SExt);
+        if (ext == cabi::Ext::ZExt)
+            b.addAttribute(llvm::Attribute::ZExt);
+        if (ext == cabi::Ext::SExt)
+            b.addAttribute(llvm::Attribute::SExt);
     }
 
     llvm::AttributeList BuildAbiAttributes(const cabi::FunctionAbi& abi, llvm::AttributeList base)
@@ -2174,7 +2231,8 @@ private:
     const FunctionInfo* PickFunctionValueOverload(
         const std::string& name,
         const TypeInfo* expectedType,
-        uint32_t line)
+        uint32_t line
+    )
     {
         auto* overloads = FindSymbol(m_functions.overloads, name);
         if (!overloads)
@@ -2204,7 +2262,11 @@ private:
 
         size_t minRequired = fixedCount;
         for (size_t i = 0; i < fixedCount && i < cand.defaultValues.size(); i++)
-            if (cand.defaultValues[i]) { minRequired = i; break; }
+            if (cand.defaultValues[i])
+            {
+                minRequired = i;
+                break;
+            }
 
         if (spreadIndex >= 0 && (!cand.hasPack || positional > fixedCount))
             return -1;
@@ -2362,7 +2424,8 @@ private:
 
     std::unordered_map<std::string, TypeInfo> BindTypeParams(
         const std::vector<std::string>& params,
-        const std::vector<TypeInfo>& typeArgs) const
+        const std::vector<TypeInfo>& typeArgs
+    ) const
     {
         std::unordered_map<std::string, TypeInfo> bindings;
         for (size_t i = 0; i < params.size(); i++)
@@ -2377,7 +2440,8 @@ private:
     std::string InstantiateGenericStruct(
         const std::string& name,
         const std::vector<std::unique_ptr<TypeNode>>& argNodes,
-        uint32_t line)
+        uint32_t line
+    )
     {
         std::string key;
         auto* found = FindSymbol(m_generics.structs, name, &key);
@@ -2420,7 +2484,8 @@ private:
     std::string InstantiateGenericEnum(
         const std::string& name,
         const std::vector<std::unique_ptr<TypeNode>>& argNodes,
-        uint32_t line)
+        uint32_t line
+    )
     {
         std::string key;
         auto* found = FindSymbol(m_generics.enums, name, &key);
@@ -2502,12 +2567,18 @@ private:
             bool integer = t->isIntegerTy() && !t->isIntegerTy(1);
             const std::string& group = option->name;
 
-            if (group == "integer")  return integer;
-            if (group == "signed")   return integer && !arg.isUnsigned;
-            if (group == "unsigned") return integer && arg.isUnsigned;
-            if (group == "float")    return t->isFloatingPointTy();
-            if (group == "numeric")  return integer || t->isFloatingPointTy();
-            if (group == "pointer")  return t->isPointerTy();
+            if (group == "integer")
+                return integer;
+            if (group == "signed")
+                return integer && !arg.isUnsigned;
+            if (group == "unsigned")
+                return integer && arg.isUnsigned;
+            if (group == "float")
+                return t->isFloatingPointTy();
+            if (group == "numeric")
+                return integer || t->isFloatingPointTy();
+            if (group == "pointer")
+                return t->isPointerTy();
             Error("Unknown type or constraint '" + group + "' (constraint groups are integer, signed, "
                 "unsigned, float, numeric and pointer)", option->line);
         }
@@ -2519,7 +2590,8 @@ private:
         const std::string& name,
         const std::vector<std::string>& params,
         const std::vector<GenericConstraint>& constraints,
-        const std::vector<TypeInfo>& typeArgs)
+        const std::vector<TypeInfo>& typeArgs
+    )
     {
         auto savedBindings = std::move(m_generics.typeBindings);
         m_generics.typeBindings = BindTypeParams(params, typeArgs);
@@ -2598,7 +2670,8 @@ private:
         const TypeNode* param,
         TypeInfo arg,
         const std::vector<std::string>& typeParams,
-        std::unordered_map<std::string, TypeInfo>& inferred)
+        std::unordered_map<std::string, TypeInfo>& inferred
+    )
     {
         if (param->is_function_type || !param->array_dimensions.empty() || param->pointer_depth > 1)
             return true;
@@ -2672,7 +2745,8 @@ private:
         const ProcDecl* proc,
         const std::vector<TypeInfo>& argTypes,
         int spreadIndex,
-        std::vector<TypeInfo>& outTypeArgs)
+        std::vector<TypeInfo>& outTypeArgs
+    )
     {
         std::unordered_map<std::string, TypeInfo> inferred;
         const bool hasPack = proc->HasVariadicParam();
@@ -3234,7 +3308,8 @@ private:
                     defValue = CastValue(defValue, *fieldType, 0);
                 m_builder.CreateStore(defValue.value, fieldPtr);
             }
-            else m_builder.CreateStore(CreateZeroValue(fieldType->llvmType), fieldPtr);
+            else
+                m_builder.CreateStore(CreateZeroValue(fieldType->llvmType), fieldPtr);
         }
     }
 
@@ -3467,7 +3542,8 @@ private:
             condition = EnsureBooleanType(condition, stmt->condition->line);
             m_builder.CreateCondBr(condition.value, bodyBB, endBB);
         }
-        else m_builder.CreateBr(bodyBB);
+        else
+            m_builder.CreateBr(bodyBB);
 
         m_builder.SetInsertPoint(bodyBB);
         GenerateBlock(stmt->body.get(), returnType);
@@ -4081,7 +4157,8 @@ private:
         const FunctionInfo& funcInfo,
         const std::vector<TypedValue>& evaluated,
         int spreadIndex,
-        uint32_t line)
+        uint32_t line
+    )
     {
         size_t fixedCount = funcInfo.paramTypes.size() - (funcInfo.hasPack ? 1 : 0);
         size_t positional = spreadIndex >= 0 ? (size_t)spreadIndex : evaluated.size();
@@ -4091,7 +4168,11 @@ private:
 
         size_t required = fixedCount;
         for (size_t i = 0; i < fixedCount && i < funcInfo.defaultValues.size(); i++)
-            if (funcInfo.defaultValues[i]) { required = i; break; }
+            if (funcInfo.defaultValues[i])
+            {
+                required = i;
+                break;
+            }
 
         if (positional < required)
             Error("Too few arguments: expected at least "
@@ -4224,7 +4305,8 @@ private:
                 auto evaluated = evaluateArgs(params);
                 std::vector<TypeInfo> argTypes;
                 argTypes.reserve(evaluated.size());
-                for (auto& v : evaluated) argTypes.push_back(v.type);
+                for (auto& v : evaluated)
+                    argTypes.push_back(v.type);
 
                 FunctionInfo func = ResolveCall(ident, argTypes, spreadIndex, call->line);
                 auto args = BuildCallArgs(func, evaluated, spreadIndex, call->line);
@@ -4340,11 +4422,16 @@ private:
         }
 
         AtomicRMWInst::BinOp op = AtomicRMWInst::Xchg;
-        if (name == "atomic_add") op = AtomicRMWInst::Add;
-        else if (name == "atomic_sub") op = AtomicRMWInst::Sub;
-        else if (name == "atomic_and") op = AtomicRMWInst::And;
-        else if (name == "atomic_or") op = AtomicRMWInst::Or;
-        else if (name == "atomic_xor") op = AtomicRMWInst::Xor;
+        if (name == "atomic_add")
+            op = AtomicRMWInst::Add;
+        else if (name == "atomic_sub")
+            op = AtomicRMWInst::Sub;
+        else if (name == "atomic_and")
+            op = AtomicRMWInst::And;
+        else if (name == "atomic_or")
+            op = AtomicRMWInst::Or;
+        else if (name == "atomic_xor")
+            op = AtomicRMWInst::Xor;
         if (op != AtomicRMWInst::Xchg && !isInt)
             Error("'" + name + "' works on integers only", call->line);
         Value* old = m_builder.CreateAtomicRMW(op, ptr.value, operand(1), align, ordering);
@@ -4970,11 +5057,16 @@ private:
                 case '&': case '|': case '^': case '<': case '>':
                     if (isFloat)
                         Error("Bitwise compound assignment needs integer operands", binary->line);
-                    if (opChar == '&') result = m_builder.CreateAnd(currentValue.value, rhs.value);
-                    else if (opChar == '|') result = m_builder.CreateOr(currentValue.value, rhs.value);
-                    else if (opChar == '^') result = m_builder.CreateXor(currentValue.value, rhs.value);
-                    else if (opChar == '<') result = m_builder.CreateShl(currentValue.value, rhs.value);
-                    else result = isUnsigned ? m_builder.CreateLShr(currentValue.value, rhs.value) : m_builder.CreateAShr(currentValue.value, rhs.value);
+                    if (opChar == '&')
+                        result = m_builder.CreateAnd(currentValue.value, rhs.value);
+                    else if (opChar == '|')
+                        result = m_builder.CreateOr(currentValue.value, rhs.value);
+                    else if (opChar == '^')
+                        result = m_builder.CreateXor(currentValue.value, rhs.value);
+                    else if (opChar == '<')
+                        result = m_builder.CreateShl(currentValue.value, rhs.value);
+                    else
+                        result = isUnsigned ? m_builder.CreateLShr(currentValue.value, rhs.value) : m_builder.CreateAShr(currentValue.value, rhs.value);
                     break;
                 default: Error("Unknown binary operator in compound assignment", binary->line);
             }
@@ -5022,23 +5114,28 @@ private:
             case '/': result = CreateDivision(lhs.value, rhs.value, isFloat, isUnsigned); break;
             case '%': result = CreateRemainder(lhs.value, rhs.value, isFloat, isUnsigned); break;
             case '&': 
-                if (isFloat) Error("Bitwise AND not supported on floating-point types", binary->line);
+                if (isFloat)
+                    Error("Bitwise AND not supported on floating-point types", binary->line);
                 result = m_builder.CreateAnd(lhs.value, rhs.value); 
                 break;
             case '|': 
-                if (isFloat) Error("Bitwise OR not supported on floating-point types", binary->line);
+                if (isFloat)
+                    Error("Bitwise OR not supported on floating-point types", binary->line);
                 result = m_builder.CreateOr(lhs.value, rhs.value); 
                 break;
             case '^': 
-                if (isFloat) Error("Bitwise XOR not supported on floating-point types", binary->line);
+                if (isFloat)
+                    Error("Bitwise XOR not supported on floating-point types", binary->line);
                 result = m_builder.CreateXor(lhs.value, rhs.value); 
                 break;
             case TokenType_LeftShift:
-                if (isFloat) Error("Left shift not supported on floating-point types", binary->line);
+                if (isFloat)
+                    Error("Left shift not supported on floating-point types", binary->line);
                 result = m_builder.CreateShl(lhs.value, rhs.value); 
                 break;
             case TokenType_RightShift:
-                if (isFloat) Error("Right shift not supported on floating-point types", binary->line);
+                if (isFloat)
+                    Error("Right shift not supported on floating-point types", binary->line);
                 result = isUnsigned ? m_builder.CreateLShr(lhs.value, rhs.value) : m_builder.CreateAShr(lhs.value, rhs.value);
                 break;
             case TokenType_EqualEqual: result = CreateEquality(lhs.value, rhs.value, isFloat, true); resultType = TypeInfo(m_builder.getInt1Ty(), false); break;
@@ -5161,7 +5258,8 @@ private:
     // Whether the variable itself is read-only: `const i32 x` or `char* const p`, but not `const char* s`.
     static bool IsTopLevelConst(const TypeNode* t)
     {
-        if (!t) return false;
+        if (!t)
+            return false;
         if (t->pointer_depth > 0)
             return !t->pointer_const.empty() && t->pointer_const.back();
         return t->is_const;
@@ -5185,7 +5283,8 @@ private:
         if (std::find(m_types.aliasResolutionStack.begin(), m_types.aliasResolutionStack.end(), alias->name) != m_types.aliasResolutionStack.end())
         {
             std::string cycle;
-            for (const auto& n : m_types.aliasResolutionStack) cycle += n + " -> ";
+            for (const auto& n : m_types.aliasResolutionStack)
+                cycle += n + " -> ";
             cycle += alias->name;
             Error("Circular type alias detected: " + cycle, useNode->line);
         }
@@ -5588,9 +5687,15 @@ private:
         return equals ? m_builder.CreateICmpEQ(lhs, rhs) : m_builder.CreateICmpNE(lhs, rhs);
     }
 
-    Value* CreateComparison(Value* lhs, Value* rhs, bool isFloat, bool isUnsigned,
-                           CmpInst::Predicate signedPred, CmpInst::Predicate unsignedPred,
-                           CmpInst::Predicate floatPred)
+    Value* CreateComparison(
+        Value* lhs,
+        Value* rhs,
+        bool isFloat,
+        bool isUnsigned,
+        CmpInst::Predicate signedPred,
+        CmpInst::Predicate unsignedPred,
+        CmpInst::Predicate floatPred
+    )
     {
         if (isFloat)
             return m_builder.CreateFCmp(floatPred, lhs, rhs);

@@ -50,7 +50,8 @@ public:
     const Json& operator[](const std::string& key) const
     {
         static const Json null;
-        if (m_kind != Object) return null;
+        if (m_kind != Object)
+            return null;
         auto it = m_object->find(key);
         return it == m_object->end() ? null : it->second;
     }
@@ -59,22 +60,32 @@ public:
 
     Json& set(const std::string& key, Json value)
     {
-        if (m_kind != Object) { m_kind = Object; m_object = std::make_shared<ObjectT>(); }
+        if (m_kind != Object)
+        {
+            m_kind = Object;
+            m_object = std::make_shared<ObjectT>();
+        }
         (*m_object)[key] = std::move(value);
         return *this;
     }
 
     Json& push(Json value)
     {
-        if (m_kind != Array) { m_kind = Array; m_array = std::make_shared<ArrayT>(); }
+        if (m_kind != Array)
+        {
+            m_kind = Array;
+            m_array = std::make_shared<ArrayT>();
+        }
         m_array->push_back(std::move(value));
         return *this;
     }
 
     size_t size() const
     {
-        if (m_kind == Array) return m_array->size();
-        if (m_kind == Object) return m_object->size();
+        if (m_kind == Array)
+            return m_array->size();
+        if (m_kind == Object)
+            return m_object->size();
         return 0;
     }
 
@@ -124,7 +135,8 @@ private:
                     std::snprintf(buf, sizeof(buf), "\\u%04x", c);
                     out += buf;
                 }
-                else out += (char)c;
+                else
+                    out += (char)c;
             }
         }
         out += '"';
@@ -155,7 +167,8 @@ private:
             bool first = true;
             for (const auto& v : *m_array)
             {
-                if (!first) out += ',';
+                if (!first)
+                    out += ',';
                 first = false;
                 v.dumpTo(out);
             }
@@ -168,7 +181,8 @@ private:
             bool first = true;
             for (const auto& [k, v] : *m_object)
             {
-                if (!first) out += ',';
+                if (!first)
+                    out += ',';
                 first = false;
                 escapeTo(out, k);
                 out += ':';
@@ -188,8 +202,13 @@ private:
 
     static void appendUtf8(std::string& out, uint32_t cp)
     {
-        if (cp < 0x80) out += (char)cp;
-        else if (cp < 0x800) { out += (char)(0xC0 | (cp >> 6)); out += (char)(0x80 | (cp & 0x3F)); }
+        if (cp < 0x80)
+            out += (char)cp;
+        else if (cp < 0x800)
+        {
+            out += (char)(0xC0 | (cp >> 6));
+            out += (char)(0x80 | (cp & 0x3F));
+        }
         else if (cp < 0x10000)
         {
             out += (char)(0xE0 | (cp >> 12));
@@ -207,7 +226,8 @@ private:
 
     static uint32_t parseHex4(const std::string& s, size_t& pos)
     {
-        if (pos + 4 > s.size()) throw std::runtime_error("Bad \\u escape in JSON");
+        if (pos + 4 > s.size())
+            throw std::runtime_error("Bad \\u escape in JSON");
         uint32_t v = (uint32_t)std::stoul(s.substr(pos, 4), nullptr, 16);
         pos += 4;
         return v;
@@ -220,8 +240,13 @@ private:
         while (pos < s.size() && s[pos] != '"')
         {
             char c = s[pos++];
-            if (c != '\\') { out += c; continue; }
-            if (pos >= s.size()) break;
+            if (c != '\\')
+            {
+                out += c;
+                continue;
+            }
+            if (pos >= s.size())
+                break;
             char e = s[pos++];
             switch (e)
             {
@@ -245,7 +270,8 @@ private:
             default: out += e; break;
             }
         }
-        if (pos >= s.size()) throw std::runtime_error("Unterminated JSON string");
+        if (pos >= s.size())
+            throw std::runtime_error("Unterminated JSON string");
         pos++;
         return out;
     }
@@ -253,28 +279,44 @@ private:
     static Json parseValue(const std::string& s, size_t& pos)
     {
         skipWs(s, pos);
-        if (pos >= s.size()) throw std::runtime_error("Unexpected end of JSON");
+        if (pos >= s.size())
+            throw std::runtime_error("Unexpected end of JSON");
 
         char c = s[pos];
-        if (c == '"') return Json(parseString(s, pos));
+        if (c == '"')
+            return Json(parseString(s, pos));
         if (c == '{')
         {
             Json obj = Json::object();
             pos++;
             skipWs(s, pos);
-            if (pos < s.size() && s[pos] == '}') { pos++; return obj; }
+            if (pos < s.size() && s[pos] == '}')
+            {
+                pos++;
+                return obj;
+            }
             while (true)
             {
                 skipWs(s, pos);
-                if (pos >= s.size() || s[pos] != '"') throw std::runtime_error("Expected key in JSON object");
+                if (pos >= s.size() || s[pos] != '"')
+                    throw std::runtime_error("Expected key in JSON object");
                 std::string key = parseString(s, pos);
                 skipWs(s, pos);
-                if (pos >= s.size() || s[pos] != ':') throw std::runtime_error("Expected ':' in JSON object");
+                if (pos >= s.size() || s[pos] != ':')
+                    throw std::runtime_error("Expected ':' in JSON object");
                 pos++;
                 obj.set(key, parseValue(s, pos));
                 skipWs(s, pos);
-                if (pos < s.size() && s[pos] == ',') { pos++; continue; }
-                if (pos < s.size() && s[pos] == '}') { pos++; return obj; }
+                if (pos < s.size() && s[pos] == ',')
+                {
+                    pos++;
+                    continue;
+                }
+                if (pos < s.size() && s[pos] == '}')
+                {
+                    pos++;
+                    return obj;
+                }
                 throw std::runtime_error("Expected ',' or '}' in JSON object");
             }
         }
@@ -283,25 +325,50 @@ private:
             Json arr = Json::array();
             pos++;
             skipWs(s, pos);
-            if (pos < s.size() && s[pos] == ']') { pos++; return arr; }
+            if (pos < s.size() && s[pos] == ']')
+            {
+                pos++;
+                return arr;
+            }
             while (true)
             {
                 arr.push(parseValue(s, pos));
                 skipWs(s, pos);
-                if (pos < s.size() && s[pos] == ',') { pos++; continue; }
-                if (pos < s.size() && s[pos] == ']') { pos++; return arr; }
+                if (pos < s.size() && s[pos] == ',')
+                {
+                    pos++;
+                    continue;
+                }
+                if (pos < s.size() && s[pos] == ']')
+                {
+                    pos++;
+                    return arr;
+                }
                 throw std::runtime_error("Expected ',' or ']' in JSON array");
             }
         }
-        if (s.compare(pos, 4, "true") == 0)  { pos += 4; return Json(true); }
-        if (s.compare(pos, 5, "false") == 0) { pos += 5; return Json(false); }
-        if (s.compare(pos, 4, "null") == 0)  { pos += 4; return Json(); }
+        if (s.compare(pos, 4, "true") == 0)
+        {
+            pos += 4;
+            return Json(true);
+        }
+        if (s.compare(pos, 5, "false") == 0)
+        {
+            pos += 5;
+            return Json(false);
+        }
+        if (s.compare(pos, 4, "null") == 0)
+        {
+            pos += 4;
+            return Json();
+        }
 
         size_t start = pos;
         while (pos < s.size() && (std::isdigit((unsigned char)s[pos]) || s[pos] == '-' || s[pos] == '+' ||
                                   s[pos] == '.' || s[pos] == 'e' || s[pos] == 'E'))
             pos++;
-        if (start == pos) throw std::runtime_error("Unexpected character in JSON");
+        if (start == pos)
+            throw std::runtime_error("Unexpected character in JSON");
         return Json(std::stod(s.substr(start, pos - start)));
     }
 };

@@ -50,8 +50,10 @@ struct ParamType
 
 inline Flavor FlavorFor(const llvm::Triple& triple, llvm::CallingConv::ID cc)
 {
-    if (cc == llvm::CallingConv::Win64)       return Flavor::Win64;
-    if (cc == llvm::CallingConv::X86_64_SysV) return Flavor::SysV;
+    if (cc == llvm::CallingConv::Win64)
+        return Flavor::Win64;
+    if (cc == llvm::CallingConv::X86_64_SysV)
+        return Flavor::SysV;
     if (triple.getArch() != llvm::Triple::x86_64)
         return Flavor::None;
     return triple.isOSWindows() ? Flavor::Win64 : Flavor::SysV;
@@ -64,11 +66,16 @@ enum Class { NoClass, Integer, SSE, Memory };
 
 inline Class Merge(Class a, Class b)
 {
-    if (a == b)                       return a;
-    if (a == NoClass)                 return b;
-    if (b == NoClass)                 return a;
-    if (a == Memory || b == Memory)   return Memory;
-    if (a == Integer || b == Integer) return Integer;
+    if (a == b)
+        return a;
+    if (a == NoClass)
+        return b;
+    if (b == NoClass)
+        return a;
+    if (a == Memory || b == Memory)
+        return Memory;
+    if (a == Integer || b == Integer)
+        return Integer;
     return SSE;
 }
 
@@ -167,8 +174,14 @@ struct RegisterBudget
     int sse = 8;
 };
 
-inline ArgInfo ClassifySysV(llvm::Type* t, bool isUnsigned, bool isReturn, RegisterBudget& regs,
-                            const llvm::DataLayout& dl, llvm::LLVMContext& ctx)
+inline ArgInfo ClassifySysV(
+    llvm::Type* t,
+    bool isUnsigned,
+    bool isReturn,
+    RegisterBudget& regs,
+    const llvm::DataLayout& dl,
+    llvm::LLVMContext& ctx
+)
 {
     ArgInfo info;
     info.type = t;
@@ -181,8 +194,13 @@ inline ArgInfo ClassifySysV(llvm::Type* t, bool isUnsigned, bool isReturn, Regis
         info.ext = ExtFor(t, isUnsigned);
         if (!isReturn)
         {
-            if (t->isFloatingPointTy()) { if (regs.sse > 0) regs.sse--; }
-            else if (regs.ints > 0) regs.ints--;
+            if (t->isFloatingPointTy())
+            {
+                if (regs.sse > 0)
+                    regs.sse--;
+            }
+            else if (regs.ints > 0)
+                regs.ints--;
         }
         return info;
     }
@@ -206,13 +224,18 @@ inline ArgInfo ClassifySysV(llvm::Type* t, bool isUnsigned, bool isReturn, Regis
         unsigned count = size > 8 ? 2 : 1;
         for (unsigned i = 0; i < count; i++)
         {
-            if (eb.cls[i] == NoClass) eb.cls[i] = SSE;
+            if (eb.cls[i] == NoClass)
+                eb.cls[i] = SSE;
             (eb.cls[i] == Integer ? needInt : needSse)++;
         }
 
         if (isReturn || (needInt <= regs.ints && needSse <= regs.sse))
         {
-            if (!isReturn) { regs.ints -= needInt; regs.sse -= needSse; }
+            if (!isReturn)
+            {
+                regs.ints -= needInt;
+                regs.sse -= needSse;
+            }
 
             std::vector<llvm::Type*> parts;
             for (unsigned i = 0; i < count; i++)
@@ -231,8 +254,13 @@ inline ArgInfo ClassifySysV(llvm::Type* t, bool isUnsigned, bool isReturn, Regis
     return info;
 }
 
-inline ArgInfo ClassifyWin64(llvm::Type* t, bool isUnsigned, bool isReturn,
-                             const llvm::DataLayout& dl, llvm::LLVMContext& ctx)
+inline ArgInfo ClassifyWin64(
+    llvm::Type* t,
+    bool isUnsigned,
+    bool isReturn,
+    const llvm::DataLayout& dl,
+    llvm::LLVMContext& ctx
+)
 {
     ArgInfo info;
     info.type = t;
@@ -262,8 +290,14 @@ inline ArgInfo ClassifyWin64(llvm::Type* t, bool isUnsigned, bool isReturn,
 
 } // namespace detail
 
-inline FunctionAbi Lower(Flavor flavor, const llvm::DataLayout& dl, llvm::LLVMContext& ctx,
-                         ParamType ret, const std::vector<ParamType>& params, bool isVarArg)
+inline FunctionAbi Lower(
+    Flavor flavor,
+    const llvm::DataLayout& dl,
+    llvm::LLVMContext& ctx,
+    ParamType ret,
+    const std::vector<ParamType>& params,
+    bool isVarArg
+)
 {
     using namespace detail;
 

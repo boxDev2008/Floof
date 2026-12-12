@@ -66,9 +66,12 @@ enum class OptLevel { None, Minimal, Aggressive };
 
 static OptLevel parseOptLevel(const std::string& name)
 {
-    if (name == "none")       return OptLevel::None;
-    if (name == "minimal")    return OptLevel::Minimal;
-    if (name == "aggressive") return OptLevel::Aggressive;
+    if (name == "none")
+        return OptLevel::None;
+    if (name == "minimal")
+        return OptLevel::Minimal;
+    if (name == "aggressive")
+        return OptLevel::Aggressive;
     throw std::runtime_error("Unknown optimization level '" + name + "' (expected none, minimal or aggressive)");
 }
 
@@ -95,13 +98,18 @@ static void initLLVM(void)
 
 static void addTargetFlags(std::set<std::string>& flags, const llvm::Triple& triple)
 {
-    if (triple.isOSWindows())                 flags.insert("WIN32");
-    if (triple.isOSDarwin())                  flags.insert("DARWIN");
-    if (triple.isOSLinux())                   flags.insert("LINUX");
-    if (triple.isAndroid())                   flags.insert("ANDROID");
+    if (triple.isOSWindows())
+        flags.insert("WIN32");
+    if (triple.isOSDarwin())
+        flags.insert("DARWIN");
+    if (triple.isOSLinux())
+        flags.insert("LINUX");
+    if (triple.isAndroid())
+        flags.insert("ANDROID");
     if (triple.isOSFreeBSD() || triple.isOSNetBSD() || triple.isOSOpenBSD() || triple.isOSDragonFly())
                                               flags.insert("BSD_FAMILY");
-    if (!triple.isOSWindows())                flags.insert("POSIX");
+    if (!triple.isOSWindows())
+        flags.insert("POSIX");
 
     switch (triple.getArch())
     {
@@ -115,8 +123,10 @@ static void addTargetFlags(std::set<std::string>& flags, const llvm::Triple& tri
         default: break;
     }
 
-    if (triple.isArch64Bit())      flags.insert("ARCH_64_BIT");
-    else if (triple.isArch32Bit()) flags.insert("ARCH_32_BIT");
+    if (triple.isArch64Bit())
+        flags.insert("ARCH_64_BIT");
+    else if (triple.isArch32Bit())
+        flags.insert("ARCH_32_BIT");
 
     flags.insert(triple.isLittleEndian() ? "LITTLE_ENDIAN" : "BIG_ENDIAN");
 }
@@ -195,7 +205,8 @@ static std::string declaredModule(const std::string& text)
 {
     Lexer lexer(text);
     Token first = lexer.Next();
-    if (first.type != TokenType_Identifier || first.value != "module") return {};
+    if (first.type != TokenType_Identifier || first.value != "module")
+        return {};
     Token name = lexer.Next();
     return name.type == TokenType_Identifier ? name.value : std::string();
 }
@@ -298,7 +309,8 @@ struct ModuleOutput
 
 static void optimizeModule(llvm::Module& mod, llvm::TargetMachine& tm, OptLevel level)
 {
-    if (level == OptLevel::None) return;
+    if (level == OptLevel::None)
+        return;
 
     llvm::LoopAnalysisManager lam;
     llvm::FunctionAnalysisManager fam;
@@ -335,7 +347,8 @@ static ModuleOutput compileModule(
     const ModuleMap& allModules,
     const fs::path& obj,
     const llvm::TargetMachine& baseTM,
-    OptLevel level)
+    OptLevel level
+)
 {
     llvm::LLVMContext ctx;
 
@@ -363,11 +376,17 @@ struct CompileTask
     fs::path obj;
 };
 
-static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, const ModuleMap& modules, llvm::TargetMachine* baseTM,
-                                        OptLevel level, std::set<uint64_t>& reflected)
+static std::set<std::string> compileAll(
+    const std::vector<CompileTask>& tasks,
+    const ModuleMap& modules,
+    llvm::TargetMachine* baseTM,
+    OptLevel level,
+    std::set<uint64_t>& reflected
+)
 {
     std::set<std::string> used;
-    if (tasks.empty()) return used;
+    if (tasks.empty())
+        return used;
     const size_t threadCount = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), tasks.size()));
 
     std::atomic<size_t> next{0};
@@ -379,7 +398,8 @@ static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, c
         while (true)
         {
             size_t i = next.fetch_add(1, std::memory_order_relaxed);
-            if (i >= tasks.size()) break;
+            if (i >= tasks.size())
+                break;
 
             const auto& task = tasks[i];
             auto t0 = Clock::now();
@@ -405,16 +425,22 @@ static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, c
     std::vector<std::thread> threads;
     for (size_t i = 0; i < threadCount; ++i)
         threads.emplace_back(worker);
-    for (auto& t : threads) t.join();
+    for (auto& t : threads)
+        t.join();
 
-    if (firstErr) std::rethrow_exception(firstErr);
+    if (firstErr)
+        std::rethrow_exception(firstErr);
     return used;
 }
 
-static std::vector<CompileTask> compileReachable(const std::vector<std::string>& roots, const ModuleMap& modules,
-                                                 std::set<uint64_t>& reflected,
-                                                 const fs::path& objDir, llvm::TargetMachine* tm,
-                                                 OptLevel level)
+static std::vector<CompileTask> compileReachable(
+    const std::vector<std::string>& roots,
+    const ModuleMap& modules,
+    std::set<uint64_t>& reflected,
+    const fs::path& objDir,
+    llvm::TargetMachine* tm,
+    OptLevel level
+)
 {
     auto t0 = Clock::now();
     std::vector<CompileTask> all;
@@ -444,8 +470,12 @@ static std::vector<CompileTask> compileReachable(const std::vector<std::string>&
     return all;
 }
 
-static void link(const std::vector<fs::path>& objects, const Options& opt, const std::set<std::string>& requiredLibraries,
-                 const llvm::Triple& triple)
+static void link(
+    const std::vector<fs::path>& objects,
+    const Options& opt,
+    const std::set<std::string>& requiredLibraries,
+    const llvm::Triple& triple
+)
 {
     linker::Job job;
     job.triple = triple;
@@ -468,7 +498,8 @@ static void link(const std::vector<fs::path>& objects, const Options& opt, const
     double elapsed = Seconds(Clock::now() - t0).count();
 
     std::cout << C::DIM << " (" << fmtSeconds(elapsed) << ")" << C::RESET << "\n";
-    if (!warnings.empty()) std::cout << C::BYELLOW << warnings << C::RESET << "\n";
+    if (!warnings.empty())
+        std::cout << C::BYELLOW << warnings << C::RESET << "\n";
 }
 
 static fs::path makeTempDir(void)
@@ -477,7 +508,8 @@ static fs::path makeTempDir(void)
     for (int attempt = 0; attempt < 16; ++attempt)
     {
         fs::path dir = fs::temp_directory_path() / ("floof-" + std::to_string(rd()));
-        if (fs::create_directory(dir)) return dir;
+        if (fs::create_directory(dir))
+            return dir;
     }
     throw std::runtime_error("Could not create a temporary directory");
 }
@@ -493,7 +525,8 @@ static void compile(Options opt)
     if (opt.output.empty())
     {
         fs::path first = fs::absolute(opt.inputs.front()).lexically_normal();
-        if (!first.has_filename()) first = first.parent_path();
+        if (!first.has_filename())
+            first = first.parent_path();
         opt.output = fs::is_directory(first) ? first.filename() : first.stem();
 #ifdef _WIN32
         opt.output += ".exe";
@@ -503,7 +536,8 @@ static void compile(Options opt)
     std::cout << C::BCYAN << "Building " << C::BOLD << opt.output.string() << C::RESET << "...\n\n";
     auto t0 = Clock::now();
 
-    if (opt.debug) opt.flags.insert("DEBUG");
+    if (opt.debug)
+        opt.flags.insert("DEBUG");
     auto tm = std::unique_ptr<llvm::TargetMachine>(makeTargetMachine(opt.opt));
     addTargetFlags(opt.flags, tm->getTargetTriple());
 
@@ -580,21 +614,33 @@ static Options parseArgs(int argc, char** argv)
         std::string arg = argv[i];
         auto value = [&](const char* flag) -> std::string
         {
-            if (arg.size() > 2) return arg.substr(2);
-            if (i + 1 >= argc) throw std::runtime_error(std::string("Missing value after ") + flag);
+            if (arg.size() > 2)
+                return arg.substr(2);
+            if (i + 1 >= argc)
+                throw std::runtime_error(std::string("Missing value after ") + flag);
             return argv[++i];
         };
 
-        if      (arg == "-g")                     opt.debug = true;
-        else if (arg.rfind("-O", 0) == 0)         opt.opt = parseOptLevel(value("-O"));
-        else if (arg.rfind("-o", 0) == 0)         opt.output = value("-o");
-        else if (arg.rfind("-D", 0) == 0)         opt.flags.insert(value("-D"));
-        else if (arg.rfind("-L", 0) == 0)         opt.libraryPaths.push_back(value("-L"));
-        else if (arg.rfind("-l", 0) == 0)         opt.libraries.push_back(value("-l"));
-        else if (arg.size() > 1 && arg[0] == '-') throw std::runtime_error("Unknown option '" + arg + "'");
-        else if (fs::is_directory(arg) || fs::path(arg).extension() == ".floof") opt.inputs.push_back(arg);
-        else if (!fs::exists(arg))                throw std::runtime_error("No such file or directory: " + arg);
-        else                                      opt.linkInputs.push_back(arg);
+        if (arg == "-g")
+            opt.debug = true;
+        else if (arg.rfind("-O", 0) == 0)
+            opt.opt = parseOptLevel(value("-O"));
+        else if (arg.rfind("-o", 0) == 0)
+            opt.output = value("-o");
+        else if (arg.rfind("-D", 0) == 0)
+            opt.flags.insert(value("-D"));
+        else if (arg.rfind("-L", 0) == 0)
+            opt.libraryPaths.push_back(value("-L"));
+        else if (arg.rfind("-l", 0) == 0)
+            opt.libraries.push_back(value("-l"));
+        else if (arg.size() > 1 && arg[0] == '-')
+            throw std::runtime_error("Unknown option '" + arg + "'");
+        else if (fs::is_directory(arg) || fs::path(arg).extension() == ".floof")
+            opt.inputs.push_back(arg);
+        else if (!fs::exists(arg))
+            throw std::runtime_error("No such file or directory: " + arg);
+        else
+            opt.linkInputs.push_back(arg);
     }
     if (opt.inputs.empty())
         throw std::runtime_error("No input files (try 'floof --help')");

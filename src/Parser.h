@@ -451,16 +451,20 @@ public:
         for (auto& [name, module] : m_modules)
         {
             Resolve(module->attributes, Decl_Module, name);
-            for (auto& d : module->procs)     Resolve(d->attributes, Decl_Proc, name);
+            for (auto& d : module->procs)
+                Resolve(d->attributes, Decl_Proc, name);
             for (auto& d : module->structs)
             {
                 Resolve(d->attributes, Decl_Struct, name);
                 for (auto& f : d->fields)
                     Resolve(f->attributes, Decl_Field, name);
             }
-            for (auto& d : module->enums)     Resolve(d->attributes, Decl_Enum, name);
-            for (auto& d : module->globals)   Resolve(d->attributes, Decl_Global, name);
-            for (auto& d : module->requires_) Resolve(d->attributes, Decl_Require, name);
+            for (auto& d : module->enums)
+                Resolve(d->attributes, Decl_Enum, name);
+            for (auto& d : module->globals)
+                Resolve(d->attributes, Decl_Global, name);
+            for (auto& d : module->requires_)
+                Resolve(d->attributes, Decl_Require, name);
 
             for (auto& def : module->attrdefs)
                 if (def->params.empty())
@@ -554,8 +558,13 @@ private:
         }
     }
 
-    void Expand(const AttributeNode& attr, const DefMap& scope, std::vector<const AttrDef*>& stack,
-                const std::string& module, AttributeList& out)
+    void Expand(
+        const AttributeNode& attr,
+        const DefMap& scope,
+        std::vector<const AttrDef*>& stack,
+        const std::string& module,
+        AttributeList& out
+    )
     {
         if (IsBuiltin(attr.name))
         {
@@ -583,7 +592,8 @@ private:
             copy.line = attr.line;
             for (auto& arg : copy.args)
             {
-                if (arg.type != TokenType_Identifier) continue;
+                if (arg.type != TokenType_Identifier)
+                    continue;
                 auto p = std::find(def->params.begin(), def->params.end(), arg.value);
                 if (p != def->params.end())
                     arg = attr.args[p - def->params.begin()];
@@ -661,7 +671,8 @@ private:
     {
         for (const auto& attr : attributes)
         {
-            if (attr.name != "feat") continue;
+            if (attr.name != "feat")
+                continue;
             for (const auto& flag : attr.args)
                 if (m_flags.find(flag.value) == m_flags.end())
                     return false;
@@ -750,11 +761,16 @@ public:
                     std::to_string(it->second.line) + where + ", on line " + std::to_string(decl->line) +
                     " in module " + name);
             };
-            for (const auto& decl : module->structs) add(decl, false);
-            for (const auto& decl : module->enums)   add(decl, false);
-            for (const auto& decl : module->aliases) add(decl, false);
-            for (const auto& decl : module->globals) add(decl, false);
-            for (const auto& decl : module->procs)   add(decl, true);
+            for (const auto& decl : module->structs)
+                add(decl, false);
+            for (const auto& decl : module->enums)
+                add(decl, false);
+            for (const auto& decl : module->aliases)
+                add(decl, false);
+            for (const auto& decl : module->globals)
+                add(decl, false);
+            for (const auto& decl : module->procs)
+                add(decl, true);
         }
     }
 
@@ -823,16 +839,26 @@ private:
                 Fail("Type arguments can only be given to a function, but '" + e->member + "' is a member", e->line);
             RewriteExpr(e->object);
         }
-        else if (auto* e = dynamic_cast<BinaryExpr*>(node))  { RewriteExpr(e->left); RewriteExpr(e->right); }
-        else if (auto* e = dynamic_cast<UnaryExpr*>(node))   RewriteExpr(e->operand);
-        else if (auto* e = dynamic_cast<IncDecExpr*>(node))  RewriteExpr(e->operand);
+        else if (auto* e = dynamic_cast<BinaryExpr*>(node))
+        {
+            RewriteExpr(e->left);
+            RewriteExpr(e->right);
+        }
+        else if (auto* e = dynamic_cast<UnaryExpr*>(node))
+            RewriteExpr(e->operand);
+        else if (auto* e = dynamic_cast<IncDecExpr*>(node))
+            RewriteExpr(e->operand);
         else if (auto* e = dynamic_cast<CallExpr*>(node))
         {
             RewriteExpr(e->callee);
             for (auto& arg : e->args)
                 RewriteExpr(arg);
         }
-        else if (auto* e = dynamic_cast<ArrayAccess*>(node)) { RewriteExpr(e->array); RewriteExpr(e->index); }
+        else if (auto* e = dynamic_cast<ArrayAccess*>(node))
+        {
+            RewriteExpr(e->array);
+            RewriteExpr(e->index);
+        }
         else if (auto* e = dynamic_cast<StructInit*>(node))
         {
             for (auto& field : e->fields)
@@ -843,10 +869,14 @@ private:
             for (auto& element : e->elements)
                 RewriteExpr(element);
         }
-        else if (auto* e = dynamic_cast<NewExpr*>(node))     RewriteExpr(e->count);
-        else if (auto* e = dynamic_cast<CastExpr*>(node))    RewriteExpr(e->operand);
-        else if (auto* e = dynamic_cast<TypeofExpr*>(node))  RewriteExpr(e->operand);
-        else if (auto* e = dynamic_cast<SpreadExpr*>(node))  RewriteExpr(e->operand);
+        else if (auto* e = dynamic_cast<NewExpr*>(node))
+            RewriteExpr(e->count);
+        else if (auto* e = dynamic_cast<CastExpr*>(node))
+            RewriteExpr(e->operand);
+        else if (auto* e = dynamic_cast<TypeofExpr*>(node))
+            RewriteExpr(e->operand);
+        else if (auto* e = dynamic_cast<SpreadExpr*>(node))
+            RewriteExpr(e->operand);
         else if (auto* e = dynamic_cast<TernaryExpr*>(node))
         {
             RewriteExpr(e->condition);
@@ -885,11 +915,16 @@ private:
 
     void RewriteStmt(StmtNode* stmt)
     {
-        if (auto* s = dynamic_cast<VarDecl*>(stmt))          RewriteVarDecl(s);
-        else if (auto* s = dynamic_cast<ExprStmt*>(stmt))    RewriteExpr(s->expr);
-        else if (auto* s = dynamic_cast<ReturnStmt*>(stmt))  RewriteExpr(s->value);
-        else if (auto* s = dynamic_cast<FreeStmt*>(stmt))    RewriteExpr(s->value);
-        else if (auto* s = dynamic_cast<BlockStmt*>(stmt))   RewriteBlock(s);
+        if (auto* s = dynamic_cast<VarDecl*>(stmt))
+            RewriteVarDecl(s);
+        else if (auto* s = dynamic_cast<ExprStmt*>(stmt))
+            RewriteExpr(s->expr);
+        else if (auto* s = dynamic_cast<ReturnStmt*>(stmt))
+            RewriteExpr(s->value);
+        else if (auto* s = dynamic_cast<FreeStmt*>(stmt))
+            RewriteExpr(s->value);
+        else if (auto* s = dynamic_cast<BlockStmt*>(stmt))
+            RewriteBlock(s);
         else if (auto* s = dynamic_cast<IfStmt*>(stmt))
         {
             RewriteExpr(s->condition);
@@ -905,7 +940,11 @@ private:
             RewriteBlock(s->then_branch.get());
             m_locals.pop_back();
         }
-        else if (auto* s = dynamic_cast<DoWhileStmt*>(stmt)) { RewriteBlock(s->then_branch.get()); RewriteExpr(s->condition); }
+        else if (auto* s = dynamic_cast<DoWhileStmt*>(stmt))
+        {
+            RewriteBlock(s->then_branch.get());
+            RewriteExpr(s->condition);
+        }
         else if (auto* s = dynamic_cast<ForStmt*>(stmt))
         {
             m_locals.emplace_back();
@@ -1359,7 +1398,8 @@ public:
         while (true)
         {
             uint32_t opLine = CurrentLine();
-            if (!Match(TokenType_OrOr)) break;
+            if (!Match(TokenType_OrOr))
+                break;
 
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1379,7 +1419,8 @@ public:
         while (true)
         {
             uint32_t opLine = CurrentLine();
-            if (!Match(TokenType_AndAnd)) break;
+            if (!Match(TokenType_AndAnd))
+                break;
 
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1399,7 +1440,8 @@ public:
         while (true)
         {
             uint32_t opLine = CurrentLine();
-            if (!Match('|')) break;
+            if (!Match('|'))
+                break;
 
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1419,7 +1461,8 @@ public:
         while (true)
         {
             uint32_t opLine = CurrentLine();
-            if (!Match('^')) break;
+            if (!Match('^'))
+                break;
 
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1439,7 +1482,8 @@ public:
         while (true)
         {
             uint32_t opLine = CurrentLine();
-            if (!Match('&')) break;
+            if (!Match('&'))
+                break;
 
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1495,7 +1539,8 @@ public:
         while (true)
         {
             uint32_t opLine = CurrentLine();
-            if (!Match(TokenType_LeftShift) && !Match(TokenType_RightShift)) break;
+            if (!Match(TokenType_LeftShift) && !Match(TokenType_RightShift))
+                break;
 
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1515,7 +1560,8 @@ public:
         while (true)
         {
             uint32_t opLine = CurrentLine();
-            if (!Match('+') && !Match('-')) break;
+            if (!Match('+') && !Match('-'))
+                break;
 
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1535,7 +1581,8 @@ public:
         while (true)
         {
             uint32_t opLine = CurrentLine();
-            if (!Match('*') && !Match('/') && !Match('%')) break;
+            if (!Match('*') && !Match('/') && !Match('%'))
+                break;
 
             auto binary = std::make_unique<BinaryExpr>();
             binary->line = opLine;
@@ -1635,7 +1682,8 @@ public:
                 incDec->operand = std::move(expr);
                 expr = std::move(incDec);
             }
-            else break;
+            else
+                break;
         }
         
         return expr;
@@ -1665,7 +1713,8 @@ public:
         if (!Check('}'))
         {
             do {
-                if (Check('}')) break;
+                if (Check('}'))
+                    break;
                 FieldInit fi;
                 if (Check(TokenType_Identifier) && PeekIs(':'))
                 {
@@ -1701,8 +1750,10 @@ public:
             while (pos > 0 && (std::tolower((unsigned char)value[pos - 1]) == 'u' || std::tolower((unsigned char)value[pos - 1]) == 'l'))
             {
                 char c = std::tolower((unsigned char)value[pos - 1]);
-                if (c == 'u') isUnsigned = true;
-                else if (c == 'l') isLong = true;
+                if (c == 'u')
+                    isUnsigned = true;
+                else if (c == 'l')
+                    isLong = true;
                 pos--;
             }
 
@@ -2143,7 +2194,8 @@ public:
                 Expect(';', "Expected ';' after for-init expression");
             }
         }
-        else Advance();
+        else
+            Advance();
 
         if (!Check(';'))
         {
@@ -2323,7 +2375,8 @@ public:
 
         if (is_extern)
             Expect(';', "Expected ';' after extern proc declaration");
-        else proc->body = ParseBlock();
+        else
+            proc->body = ParseBlock();
 
         return proc;
     }
@@ -2532,7 +2585,8 @@ private:
             m_current = m_next;
             m_hasNext = false;
         }
-        else m_current = m_lexer.Next();
+        else
+            m_current = m_lexer.Next();
     }
 
     const Token &PeekNext(void)

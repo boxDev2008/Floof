@@ -38,8 +38,13 @@ namespace stdlib
         while (true)
         {
             DWORD n = GetModuleFileNameW(nullptr, buf.data(), (DWORD)buf.size());
-            if (n == 0) return {};
-            if (n < buf.size()) { buf.resize(n); break; }
+            if (n == 0)
+                return {};
+            if (n < buf.size())
+            {
+                buf.resize(n);
+                break;
+            }
             buf.resize(buf.size() * 2);
         }
         return fs::path(buf);
@@ -53,7 +58,8 @@ namespace stdlib
     {
         std::error_code ec;
         for (const auto& lib : Libraries())
-            if (fs::is_directory(dir / lib.name, ec)) return true;
+            if (fs::is_directory(dir / lib.name, ec))
+                return true;
         return false;
     }
 
@@ -64,15 +70,19 @@ namespace stdlib
             if (const char* home = std::getenv("FLOOF_HOME"); home && *home)
             {
                 fs::path p = fs::path(home) / "lib";
-                if (LooksLikeRoot(p)) return fs::weakly_canonical(p);
+                if (LooksLikeRoot(p))
+                    return fs::weakly_canonical(p);
             }
 
             fs::path exe = ExecutablePath();
-            if (exe.empty()) return {};
+            if (exe.empty())
+                return {};
             for (fs::path dir = exe.parent_path(); !dir.empty(); dir = dir.parent_path())
             {
-                if (LooksLikeRoot(dir / "lib")) return fs::weakly_canonical(dir / "lib");
-                if (dir == dir.parent_path()) break;
+                if (LooksLikeRoot(dir / "lib"))
+                    return fs::weakly_canonical(dir / "lib");
+                if (dir == dir.parent_path())
+                    break;
             }
             return {};
         }();
@@ -81,7 +91,8 @@ namespace stdlib
 
     inline bool Contains(const fs::path& dir, const fs::path& file)
     {
-        if (dir.empty()) return false;
+        if (dir.empty())
+            return false;
         auto rel = fs::relative(file, dir).generic_string();
         return !rel.empty() && rel.rfind("..", 0) != 0;
     }

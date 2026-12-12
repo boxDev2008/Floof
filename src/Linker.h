@@ -83,12 +83,20 @@ namespace linker
         fs::path crtDir;
         bool pie = true;
         for (const auto& dir : libDirs)
-            if (fs::exists(dir / "Scrt1.o")) { crtDir = dir; break; }
+            if (fs::exists(dir / "Scrt1.o"))
+            {
+                crtDir = dir;
+                break;
+            }
         if (crtDir.empty())
         {
             pie = false;
             for (const auto& dir : libDirs)
-                if (fs::exists(dir / "crt1.o")) { crtDir = dir; break; }
+                if (fs::exists(dir / "crt1.o"))
+                {
+                    crtDir = dir;
+                    break;
+                }
         }
         if (crtDir.empty())
             throw std::runtime_error("Could not find the C runtime startup files (Scrt1.o / crt1.o): "
@@ -96,25 +104,35 @@ namespace linker
 
         std::vector<std::string> args = {"ld.lld", "--hash-style=gnu", "--build-id", "--eh-frame-hdr",
                                          "-m", elfEmulation(job.triple)};
-        if (pie) args.push_back("-pie");
+        if (pie)
+            args.push_back("-pie");
         args.insert(args.end(), {"-dynamic-linker", dynamicLinker(job.triple), "-o", job.output.string()});
 
         args.push_back((crtDir / (pie ? "Scrt1.o" : "crt1.o")).string());
         args.push_back((crtDir / "crti.o").string());
         args.push_back(crtBegin.string());
 
-        for (const auto& p : job.libraryPaths) args.push_back("-L" + p);
-        for (const auto& d : libDirs) args.push_back("-L" + d.string());
+        for (const auto& p : job.libraryPaths)
+            args.push_back("-L" + p);
+        for (const auto& d : libDirs)
+            args.push_back("-L" + d.string());
 
-        for (const auto& i : job.inputs) args.push_back(i.string());
-        for (const auto& l : job.libraries) args.push_back("-l" + l);
+        for (const auto& i : job.inputs)
+            args.push_back(i.string());
+        for (const auto& l : job.libraries)
+            args.push_back("-l" + l);
 
         bool hasUnwinder = false;
         for (const auto& d : libDirs)
-            if (fs::exists(d / "libgcc_s.so.1")) { hasUnwinder = true; break; }
+            if (fs::exists(d / "libgcc_s.so.1"))
+            {
+                hasUnwinder = true;
+                break;
+            }
 
         args.push_back(builtins.string());
-        if (hasUnwinder) args.insert(args.end(), {"--as-needed", "-l:libgcc_s.so.1", "--no-as-needed"});
+        if (hasUnwinder)
+            args.insert(args.end(), {"--as-needed", "-l:libgcc_s.so.1", "--no-as-needed"});
         args.insert(args.end(), {"-lc", builtins.string()});
 
         args.push_back(crtEnd.string());
@@ -126,9 +144,12 @@ namespace linker
     {
         std::vector<std::string> args = {"lld-link", "/nologo", "/out:" + job.output.string(),
                                          "/defaultlib:libcmt", "/defaultlib:oldnames"};
-        if (job.debug) args.push_back("/debug");
-        for (const auto& p : job.libraryPaths) args.push_back("/libpath:" + p);
-        for (const auto& i : job.inputs) args.push_back(i.string());
+        if (job.debug)
+            args.push_back("/debug");
+        for (const auto& p : job.libraryPaths)
+            args.push_back("/libpath:" + p);
+        for (const auto& i : job.inputs)
+            args.push_back(i.string());
         for (const auto& l : job.libraries)
             args.push_back(fs::path(l).has_extension() ? l : l + ".lib");
         args.push_back(runtimeFile(job, "clang_rt.builtins.lib").string());
@@ -150,13 +171,15 @@ namespace linker
 #endif
 
         std::vector<const char*> argv;
-        for (const auto& a : args) argv.push_back(a.c_str());
+        for (const auto& a : args)
+            argv.push_back(a.c_str());
 
         std::string output;
         llvm::raw_string_ostream os(output);
         lld::Result result = lld::lldMain(argv, os, os, {driver});
         os.flush();
-        while (!output.empty() && output.back() == '\n') output.pop_back();
+        while (!output.empty() && output.back() == '\n')
+            output.pop_back();
 
         if (result.retCode != 0)
             throw std::runtime_error("Linking failed:\n" + output);
