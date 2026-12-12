@@ -46,7 +46,7 @@ tailwind.config = {
     <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Core Packages</span></div>
     <h1 class="mt-3 text-4xl font-semibold text-fg">Core Packages</h1>
     <p class="mt-3 text-lg text-dim leading-relaxed">Reference for the standard library: containers, string, math, hash, filesystem and threading.</p>
-    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a></div>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a></div>
     <article class="prose-floof">
 <p>The core packages live in <code>lib/core</code>. Use one with <code>using</code>, for example <code>using containers as *;</code>. Functions that return memory say so: release it with <code>free</code>.</p>
 <h2 id="containers"><span><code class="pkg">containers</code></span> <a class="anchor" href="#containers">#</a></h2><p>Growable lists, hash maps and sorted maps.</p>
@@ -378,6 +378,12 @@ const f32 F32_MAX = 3.40282347e38;</code></pre></div>
 <div class="ref" id="hash.hash-1"><a class="ref-name" href="#hash.hash-1">hash</a><pre><code class="lang-floof">u64 hash(const char* s)</code></pre></div>
 <div class="ref" id="hash.equal"><a class="ref-name" href="#hash.equal">equal</a><pre><code class="lang-floof">bool equal&lt;T: integer | float&gt;(T a, T b)</code></pre><p class="ref-doc">Equality used by HashMap. For your own key types, add an overload in a file that declares <code>module hash;</code>.</p></div>
 <div class="ref" id="hash.equal-1"><a class="ref-name" href="#hash.equal-1">equal</a><pre><code class="lang-floof">bool equal(const char* a, const char* b)</code></pre></div>
+<h2 id="reflect"><span><code class="pkg">reflect</code></span> <a class="anchor" href="#reflect">#</a></h2><p>Helpers for reading values through <code>typeinfo</code>. The types they use, <code>TypeInfo</code>, <code>TypeKind</code>, <code>StructField</code> and <code>EnumValue</code>, are built in. See <a href="overview.html#looking-inside-types">Looking inside types</a>.</p>
+<h3 id="reflect-func">Functions <a class="anchor" href="#reflect-func">#</a></h3>
+<div class="ref" id="reflect.field_value"><a class="ref-name" href="#reflect.field_value">field_value</a><pre><code class="lang-floof">any field_value(any value, StructField* field)</code></pre><p class="ref-doc">The value of a field inside a value: a struct field, or a piece of data an enum value holds.</p></div>
+<div class="ref" id="reflect.find_field"><a class="ref-name" href="#reflect.find_field">find_field</a><pre><code class="lang-floof">StructField* find_field(TypeInfo* info, const char* name)</code></pre><p class="ref-doc">The field of a struct type with this name, or null.</p></div>
+<div class="ref" id="reflect.enum_tag"><a class="ref-name" href="#reflect.enum_tag">enum_tag</a><pre><code class="lang-floof">i64 enum_tag(any value)</code></pre><p class="ref-doc">The tag of an enum value as a number, or 0 if the value is not an enum.</p></div>
+<div class="ref" id="reflect.enum_value"><a class="ref-name" href="#reflect.enum_value">enum_value</a><pre><code class="lang-floof">EnumValue* enum_value(any value)</code></pre><p class="ref-doc">Which value an enum holds, or null if it is not an enum or its tag names no value.</p></div>
 <h2 id="filesystem"><span><code class="pkg">filesystem</code></span> <a class="anchor" href="#filesystem">#</a></h2><p>Reading and writing files, directories and paths.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using filesystem;</code></pre></div>
 <h3 id="filesystem-const">Constants <a class="anchor" href="#filesystem-const">#</a></h3>
@@ -550,7 +556,7 @@ pub i32 main()
     <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="examples.html" class="pager"><span>Previous</span>Examples</a><a href="vendor.html" class="pager text-right"><span>Next</span>Vendor Libraries</a></div>
   </main>
   <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
-      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a></nav></aside>
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a></nav></aside>
 </div>
 <footer class="border-t border-line mt-24">
   <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">
