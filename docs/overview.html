@@ -538,6 +538,49 @@ an f32: 1.5
 a bool: true
 something else</pre></div>
 <ul><li><code>..i32 numbers</code> takes any number of <code>i32</code>s. Inside the function, <code>numbers.len</code> is the count and <code>numbers[i]</code> is each value.</li><li><code>..any args</code> accepts values of any type. This is how <code>println</code> itself works.</li><li><code>..args</code> passes them all on to another function, as <code>log</code> does with <code>println</code>.</li><li>An <code>any</code> remembers its type: <code>typeof(value)</code> tells you which one, and <code>cast(T) value</code> gets the value back.</li></ul>
+<h3 id="looking-inside-types">Looking inside types <a class="anchor" href="#looking-inside-types">#</a></h3>
+<p><code>typeinfo(T)</code> describes a type while the program runs: its name, size and what it is made of. It takes a type, a <code>typeid</code> or an <code>any</code>. For the type of any other value, write <code>typeinfo(typeof(x))</code>. This is also how <code>println</code> prints structs and enums.</p>
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+using reflect;
+
+struct Player
+{
+    const char* name @tag("json:name");
+    i32 health = 100;
+}
+
+enum Shape { Circle(f32 radius), Empty }
+
+fields(any value)
+{
+    TypeInfo* info = typeinfo(value);
+    if info.kind is TypeKind.Struct(fields, count, _)
+    {
+        for usize i = 0; i &lt; count; i++
+        {
+            println("{} {} = {}", fields[i].type.name, fields[i].name, reflect.field_value(value, &amp;fields[i]));
+        }
+    }
+}
+
+pub i32 main()
+{
+    Player hero = { name: "Hero" };
+    println("{}", hero);
+    println("{} {}", Shape.Circle(2), Shape.Empty);
+    fields(hero);
+    println("tag: {}", reflect.find_field(typeinfo(Player), "name").tag);
+    println("{} is {} bytes", typeinfo(Player).name, typeinfo(Player).size);
+    return 0;
+}</code></pre></div>
+<div class="code-output"><div class="out-head">output</div><pre>Player{ name: "Hero", health: 100 }
+Shape.Circle(2) Shape.Empty
+char* name = Hero
+i32 health = 100
+tag: json:name
+Player is 16 bytes</pre></div>
+<ul><li><code>typeinfo</code> gives a <code>TypeInfo*</code> with <code>id</code>, <code>name</code>, <code>size</code>, <code>align</code> and <code>kind</code>. <code>kind</code> is an enum that holds data, so <code>match</code> or <code>is</code> takes it apart: <code>Void</code>, <code>Bool</code>, <code>Integer(signed)</code>, <code>Float</code>, <code>Pointer(elem)</code>, <code>Array(elem, count)</code>, <code>Pack(elem)</code>, <code>Struct(fields, count, packed)</code>, <code>Enum(base, values, count, tag_offset)</code>, <code>Function(ret, params, count)</code> and <code>Any</code>.</li><li>A <code>StructField</code> has a <code>name</code>, a <code>type</code>, its byte <code>offset</code> and the text of its <code>@tag</code> (or <code>null</code>). An <code>EnumValue</code> has a <code>name</code>, its <code>tag</code> number, and <code>fields</code> and <code>count</code> for the data it holds. Their offsets count from the start of the enum.</li><li>The <code>reflect</code> module has helpers: <code>field_value</code> gives a field of a value as an <code>any</code>, <code>find_field</code> looks a field up by name, and <code>enum_tag</code> and <code>enum_value</code> tell you which value an enum holds.</li><li>Enums have their own <code>typeid</code>, so <code>typeof(Color.Red)</code> is <code>Color</code>, not <code>i32</code>, and they print by name. Write <code>cast(i32) color</code> to get the number.</li></ul>
 <h2 id="10-lists-maps-and-strings"><span class="num">10.</span><span>Lists, maps and strings</span> <a class="anchor" href="#10-lists-maps-and-strings">#</a></h2>
 <p>The <code>core</code> library has the basics you'll want in every program.</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
@@ -788,6 +831,7 @@ const char* os_name() { return "Windows"; }</code></pre></div>
 f32 sq(f32 x) @inline { return x * x; }          // always inline
 crash() @noreturn { libc.exit(1); }              // never returns
 struct Header @packed { u8 tag; u32 size; }      // no padding: 5 bytes
+struct User { const char* name @tag("json:name"); }   // text for typeinfo to read
 i32 frame_count @thread_local = 0;                // one copy per thread
 
 attrdef @hot = @inline @feat(RELEASE);           // combine attributes, separated by spaces
@@ -829,6 +873,7 @@ enum Msg { Quit, Move(i32 x, i32 y) }   Msg m = Msg.Move(1, 2);
 
 // expressions
 cast(f32) count      sizeof(Vec2)      typeof(x) == i32      a &gt; b ? a : b
+typeinfo(Vec2).size  typeinfo(typeof(x)).name                 typeinfo(boxed).kind
 flags |= BIT;        mask &amp;= 0xFF;     x &lt;&lt;= 2;              "tab\t\x41\u{e9}"
 atomic_add(&amp;hits, 1)              atomic_compare_exchange(&amp;state, 0, 1)
 

@@ -204,6 +204,8 @@ struct TypeofExpr : ExprNode {
     std::unique_ptr<TypeNode> type;
 };
 
+struct TypeinfoExpr : TypeofExpr {};
+
 struct SpreadExpr : ExprNode {
     std::unique_ptr<ExprNode> operand;
 };
@@ -414,7 +416,7 @@ public:
     static bool IsBuiltin(const std::string& name)
     {
         return name == "align" || name == "callconv" || name == "feat" ||
-               name == "noreturn" || name == "inline" || name == "thread_local" || name == "packed";
+               name == "noreturn" || name == "inline" || name == "thread_local" || name == "packed" || name == "tag";
     }
 
     static bool IsKnownCallConv(const std::string& name)
@@ -517,6 +519,12 @@ private:
 
         if (attr.name == "noreturn" || attr.name == "inline" || attr.name == "thread_local" || attr.name == "packed")
             expectArgs(0);
+        else if (attr.name == "tag")
+        {
+            expectArgs(1);
+            if (attr.args[0].type != TokenType_String)
+                Fail("'@tag' expects a string, got '" + attr.args[0].value + "'", attr.line, module);
+        }
         else if (attr.name == "align")
         {
             expectArgs(1);
@@ -605,6 +613,7 @@ private:
                 (attr.name == "align" && (kind == Decl_Proc || kind == Decl_Struct || kind == Decl_Global || kind == Decl_Field)) ||
                 (attr.name == "thread_local" && kind == Decl_Global) ||
                 (attr.name == "packed" && kind == Decl_Struct) ||
+                (attr.name == "tag" && kind == Decl_Field) ||
                 (kind == Decl_Proc && (attr.name == "callconv" || attr.name == "noreturn" || attr.name == "inline"));
             if (!allowed)
                 Fail("Attribute '@" + attr.name + "' cannot be applied to " + kindNames[kind], attr.line, module);
@@ -1835,11 +1844,11 @@ public:
                 return newExpr;
             }
 
-            if (name == "typeof" && Match('('))
+            if ((name == "typeof" || name == "typeinfo") && Match('('))
             {
-                auto typeofExpr = ParseTypeofOperand();
+                auto typeofExpr = ParseTypeofOperand(name == "typeinfo");
                 typeofExpr->line = primaryLine;
-                Expect(')', "Expected ')' after typeof operand");
+                Expect(')', "Expected ')' after " + name + " operand");
                 return typeofExpr;
             }
 
@@ -2327,7 +2336,7 @@ private:
     {
         static const std::set<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is",
-            "new", "cast", "sizeof", "typeof", "true", "false", "null", "using", "struct",
+            "new", "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "struct",
             "enum", "pub", "extern", "typename", "attrdef", "require"
         };
         return words.count(word) > 0;
@@ -2428,9 +2437,9 @@ private:
         return false;
     }
 
-    std::unique_ptr<TypeofExpr> ParseTypeofOperand(void)
+    std::unique_ptr<TypeofExpr> ParseTypeofOperand(bool info)
     {
-        auto typeofExpr = std::make_unique<TypeofExpr>();
+        std::unique_ptr<TypeofExpr> typeofExpr = info ? std::make_unique<TypeinfoExpr>() : std::make_unique<TypeofExpr>();
         State start = SaveState();
 
         try

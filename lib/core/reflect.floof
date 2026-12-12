@@ -1,0 +1,57 @@
+module reflect;
+
+using libc;
+
+// The value of a field inside a value: a struct field, or a piece of data an enum value holds.
+pub any field_value(any value, StructField* field)
+{
+    return any{ field.type.id, value.data + field.offset };
+}
+
+// The field of a struct type with this name, or null.
+pub StructField* find_field(TypeInfo* info, const char* name)
+{
+    if info.kind is TypeKind.Struct(fields, count, _)
+    {
+        for usize i = 0; i < count; i++
+        {
+            if libc.strcmp(fields[i].name, name) == 0 { return &fields[i]; }
+        }
+    }
+    return null;
+}
+
+// The tag of an enum value as a number, or 0 if the value is not an enum.
+pub i64 enum_tag(any value)
+{
+    TypeInfo* info = typeinfo(value);
+    if info != null && info.kind is TypeKind.Enum(base, _, _, tag_offset)
+    {
+        u8* p = value.data + tag_offset;
+        bool signed = false;
+        if base.kind is TypeKind.Integer(s) { signed = s; }
+        match base.size
+        {
+            1 { return signed ? cast(i64) *cast(i8*) p : cast(i64) *cast(i8*) p & 255; }
+            2 { return signed ? cast(i64) *cast(i16*) p : cast(i64) *cast(i16*) p & 65535; }
+            4 { return signed ? cast(i64) *cast(i32*) p : cast(i64) *cast(i32*) p & ((cast(i64) 1 << 32) - 1); }
+            else { return *cast(i64*) p; }
+        }
+    }
+    return 0;
+}
+
+// Which value an enum holds, or null if it is not an enum or its tag names no value.
+pub EnumValue* enum_value(any value)
+{
+    TypeInfo* info = typeinfo(value);
+    if info != null && info.kind is TypeKind.Enum(_, values, count, _)
+    {
+        i64 tag = enum_tag(value);
+        for usize i = 0; i < count; i++
+        {
+            if values[i].tag == tag { return &values[i]; }
+        }
+    }
+    return null;
+}

@@ -36,6 +36,7 @@ class CodeGenerator
         std::vector<bool> pointerConst;
         
         std::shared_ptr<FunctionInfo> functionInfo;
+        std::string enumName;
 
         TypeInfo() : llvmType(nullptr), isUnsigned(false), isConst(false), pointeeType(nullptr) {}
         TypeInfo(Type* t, bool u, bool c = false, Type* pt = nullptr, std::shared_ptr<FunctionInfo> fi = nullptr,
@@ -84,6 +85,7 @@ class CodeGenerator
         std::unordered_map<std::string, ExprNode*> fieldDefaults;
         const ModuleScope* ns = nullptr;
 
+        const StructDecl* decl = nullptr;
         const StructDecl* genericDecl = nullptr;
         std::vector<TypeInfo> genericArgs;
 
@@ -109,6 +111,7 @@ class CodeGenerator
         unsigned payloadIndex = 0;
         std::vector<std::string> order;
         std::unordered_map<std::string, EnumVariant> variants;
+        const EnumDecl* decl = nullptr;
         const EnumDecl* genericDecl = nullptr;
         std::vector<TypeInfo> genericArgs;
     };
@@ -192,6 +195,37 @@ public:
             if (!value->use_empty())
                 used.insert(owners.begin(), owners.end());
         return used;
+    }
+
+    const std::set<uint64_t>& ReflectedTypes() const { return m_reflect.defined; }
+
+    static std::unique_ptr<Module> BuildTypeRegistry(LLVMContext& ctx, const std::set<uint64_t>& ids,
+                                                     const Triple& triple, const DataLayout& dataLayout)
+    {
+        auto module = std::make_unique<Module>("__floof_types", ctx);
+        module->setTargetTriple(triple);
+        module->setDataLayout(dataLayout);
+        IRBuilder<> builder(ctx);
+
+        auto* lookup = Function::Create(FunctionType::get(builder.getPtrTy(), {builder.getInt64Ty()}, false),
+            GlobalValue::ExternalLinkage, "__floof.typeinfo", *module);
+        auto* entry = BasicBlock::Create(ctx, "entry", lookup);
+        auto* miss = BasicBlock::Create(ctx, "miss", lookup);
+        builder.SetInsertPoint(miss);
+        builder.CreateRet(ConstantPointerNull::get(builder.getPtrTy()));
+
+        builder.SetInsertPoint(entry);
+        SwitchInst* table = builder.CreateSwitch(lookup->getArg(0), miss, (unsigned)ids.size());
+        for (uint64_t id : ids)
+        {
+            auto* info = new GlobalVariable(*module, builder.getInt8Ty(), true, GlobalValue::ExternalLinkage,
+                nullptr, TypeInfoSymbol(id));
+            auto* hit = BasicBlock::Create(ctx, "hit", lookup);
+            builder.SetInsertPoint(hit);
+            builder.CreateRet(info);
+            table->addCase(builder.getInt64(id), hit);
+        }
+        return module;
     }
 
 private:
@@ -520,6 +554,7 @@ private:
         EnumInfo info;
         info.name = instanceName.empty() ? QualifyName(decl->ns, decl->name) : instanceName;
         info.shortName = decl->name;
+        info.decl = decl;
 
         TypeInfo baseType = decl->base_type
             ? ResolveType(decl->base_type.get())
@@ -717,6 +752,7 @@ private:
         stored.fieldOrder = std::move(info.fieldOrder);
         stored.fieldTypes = std::move(info.fieldTypes);
         stored.fieldDefaults = std::move(info.fieldDefaults);
+        stored.decl = decl;
     }
 
     unsigned ResolveFieldIndex(const StructInfo& info, const FieldInit& fi, unsigned positionalIndex, uint32_t line)
@@ -827,12 +863,19 @@ private:
             Error("Cannot use variable in constant expression: " + id->name, id->line);
         }
 
+        if (auto* infoExpr = dynamic_cast<TypeinfoExpr*>(node))
+        {
+            std::optional<TypeInfo> type = StaticTypeinfoOperand(infoExpr, true);
+            if (!type)
+                Error("typeinfo in a constant expression must name a type", infoExpr->line);
+            return TypedValue(TypeInfoGlobal(*type), TypeInfoPointerType());
+        }
+
         if (auto* typeofExpr = dynamic_cast<TypeofExpr*>(node))
         {
             if (!TypeofNamesType(typeofExpr))
                 Error("typeof in a constant expression must name a type", typeofExpr->line);
-            TypeInfo type = ResolveType(typeofExpr->type.get());
-            return TypedValue(m_builder.getInt64(TypeIdOf(type)), TypeIdType());
+            return TypeIdValue(ResolveType(typeofExpr->type.get()));
         }
     
         if (auto* num = dynamic_cast<NumberLiteral*>(node))
@@ -1282,8 +1325,13 @@ private:
 
     uint64_t TypeIdOf(const TypeInfo& type) const
     {
+        std::string key = MangleTypeSuffix(type);
+        if (!type.enumName.empty())
+            key += "#e" + type.enumName;
+        if (IsMultiLevelPointer(type))
+            key += "#d" + std::to_string(type.pointerConst.size());
         uint64_t hash = 14695981039346656037ull;
-        for (char c : MangleTypeSuffix(type))
+        for (char c : key)
         {
             hash ^= (uint8_t)c;
             hash *= 1099511628211ull;
@@ -1316,7 +1364,13 @@ private:
         TypeNode node;
         node.name = id->name;
         node.line = id->line;
-        return TypedValue(m_builder.getInt64(TypeIdOf(ResolveType(&node))), TypeIdType());
+        return TypeIdValue(ResolveType(&node));
+    }
+
+    TypedValue TypeIdValue(const TypeInfo& type)
+    {
+        TypeInfoGlobal(type);
+        return TypedValue(m_builder.getInt64(TypeIdOf(type)), TypeIdType());
     }
 
     bool TypeofNamesType(TypeofExpr* expr)
@@ -1329,7 +1383,7 @@ private:
     TypedValue EvaluateTypeof(TypeofExpr* expr)
     {
         if (TypeofNamesType(expr))
-            return TypedValue(m_builder.getInt64(TypeIdOf(ResolveType(expr->type.get()))), TypeIdType());
+            return TypeIdValue(ResolveType(expr->type.get()));
 
         TypeInfo staticType = InferExprType(expr->operand.get());
         if (IsAnyType(staticType))
@@ -1337,7 +1391,7 @@ private:
             TypedValue boxed = EvaluateRValue(expr->operand.get());
             return TypedValue(m_builder.CreateExtractValue(boxed.value, 0), TypeIdType());
         }
-        return TypedValue(m_builder.getInt64(TypeIdOf(staticType)), TypeIdType());
+        return TypeIdValue(staticType);
     }
 
     Value* CreateEntryAlloca(Type* type, const std::string& name)
@@ -1356,9 +1410,366 @@ private:
         m_builder.CreateStore(value.value, slot);
 
         Value* boxed = PoisonValue::get(m_types.anyType);
+        TypeInfoGlobal(value.type);
         boxed = m_builder.CreateInsertValue(boxed, m_builder.getInt64(TypeIdOf(value.type)), 0);
         boxed = m_builder.CreateInsertValue(boxed, slot, 1);
         return TypedValue(boxed, TypeInfo(m_types.anyType, false));
+    }
+
+    static std::string TypeInfoSymbol(uint64_t id)
+    {
+        char buf[32];
+        snprintf(buf, sizeof(buf), "__floof.ti.%016llx", (unsigned long long)id);
+        return buf;
+    }
+
+    StructInfo& BuiltinStruct(const std::string& name)
+    {
+        ImportIndexed(name, DeclKind::Struct);
+        auto it = m_types.structs.find(name);
+        if (it == m_types.structs.end())
+            Error("The builtin type '" + name + "' is missing");
+        if (it->second.type->isOpaque())
+            DefinePendingStruct(name);
+        return it->second;
+    }
+
+    EnumInfo& BuiltinEnum(const std::string& name)
+    {
+        ImportIndexed(name, DeclKind::Enum);
+        auto it = m_types.enums.find(name);
+        if (it == m_types.enums.end())
+            Error("The builtin type '" + name + "' is missing");
+        DefinePendingEnum(name);
+        return it->second;
+    }
+
+    TypeInfo TypeInfoPointerType(void)
+    {
+        return TypeInfo(m_builder.getPtrTy(), false, false, BuiltinStruct("TypeInfo").type, nullptr, {false});
+    }
+
+    Constant* ReflectString(const std::string& text)
+    {
+        GlobalVariable*& slot = m_reflect.strings[text];
+        if (!slot)
+        {
+            Constant* data = ConstantDataArray::getString(m_context, text);
+            slot = new GlobalVariable(*m_module, data->getType(), true, GlobalValue::PrivateLinkage, data, ".ti.str");
+            slot->setUnnamedAddr(GlobalValue::UnnamedAddr::Global);
+            slot->setAlignment(Align(1));
+        }
+        return slot;
+    }
+
+    Constant* ReflectArray(Type* elemType, const std::vector<Constant*>& elems)
+    {
+        if (elems.empty())
+            return ConstantPointerNull::get(m_builder.getPtrTy());
+        auto* type = ArrayType::get(elemType, elems.size());
+        auto* gv = new GlobalVariable(*m_module, type, true, GlobalValue::PrivateLinkage,
+            ConstantArray::get(type, elems), ".ti.data");
+        gv->setUnnamedAddr(GlobalValue::UnnamedAddr::Global);
+        return gv;
+    }
+
+    Constant* StructConstant(const StructInfo& info, const std::vector<std::pair<std::string, Constant*>>& values)
+    {
+        std::vector<Constant*> elements;
+        for (unsigned i = 0; i < info.type->getNumElements(); i++)
+            elements.push_back(Constant::getNullValue(info.type->getElementType(i)));
+        for (const auto& [name, value] : values)
+            elements[info.fieldIndices.at(name)] = value;
+        return ConstantStruct::get(info.type, elements);
+    }
+
+    Constant* LayoutConstant(std::vector<std::pair<uint64_t, Constant*>> parts, uint64_t size)
+    {
+        const DataLayout& dl = m_module->getDataLayout();
+        std::stable_sort(parts.begin(), parts.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+        std::vector<Constant*> elements;
+        uint64_t at = 0;
+        auto pad = [&](uint64_t bytes) {
+            if (bytes)
+                elements.push_back(ConstantAggregateZero::get(ArrayType::get(m_builder.getInt8Ty(), bytes)));
+        };
+        for (const auto& [offset, value] : parts)
+        {
+            pad(offset - at);
+            elements.push_back(value);
+            at = offset + dl.getTypeAllocSize(value->getType());
+        }
+        pad(size - at);
+        return ConstantStruct::getAnon(m_context, elements, true);
+    }
+
+    std::optional<TypeInfo> PointerElem(const TypeInfo& type)
+    {
+        if (IsMultiLevelPointer(type))
+            return PeelPointerLevel(type);
+        if (!type.pointeeType)
+            return std::nullopt;
+        return TypeInfo(type.pointeeType, type.isUnsigned);
+    }
+
+    TypeInfo ArrayElem(const TypeInfo& type)
+    {
+        return TypeInfo(type.llvmType->getArrayElementType(), type.isUnsigned, false, type.pointeeType,
+            type.functionInfo, type.pointerConst);
+    }
+
+    std::string ReflectGenericName(const std::string& name, const std::vector<TypeInfo>& args)
+    {
+        if (args.empty())
+            return name;
+        std::string text = name + "<";
+        for (size_t i = 0; i < args.size(); i++)
+            text += (i ? ", " : "") + ReflectName(args[i]);
+        return text + ">";
+    }
+
+    std::string ReflectName(const TypeInfo& type)
+    {
+        Type* t = type.llvmType;
+        if (!type.enumName.empty())
+            if (auto it = m_types.enums.find(type.enumName); it != m_types.enums.end())
+                return ReflectGenericName(it->second.shortName, it->second.genericArgs);
+        if (t->isVoidTy())        return "void";
+        if (t->isIntegerTy(1))    return "bool";
+        if (t->isIntegerTy(8) && !type.isUnsigned) return "char";
+        if (t->isIntegerTy())     return (type.isUnsigned ? "u" : "i") + std::to_string(t->getIntegerBitWidth());
+        if (t->isFloatTy())       return "f32";
+        if (t->isDoubleTy())      return "f64";
+        if (t->isPointerTy() && type.functionInfo)
+        {
+            std::string text = ReflectName(type.functionInfo->returnType) + " (";
+            for (size_t i = 0; i < type.functionInfo->paramTypes.size(); i++)
+                text += (i ? ", " : "") + ReflectName(type.functionInfo->paramTypes[i]);
+            return text + ")";
+        }
+        if (t->isPointerTy())
+        {
+            std::optional<TypeInfo> elem = PointerElem(type);
+            return (elem ? ReflectName(*elem) : "void") + "*";
+        }
+        if (t->isArrayTy())
+            return ReflectName(ArrayElem(type)) + "[" + std::to_string(t->getArrayNumElements()) + "]";
+        if (IsAnyType(type))
+            return "any";
+        if (const StructInfo* pack = FindPackInfo(type))
+            return ".." + ReflectName(pack->packElem);
+        if (EnumInfo* tagged = TaggedEnumOf(t))
+            return ReflectGenericName(tagged->shortName, tagged->genericArgs);
+        if (const StructInfo* info = FindStructInfo(t))
+            return ReflectGenericName(info->genericDecl ? info->genericDecl->name : info->decl ? info->decl->name
+                : StructNameFor(t), info->genericArgs);
+        return "?";
+    }
+
+    Constant* ReflectEnumValue(const StructInfo& valueInfo, const std::string& name, int64_t tag,
+                               const std::vector<Constant*>& fields, Type* fieldType)
+    {
+        return StructConstant(valueInfo, {
+            {"name", ReflectString(name)},
+            {"tag", m_builder.getInt64(tag)},
+            {"fields", ReflectArray(fieldType, fields)},
+            {"count", m_builder.getInt64(fields.size())},
+        });
+    }
+
+    Constant* TypeInfoGlobal(const TypeInfo& type)
+    {
+        TypeInfo t = type;
+        t.isConst = false;
+        const uint64_t id = TypeIdOf(t);
+        if (auto it = m_reflect.globals.find(id); it != m_reflect.globals.end())
+            return it->second;
+
+        const std::string symbol = TypeInfoSymbol(id);
+        auto* placeholder = new GlobalVariable(*m_module, m_builder.getInt8Ty(), true, GlobalValue::ExternalLinkage,
+            nullptr, symbol + ".pending");
+        m_reflect.globals[id] = placeholder;
+
+        StructInfo& infoStruct = BuiltinStruct("TypeInfo");
+        StructInfo& fieldStruct = BuiltinStruct("StructField");
+        StructInfo& valueStruct = BuiltinStruct("EnumValue");
+        EnumInfo& kindEnum = BuiltinEnum("TypeKind");
+        const DataLayout& dl = m_module->getDataLayout();
+
+        Type* ty = t.llvmType;
+        const bool sized = ty->isSized() && !(isa<StructType>(ty) && cast<StructType>(ty)->isOpaque());
+        const uint64_t size = sized ? dl.getTypeAllocSize(ty) : 0;
+        const uint64_t align = sized ? dl.getABITypeAlign(ty).value() : 1;
+        Constant* null = ConstantPointerNull::get(m_builder.getPtrTy());
+        auto flag = [&](bool b) -> Constant* { return ConstantInt::get(m_builder.getInt1Ty(), b); };
+        auto count = [&](uint64_t n) -> Constant* { return m_builder.getInt64(n); };
+
+        std::string variant = "Void";
+        std::vector<Constant*> payload;
+        EnumInfo* plainEnum = nullptr;
+        if (!t.enumName.empty())
+            if (auto it = m_types.enums.find(t.enumName); it != m_types.enums.end())
+                plainEnum = &it->second;
+
+        if (plainEnum)
+        {
+            std::vector<Constant*> values;
+            for (const auto& name : plainEnum->order)
+                values.push_back(ReflectEnumValue(valueStruct, name, plainEnum->values.at(name), {}, fieldStruct.type));
+            variant = "Enum";
+            payload = {TypeInfoGlobal(plainEnum->baseType), ReflectArray(valueStruct.type, values), count(values.size()),
+                count(0)};
+        }
+        else if (ty->isIntegerTy(1))
+            variant = "Bool";
+        else if (ty->isIntegerTy())
+        {
+            variant = "Integer";
+            payload = {flag(!t.isUnsigned)};
+        }
+        else if (ty->isFloatingPointTy())
+            variant = "Float";
+        else if (ty->isPointerTy() && t.functionInfo)
+        {
+            std::vector<Constant*> params;
+            for (const auto& param : t.functionInfo->paramTypes)
+                params.push_back(TypeInfoGlobal(param));
+            variant = "Function";
+            payload = {TypeInfoGlobal(t.functionInfo->returnType), ReflectArray(m_builder.getPtrTy(), params),
+                count(params.size())};
+        }
+        else if (ty->isPointerTy())
+        {
+            std::optional<TypeInfo> elem = PointerElem(t);
+            variant = "Pointer";
+            payload = {elem ? TypeInfoGlobal(*elem) : null};
+        }
+        else if (ty->isArrayTy())
+        {
+            variant = "Array";
+            payload = {TypeInfoGlobal(ArrayElem(t)), count(ty->getArrayNumElements())};
+        }
+        else if (IsAnyType(t))
+            variant = "Any";
+        else if (const StructInfo* pack = FindPackInfo(t))
+        {
+            variant = "Pack";
+            payload = {TypeInfoGlobal(pack->packElem)};
+        }
+        else if (EnumInfo* tagged = TaggedEnumOf(ty))
+        {
+            const StructLayout* layout = dl.getStructLayout(tagged->taggedType);
+            const uint64_t payloadOffset = layout->getElementOffset(tagged->payloadIndex);
+            std::vector<Constant*> values;
+            for (size_t k = 0; k < tagged->order.size(); k++)
+            {
+                const std::string& name = tagged->order[k];
+                const EnumVariant& value = tagged->variants.at(name);
+                const StructLayout* valueLayout = dl.getStructLayout(value.payload);
+                std::vector<Constant*> fields;
+                for (size_t i = 0; i < value.fields.size(); i++)
+                {
+                    const auto& names = tagged->decl->values[k].payload_names;
+                    fields.push_back(StructConstant(fieldStruct, {
+                        {"name", ReflectString(i < names.size() ? names[i] : "")},
+                        {"type", TypeInfoGlobal(value.fields[i])},
+                        {"offset", count(payloadOffset + valueLayout->getElementOffset((unsigned)i))},
+                    }));
+                }
+                values.push_back(ReflectEnumValue(valueStruct, name, tagged->values.at(name), fields, fieldStruct.type));
+            }
+            variant = "Enum";
+            payload = {TypeInfoGlobal(tagged->baseType), ReflectArray(valueStruct.type, values), count(values.size()),
+                count(layout->getElementOffset(tagged->tagIndex))};
+        }
+        else if (const StructInfo* info = FindStructInfo(ty))
+        {
+            std::vector<Constant*> fields;
+            bool packed = false;
+            if (info->decl && sized)
+            {
+                const StructLayout* layout = dl.getStructLayout(info->type);
+                packed = HasAttribute(info->decl->attributes, "packed");
+                for (const auto& field : info->decl->fields)
+                {
+                    const AttributeNode* tag = FindAttribute(field->attributes, "tag");
+                    fields.push_back(StructConstant(fieldStruct, {
+                        {"name", ReflectString(field->name)},
+                        {"type", TypeInfoGlobal(info->fieldTypes.at(field->name))},
+                        {"offset", count(layout->getElementOffset(info->fieldIndices.at(field->name)))},
+                        {"tag", tag ? ReflectString(tag->args[0].value) : null},
+                    }));
+                }
+            }
+            variant = "Struct";
+            payload = {ReflectArray(fieldStruct.type, fields), count(fields.size()), flag(packed)};
+        }
+
+        const StructLayout* infoLayout = dl.getStructLayout(infoStruct.type);
+        const StructLayout* kindLayout = dl.getStructLayout(kindEnum.taggedType);
+        auto at = [&](const char* field) { return infoLayout->getElementOffset(infoStruct.fieldIndices.at(field)); };
+        const uint64_t kindOffset = at("kind");
+        Constant* init = LayoutConstant({
+            {at("id"), m_builder.getInt64(id)},
+            {at("name"), ReflectString(ReflectName(t))},
+            {at("size"), count(size)},
+            {at("align"), count(align)},
+            {kindOffset + kindLayout->getElementOffset(kindEnum.payloadIndex),
+                ConstantStruct::get(kindEnum.variants.at(variant).payload, payload)},
+            {kindOffset + kindLayout->getElementOffset(kindEnum.tagIndex), EnumTag(kindEnum, variant)},
+        }, dl.getTypeAllocSize(infoStruct.type));
+
+        auto* global = new GlobalVariable(*m_module, init->getType(), true, GlobalValue::LinkOnceODRLinkage, init, "");
+        global->setAlignment(dl.getABITypeAlign(infoStruct.type));
+        placeholder->replaceAllUsesWith(global);
+        placeholder->eraseFromParent();
+        global->setName(symbol);
+        if (!m_module->getTargetTriple().isOSBinFormatMachO())
+            global->setComdat(m_module->getOrInsertComdat(symbol));
+        m_reflect.globals[id] = global;
+        m_reflect.defined.insert(id);
+        return global;
+    }
+
+    Value* LookupTypeInfo(Value* id)
+    {
+        Function* lookup = m_module->getFunction("__floof.typeinfo");
+        if (!lookup)
+            lookup = Function::Create(FunctionType::get(m_builder.getPtrTy(), {m_builder.getInt64Ty()}, false),
+                GlobalValue::ExternalLinkage, "__floof.typeinfo", *m_module);
+        return m_builder.CreateCall(lookup, {id});
+    }
+
+    std::optional<TypeInfo> StaticTypeinfoOperand(TypeinfoExpr* expr, bool constant)
+    {
+        if (TypeofNamesType(expr))
+            return ResolveType(expr->type.get());
+        auto* inner = dynamic_cast<TypeofExpr*>(expr->operand.get());
+        if (!inner || dynamic_cast<TypeinfoExpr*>(inner))
+            return std::nullopt;
+        if (TypeofNamesType(inner))
+            return ResolveType(inner->type.get());
+        if (constant)
+            return std::nullopt;
+        TypeInfo type = InferExprType(inner->operand.get());
+        if (IsAnyType(type))
+            return std::nullopt;
+        return type;
+    }
+
+    TypedValue EvaluateTypeinfo(TypeinfoExpr* expr)
+    {
+        TypeInfo result = TypeInfoPointerType();
+        if (std::optional<TypeInfo> type = StaticTypeinfoOperand(expr, false))
+            return TypedValue(TypeInfoGlobal(*type), result);
+
+        TypedValue value = EvaluateRValue(expr->operand.get());
+        if (IsAnyType(value.type))
+            value = TypedValue(m_builder.CreateExtractValue(value.value, 0), TypeIdType());
+        else if (!value.type.llvmType->isIntegerTy(64))
+            Error("typeinfo takes a type, a typeid or an any; for the type of a value, write typeinfo(typeof(x))",
+                expr->line);
+        return TypedValue(LookupTypeInfo(value.value), result);
     }
 
     TypedValue BuildPack(const FunctionInfo& funcInfo, const std::vector<TypedValue>& values, uint32_t line)
@@ -3555,6 +3966,9 @@ private:
         if (auto* ternary = dynamic_cast<TernaryExpr*>(node))
             return EvaluateTernary(ternary, expectedType);
 
+        if (auto* infoExpr = dynamic_cast<TypeinfoExpr*>(node))
+            return EvaluateTypeinfo(infoExpr);
+
         if (auto* typeofExpr = dynamic_cast<TypeofExpr*>(node))
             return EvaluateTypeof(typeofExpr);
 
@@ -4105,7 +4519,11 @@ private:
             return std::nullopt;
 
         if (!info->taggedType)
-            return TypedValue(EnumTag(*info, access->member), info->baseType);
+        {
+            TypeInfo type = info->baseType;
+            type.enumName = info->name;
+            return TypedValue(EnumTag(*info, access->member), type);
+        }
 
         const EnumVariant& variant = info->variants.at(access->member);
         if (!variant.fields.empty())
@@ -4829,6 +5247,12 @@ private:
             {
                 baseType = info->taggedType ? info->taggedType : info->baseType.llvmType;
                 isUnsigned = info->taggedType ? false : info->baseType.isUnsigned;
+                if (!info->taggedType && node->pointer_depth == 0)
+                {
+                    TypeInfo type(baseType, isUnsigned, node->is_const, nullptr, nullptr, {});
+                    type.enumName = info->name;
+                    return type;
+                }
             }
         }
 
@@ -4901,7 +5325,7 @@ private:
     TypedValue CastValue(TypedValue value, TypeInfo targetType, uint32_t line = 0)
     {
         if (value.type == targetType)
-            return value;
+            return TypedValue(value.value, targetType);
 
         if (IsAnyType(targetType))
             return IsAnyType(value.type) ? TypedValue(value.value, targetType) : BoxAny(value, line);
@@ -5206,6 +5630,13 @@ private:
         StructType* anyType = nullptr;
     };
 
+    struct Reflection
+    {
+        std::unordered_map<uint64_t, GlobalVariable*> globals;
+        std::unordered_map<std::string, GlobalVariable*> strings;
+        std::set<uint64_t> defined;
+    };
+
     struct Generics
     {
         std::unordered_map<std::string, const StructDecl*> structs;
@@ -5246,6 +5677,7 @@ private:
 
     Imports m_imports;
     TypeTables m_types;
+    Reflection m_reflect;
     Generics m_generics;
     Functions m_functions;
     Globals m_globals;

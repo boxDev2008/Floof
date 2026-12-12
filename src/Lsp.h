@@ -249,7 +249,8 @@ inline std::string ExprToString(const ExprNode* e, int depth = 0)
     }
     if (auto* sp = dynamic_cast<const SpreadExpr*>(e)) return ".." + sub(sp->operand.get());
     if (auto* to = dynamic_cast<const TypeofExpr*>(e))
-        return "typeof(" + (to->type ? TypeToString(to->type.get()) : sub(to->operand.get())) + ")";
+        return std::string(dynamic_cast<const TypeinfoExpr*>(e) ? "typeinfo(" : "typeof(") +
+            (to->type ? TypeToString(to->type.get()) : sub(to->operand.get())) + ")";
     if (auto* n = dynamic_cast<const NewExpr*>(e))
         return "new " + TypeToString(n->type.get()) + (n->count ? "[" + sub(n->count.get()) + "]" : "");
     return "…";
@@ -2093,7 +2094,7 @@ private:
     {
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "new", "free",
-            "cast", "sizeof", "typeof", "true", "false", "null", "module", "using", "as", "struct", "enum", "pub",
+            "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "module", "using", "as", "struct", "enum", "pub",
             "extern", "typename", "attrdef", "require", "const",
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange", "atomic_add", "atomic_sub",
             "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"

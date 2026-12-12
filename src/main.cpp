@@ -213,7 +213,26 @@ static std::set<std::string> collectRequiredLibraries(const ModuleMap& modules, 
     return libs;
 }
 
-static std::set<std::string> compileModule(
+struct ModuleOutput
+{
+    std::set<std::string> used;
+    std::set<uint64_t> reflected;
+};
+
+static void emitObject(llvm::Module& mod, llvm::TargetMachine& tm, const fs::path& obj)
+{
+    std::error_code ec;
+    llvm::raw_fd_ostream dest(obj.string(), ec, llvm::sys::fs::OF_None);
+    if (ec)
+        throw std::runtime_error("Could not open file: " + ec.message());
+    llvm::legacy::PassManager pm;
+    if (tm.addPassesToEmitFile(pm, dest, nullptr, llvm::CodeGenFileType::ObjectFile))
+        throw std::runtime_error("TargetMachine can't emit object file");
+    pm.run(mod);
+    dest.flush();
+}
+
+static ModuleOutput compileModule(
     const std::string& name,
     const ModuleAST& ast,
     const ModuleMap& allModules,
@@ -233,21 +252,10 @@ static std::set<std::string> compileModule(
         const_cast<ModuleMap&>(allModules),
         tm->getTargetTriple(), tm->createDataLayout());
 
-    auto used = cg.UsedModules();
+    ModuleOutput out{cg.UsedModules(), cg.ReflectedTypes()};
     auto mod = cg.GetModule();
-
-    std::error_code ec;
-    llvm::raw_fd_ostream dest(obj.string(), ec, llvm::sys::fs::OF_None);
-    if (ec)
-        throw std::runtime_error("Could not open file: " + ec.message());
-
-    llvm::legacy::PassManager pm;
-    if (tm->addPassesToEmitFile(pm, dest, nullptr, llvm::CodeGenFileType::ObjectFile))
-        throw std::runtime_error("TargetMachine can't emit object file");
-
-    pm.run(*mod);
-    dest.flush();
-    return used;
+    emitObject(*mod, *tm, obj);
+    return out;
 }
 
 struct CompileTask
@@ -256,7 +264,8 @@ struct CompileTask
     fs::path obj;
 };
 
-static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, const ModuleMap& modules, llvm::TargetMachine* baseTM)
+static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, const ModuleMap& modules, llvm::TargetMachine* baseTM,
+                                        std::set<uint64_t>& reflected)
 {
     std::set<std::string> used;
     if (tasks.empty()) return used;
@@ -277,9 +286,10 @@ static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, c
             auto t0 = Clock::now();
             try
             {
-                auto refs = compileModule(task.name, *modules.at(task.name), modules, task.obj, *baseTM);
+                auto out = compileModule(task.name, *modules.at(task.name), modules, task.obj, *baseTM);
                 std::lock_guard lk(errorMx);
-                used.insert(refs.begin(), refs.end());
+                used.insert(out.used.begin(), out.used.end());
+                reflected.insert(out.reflected.begin(), out.reflected.end());
             }
             catch (...) { std::lock_guard lk(errorMx); if (!firstErr) firstErr = std::current_exception(); }
             double elapsed = Seconds(Clock::now() - t0).count();
@@ -303,6 +313,7 @@ static std::set<std::string> compileAll(const std::vector<CompileTask>& tasks, c
 }
 
 static std::vector<CompileTask> compileReachable(const std::vector<std::string>& roots, const ModuleMap& modules,
+                                                 std::set<uint64_t>& reflected,
                                                  const fs::path& objDir, llvm::TargetMachine* tm)
 {
     auto t0 = Clock::now();
@@ -317,7 +328,7 @@ static std::vector<CompileTask> compileReachable(const std::vector<std::string>&
             if (scheduled.insert(name).second)
                 tasks.push_back({name, objDir / (name + ".o")});
 
-        auto used = compileAll(tasks, modules, tm);
+        auto used = compileAll(tasks, modules, tm, reflected);
         all.insert(all.end(), tasks.begin(), tasks.end());
 
         wave.clear();
@@ -418,7 +429,8 @@ static void compile(Options opt)
             entry.push_back(name);
 
     TempDir objDir;
-    auto tasks = compileReachable(entry, modules, objDir.path, tm.get());
+    std::set<uint64_t> reflected;
+    auto tasks = compileReachable(entry, modules, reflected, objDir.path, tm.get());
 
     std::vector<fs::path> objects;
     std::vector<std::string> used;
@@ -426,6 +438,12 @@ static void compile(Options opt)
     {
         objects.push_back(t.obj);
         used.push_back(t.name);
+    }
+    {
+        llvm::LLVMContext ctx;
+        auto registry = CodeGenerator::BuildTypeRegistry(ctx, reflected, tm->getTargetTriple(), tm->createDataLayout());
+        objects.push_back(objDir.path / "__floof_types.o");
+        emitObject(*registry, *tm, objects.back());
     }
     if (!opt.output.parent_path().empty())
         fs::create_directories(opt.output.parent_path());
