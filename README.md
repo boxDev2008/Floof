@@ -58,7 +58,7 @@ pub i32 main()
 - **C interop**: declare an `extern` and call it, with no glue code needed
 - **Platform flags**: `@feat(LINUX)`, `@feat(WIN32)` and your own build flags
 - **Batteries included**: ready-made bindings for raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui, stb and Magma (mgapp, mgfx)
-- **Editor support**: a built-in language server (`floof lsp`) and a VS Code extension
+- **Editor support**: a built-in language server (`floof lsp`), a VS Code extension and a Vim plugin
 
 ## Platform support
 
@@ -110,6 +110,8 @@ The [**documentation**](https://boxdev2008.github.io/Floof/docs.html) on the web
 - a file icon for `.floof` files
 - language server features: diagnostics, completion, hover, go to definition, references and rename
 
+[`extensions/floof-vim`](extensions/floof-vim) adds filetype detection and syntax highlighting for Vim and Neovim. `floof lsp` works with any LSP client; see [Compiler & Tooling](https://boxdev2008.github.io/Floof/compiler.html#vim-and-neovim) for setup.
+
 ## Project layout
 
 ```
@@ -118,7 +120,7 @@ lib/core/    standard library: containers, strings, math, hashing, filesystem, t
 lib/libc/    C standard library bindings
 lib/vendor/  third-party library bindings
 tools/       binding generator and third-party build scripts
-extensions/  VS Code extension
+extensions/  VS Code extension and Vim plugin
 ```
 
 ## License
