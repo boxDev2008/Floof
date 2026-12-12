@@ -60,6 +60,26 @@ pub i32 main()
 - **Batteries included**: ready-made bindings for raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui, stb and Magma (mgapp, mgfx)
 - **Editor support**: a built-in language server (`floof lsp`), a VS Code extension and a Vim plugin
 
+## Performance
+
+The same small program in Floof and in C: recursive `fib(38)`, a sieve of primes up to 200 million, and a 700×700 matrix multiply.
+
+<p align="center">
+  <img src="content/benchmark.svg" alt="Compile time and run time of Floof, gcc and clang at each optimization level">
+</p>
+
+With `-O minimal`, Floof runs as fast as `clang -O2` (both use LLVM's optimizer) and compiles faster than gcc and clang at every level. gcc's lead in run time comes almost entirely from `fib`, where it turns part of the recursion into a loop.
+
+| | |
+| --- | --- |
+| CPU | AMD Ryzen 7 7800X3D (8 cores, 16 threads) |
+| Memory | 64 GB |
+| OS | Arch Linux, kernel 7.3.6 |
+| Compilers | Floof (LLVM 23.1.5), clang 23.1.5, gcc 16.2.1 |
+| Method | compile time is the median of 7 builds including linking, run time the best of 5 runs |
+
+This is one small CPU-bound program, so treat it as a rough picture, not a verdict.
+
 ## Platform support
 
 | Platform | Architecture | Status    |
@@ -91,6 +111,7 @@ The compiler is written to `bin/<Config>-<OS>-x64/`. It looks for its standard l
 ```sh
 floof main.floof                 # compile one file into ./main
 floof mygame -o bin/mygame       # compile every .floof file under mygame/
+floof mygame -O minimal          # optimized build (none, minimal or aggressive)
 floof mygame -g -D VERBOSE       # debug build with an extra @feat flag
 floof mygame -L libs -l foo      # link a C library
 floof lsp                        # start the language server

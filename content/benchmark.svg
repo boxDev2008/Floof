@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 332" width="880" height="332" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Floof vs gcc and clang: compile time and run time</title>
+<style>
+.t { font-size: 15px; font-weight: 600; fill: #1f2328; }
+.s, .v { font-size: 12px; fill: #59636e; }
+.l { font-size: 13px; fill: #1f2328; }
+.b { font-weight: 600; }
+.f { fill: #9A6EF0; }
+.c { fill: #b8bec6; }
+@media (prefers-color-scheme: dark) {
+  .t, .l { fill: #f0f6fc; }
+  .s, .v { fill: #9198a1; }
+  .f { fill: #B48CFF; }
+  .c { fill: #4a525c; }
+}
+</style>
+<text class="t" x="0" y="24">Compile + link time</text>
+<text class="s" x="0" y="44">ms, median of 7, lower is better</text>
+<text class="l b" x="112" y="75.5" text-anchor="end">floof none</text>
+<rect class="f" x="122" y="62" width="47.4" height="18" rx="4"/>
+<text class="v" x="176.4" y="75.5">17 ms</text>
+<text class="l" x="112" y="103.5" text-anchor="end">gcc -O0</text>
+<rect class="c" x="122" y="90" width="78.1" height="18" rx="4"/>
+<text class="v" x="207.1" y="103.5">28 ms</text>
+<text class="l" x="112" y="131.5" text-anchor="end">clang -O0</text>
+<rect class="c" x="122" y="118" width="94.9" height="18" rx="4"/>
+<text class="v" x="223.9" y="131.5">34 ms</text>
+<text class="l b" x="112" y="159.5" text-anchor="end">floof aggressive</text>
+<rect class="f" x="122" y="146" width="97.7" height="18" rx="4"/>
+<text class="v" x="226.7" y="159.5">35 ms</text>
+<text class="l b" x="112" y="187.5" text-anchor="end">floof minimal</text>
+<rect class="f" x="122" y="174" width="100.5" height="18" rx="4"/>
+<text class="v" x="229.5" y="187.5">36 ms</text>
+<text class="l" x="112" y="215.5" text-anchor="end">clang -O2</text>
+<rect class="c" x="122" y="202" width="134.0" height="18" rx="4"/>
+<text class="v" x="263.0" y="215.5">48 ms</text>
+<text class="l" x="112" y="243.5" text-anchor="end">clang -O3</text>
+<rect class="c" x="122" y="230" width="139.5" height="18" rx="4"/>
+<text class="v" x="268.5" y="243.5">50 ms</text>
+<text class="l" x="112" y="271.5" text-anchor="end">gcc -O2</text>
+<rect class="c" x="122" y="258" width="198.1" height="18" rx="4"/>
+<text class="v" x="327.1" y="271.5">71 ms</text>
+<text class="l" x="112" y="299.5" text-anchor="end">gcc -O3</text>
+<rect class="c" x="122" y="286" width="240.0" height="18" rx="4"/>
+<text class="v" x="369.0" y="299.5">86 ms</text>
+<text class="t" x="460" y="24">Run time</text>
+<text class="s" x="460" y="44">fib + sieve + matmul, s, best of 5, lower is better</text>
+<text class="l" x="572" y="75.5" text-anchor="end">gcc -O3</text>
+<rect class="c" x="582" y="62" width="98.8" height="18" rx="4"/>
+<text class="v" x="687.8" y="75.5">0.85 s</text>
+<text class="l" x="572" y="103.5" text-anchor="end">gcc -O2</text>
+<rect class="c" x="582" y="90" width="101.2" height="18" rx="4"/>
+<text class="v" x="690.2" y="103.5">0.87 s</text>
+<text class="l" x="572" y="131.5" text-anchor="end">clang -O3</text>
+<rect class="c" x="582" y="118" width="103.8" height="18" rx="4"/>
+<text class="v" x="692.8" y="131.5">0.89 s</text>
+<text class="l b" x="572" y="159.5" text-anchor="end">floof minimal</text>
+<rect class="f" x="582" y="146" width="106.2" height="18" rx="4"/>
+<text class="v" x="695.2" y="159.5">0.91 s</text>
+<text class="l" x="572" y="187.5" text-anchor="end">clang -O2</text>
+<rect class="c" x="582" y="174" width="106.3" height="18" rx="4"/>
+<text class="v" x="695.3" y="187.5">0.91 s</text>
+<text class="l b" x="572" y="215.5" text-anchor="end">floof aggressive</text>
+<rect class="f" x="582" y="202" width="107.4" height="18" rx="4"/>
+<text class="v" x="696.4" y="215.5">0.92 s</text>
+<text class="l b" x="572" y="243.5" text-anchor="end">floof none</text>
+<rect class="f" x="582" y="230" width="198.0" height="18" rx="4"/>
+<text class="v" x="787.0" y="243.5">1.70 s</text>
+<text class="l" x="572" y="271.5" text-anchor="end">gcc -O0</text>
+<rect class="c" x="582" y="258" width="226.2" height="18" rx="4"/>
+<text class="v" x="815.2" y="271.5">1.95 s</text>
+<text class="l" x="572" y="299.5" text-anchor="end">clang -O0</text>
+<rect class="c" x="582" y="286" width="240.0" height="18" rx="4"/>
+<text class="v" x="829.0" y="299.5">2.06 s</text>
+</svg>
