@@ -276,13 +276,6 @@ inline std::string ExprToString(const ExprNode* e, int depth = 0)
         }
         return s + "}";
     }
-    if (auto* ai = dynamic_cast<const ArrayInit*>(e))
-    {
-        std::string s = "{";
-        for (size_t i = 0; i < ai->elements.size(); i++)
-            s += (i ? ", " : "") + sub(ai->elements[i].get());
-        return s + "}";
-    }
     if (auto* sp = dynamic_cast<const SpreadExpr*>(e))
         return ".." + sub(sp->operand.get());
     if (auto* to = dynamic_cast<const TypeofExpr*>(e))

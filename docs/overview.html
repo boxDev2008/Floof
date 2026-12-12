@@ -175,14 +175,14 @@ i32 fold(i32* values, i32 count, i32 start, Op op)
 
 pub i32 main()
 {
-    i32[4] values = [1, 2, 3, 4];
+    i32[4] values = { 1, 2, 3, 4 };
     println("sum {}", fold(values, 4, 0, add));
     println("product {}", fold(values, 4, 1, mul));
     return 0;
 }</code></pre></div>
 <div class="code-output"><div class="out-head">output</div><pre>sum 10
 product 24</pre></div>
-<p>Arrays are written as <code>type[size] name</code>. With <code>i32[] values = [...]</code>, the size is counted for you. A fixed array is passed to a function as a pointer to its first element, like in C, unless the parameter is itself an array type such as <code>i32[4]</code>. Then the whole array is copied, and functions can return arrays the same way.</p>
+<p>Arrays are written as <code>type[size] name</code>. With <code>i32[] values = { ... }</code>, the size is counted for you. A fixed array is passed to a function as a pointer to its first element, like in C, unless the parameter is itself an array type such as <code>i32[4]</code>. Then the whole array is copied, and functions can return arrays the same way.</p>
 <h2 id="5-structs"><span class="num">5.</span><span>Structs</span> <a class="anchor" href="#5-structs">#</a></h2>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
 
@@ -261,11 +261,11 @@ const char* name(Shape s)
 
 pub i32 main()
 {
-    Thing[] things = [
+    Thing[] things = {
         Thing{ Shape.Circle, 1 },
         Thing{ Shape.Square, 2 },
         Thing{ Shape.Triangle, 3 }
-    ];
+    };
 
     for i32 i = 0; i &lt; 3; i++
     {
@@ -309,7 +309,7 @@ f32 area(Shape s)
 
 pub i32 main()
 {
-    Shape[] shapes = [ Shape.Circle(1), Shape.Rect({ 2, 3 }, true), Shape.Empty ];
+    Shape[] shapes = { Shape.Circle(1), Shape.Rect({ 2, 3 }, true), Shape.Empty };
     for i32 i = 0; i &lt; 3; i++
     {
         println("area {}", area(shapes[i]));
@@ -359,7 +359,7 @@ grow(Shape* s, f32 factor)
 
 pub i32 main()
 {
-    Shape[] shapes = [ Shape.Circle(1), Shape.Rect({ 2, 3 }, true), Shape.Empty ];
+    Shape[] shapes = { Shape.Circle(1), Shape.Rect({ 2, 3 }, true), Shape.Empty };
     for i32 i = 0; i &lt; 3; i++
     {
         grow(&amp;shapes[i], 2);
@@ -590,7 +590,7 @@ using string;
 
 pub i32 main()
 {
-    const char*[] words = ["cat", "dog", "cat", "bird", "dog", "cat"];
+    const char*[] words = { "cat", "dog", "cat", "bird", "dog", "cat" };
 
     HashMap&lt;const char*, i32&gt; counts = hash_map_new&lt;const char*, i32&gt;();
     for usize i = 0; i &lt; 6; i++
@@ -857,7 +857,7 @@ using math as *;                    Vec2 v;
 
 // declarations
 i32 x = 5;                          const f32 PI = 3.14;
-i32[4] arr = [1, 2, 3, 4];          i32[] inferred = [1, 2, 3];
+i32[4] arr = { 1, 2, 3, 4 };        i32[] inferred = { 1, 2, 3 };
 Vec2* p = new Vec2;                 free p;
 typename Id = u32;                  typename Callback = void (i32 code);
 

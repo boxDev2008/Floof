@@ -154,10 +154,6 @@ struct StructInit : ExprNode {
     std::vector<FieldInit> fields;
 };
 
-struct ArrayInit : ExprNode {
-    std::vector<std::unique_ptr<ExprNode>> elements;
-};
-
 struct SizeofExpr : ExprNode {
     std::unique_ptr<TypeNode> type;
 };
@@ -863,11 +859,6 @@ private:
         {
             for (auto& field : e->fields)
                 RewriteExpr(field.value);
-        }
-        else if (auto* e = dynamic_cast<ArrayInit*>(node))
-        {
-            for (auto& element : e->elements)
-                RewriteExpr(element);
         }
         else if (auto* e = dynamic_cast<NewExpr*>(node))
             RewriteExpr(e->count);
@@ -1828,21 +1819,9 @@ public:
             return init;
         }
 
-        if (Match('['))
-        {
-            auto arr = std::make_unique<ArrayInit>();
-            arr->line = primaryLine;
-            
-            if (!Check(']'))
-            {
-                do {
-                    arr->elements.push_back(ParseExpr());
-                } while (Match(','));
-            }
-            
-            Expect(']', "Expected ']'");
-            return arr;
-        }
+        if (Check('['))
+            throw std::runtime_error("Array literals are written with braces, e.g. '{ 1, 2, 3 }', on line " +
+                                     std::to_string(primaryLine) + " in module " + m_moduleName);
         
         if (Match(TokenType_Identifier))
         {

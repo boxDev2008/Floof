@@ -132,7 +132,7 @@ using string;
 
 pub i32 main()
 {
-    const char*[] words = ["cat", "dog", "cat", "bird", "dog", "cat"];
+    const char*[] words = { "cat", "dog", "cat", "bird", "dog", "cat" };
 
     HashMap&lt;const char*, i32&gt; counts = hash_map_new&lt;const char*, i32&gt;();
     for usize i = 0; i &lt; 6; i++
@@ -200,7 +200,7 @@ f32 area(Shape s)
 
 pub i32 main()
 {
-    Shape[] shapes = [ Shape.Circle(1), Shape.Rect({ 2, 3 }, true), Shape.Empty ];
+    Shape[] shapes = { Shape.Circle(1), Shape.Rect({ 2, 3 }, true), Shape.Empty };
     for i32 i = 0; i &lt; 3; i++
     {
         println("area {}", area(shapes[i]));
@@ -254,7 +254,7 @@ print_error(ParseError e)
 
 pub i32 main()
 {
-    const char*[] inputs = [ "42", "", "4x2", "99999" ];
+    const char*[] inputs = { "42", "", "4x2", "99999" };
     for i32 i = 0; i &lt; 4; i++
     {
         println("\"{}\"", inputs[i]);

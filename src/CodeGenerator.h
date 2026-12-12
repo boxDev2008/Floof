@@ -813,11 +813,11 @@ private:
             
             if (decl->type && HasInferredDimension(decl->type.get()))
             {
-                auto* arrInit = dynamic_cast<ArrayInit*>(decl->init.get());
+                auto* arrInit = AsArrayLiteral(decl->init.get(), nullptr);
                 if (!arrInit)
                     Error("Array size can only be inferred from an array literal initializer", decl->line);
 
-                type = ResolveTypeWithInferredSize(decl->type.get(), arrInit->elements.size());
+                type = ResolveTypeWithInferredSize(decl->type.get(), arrInit->fields.size());
                 initializer = GlobalInitializer(decl.get(), type, runtimeInit);
             }
             else if (decl->type)
@@ -1013,7 +1013,7 @@ private:
             Error("Unsupported unary operator in constant expression", unary->line);
         }
         
-        if (auto* arrInit = dynamic_cast<ArrayInit*>(node))
+        if (auto* arrInit = AsArrayLiteral(node, expectedType))
         {
             TypeInfo elemType;
             size_t arraySize;
@@ -1026,24 +1026,24 @@ private:
             }
             else
             {
-                if (arrInit->elements.empty())
+                if (arrInit->fields.empty())
                     Error("Cannot infer array type from empty initializer", arrInit->line);
                 
-                elemType = EvaluateConstantExpr(arrInit->elements[0].get()).type;
+                elemType = EvaluateConstantExpr(arrInit->fields[0].value.get()).type;
                 
-                for (size_t i = 1; i < arrInit->elements.size(); i++)
-                    elemType = PromoteToCommonType(elemType, EvaluateConstantExpr(arrInit->elements[i].get()).type);
+                for (size_t i = 1; i < arrInit->fields.size(); i++)
+                    elemType = PromoteToCommonType(elemType, EvaluateConstantExpr(arrInit->fields[i].value.get()).type);
                 
-                arraySize = arrInit->elements.size();
+                arraySize = arrInit->fields.size();
             }
             
             auto* arrayType = ArrayType::get(elemType.llvmType, arraySize);
             std::vector<Constant*> elements;
             for (size_t i = 0; i < arraySize; i++)
             {
-                if (i < arrInit->elements.size())
+                if (i < arrInit->fields.size())
                 {
-                    auto constVal = EvaluateConstantExpr(arrInit->elements[i].get(), &elemType);
+                    auto constVal = EvaluateConstantExpr(arrInit->fields[i].value.get(), &elemType);
                     elements.push_back(llvm::cast<Constant>(constVal.value));
                 }
                 else
@@ -2642,6 +2642,19 @@ private:
         return init && init->type_name.empty();
     }
 
+    static StructInit* AsArrayLiteral(ExprNode* node, const TypeInfo* expectedType)
+    {
+        auto* init = dynamic_cast<StructInit*>(node);
+        if (!init || !init->type_name.empty() || !init->type_args.empty())
+            return nullptr;
+        if (expectedType && !expectedType->llvmType->isArrayTy())
+            return nullptr;
+        for (const FieldInit& field : init->fields)
+            if (!field.name.empty())
+                return nullptr;
+        return init;
+    }
+
     std::string ResolveStructInitName(StructInit* init)
     {
         if (!init->type_args.empty())
@@ -3023,11 +3036,11 @@ private:
         
         if (decl->type && HasInferredDimension(decl->type.get()))
         {
-            auto* arrInit = dynamic_cast<ArrayInit*>(decl->init.get());
+            auto* arrInit = AsArrayLiteral(decl->init.get(), nullptr);
             if (!arrInit)
                 Error("Array size can only be inferred from an array literal initializer", decl->line);
 
-            type = ResolveTypeWithInferredSize(decl->type.get(), arrInit->elements.size());
+            type = ResolveTypeWithInferredSize(decl->type.get(), arrInit->fields.size());
         }
         else if (decl->type)
         {
@@ -3172,8 +3185,8 @@ private:
             return;
         }
         
-        if (auto* arrInit = dynamic_cast<ArrayInit*>(decl->init.get()))
-            if (variable.type.llvmType->isArrayTy())
+        if (variable.type.llvmType->isArrayTy())
+            if (auto* arrInit = AsArrayLiteral(decl->init.get(), &variable.type))
             {
                 InitializeArrayInPlace(variable.storage, variable.type, arrInit);
                 return;
@@ -3192,7 +3205,7 @@ private:
         m_builder.CreateStore(initValue.value, variable.storage);
     }
 
-    void InitializeArrayInPlace(Value* arrayPtr, const TypeInfo& arrayTypeInfo, ArrayInit* init)
+    void InitializeArrayInPlace(Value* arrayPtr, const TypeInfo& arrayTypeInfo, StructInit* init)
     {
         auto* arrayType = cast<ArrayType>(arrayTypeInfo.llvmType);
         size_t arraySize = arrayType->getNumElements();
@@ -3211,7 +3224,7 @@ private:
             elementType.functionInfo = arrayTypeInfo.functionInfo;
         }
         
-        if (init->elements.size() < arraySize) {
+        if (init->fields.size() < arraySize) {
             uint64_t arrayBytes = m_module->getDataLayout().getTypeAllocSize(arrayType);
             m_builder.CreateMemSet(
                 arrayPtr,
@@ -3220,11 +3233,11 @@ private:
                 MaybeAlign()
             );
             
-            for (size_t i = 0; i < init->elements.size(); i++)
+            for (size_t i = 0; i < init->fields.size(); i++)
             {
-                TypedValue elemValue = EvaluateRValue(init->elements[i].get(), &elementType);
+                TypedValue elemValue = EvaluateRValue(init->fields[i].value.get(), &elementType);
                 if (elemValue.type != elementType)
-                    elemValue = CastValue(elemValue, elementType, init->elements[i]->line);
+                    elemValue = CastValue(elemValue, elementType, init->fields[i].value->line);
                 
                 auto* elemPtr = m_builder.CreateInBoundsGEP(
                     arrayType, arrayPtr,
@@ -3235,8 +3248,8 @@ private:
         } else {
             for (size_t i = 0; i < arraySize; i++)
             {
-                Value* elemValue = (i < init->elements.size())
-                    ? CastIfNeeded(EvaluateRValue(init->elements[i].get(), &elementType), elementType, init->elements[i]->line).value
+                Value* elemValue = (i < init->fields.size())
+                    ? CastIfNeeded(EvaluateRValue(init->fields[i].value.get(), &elementType), elementType, init->fields[i].value->line).value
                     : CreateZeroValue(elementType.llvmType);
                 
                 auto* elemPtr = m_builder.CreateInBoundsGEP(
@@ -4024,7 +4037,7 @@ private:
             return EvaluateFunctionCall(call);
         }
         
-        if (auto* arrInit = dynamic_cast<ArrayInit*>(node))
+        if (auto* arrInit = AsArrayLiteral(node, expectedType))
             return EvaluateArrayInit(arrInit, expectedType);
         
         if (auto* structInit = dynamic_cast<StructInit*>(node))
@@ -4245,7 +4258,7 @@ private:
                     const TypeInfo* expected = params && i < params->size() ? &(*params)[i] : nullptr;
                     if (expected && FindPackInfo(*expected))
                         expected = nullptr;
-                    if (IsAnonymousStructInit(call->args[i].get()) && !expected)
+                    if (IsAnonymousStructInit(call->args[i].get()) && !AsArrayLiteral(call->args[i].get(), nullptr) && !expected)
                         Error("Cannot tell which struct '{ ... }' is here because the function is overloaded, generic "
                               "or variadic; write its type, e.g. 'Foo{ ... }'", call->args[i]->line);
                     vals.push_back(EvaluateRValue(call->args[i].get(), expected));
@@ -4721,7 +4734,7 @@ private:
         return TypedValue(fieldPtr, fieldType);
     }
 
-    TypedValue EvaluateArrayInit(ArrayInit* init, const TypeInfo* expectedType)
+    TypedValue EvaluateArrayInit(StructInit* init, const TypeInfo* expectedType)
     {
         size_t arraySize;
         TypeInfo elementType;
@@ -4742,14 +4755,14 @@ private:
         }
         else
         {
-            if (init->elements.empty())
+            if (init->fields.empty())
                 Error("Cannot infer array type from empty initializer", init->line);
             
-            arraySize = init->elements.size();
+            arraySize = init->fields.size();
             
-            elementType = EvaluateRValue(init->elements[0].get()).type;
+            elementType = EvaluateRValue(init->fields[0].value.get()).type;
             
-            if (auto* firstIdent = dynamic_cast<Identifier*>(init->elements[0].get()))
+            if (auto* firstIdent = dynamic_cast<Identifier*>(init->fields[0].value.get()))
             {
                 if (const FunctionInfo* chosen = PickFunctionValueOverload(firstIdent->name, nullptr, firstIdent->line))
                 {
@@ -4764,11 +4777,11 @@ private:
                 }
             }
             
-            for (size_t i = 1; i < init->elements.size(); i++)
+            for (size_t i = 1; i < init->fields.size(); i++)
             {
-                TypeInfo elemType = EvaluateRValue(init->elements[i].get()).type;
+                TypeInfo elemType = EvaluateRValue(init->fields[i].value.get()).type;
                 
-                if (auto* ident = dynamic_cast<Identifier*>(init->elements[i].get()))
+                if (auto* ident = dynamic_cast<Identifier*>(init->fields[i].value.get()))
                 {
                     if (const FunctionInfo* chosen = PickFunctionValueOverload(ident->name, nullptr, ident->line))
                     {
@@ -4955,7 +4968,6 @@ private:
             if (lhs.type.llvmType->isArrayTy() || lhs.type.llvmType->isStructTy())
             {
                 bool rhsIsAggregateRValue = dynamic_cast<StructInit*>(binary->right.get()) != nullptr ||
-                                            dynamic_cast<ArrayInit*>(binary->right.get()) != nullptr ||
                                             dynamic_cast<CallExpr*>(binary->right.get()) != nullptr ||
                                             dynamic_cast<TernaryExpr*>(binary->right.get()) != nullptr;
                 if (auto* member = dynamic_cast<MemberAccess*>(binary->right.get()))
