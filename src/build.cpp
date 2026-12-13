@@ -51,13 +51,13 @@
 
 #include <lld/Common/Driver.h>
 
-#include "Diagnostic.h"
-#include "Lexer.h"
-#include "Parser.h"
-#include "Builtin.h"
-#include "CAbi.h"
-#include "CodeGenerator.h"
-#include "Json.h"
+#include "diagnostic.cpp"
+#include "lexer.cpp"
+#include "parser.cpp"
+#include "builtin.cpp"
+#include "c_abi.cpp"
+#include "code_generator.cpp"
+#include "json.cpp"
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -70,11 +70,11 @@
 #include <unistd.h>
 #endif
 
-#include "Console.h"
-#include "Stdlib.h"
-#include "Linker.h"
-#include "Target.h"
-#include "CommandLine.h"
-#include "Lsp.h"
-#include "Driver.h"
+#include "console.cpp"
+#include "stdlib.cpp"
+#include "linker.cpp"
+#include "target.cpp"
+#include "command_line.cpp"
+#include "lsp.cpp"
+#include "driver.cpp"
 #include "main.cpp"
