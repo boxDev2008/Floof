@@ -4187,11 +4187,15 @@ private:
                     array_type, var.storage,
                     {m_builder.getInt64(0), m_builder.getInt64(0)}
                 );
+                bool pointer_elements = array_type->getElementType()->isPointerTy() && var.type.pointee_type &&
+                    !var.type.function_info && !var.type.pointer_const.empty();
+                std::vector<bool> levels = pointer_elements ? var.type.pointer_const : std::vector<bool>{};
+                levels.push_back(false);
                 TypeInfo ptr_type(
-                    m_builder.getPtrTy(), var.type.is_unsigned, var.type.is_const,
-                    array_type->getElementType(), nullptr, {var.type.is_const}
+                    m_builder.getPtrTy(), var.type.is_unsigned, false,
+                    pointer_elements ? var.type.pointee_type : array_type->getElementType(), nullptr, levels
                 );
-                ptr_type.base_const = var.type.is_const;
+                ptr_type.base_const = pointer_elements ? var.type.base_const : var.type.is_const;
                 apply_address_volatility(ptr_type, var.type);
                 return TypedValue(decayed, ptr_type);
             }
@@ -5143,8 +5147,13 @@ private:
 
     TypeInfo address_of_type(const TypeInfo& type)
     {
-        TypeInfo pointer(m_builder.getPtrTy(), type.is_unsigned, false, type.llvm_type, nullptr, {false});
-        pointer.base_const = type.is_const;
+        bool stacks = type.llvm_type->isPointerTy() && type.pointee_type && !type.function_info && !type.pointer_const.empty();
+        std::vector<bool> levels = stacks ? type.pointer_const : std::vector<bool>{};
+        if (stacks)
+            levels.back() = type.is_const;
+        levels.push_back(false);
+        TypeInfo pointer(m_builder.getPtrTy(), type.is_unsigned, false, stacks ? type.pointee_type : type.llvm_type, nullptr, levels);
+        pointer.base_const = stacks ? type.base_const : type.is_const;
         apply_address_volatility(pointer, type);
         return pointer;
     }
@@ -5917,9 +5926,24 @@ private:
     {
         if (!from.llvm_type->isPointerTy() || !to.llvm_type->isPointerTy() || from.function_info || to.function_info)
             return;
-        if (from.base_const && !to.base_const)
+        std::vector<bool> from_levels = pointee_const_levels(from);
+        std::vector<bool> to_levels = pointee_const_levels(to);
+        if (from_levels.back() && !to_levels.back())
             error("A pointer to const cannot become a pointer to non-const; declare the target 'const' "
                 "or use an explicit cast", line);
+        if (from_levels.size() == to_levels.size())
+            for (size_t i = 0; i + 1 < from_levels.size(); i++)
+                if (from_levels[i] != to_levels[i])
+                    error("Pointer types differ in 'const' below the first level (like 'char**' and "
+                        "'const char**'); C does not allow this conversion, use an explicit cast", line);
+    }
+
+    static std::vector<bool> pointee_const_levels(const TypeInfo& pointer)
+    {
+        std::vector<bool> levels{pointer.base_const};
+        if (!pointer.pointer_const.empty())
+            levels.insert(levels.end(), pointer.pointer_const.begin(), pointer.pointer_const.end() - 1);
+        return levels;
     }
 
     TypedValue convert(TypedValue value, const TypeInfo& target_type, uint32_t line)
