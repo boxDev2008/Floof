@@ -1389,8 +1389,7 @@ private:
         {
             ScopeGuard guard(*this, init.decl->ns);
             TypedValue value = evaluate_r_value(init.decl->init.get(), &init.type);
-            if (value.type != init.type)
-                value = cast_value(value, init.type, init.decl->line);
+            value = convert(value, init.type, init.decl->line);
             m_builder.CreateStore(value.value, init.global);
         }
         m_builder.CreateRetVoid();
@@ -3423,8 +3422,7 @@ private:
             }
         
         TypedValue init_value = evaluate_r_value(decl->init.get(), &variable.type);
-        if (init_value.type != variable.type)
-            init_value = cast_value(init_value, variable.type, decl->line);
+        init_value = convert(init_value, variable.type, decl->line);
         m_builder.CreateStore(init_value.value, variable.storage, variable.type.is_volatile);
     }
 
@@ -3459,8 +3457,7 @@ private:
             for (size_t i = 0; i < init->fields.size(); i++)
             {
                 TypedValue elem_value = evaluate_r_value(init->fields[i].value.get(), &element_type);
-                if (elem_value.type != element_type)
-                    elem_value = cast_value(elem_value, element_type, init->fields[i].value->line);
+                elem_value = convert(elem_value, element_type, init->fields[i].value->line);
                 
                 auto* elem_ptr = m_builder.CreateInBoundsGEP(
                     array_type, array_ptr,
@@ -3512,8 +3509,7 @@ private:
                 error("Field type not found", init->line);
 
             TypedValue field_value = evaluate_r_value(fi.value.get(), field_type);
-            if (field_value.type != *field_type)
-                field_value = cast_value(field_value, *field_type, fi.value->line);
+            field_value = convert(field_value, *field_type, fi.value->line);
 
             auto* field_ptr = m_builder.CreateStructGEP(info.type, struct_ptr, field_idx);
             m_builder.CreateStore(field_value.value, field_ptr);
@@ -3540,8 +3536,7 @@ private:
                     ScopeGuard guard(*this, info.ns);
                     def_value = evaluate_r_value(default_expr, field_type);
                 }
-                if (def_value.type != *field_type)
-                    def_value = cast_value(def_value, *field_type, 0);
+                def_value = convert(def_value, *field_type, 0);
                 m_builder.CreateStore(def_value.value, field_ptr);
             }
             else
@@ -3653,8 +3648,7 @@ private:
         if (stmt->value)
         {
             TypedValue ret_value = evaluate_r_value(stmt->value.get(), &return_type);
-            if (ret_value.type != return_type)
-                ret_value = cast_value(ret_value, return_type, stmt->line);
+            ret_value = convert(ret_value, return_type, stmt->line);
             m_builder.CreateRet(ret_value.value);
         }
         else
@@ -3754,8 +3748,7 @@ private:
             if (stmt->init_decl->init)
             {
                 TypedValue init_value = evaluate_r_value(stmt->init_decl->init.get(), &variable.type);
-                if (init_value.type != variable.type)
-                    init_value = cast_value(init_value, variable.type, stmt->init_decl->line);
+                init_value = convert(init_value, variable.type, stmt->init_decl->line);
                 m_builder.CreateStore(init_value.value, variable.storage);
             }
         }
@@ -3917,8 +3910,7 @@ private:
                     error("Only a value of an enum whose values hold data can be matched with a pattern like "
                           "'Shape.Circle(radius)'", case_stmt->value->line);
                 case_value = evaluate_r_value(case_stmt->value.get());
-                if (case_value.type != match_value.type)
-                    case_value = cast_value(case_value, match_value.type, case_stmt->value->line);
+                case_value = cast_if_needed(case_value, match_value.type, case_stmt->value->line);
             }
             
             auto* cond = m_builder.CreateICmpEQ(match_value.value, case_value.value);
@@ -4070,8 +4062,7 @@ private:
                         error("'" + name + "' holds a " + type_display_name(field) + " here, which cannot be "
                               "compared; write '_' to accept any value", call->args[i]->line);
                     TypedValue expected = evaluate_r_value(call->args[i].get(), &field);
-                    if (expected.type != field)
-                        expected = cast_value(expected, field, call->args[i]->line);
+                    expected = cast_if_needed(expected, field, call->args[i]->line);
                     Value* stored = m_builder.CreateLoad(field.llvm_type, address);
                     Value* same = create_equality(stored, expected.value, field.llvm_type->isFloatingPointTy(), true);
                     fields_match = m_builder.CreateAnd(fields_match, same);
@@ -4340,7 +4331,9 @@ private:
     TypedValue evaluate_string_literal(::StringLiteral* lit)
     {
         auto* str = m_builder.CreateGlobalString(lit->value, ".str");
-        return TypedValue(str, TypeInfo(llvm::PointerType::getUnqual(m_builder.getContext()), false, true, m_builder.getInt8Ty()));
+        TypeInfo type(m_builder.getPtrTy(), false, false, m_builder.getInt8Ty(), nullptr, {false});
+        type.base_const = true;
+        return TypedValue(str, type);
     }
 
     TypedValue evaluate_cast(CastExpr *cast)
@@ -4444,8 +4437,7 @@ private:
                 ScopeGuard guard(*this, func_info.ns);
                 arg = evaluate_r_value(func_info.default_values[i]);
             }
-            if (arg.type != func_info.param_types[i])
-                arg = cast_value(arg, func_info.param_types[i], line);
+            arg = convert(arg, func_info.param_types[i], line);
             args.push_back(arg.value);
         }
 
@@ -4900,8 +4892,7 @@ private:
         {
             const TypeInfo& field = variant->fields[i];
             TypedValue arg = evaluate_r_value(call->args[i].get(), &field);
-            if (arg.type != field)
-                arg = cast_value(arg, field, call->args[i]->line);
+            arg = convert(arg, field, call->args[i]->line);
             m_builder.CreateStore(arg.value, m_builder.CreateStructGEP(variant->payload, payload, (unsigned)i));
         }
         return TypedValue(m_builder.CreateLoad(type, slot), TypeInfo(type, false));
@@ -5095,8 +5086,9 @@ private:
 
         m_builder.SetInsertPoint(else_bb);
         TypedValue else_val = evaluate_r_value(ternary->else_expr.get(), hint);
-        if (else_val.type != then_val.type)
-            else_val = cast_value(else_val, then_val.type, ternary->else_expr->line);
+        if (else_val.type.base_const)
+            then_val.type.base_const = true;
+        else_val = convert(else_val, then_val.type, ternary->else_expr->line);
         else_bb = m_builder.GetInsertBlock();
         m_builder.CreateBr(end_bb);
 
@@ -5263,8 +5255,7 @@ private:
 
             TypedValue rhs = evaluate_r_value(binary->right.get());
             
-            if (rhs.type != lhs.type)
-                rhs = cast_value(rhs, lhs.type, binary->line);
+            rhs = convert(rhs, lhs.type, binary->line);
             m_builder.CreateStore(rhs.value, lhs.value, lhs.type.is_volatile);
             return rhs;
         }
@@ -5354,8 +5345,7 @@ private:
             
             TypedValue result_value(result, common_type);
             
-            if (result_value.type != lhs.type)
-                result_value = cast_value(result_value, lhs.type, binary->line);
+            result_value = convert(result_value, lhs.type, binary->line);
             
             m_builder.CreateStore(result_value.value, lhs.value, lhs.type.is_volatile);
             return result_value;
@@ -5641,13 +5631,15 @@ private:
         if (node->pointer_depth <= 0)
             return base;
 
-        Type* pointee_type = base.llvm_type->isVoidTy() ? m_builder.getInt8Ty() : base.llvm_type;
+        bool stacks = base.llvm_type->isPointerTy() && base.pointee_type && !base.function_info && !base.pointer_const.empty();
+        Type* pointee_type = stacks ? base.pointee_type : base.llvm_type->isVoidTy() ? m_builder.getInt8Ty() : base.llvm_type;
 
-        std::vector<bool> ptr_const = node->pointer_const;
+        std::vector<bool> ptr_const = stacks ? base.pointer_const : std::vector<bool>{};
+        ptr_const.insert(ptr_const.end(), node->pointer_const.begin(), node->pointer_const.end());
         bool top_level_const = !ptr_const.empty() ? ptr_const.back() : false;
 
         TypeInfo pointer(m_builder.getPtrTy(), base.is_unsigned, top_level_const, pointee_type, nullptr, ptr_const);
-        pointer.base_const = base.is_const;
+        pointer.base_const = stacks ? base.base_const : base.is_const;
         return pointer;
     }
 
@@ -5919,6 +5911,21 @@ private:
             return right;
         
         return left;
+    }
+
+    void check_const_conversion(const TypeInfo& from, const TypeInfo& to, uint32_t line)
+    {
+        if (!from.llvm_type->isPointerTy() || !to.llvm_type->isPointerTy() || from.function_info || to.function_info)
+            return;
+        if (from.base_const && !to.base_const)
+            error("A pointer to const cannot become a pointer to non-const; declare the target 'const' "
+                "or use an explicit cast", line);
+    }
+
+    TypedValue convert(TypedValue value, const TypeInfo& target_type, uint32_t line)
+    {
+        check_const_conversion(value.type, target_type, line);
+        return cast_if_needed(value, target_type, line);
     }
 
     TypedValue cast_if_needed(TypedValue value, const TypeInfo& target_type, uint32_t line = 0)
