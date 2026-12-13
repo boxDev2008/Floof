@@ -1,5 +1,18 @@
 module libc;
 
+pub const i32 EINTR = 4;
+pub const i32 EAGAIN = 11;
+pub const i32 EPIPE = 32;
+pub const i32 EMSGSIZE @feat(LINUX) = 90;
+pub const i32 EADDRINUSE @feat(LINUX) = 98;
+pub const i32 EADDRNOTAVAIL @feat(LINUX) = 99;
+pub const i32 ENETUNREACH @feat(LINUX) = 101;
+pub const i32 ECONNABORTED @feat(LINUX) = 103;
+pub const i32 ECONNRESET @feat(LINUX) = 104;
+pub const i32 ENOTCONN @feat(LINUX) = 107;
 pub const i32 ETIMEDOUT = 110;
+pub const i32 ECONNREFUSED @feat(LINUX) = 111;
+pub const i32 EHOSTUNREACH @feat(LINUX) = 113;
+pub const i32 EINPROGRESS @feat(LINUX) = 115;
 
 pub extern "C" i32* __errno_location();

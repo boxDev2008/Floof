@@ -1,0 +1,198 @@
+module net @feat(LINUX);
+
+using libc;
+
+startup()
+{
+}
+
+Error map_error(i32 code)
+{
+    if code == libc.EAGAIN || code == libc.EINPROGRESS { return Error.WouldBlock; }
+    if code == libc.ETIMEDOUT { return Error.TimedOut; }
+    if code == libc.ECONNREFUSED { return Error.Refused; }
+    if code == libc.ECONNRESET || code == libc.ECONNABORTED || code == libc.EPIPE || code == libc.ENOTCONN { return Error.Reset; }
+    if code == libc.EADDRINUSE { return Error.AddressInUse; }
+    if code == libc.EADDRNOTAVAIL { return Error.AddressUnavailable; }
+    if code == libc.ENETUNREACH || code == libc.EHOSTUNREACH { return Error.Unreachable; }
+    return Error.Other;
+}
+
+bool interrupted()
+{
+    return *libc.__errno_location() == libc.EINTR;
+}
+
+bool failed()
+{
+    last = map_error(*libc.__errno_location());
+    return false;
+}
+
+i64 sys_open(i32 family, i32 type, i32 protocol)
+{
+    i32 fd = libc.socket(family, type | libc.SOCK_CLOEXEC, protocol);
+    if fd < 0
+    {
+        failed();
+        return -1;
+    }
+    return cast(i64) fd;
+}
+
+sys_close(i64 h)
+{
+    libc.close(cast(i32) h);
+}
+
+sys_prepare_listener(i64 h)
+{
+    sys_set_option(h, libc.SOL_SOCKET, libc.SO_REUSEADDR, 1);
+}
+
+bool sys_bind(i64 h, const u8* sa, usize len)
+{
+    if libc.bind(cast(i32) h, cast(const void*) sa, cast(u32) len) != 0 { return failed(); }
+    return true;
+}
+
+bool sys_connect(i64 h, const u8* sa, usize len)
+{
+    if libc.connect(cast(i32) h, cast(const void*) sa, cast(u32) len) != 0 { return failed(); }
+    return true;
+}
+
+bool sys_listen(i64 h, i32 backlog)
+{
+    if libc.listen(cast(i32) h, backlog) != 0 { return failed(); }
+    return true;
+}
+
+i64 sys_accept(i64 h, u8* sa, usize* len)
+{
+    u32 n = cast(u32) *len;
+    i32 fd = libc.accept4(cast(i32) h, cast(void*) sa, &n, libc.SOCK_CLOEXEC);
+    while fd < 0 && interrupted()
+    {
+        fd = libc.accept4(cast(i32) h, cast(void*) sa, &n, libc.SOCK_CLOEXEC);
+    }
+    if fd < 0
+    {
+        failed();
+        return -1;
+    }
+    *len = cast(usize) n;
+    return cast(i64) fd;
+}
+
+ssize sys_send(i64 h, const void* data, usize size)
+{
+    ssize n = libc.send(cast(i32) h, data, size, libc.MSG_NOSIGNAL);
+    while n < 0 && interrupted()
+    {
+        n = libc.send(cast(i32) h, data, size, libc.MSG_NOSIGNAL);
+    }
+    if n < 0 { failed(); }
+    return n;
+}
+
+ssize sys_recv(i64 h, void* buf, usize size)
+{
+    ssize n = libc.recv(cast(i32) h, buf, size, 0);
+    while n < 0 && interrupted()
+    {
+        n = libc.recv(cast(i32) h, buf, size, 0);
+    }
+    if n < 0 { failed(); }
+    return n;
+}
+
+ssize sys_send_to(i64 h, const void* data, usize size, const u8* sa, usize len)
+{
+    ssize n = libc.sendto(cast(i32) h, data, size, libc.MSG_NOSIGNAL, cast(const void*) sa, cast(u32) len);
+    if n < 0 { failed(); }
+    return n;
+}
+
+ssize sys_recv_from(i64 h, void* buf, usize size, u8* sa, usize* len)
+{
+    u32 n32 = cast(u32) *len;
+    ssize n = libc.recvfrom(cast(i32) h, buf, size, 0, cast(void*) sa, &n32);
+    while n < 0 && interrupted()
+    {
+        n = libc.recvfrom(cast(i32) h, buf, size, 0, cast(void*) sa, &n32);
+    }
+    if n < 0 { failed(); }
+    *len = cast(usize) n32;
+    return n;
+}
+
+bool sys_set_option(i64 h, i32 level, i32 name, i32 value)
+{
+    if libc.setsockopt(cast(i32) h, level, name, cast(const void*) &value, 4) != 0 { return failed(); }
+    return true;
+}
+
+i32 sys_get_option(i64 h, i32 level, i32 name)
+{
+    i32 value = 0;
+    u32 len = 4;
+    if libc.getsockopt(cast(i32) h, level, name, cast(void*) &value, &len) != 0 { return -1; }
+    return value;
+}
+
+bool sys_set_blocking(i64 h, bool blocking)
+{
+    i32 flags = libc.fcntl(cast(i32) h, libc.F_GETFL);
+    if flags < 0 { return failed(); }
+    flags = blocking ? (flags | libc.O_NONBLOCK) ^ libc.O_NONBLOCK : flags | libc.O_NONBLOCK;
+    if libc.fcntl(cast(i32) h, libc.F_SETFL, flags) != 0 { return failed(); }
+    return true;
+}
+
+bool sys_name(i64 h, u8* sa, usize* len, bool peer)
+{
+    u32 n = cast(u32) *len;
+    i32 r = peer ? libc.getpeername(cast(i32) h, cast(void*) sa, &n) : libc.getsockname(cast(i32) h, cast(void*) sa, &n);
+    if r != 0 { return failed(); }
+    *len = cast(usize) n;
+    return true;
+}
+
+bool sys_shutdown(i64 h)
+{
+    if libc.shutdown(cast(i32) h, libc.SHUT_RDWR) != 0 { return failed(); }
+    return true;
+}
+
+i32 sys_poll(PollEntry* entries, usize count, i32 ms)
+{
+    libc.pollfd* fds = new libc.pollfd[count];
+    for usize i = 0; i < count; i++
+    {
+        i16 events = 0;
+        if (entries[i].events & READABLE) != 0 { events |= libc.POLLIN; }
+        if (entries[i].events & WRITABLE) != 0 { events |= libc.POLLOUT; }
+        fds[i] = libc.pollfd{cast(i32) entries[i].socket.handle, events, 0};
+    }
+
+    i32 n = libc.poll(fds, cast(u64) count, ms);
+    while n < 0 && interrupted()
+    {
+        n = libc.poll(fds, cast(u64) count, ms);
+    }
+    if n < 0 { failed(); }
+
+    for usize i = 0; i < count; i++
+    {
+        i16 r = fds[i].revents;
+        u32 ready = 0;
+        if (r & libc.POLLIN) != 0 { ready |= READABLE; }
+        if (r & libc.POLLOUT) != 0 { ready |= WRITABLE; }
+        if (r & (libc.POLLERR | libc.POLLNVAL)) != 0 { ready |= FAILED; }
+        if (r & libc.POLLHUP) != 0 { ready |= HANGUP; }
+        entries[i].ready = ready;
+    }
+    free fds;
+    return n;
+}

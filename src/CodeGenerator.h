@@ -4835,11 +4835,32 @@ private:
         TypedValue cond = EvaluateRValue(ternary->condition.get());
         cond = EnsureBooleanType(cond, ternary->condition->line);
         const TypeInfo* hint = expectedType && TaggedEnumOf(expectedType->llvmType) ? expectedType : nullptr;
+
+        auto* function = m_builder.GetInsertBlock()->getParent();
+        auto* thenBB = BasicBlock::Create(m_context, "tern.then", function);
+        auto* elseBB = BasicBlock::Create(m_context, "tern.else", function);
+        auto* endBB = BasicBlock::Create(m_context, "tern.end", function);
+        m_builder.CreateCondBr(cond.value, thenBB, elseBB);
+
+        m_builder.SetInsertPoint(thenBB);
         TypedValue thenVal = EvaluateRValue(ternary->then_expr.get(), hint);
+        thenBB = m_builder.GetInsertBlock();
+
+        m_builder.SetInsertPoint(elseBB);
         TypedValue elseVal = EvaluateRValue(ternary->else_expr.get(), hint);
         if (elseVal.type != thenVal.type)
             elseVal = CastValue(elseVal, thenVal.type, ternary->else_expr->line);
-        return TypedValue(m_builder.CreateSelect(cond.value, thenVal.value, elseVal.value), thenVal.type);
+        elseBB = m_builder.GetInsertBlock();
+        m_builder.CreateBr(endBB);
+
+        m_builder.SetInsertPoint(thenBB);
+        m_builder.CreateBr(endBB);
+
+        m_builder.SetInsertPoint(endBB);
+        auto* phi = m_builder.CreatePHI(thenVal.value->getType(), 2, "tern");
+        phi->addIncoming(thenVal.value, thenBB);
+        phi->addIncoming(elseVal.value, elseBB);
+        return TypedValue(phi, thenVal.type);
     }
 
     TypedValue EvaluateIncDecExpr(IncDecExpr* incDec)
@@ -5287,7 +5308,7 @@ private:
         std::vector<bool> ptrConst = node->pointer_const;
         bool topLevelConst = !ptrConst.empty() ? ptrConst.back() : false;
 
-        return TypeInfo(m_builder.getPtrTy(), false, topLevelConst, pointeeType, nullptr, ptrConst);
+        return TypeInfo(m_builder.getPtrTy(), base.isUnsigned, topLevelConst, pointeeType, nullptr, ptrConst);
     }
 
     TypeInfo ResolveAliasedType(TypeNode* useNode, AliasDecl* alias)
@@ -5389,7 +5410,7 @@ private:
             std::vector<bool> ptrConst = node->pointer_const;
             bool topLevelConst = !ptrConst.empty() ? ptrConst.back() : false;
             
-            return TypeInfo(m_builder.getPtrTy(), false, topLevelConst, pointeeType, nullptr, ptrConst);
+            return TypeInfo(m_builder.getPtrTy(), isUnsigned, topLevelConst, pointeeType, nullptr, ptrConst);
         }
         
         return TypeInfo(baseType, isUnsigned, node->is_const, nullptr, nullptr, {});

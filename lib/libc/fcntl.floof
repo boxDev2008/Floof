@@ -1,0 +1,7 @@
+module libc @feat(LINUX);
+
+pub const i32 F_GETFL = 3;
+pub const i32 F_SETFL = 4;
+pub const i32 O_NONBLOCK = 2048;
+
+pub extern "C" i32 fcntl(i32 fd, i32 cmd, ...);

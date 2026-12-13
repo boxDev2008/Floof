@@ -1,0 +1,547 @@
+module net;
+
+using libc;
+
+// Why the last failed call on this thread failed, see `last_error`.
+pub enum Error
+{
+    None,
+    WouldBlock,
+    TimedOut,
+    Refused,
+    Reset,
+    AddressInUse,
+    AddressUnavailable,
+    Unreachable,
+    NotFound,
+    Invalid,
+    Other
+}
+
+// An IPv4 or IPv6 address with a port. IPv4 uses the first 4 bytes of `ip`.
+pub struct Address
+{
+    u8[16] ip;
+    u16 port;
+    bool v6;
+    u32 scope;
+}
+
+// A TCP or UDP socket. `handle` is -1 when it could not be opened.
+pub struct Socket
+{
+    i64 handle = -1;
+    bool v6;
+}
+
+pub const u32 READABLE = 1;
+pub const u32 WRITABLE = 2;
+pub const u32 FAILED = 4;
+pub const u32 HANGUP = 8;
+
+// One socket for `poll`: set `events` to READABLE and/or WRITABLE, read `ready` afterwards.
+pub struct PollEntry
+{
+    Socket socket;
+    u32 events;
+    u32 ready;
+}
+
+Error last @thread_local = Error.None;
+
+// Why the last failed call on this thread failed.
+pub Error last_error()
+{
+    return last;
+}
+
+pub bool is_open(Socket s)
+{
+    return s.handle >= 0;
+}
+
+pub Address ipv4(u8 a, u8 b, u8 c, u8 d, u16 port)
+{
+    Address r;
+    r.ip[0] = a;
+    r.ip[1] = b;
+    r.ip[2] = c;
+    r.ip[3] = d;
+    r.port = port;
+    return r;
+}
+
+// 0.0.0.0, every IPv4 interface.
+pub Address ipv4_any(u16 port)
+{
+    return ipv4(0, 0, 0, 0, port);
+}
+
+pub Address ipv4_loopback(u16 port)
+{
+    return ipv4(127, 0, 0, 1, port);
+}
+
+// ::, every interface. Listening on it also accepts IPv4.
+pub Address ipv6_any(u16 port)
+{
+    Address r;
+    r.v6 = true;
+    r.port = port;
+    return r;
+}
+
+pub Address ipv6_loopback(u16 port)
+{
+    Address r = ipv6_any(port);
+    r.ip[15] = 1;
+    return r;
+}
+
+pub bool address_equal(Address a, Address b)
+{
+    if a.v6 != b.v6 || a.port != b.port || a.scope != b.scope { return false; }
+    usize n = a.v6 ? 16 : 4;
+    return libc.memcmp(cast(const void*) &a.ip[0], cast(const void*) &b.ip[0], n) == 0;
+}
+
+bool parse_port(const char* text, u16* port)
+{
+    if text[0] < '0' || text[0] > '9' { return false; }
+    char* end = null;
+    i64 n = libc.strtoll(text, &end, 10);
+    if *end != '\0' || n > 65535 { return false; }
+    *port = cast(u16) n;
+    return true;
+}
+
+bool parse_ip(const char* text, bool v6, Address* out)
+{
+    startup();
+    u8[16] ip;
+    if libc.inet_pton(v6 ? libc.AF_INET6 : libc.AF_INET, text, cast(void*) &ip[0]) != 1 { return false; }
+    Address r;
+    r.ip = ip;
+    r.v6 = v6;
+    *out = r;
+    return true;
+}
+
+// Parses "1.2.3.4", "1.2.3.4:80", "::1" or "[::1]:80". A missing port is 0. Hostnames need `resolve`.
+pub bool parse_address(const char* text, Address* out)
+{
+    char[64] buf;
+    usize n = libc.strlen(text);
+    if n >= 64 { return false; }
+    libc.memcpy(cast(void*) &buf[0], cast(const void*) text, n + 1);
+
+    u16 port = 0;
+    Address r;
+    if buf[0] == '['
+    {
+        char* close_bracket = libc.strchr(&buf[0], ']');
+        if close_bracket == null { return false; }
+        *close_bracket = '\0';
+        const char* rest = close_bracket + 1;
+        if *rest == ':'
+        {
+            if !parse_port(rest + 1, &port) { return false; }
+        }
+        else if *rest != '\0' { return false; }
+        if !parse_ip(&buf[1], true, &r) { return false; }
+    }
+    else
+    {
+        char* colon = libc.strchr(&buf[0], ':');
+        bool v6 = colon != null && libc.strchr(colon + 1, ':') != null;
+        if colon != null && !v6
+        {
+            *colon = '\0';
+            if !parse_port(colon + 1, &port) { return false; }
+        }
+        if !parse_ip(&buf[0], v6, &r) { return false; }
+    }
+    r.port = port;
+    *out = r;
+    return true;
+}
+
+// "1.2.3.4:80" or "[::1]:80". Release with `free`.
+pub char* address_string(Address a)
+{
+    startup();
+    char[64] ip;
+    libc.inet_ntop(a.v6 ? libc.AF_INET6 : libc.AF_INET, cast(const void*) &a.ip[0], &ip[0], 64);
+    char* r = cast(char*) libc.malloc(72);
+    if a.v6 { libc.snprintf(r, 72, "[%s]:%u", &ip[0], cast(u32) a.port); }
+    else { libc.snprintf(r, 72, "%s:%u", &ip[0], cast(u32) a.port); }
+    return r;
+}
+
+usize encode(Address a, bool v6_socket, u8* sa)
+{
+    libc.memset(cast(void*) sa, 0, 28);
+    sa[2] = cast(u8) (a.port >> 8);
+    sa[3] = cast(u8) a.port;
+    if !a.v6 && !v6_socket
+    {
+        sa[0] = cast(u8) libc.AF_INET;
+        libc.memcpy(cast(void*) (sa + 4), cast(const void*) &a.ip[0], 4);
+        return 16;
+    }
+
+    sa[0] = cast(u8) libc.AF_INET6;
+    if a.v6
+    {
+        libc.memcpy(cast(void*) (sa + 8), cast(const void*) &a.ip[0], 16);
+        sa[24] = cast(u8) a.scope;
+        sa[25] = cast(u8) (a.scope >> 8);
+        sa[26] = cast(u8) (a.scope >> 16);
+        sa[27] = cast(u8) (a.scope >> 24);
+    }
+    else
+    {
+        sa[18] = 255;
+        sa[19] = 255;
+        libc.memcpy(cast(void*) (sa + 20), cast(const void*) &a.ip[0], 4);
+    }
+    return 28;
+}
+
+bool is_v4_mapped(const u8* ip)
+{
+    for usize i = 0; i < 10; i++
+    {
+        if ip[i] != 0 { return false; }
+    }
+    return ip[10] == 255 && ip[11] == 255;
+}
+
+Address decode(const u8* sa)
+{
+    Address r;
+    r.port = (cast(u16) sa[2] << 8) | cast(u16) sa[3];
+    i32 family = cast(i32) sa[0] | (cast(i32) sa[1] << 8);
+    if family == libc.AF_INET6
+    {
+        const u8* ip = sa + 8;
+        if is_v4_mapped(ip)
+        {
+            libc.memcpy(cast(void*) &r.ip[0], cast(const void*) (ip + 12), 4);
+            return r;
+        }
+        r.v6 = true;
+        libc.memcpy(cast(void*) &r.ip[0], cast(const void*) ip, 16);
+        r.scope = cast(u32) sa[24] | (cast(u32) sa[25] << 8) | (cast(u32) sa[26] << 16) | (cast(u32) sa[27] << 24);
+        return r;
+    }
+    libc.memcpy(cast(void*) &r.ip[0], cast(const void*) (sa + 4), 4);
+    return r;
+}
+
+// Looks up `host` (a name or an IP) and stores up to `max` addresses in `out`, best first. Returns how many.
+pub usize resolve(const char* host, u16 port, Address* out, usize max)
+{
+    Address literal;
+    if parse_ip(host, libc.strchr(host, ':') != null, &literal)
+    {
+        if max == 0 { return 0; }
+        literal.port = port;
+        out[0] = literal;
+        return 1;
+    }
+
+    startup();
+    libc.addrinfo hints;
+    hints.ai_socktype = libc.SOCK_STREAM;
+    libc.addrinfo* list = null;
+    if libc.getaddrinfo(host, null, &hints, &list) != 0 || list == null
+    {
+        last = Error.NotFound;
+        return 0;
+    }
+
+    usize n = 0;
+    libc.addrinfo* p = list;
+    while p != null && n < max
+    {
+        if p.ai_family == libc.AF_INET || p.ai_family == libc.AF_INET6
+        {
+            Address a = decode(cast(const u8*) p.ai_addr);
+            a.port = port;
+            out[n] = a;
+            n++;
+        }
+        p = p.ai_next;
+    }
+    libc.freeaddrinfo(list);
+    if n == 0 { last = Error.NotFound; }
+    return n;
+}
+
+// Looks up `host` and stores its best address in `*out`.
+pub bool resolve(const char* host, u16 port, Address* out)
+{
+    return resolve(host, port, out, 1) == 1;
+}
+
+Socket open_socket(bool v6, i32 type, i32 protocol)
+{
+    i64 h = sys_open(v6 ? libc.AF_INET6 : libc.AF_INET, type, protocol);
+    return Socket{h, v6};
+}
+
+// Connects to `addr`, giving up after `timeout_ms` milliseconds (-1 waits as long as the OS does).
+pub Socket tcp_connect(Address addr, i64 timeout_ms = -1)
+{
+    Socket s = open_socket(addr.v6, libc.SOCK_STREAM, libc.IPPROTO_TCP);
+    if s.handle < 0 { return s; }
+
+    u8[28] sa;
+    usize len = encode(addr, s.v6, &sa[0]);
+    if timeout_ms < 0
+    {
+        if !sys_connect(s.handle, &sa[0], len)
+        {
+            close(&s);
+        }
+        return s;
+    }
+
+    sys_set_blocking(s.handle, false);
+    if !sys_connect(s.handle, &sa[0], len)
+    {
+        if last != Error.WouldBlock
+        {
+            close(&s);
+            return s;
+        }
+        if !wait_writable(s, timeout_ms)
+        {
+            if last == Error.None { last = Error.TimedOut; }
+            close(&s);
+            return s;
+        }
+        i32 code = sys_get_option(s.handle, libc.SOL_SOCKET, libc.SO_ERROR);
+        if code != 0
+        {
+            last = map_error(code);
+            close(&s);
+            return s;
+        }
+    }
+    sys_set_blocking(s.handle, true);
+    return s;
+}
+
+// Looks up `host` and connects to the first of its addresses that answers.
+pub Socket tcp_connect(const char* host, u16 port, i64 timeout_ms = -1)
+{
+    Address[8] addrs;
+    usize n = resolve(host, port, &addrs[0], 8);
+    Socket s;
+    for usize i = 0; i < n; i++
+    {
+        s = tcp_connect(addrs[i], timeout_ms);
+        if s.handle >= 0 { return s; }
+    }
+    return s;
+}
+
+bool bind_socket(Socket* s, Address addr)
+{
+    if s.v6 { sys_set_option(s.handle, libc.IPPROTO_IPV6, libc.IPV6_V6ONLY, 0); }
+    u8[28] sa;
+    usize len = encode(addr, s.v6, &sa[0]);
+    if sys_bind(s.handle, &sa[0], len) { return true; }
+    close(s);
+    return false;
+}
+
+// Listens for TCP connections on `addr`.
+pub Socket tcp_listen(Address addr)
+{
+    Socket s = open_socket(addr.v6, libc.SOCK_STREAM, libc.IPPROTO_TCP);
+    if s.handle < 0 { return s; }
+    sys_prepare_listener(s.handle);
+    if !bind_socket(&s, addr) { return s; }
+    if !sys_listen(s.handle, libc.SOMAXCONN) { close(&s); }
+    return s;
+}
+
+// Listens for TCP connections on every interface, IPv6 and IPv4.
+pub Socket tcp_listen(u16 port)
+{
+    Socket s = tcp_listen(ipv6_any(port));
+    if s.handle >= 0 || last == Error.AddressInUse { return s; }
+    return tcp_listen(ipv4_any(port));
+}
+
+// Waits for a connection on a listening socket. The peer's address goes to `*from` unless it is null.
+pub Socket accept(Socket listener, Address* from = null)
+{
+    u8[128] sa;
+    usize len = 128;
+    i64 h = sys_accept(listener.handle, &sa[0], &len);
+    if h >= 0 && from != null { *from = decode(&sa[0]); }
+    return Socket{h, listener.v6};
+}
+
+// A UDP socket bound to `local`. Use port 0 to let the OS pick one.
+pub Socket udp_open(Address local)
+{
+    Socket s = open_socket(local.v6, libc.SOCK_DGRAM, libc.IPPROTO_UDP);
+    if s.handle < 0 { return s; }
+    bind_socket(&s, local);
+    return s;
+}
+
+// A UDP socket on every interface that can talk to IPv6 and IPv4 addresses.
+pub Socket udp_open(u16 port = 0)
+{
+    Socket s = udp_open(ipv6_any(port));
+    if s.handle >= 0 || last == Error.AddressInUse { return s; }
+    return udp_open(ipv4_any(port));
+}
+
+// Sends some of `data`. Returns how many bytes went out, or -1.
+pub ssize send(Socket s, const void* data, usize size)
+{
+    return sys_send(s.handle, data, size);
+}
+
+// Sends all of `data`, waiting whenever the socket is not ready.
+pub bool send_all(Socket s, const void* data, usize size)
+{
+    const u8* p = cast(const u8*) data;
+    usize sent = 0;
+    while sent < size
+    {
+        ssize n = sys_send(s.handle, cast(const void*) (p + sent), size - sent);
+        if n < 0
+        {
+            if last != Error.WouldBlock || !wait_writable(s, -1) { return false; }
+            continue;
+        }
+        sent += cast(usize) n;
+    }
+    return true;
+}
+
+pub bool send_all(Socket s, const char* text)
+{
+    return send_all(s, cast(const void*) text, libc.strlen(text));
+}
+
+// Receives up to `size` bytes. Returns how many arrived, 0 when the peer closed the connection, or -1.
+pub ssize recv(Socket s, void* buf, usize size)
+{
+    return sys_recv(s.handle, buf, size);
+}
+
+// Like `recv`, but fails with TimedOut if nothing arrives within `timeout_ms` milliseconds.
+pub ssize recv(Socket s, void* buf, usize size, i64 timeout_ms)
+{
+    if !wait_readable(s, timeout_ms)
+    {
+        if last == Error.None { last = Error.TimedOut; }
+        return -1;
+    }
+    return sys_recv(s.handle, buf, size);
+}
+
+// Sends one UDP datagram to `to`. Returns how many bytes went out, or -1.
+pub ssize send_to(Socket s, const void* data, usize size, Address to)
+{
+    u8[28] sa;
+    usize len = encode(to, s.v6, &sa[0]);
+    return sys_send_to(s.handle, data, size, &sa[0], len);
+}
+
+// Receives one UDP datagram and stores the sender in `*from` unless it is null. Returns its size, or -1.
+pub ssize recv_from(Socket s, void* buf, usize size, Address* from = null)
+{
+    u8[128] sa;
+    usize len = 128;
+    ssize n = sys_recv_from(s.handle, buf, size, &sa[0], &len);
+    if n >= 0 && from != null { *from = decode(&sa[0]); }
+    return n;
+}
+
+// In non-blocking mode calls fail with WouldBlock instead of waiting. Use `poll` to know when to retry.
+pub bool set_blocking(Socket s, bool blocking)
+{
+    return sys_set_blocking(s.handle, blocking);
+}
+
+// Sends small writes at once instead of batching them (turns off Nagle's algorithm).
+pub bool set_nodelay(Socket s, bool on)
+{
+    return sys_set_option(s.handle, libc.IPPROTO_TCP, libc.TCP_NODELAY, on ? 1 : 0);
+}
+
+pub bool set_keepalive(Socket s, bool on)
+{
+    return sys_set_option(s.handle, libc.SOL_SOCKET, libc.SO_KEEPALIVE, on ? 1 : 0);
+}
+
+// Allows UDP datagrams to broadcast addresses such as 255.255.255.255.
+pub bool set_broadcast(Socket s, bool on)
+{
+    return sys_set_option(s.handle, libc.SOL_SOCKET, libc.SO_BROADCAST, on ? 1 : 0);
+}
+
+// The address the socket is bound to, useful after binding port 0.
+pub Address local_address(Socket s)
+{
+    u8[128] sa;
+    usize len = 128;
+    if !sys_name(s.handle, &sa[0], &len, false) { return Address{}; }
+    return decode(&sa[0]);
+}
+
+// The address of the other end of a connected socket.
+pub Address peer_address(Socket s)
+{
+    u8[128] sa;
+    usize len = 128;
+    if !sys_name(s.handle, &sa[0], &len, true) { return Address{}; }
+    return decode(&sa[0]);
+}
+
+// Stops sending and receiving, so the peer sees the connection close. The socket still needs `close`.
+pub bool shutdown(Socket s)
+{
+    return sys_shutdown(s.handle);
+}
+
+// Closes the socket and sets its handle to -1.
+pub close(Socket* s)
+{
+    if s.handle >= 0 { sys_close(s.handle); }
+    s.handle = -1;
+}
+
+// Waits until one of the sockets is ready or `timeout_ms` passes (-1 waits forever).
+// Returns how many are ready, 0 on timeout, or -1.
+pub i32 poll(PollEntry* entries, usize count, i64 timeout_ms)
+{
+    i32 ms = timeout_ms < 0 ? -1 : (timeout_ms > 2147483647 ? 2147483647 : cast(i32) timeout_ms);
+    return sys_poll(entries, count, ms);
+}
+
+// Waits until data can be read, or the connection closed. False on timeout or error.
+pub bool wait_readable(Socket s, i64 timeout_ms)
+{
+    PollEntry e = { socket: s, events: READABLE };
+    last = Error.None;
+    return poll(&e, 1, timeout_ms) == 1;
+}
+
+// Waits until data can be sent, or a connection attempt finished. False on timeout or error.
+pub bool wait_writable(Socket s, i64 timeout_ms)
+{
+    PollEntry e = { socket: s, events: WRITABLE };
+    last = Error.None;
+    return poll(&e, 1, timeout_ms) == 1;
+}

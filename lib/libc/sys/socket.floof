@@ -1,0 +1,53 @@
+module libc @feat(LINUX);
+
+pub const i32 AF_UNSPEC = 0;
+pub const i32 AF_INET = 2;
+pub const i32 AF_INET6 = 10;
+pub const i32 SOCK_STREAM = 1;
+pub const i32 SOCK_DGRAM = 2;
+pub const i32 SOCK_CLOEXEC = 524288;
+pub const i32 IPPROTO_TCP = 6;
+pub const i32 IPPROTO_UDP = 17;
+pub const i32 IPPROTO_IPV6 = 41;
+pub const i32 SOL_SOCKET = 1;
+pub const i32 SO_REUSEADDR = 2;
+pub const i32 SO_ERROR = 4;
+pub const i32 SO_BROADCAST = 6;
+pub const i32 SO_KEEPALIVE = 9;
+pub const i32 TCP_NODELAY = 1;
+pub const i32 IPV6_V6ONLY = 26;
+pub const i32 MSG_NOSIGNAL = 16384;
+pub const i32 SHUT_RDWR = 2;
+pub const i32 SOMAXCONN = 4096;
+pub const i32 AI_PASSIVE = 1;
+
+pub struct addrinfo
+{
+    i32 ai_flags;
+    i32 ai_family;
+    i32 ai_socktype;
+    i32 ai_protocol;
+    u32 ai_addrlen;
+    void* ai_addr;
+    char* ai_canonname;
+    addrinfo* ai_next;
+}
+
+pub extern "C" i32 socket(i32 domain, i32 type, i32 protocol);
+pub extern "C" i32 bind(i32 fd, const void* addr, u32 len);
+pub extern "C" i32 connect(i32 fd, const void* addr, u32 len);
+pub extern "C" i32 listen(i32 fd, i32 backlog);
+pub extern "C" i32 accept4(i32 fd, void* addr, u32* len, i32 flags);
+pub extern "C" ssize send(i32 fd, const void* buf, usize len, i32 flags);
+pub extern "C" ssize recv(i32 fd, void* buf, usize len, i32 flags);
+pub extern "C" ssize sendto(i32 fd, const void* buf, usize len, i32 flags, const void* addr, u32 addr_len);
+pub extern "C" ssize recvfrom(i32 fd, void* buf, usize len, i32 flags, void* addr, u32* addr_len);
+pub extern "C" i32 setsockopt(i32 fd, i32 level, i32 name, const void* value, u32 len);
+pub extern "C" i32 getsockopt(i32 fd, i32 level, i32 name, void* value, u32* len);
+pub extern "C" i32 getsockname(i32 fd, void* addr, u32* len);
+pub extern "C" i32 getpeername(i32 fd, void* addr, u32* len);
+pub extern "C" i32 shutdown(i32 fd, i32 how);
+pub extern "C" i32 getaddrinfo(const char* node, const char* service, const addrinfo* hints, addrinfo** out);
+pub extern "C" freeaddrinfo(addrinfo* info);
+pub extern "C" i32 inet_pton(i32 family, const char* src, void* dst);
+pub extern "C" const char* inet_ntop(i32 family, const void* src, char* dst, u32 size);

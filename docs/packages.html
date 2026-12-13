@@ -45,8 +45,8 @@ tailwind.config = {
   <main class="min-w-0 flex-1 max-w-[46rem] py-10">
     <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Core Packages</span></div>
     <h1 class="mt-3 text-4xl font-semibold text-fg">Core Packages</h1>
-    <p class="mt-3 text-lg text-dim leading-relaxed">Reference for the standard library: containers, string, math, hash, filesystem and threading.</p>
-    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a></div>
+    <p class="mt-3 text-lg text-dim leading-relaxed">Reference for the standard library: containers, string, math, hash, filesystem, threading and net.</p>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a><a href="#net" class="toc-link">net</a></div>
     <article class="prose-floof">
 <p>The core packages live in <code>lib/core</code>. Use one with <code>using</code>, for example <code>using containers as *;</code>. Functions that return memory say so: release it with <code>free</code>.</p>
 <h2 id="containers"><span><code class="pkg">containers</code></span> <a class="anchor" href="#containers">#</a></h2><p>Growable lists, hash maps and sorted maps.</p>
@@ -552,11 +552,132 @@ pub i32 main()
 <div class="ref" id="threading.atomic_compare_exchange"><a class="ref-name" href="#threading.atomic_compare_exchange">atomic_compare_exchange</a><pre><code class="lang-floof">bool atomic_compare_exchange(T* p, T expected, T desired)</code></pre><p class="ref-doc">Sets <code>*p</code> to <code>desired</code> if it equals <code>expected</code>. Returns whether it did.</p></div>
 <div class="ref" id="threading.atomic_add"><a class="ref-name" href="#threading.atomic_add">atomic_add</a><pre><code class="lang-floof">T atomic_add(T* p, T value)</code></pre><p class="ref-doc">Adds to <code>*p</code> and returns the old value. <code>atomic_sub</code>, <code>atomic_and</code>, <code>atomic_or</code> and <code>atomic_xor</code> work the same way (integers only).</p></div>
 <div class="ref" id="threading.atomic_fence"><a class="ref-name" href="#threading.atomic_fence">atomic_fence</a><pre><code class="lang-floof">atomic_fence()</code></pre><p class="ref-doc">A full memory barrier.</p></div>
+<h2 id="net"><span><code class="pkg">net</code></span> <a class="anchor" href="#net">#</a></h2><p>TCP and UDP sockets over IPv4 and IPv6, name lookup and <code>poll</code>, on Linux and Windows. A failed call returns -1, <code>false</code> or a socket that is not open, and <code>last_error</code> says why. Listening on a port with <code>tcp_listen(port)</code> or <code>udp_open(port)</code> accepts both IPv6 and IPv4, and IPv4 peers show up as plain IPv4 addresses.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using net;</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+using net;
+using threading;
+
+void echo_one(net.Socket* listener)
+{
+    net.Socket client = net.accept(*listener);
+    char[256] buf;
+    ssize n = net.recv(client, cast(void*) &amp;buf[0], 256);
+    while n &gt; 0
+    {
+        net.send_all(client, cast(const void*) &amp;buf[0], cast(usize) n);
+        n = net.recv(client, cast(void*) &amp;buf[0], 256);
+    }
+    net.close(&amp;client);
+}
+
+pub i32 main()
+{
+    net.Socket server = net.tcp_listen(0);
+    u16 port = net.local_address(server).port;
+    threading.Thread t = threading.spawn(echo_one, &amp;server);
+
+    net.Socket conn = net.tcp_connect("localhost", port, 1000);
+    if !net.is_open(conn)
+    {
+        println("connect failed: {}", net.last_error());
+        return 1;
+    }
+    net.send_all(conn, "hello, network");
+
+    char[64] reply;
+    ssize n = net.recv(conn, cast(void*) &amp;reply[0], 63, 1000);
+    reply[n] = '\0';
+    println("echoed {} bytes: {}", n, cast(const char*) &amp;reply[0]);
+
+    net.close(&amp;conn);
+    threading.join(t);
+    net.close(&amp;server);
+    return 0;
+}</code></pre></div>
+<div class="code-output"><div class="out-head">output</div><pre>echoed 14 bytes: hello, network</pre></div>
+<h3 id="net-type">Types <a class="anchor" href="#net-type">#</a></h3>
+<div class="ref" id="net.Error"><a class="ref-name" href="#net.Error">Error</a><pre><code class="lang-floof">enum Error
+{
+    None,
+    WouldBlock,
+    TimedOut,
+    Refused,
+    Reset,
+    AddressInUse,
+    AddressUnavailable,
+    Unreachable,
+    NotFound,
+    Invalid,
+    Other
+}</code></pre><p class="ref-doc">Why the last failed call on this thread failed, see <code>last_error</code>.</p></div>
+<div class="ref" id="net.Address"><a class="ref-name" href="#net.Address">Address</a><pre><code class="lang-floof">struct Address
+{
+    u8[16] ip;
+    u16 port;
+    bool v6;
+    u32 scope;
+}</code></pre><p class="ref-doc">An IPv4 or IPv6 address with a port. IPv4 uses the first 4 bytes of <code>ip</code>.</p></div>
+<div class="ref" id="net.Socket"><a class="ref-name" href="#net.Socket">Socket</a><pre><code class="lang-floof">struct Socket
+{
+    i64 handle = -1;
+    bool v6;
+}</code></pre><p class="ref-doc">A TCP or UDP socket. <code>handle</code> is -1 when it could not be opened.</p></div>
+<div class="ref" id="net.PollEntry"><a class="ref-name" href="#net.PollEntry">PollEntry</a><pre><code class="lang-floof">struct PollEntry
+{
+    Socket socket;
+    u32 events;
+    u32 ready;
+}</code></pre><p class="ref-doc">One socket for <code>poll</code>: set <code>events</code> to READABLE and/or WRITABLE, read <code>ready</code> afterwards.</p></div>
+<h3 id="net-const">Constants <a class="anchor" href="#net-const">#</a></h3><p>Flags for <code>PollEntry.events</code> and <code>PollEntry.ready</code>.</p>
+<div class="ref" id="net.READABLE"><a class="ref-name" href="#net.READABLE">READABLE</a><pre><code class="lang-floof">const u32 READABLE = 1;</code></pre></div>
+<div class="ref" id="net.WRITABLE"><a class="ref-name" href="#net.WRITABLE">WRITABLE</a><pre><code class="lang-floof">const u32 WRITABLE = 2;</code></pre></div>
+<div class="ref" id="net.FAILED"><a class="ref-name" href="#net.FAILED">FAILED</a><pre><code class="lang-floof">const u32 FAILED = 4;</code></pre></div>
+<div class="ref" id="net.HANGUP"><a class="ref-name" href="#net.HANGUP">HANGUP</a><pre><code class="lang-floof">const u32 HANGUP = 8;</code></pre></div>
+<h3 id="net-func">Functions <a class="anchor" href="#net-func">#</a></h3>
+<div class="ref" id="net.last_error"><a class="ref-name" href="#net.last_error">last_error</a><pre><code class="lang-floof">Error last_error()</code></pre><p class="ref-doc">Why the last failed call on this thread failed.</p></div>
+<div class="ref" id="net.is_open"><a class="ref-name" href="#net.is_open">is_open</a><pre><code class="lang-floof">bool is_open(Socket s)</code></pre></div>
+<div class="ref" id="net.ipv4"><a class="ref-name" href="#net.ipv4">ipv4</a><pre><code class="lang-floof">Address ipv4(u8 a, u8 b, u8 c, u8 d, u16 port)</code></pre></div>
+<div class="ref" id="net.ipv4_any"><a class="ref-name" href="#net.ipv4_any">ipv4_any</a><pre><code class="lang-floof">Address ipv4_any(u16 port)</code></pre><p class="ref-doc">0.0.0.0, every IPv4 interface.</p></div>
+<div class="ref" id="net.ipv4_loopback"><a class="ref-name" href="#net.ipv4_loopback">ipv4_loopback</a><pre><code class="lang-floof">Address ipv4_loopback(u16 port)</code></pre></div>
+<div class="ref" id="net.ipv6_any"><a class="ref-name" href="#net.ipv6_any">ipv6_any</a><pre><code class="lang-floof">Address ipv6_any(u16 port)</code></pre><p class="ref-doc">::, every interface. Listening on it also accepts IPv4.</p></div>
+<div class="ref" id="net.ipv6_loopback"><a class="ref-name" href="#net.ipv6_loopback">ipv6_loopback</a><pre><code class="lang-floof">Address ipv6_loopback(u16 port)</code></pre></div>
+<div class="ref" id="net.address_equal"><a class="ref-name" href="#net.address_equal">address_equal</a><pre><code class="lang-floof">bool address_equal(Address a, Address b)</code></pre></div>
+<div class="ref" id="net.parse_address"><a class="ref-name" href="#net.parse_address">parse_address</a><pre><code class="lang-floof">bool parse_address(const char* text, Address* out)</code></pre><p class="ref-doc">Parses "1.2.3.4", "1.2.3.4:80", "::1" or "[::1]:80". A missing port is 0. Hostnames need <code>resolve</code>.</p></div>
+<div class="ref" id="net.address_string"><a class="ref-name" href="#net.address_string">address_string</a><pre><code class="lang-floof">char* address_string(Address a)</code></pre><p class="ref-doc">"1.2.3.4:80" or "[::1]:80". Release with <code>free</code>.</p></div>
+<div class="ref" id="net.resolve"><a class="ref-name" href="#net.resolve">resolve</a><pre><code class="lang-floof">usize resolve(const char* host, u16 port, Address* out, usize max)</code></pre><p class="ref-doc">Looks up <code>host</code> (a name or an IP) and stores up to <code>max</code> addresses in <code>out</code>, best first. Returns how many.</p></div>
+<div class="ref" id="net.resolve-1"><a class="ref-name" href="#net.resolve-1">resolve</a><pre><code class="lang-floof">bool resolve(const char* host, u16 port, Address* out)</code></pre><p class="ref-doc">Looks up <code>host</code> and stores its best address in <code>*out</code>.</p></div>
+<div class="ref" id="net.tcp_connect"><a class="ref-name" href="#net.tcp_connect">tcp_connect</a><pre><code class="lang-floof">Socket tcp_connect(Address addr, i64 timeout_ms = -1)</code></pre><p class="ref-doc">Connects to <code>addr</code>, giving up after <code>timeout_ms</code> milliseconds (-1 waits as long as the OS does).</p></div>
+<div class="ref" id="net.tcp_connect-1"><a class="ref-name" href="#net.tcp_connect-1">tcp_connect</a><pre><code class="lang-floof">Socket tcp_connect(const char* host, u16 port, i64 timeout_ms = -1)</code></pre><p class="ref-doc">Looks up <code>host</code> and connects to the first of its addresses that answers.</p></div>
+<div class="ref" id="net.tcp_listen"><a class="ref-name" href="#net.tcp_listen">tcp_listen</a><pre><code class="lang-floof">Socket tcp_listen(Address addr)</code></pre><p class="ref-doc">Listens for TCP connections on <code>addr</code>.</p></div>
+<div class="ref" id="net.tcp_listen-1"><a class="ref-name" href="#net.tcp_listen-1">tcp_listen</a><pre><code class="lang-floof">Socket tcp_listen(u16 port)</code></pre><p class="ref-doc">Listens for TCP connections on every interface, IPv6 and IPv4.</p></div>
+<div class="ref" id="net.accept"><a class="ref-name" href="#net.accept">accept</a><pre><code class="lang-floof">Socket accept(Socket listener, Address* from = null)</code></pre><p class="ref-doc">Waits for a connection on a listening socket. The peer's address goes to <code>*from</code> unless it is null.</p></div>
+<div class="ref" id="net.udp_open"><a class="ref-name" href="#net.udp_open">udp_open</a><pre><code class="lang-floof">Socket udp_open(Address local)</code></pre><p class="ref-doc">A UDP socket bound to <code>local</code>. Use port 0 to let the OS pick one.</p></div>
+<div class="ref" id="net.udp_open-1"><a class="ref-name" href="#net.udp_open-1">udp_open</a><pre><code class="lang-floof">Socket udp_open(u16 port = 0)</code></pre><p class="ref-doc">A UDP socket on every interface that can talk to IPv6 and IPv4 addresses.</p></div>
+<div class="ref" id="net.send"><a class="ref-name" href="#net.send">send</a><pre><code class="lang-floof">ssize send(Socket s, const void* data, usize size)</code></pre><p class="ref-doc">Sends some of <code>data</code>. Returns how many bytes went out, or -1.</p></div>
+<div class="ref" id="net.send_all"><a class="ref-name" href="#net.send_all">send_all</a><pre><code class="lang-floof">bool send_all(Socket s, const void* data, usize size)</code></pre><p class="ref-doc">Sends all of <code>data</code>, waiting whenever the socket is not ready.</p></div>
+<div class="ref" id="net.send_all-1"><a class="ref-name" href="#net.send_all-1">send_all</a><pre><code class="lang-floof">bool send_all(Socket s, const char* text)</code></pre></div>
+<div class="ref" id="net.recv"><a class="ref-name" href="#net.recv">recv</a><pre><code class="lang-floof">ssize recv(Socket s, void* buf, usize size)</code></pre><p class="ref-doc">Receives up to <code>size</code> bytes. Returns how many arrived, 0 when the peer closed the connection, or -1.</p></div>
+<div class="ref" id="net.recv-1"><a class="ref-name" href="#net.recv-1">recv</a><pre><code class="lang-floof">ssize recv(Socket s, void* buf, usize size, i64 timeout_ms)</code></pre><p class="ref-doc">Like <code>recv</code>, but fails with TimedOut if nothing arrives within <code>timeout_ms</code> milliseconds.</p></div>
+<div class="ref" id="net.send_to"><a class="ref-name" href="#net.send_to">send_to</a><pre><code class="lang-floof">ssize send_to(Socket s, const void* data, usize size, Address to)</code></pre><p class="ref-doc">Sends one UDP datagram to <code>to</code>. Returns how many bytes went out, or -1.</p></div>
+<div class="ref" id="net.recv_from"><a class="ref-name" href="#net.recv_from">recv_from</a><pre><code class="lang-floof">ssize recv_from(Socket s, void* buf, usize size, Address* from = null)</code></pre><p class="ref-doc">Receives one UDP datagram and stores the sender in <code>*from</code> unless it is null. Returns its size, or -1.</p></div>
+<div class="ref" id="net.set_blocking"><a class="ref-name" href="#net.set_blocking">set_blocking</a><pre><code class="lang-floof">bool set_blocking(Socket s, bool blocking)</code></pre><p class="ref-doc">In non-blocking mode calls fail with WouldBlock instead of waiting. Use <code>poll</code> to know when to retry.</p></div>
+<div class="ref" id="net.set_nodelay"><a class="ref-name" href="#net.set_nodelay">set_nodelay</a><pre><code class="lang-floof">bool set_nodelay(Socket s, bool on)</code></pre><p class="ref-doc">Sends small writes at once instead of batching them (turns off Nagle's algorithm).</p></div>
+<div class="ref" id="net.set_keepalive"><a class="ref-name" href="#net.set_keepalive">set_keepalive</a><pre><code class="lang-floof">bool set_keepalive(Socket s, bool on)</code></pre></div>
+<div class="ref" id="net.set_broadcast"><a class="ref-name" href="#net.set_broadcast">set_broadcast</a><pre><code class="lang-floof">bool set_broadcast(Socket s, bool on)</code></pre><p class="ref-doc">Allows UDP datagrams to broadcast addresses such as 255.255.255.255.</p></div>
+<div class="ref" id="net.local_address"><a class="ref-name" href="#net.local_address">local_address</a><pre><code class="lang-floof">Address local_address(Socket s)</code></pre><p class="ref-doc">The address the socket is bound to, useful after binding port 0.</p></div>
+<div class="ref" id="net.peer_address"><a class="ref-name" href="#net.peer_address">peer_address</a><pre><code class="lang-floof">Address peer_address(Socket s)</code></pre><p class="ref-doc">The address of the other end of a connected socket.</p></div>
+<div class="ref" id="net.shutdown"><a class="ref-name" href="#net.shutdown">shutdown</a><pre><code class="lang-floof">bool shutdown(Socket s)</code></pre><p class="ref-doc">Stops sending and receiving, so the peer sees the connection close. The socket still needs <code>close</code>.</p></div>
+<div class="ref" id="net.close"><a class="ref-name" href="#net.close">close</a><pre><code class="lang-floof">close(Socket* s)</code></pre><p class="ref-doc">Closes the socket and sets its handle to -1.</p></div>
+<div class="ref" id="net.poll"><a class="ref-name" href="#net.poll">poll</a><pre><code class="lang-floof">i32 poll(PollEntry* entries, usize count, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until one of the sockets is ready or <code>timeout_ms</code> passes (-1 waits forever). Returns how many are ready, 0 on timeout, or -1.</p></div>
+<div class="ref" id="net.wait_readable"><a class="ref-name" href="#net.wait_readable">wait_readable</a><pre><code class="lang-floof">bool wait_readable(Socket s, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until data can be read, or the connection closed. False on timeout or error.</p></div>
+<div class="ref" id="net.wait_writable"><a class="ref-name" href="#net.wait_writable">wait_writable</a><pre><code class="lang-floof">bool wait_writable(Socket s, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until data can be sent, or a connection attempt finished. False on timeout or error.</p></div>
     </article>
     <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="examples.html" class="pager"><span>Previous</span>Examples</a><a href="vendor.html" class="pager text-right"><span>Next</span>Vendor Libraries</a></div>
   </main>
   <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
-      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a></nav></aside>
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a><a href="#net" class="toc-link">net</a></nav></aside>
 </div>
 <footer class="border-t border-line mt-24">
   <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">

@@ -14,3 +14,5 @@ pub extern "C" i32 chdir(const char* path);
 pub const i32 _SC_NPROCESSORS_ONLN @feat(LINUX) = 84;
 
 pub extern "C" i64 sysconf(i32 name);
+
+pub extern "C" i32 close(i32 fd) @feat(POSIX);
