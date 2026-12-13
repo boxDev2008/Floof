@@ -186,6 +186,7 @@ struct GlobalVarDecl : StmtNode {
     AttributeList attributes;
     const ModuleScope* ns = nullptr;
     bool is_pub = false;
+    bool is_extern = false;
 };
 
 struct StaticAssertStmt : StmtNode {
@@ -1253,11 +1254,16 @@ public:
                     expect(TokenType_Identifier, "Expected global variable name");
                     var->name = m_last.value;
                     var->is_pub = is_pub;
+                    var->is_extern = is_extern;
                     var->ns = m_ns;
                     var->attributes = parse_attribute_list();
 
                     if (match('='))
+                    {
+                        if (is_extern)
+                            fail("An 'extern' variable is defined in C and cannot have an initializer", var->line);
                         var->init = parse_expr();
+                    }
 
                     expect(';', "Expected ';' after global variable declaration");
                     module->globals.push_back(std::move(var));

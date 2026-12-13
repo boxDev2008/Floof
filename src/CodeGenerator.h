@@ -34,6 +34,7 @@ class CodeGenerator
         bool is_unsigned;
         bool is_const;
         std::vector<bool> pointer_const;
+        bool base_const = false;
         bool is_volatile = false;
         std::vector<bool> pointee_volatile;
         
@@ -403,7 +404,7 @@ private:
         TypeInfo type = resolve_type(decl->type.get());
         auto* global_var = new GlobalVariable(
             *m_module, type.llvm_type, is_top_level_const(decl->type.get()),
-            GlobalValue::ExternalLinkage, nullptr, name
+            GlobalValue::ExternalLinkage, nullptr, decl->is_extern ? decl->name : name
         );
         if (const AttributeNode* align = find_attribute(decl->attributes, "align"))
             global_var->setAlignment(Align(AttributeResolver::align_value(*align)));
@@ -777,7 +778,9 @@ private:
 
         for (const auto& field : decl->fields)
         {
+            m_flexible_field = field == decl->fields.back() ? field->type.get() : nullptr;
             TypeInfo field_type = resolve_type(field->type.get());
+            m_flexible_field = nullptr;
             ensure_struct_body(field_type.llvm_type, decl->name, decl->line);
             uint64_t natural = packed ? 1 : dl.getABITypeAlign(field_type.llvm_type).value();
             uint64_t wanted = natural;
@@ -856,6 +859,11 @@ private:
 
     void declare_global(const GlobalVarDecl* decl)
     {
+        if (decl->is_extern)
+        {
+            import_global(decl);
+            return;
+        }
         {
             ScopeGuard guard(*this, decl->ns);
             const std::string name = qualify_name(decl->ns, decl->name);
@@ -1540,7 +1548,7 @@ private:
 
     bool is_value_name(const std::string& name)
     {
-        return (!m_fn.scopes.empty() && is_variable_accessible_in_current_scope(name)) ||
+        return is_local_variable(name) ||
             has_symbol(m_globals.vars, name) || has_symbol(m_functions.overloads, name) || has_symbol(m_generics.procs, name);
     }
 
@@ -3108,6 +3116,11 @@ private:
         }
     }
 
+    bool is_local_variable(const std::string& name)
+    {
+        return !m_fn.scopes.empty() && is_variable_accessible_in_current_scope(name);
+    }
+
     bool is_variable_accessible_in_current_scope(const std::string& name)
     {
         int32_t scope_idx = m_fn.current_scope;
@@ -4124,8 +4137,8 @@ private:
                         ptr.type.pointer_const.end()
                     );
                 }
-                else if (ptr.type.pointer_const.size() == 1)
-                    pointee_is_const = ptr.type.is_const;
+                else
+                    pointee_is_const = ptr.type.base_const;
                 
                 TypeInfo deref_type(
                     ptr.type.pointee_type, 
@@ -4164,8 +4177,10 @@ private:
             if (!id->generic_args.empty())
                 return make_function_value(instantiate_generic_function_value(id, expected_type), expected_type, id->line);
 
-            if (const FunctionInfo* chosen = pick_function_value_overload(id->name, expected_type, id->line))
-                return make_function_value(*chosen, expected_type, id->line);
+            bool is_local = is_local_variable(id->name);
+            if (!is_local)
+                if (const FunctionInfo* chosen = pick_function_value_overload(id->name, expected_type, id->line))
+                    return make_function_value(*chosen, expected_type, id->line);
 
             if (auto type_id = try_type_name_as_value(id))
                 return *type_id;
@@ -4185,6 +4200,7 @@ private:
                     m_builder.getPtrTy(), var.type.is_unsigned, var.type.is_const,
                     array_type->getElementType(), nullptr, {var.type.is_const}
                 );
+                ptr_type.base_const = var.type.is_const;
                 apply_address_volatility(ptr_type, var.type);
                 return TypedValue(decayed, ptr_type);
             }
@@ -4497,8 +4513,9 @@ private:
                 !has_symbol(m_functions.overloads, ident->name) && !has_symbol(m_generics.procs, ident->name))
                 return evaluate_atomic_intrinsic(ident->name, call);
 
-            if (!ident->generic_args.empty() ||
-                has_symbol(m_functions.overloads, ident->name) || has_symbol(m_generics.procs, ident->name))
+            bool is_local = is_local_variable(ident->name);
+            if (!ident->generic_args.empty() || (!is_local &&
+                (has_symbol(m_functions.overloads, ident->name) || has_symbol(m_generics.procs, ident->name))))
             {
                 const std::vector<TypeInfo>* params = nullptr;
                 std::vector<TypeInfo> explicit_params;
@@ -4610,7 +4627,7 @@ private:
 
         TypeInfo elem = is_multi_level_pointer(ptr.type)
             ? peel_pointer_level(ptr.type)
-            : TypeInfo(ptr.type.pointee_type, ptr.type.is_unsigned, !ptr.type.pointer_const.empty() && ptr.type.is_const);
+            : TypeInfo(ptr.type.pointee_type, ptr.type.is_unsigned, ptr.type.base_const);
         Type* elem_type = elem.llvm_type;
         bool is_int = elem_type->isIntegerTy() && elem_type->getIntegerBitWidth() >= 8 &&
                      llvm::isPowerOf2_32(elem_type->getIntegerBitWidth());
@@ -4670,6 +4687,7 @@ private:
     {
         std::vector<bool> rest(type.pointer_const.begin(), type.pointer_const.end() - 1);
         TypeInfo inner(m_builder.getPtrTy(), type.is_unsigned, rest.back(), type.pointee_type, nullptr, rest);
+        inner.base_const = type.base_const;
         apply_deref_volatility(inner, type);
         return inner;
     }
@@ -4708,6 +4726,7 @@ private:
                 elem_type_info.pointee_type = base.type.pointee_type;
                 elem_type_info.function_info = base.type.function_info;
                 elem_type_info.pointer_const = base.type.pointer_const;
+                elem_type_info.base_const = base.type.base_const;
             }
             
             return TypedValue(gep, elem_type_info);
@@ -4730,7 +4749,7 @@ private:
                 base.type.pointee_type, ptr, index.value
             );
             
-            TypeInfo elem_type_info(base.type.pointee_type, base.type.is_unsigned, base.type.is_const);
+            TypeInfo elem_type_info(base.type.pointee_type, base.type.is_unsigned, base.type.base_const);
             apply_deref_volatility(elem_type_info, base.type);
             
             if (base.type.pointee_type->isArrayTy() && base.type.function_info)
@@ -4912,7 +4931,7 @@ private:
         {
             if (is_l_value_node(access->object.get()))
                 object.value = m_builder.CreateLoad(object.type.llvm_type, object.value, object.type.is_volatile);
-            TypedValue field = struct_field_pointer(object.value, object.type.pointee_type, object.type.is_const, access->member, access->line);
+            TypedValue field = struct_field_pointer(object.value, object.type.pointee_type, object.type.base_const, access->member, access->line);
             field.type.is_volatile = field.type.is_volatile || (!object.type.pointee_volatile.empty() && object.type.pointee_volatile[0]);
             return field;
         }
@@ -4990,7 +5009,8 @@ private:
             
             if (auto* first_ident = dynamic_cast<Identifier*>(init->fields[0].value.get()))
             {
-                if (const FunctionInfo* chosen = pick_function_value_overload(first_ident->name, nullptr, first_ident->line))
+                if (const FunctionInfo* chosen = is_local_variable(first_ident->name) ? nullptr
+                    : pick_function_value_overload(first_ident->name, nullptr, first_ident->line))
                 {
                     Function* func = chosen->function;
                     element_type = TypeInfo(
@@ -5009,7 +5029,8 @@ private:
                 
                 if (auto* ident = dynamic_cast<Identifier*>(init->fields[i].value.get()))
                 {
-                    if (const FunctionInfo* chosen = pick_function_value_overload(ident->name, nullptr, ident->line))
+                    if (const FunctionInfo* chosen = is_local_variable(ident->name) ? nullptr
+                    : pick_function_value_overload(ident->name, nullptr, ident->line))
                     {
                         Function* func = chosen->function;
                         elem_type = TypeInfo(
@@ -5106,9 +5127,7 @@ private:
 
         if (type->isPointerTy())
         {
-            if (!lhs.type.pointee_type)
-                error(std::string("Cannot ") + op_name + " an untyped pointer", inc_dec->line);
-            new_value = m_builder.CreateGEP(lhs.type.pointee_type, old_value,
+            new_value = m_builder.CreateGEP(pointer_step_type(lhs.type, inc_dec->line), old_value,
                 m_builder.getInt64(inc_dec->is_increment ? 1 : -1));
         }
         else if (type->isFloatingPointTy())
@@ -5133,6 +5152,7 @@ private:
     TypeInfo address_of_type(const TypeInfo& type)
     {
         TypeInfo pointer(m_builder.getPtrTy(), type.is_unsigned, false, type.llvm_type, nullptr, {false});
+        pointer.base_const = type.is_const;
         apply_address_volatility(pointer, type);
         return pointer;
     }
@@ -5157,11 +5177,7 @@ private:
                 return TypedValue(m_builder.CreateLoad(inner.llvm_type, ptr.value, inner.is_volatile), inner);
             }
 
-            bool pointee_is_const = false;
-            if (!ptr.type.pointer_const.empty())
-                pointee_is_const = ptr.type.is_const;
-            
-            TypeInfo pointee(ptr.type.pointee_type, ptr.type.is_unsigned, pointee_is_const);
+            TypeInfo pointee(ptr.type.pointee_type, ptr.type.is_unsigned, ptr.type.base_const);
             apply_deref_volatility(pointee, ptr.type);
             auto* loaded = m_builder.CreateLoad(ptr.type.pointee_type, ptr.value, pointee.is_volatile);
             return TypedValue(loaded, pointee);
@@ -5297,7 +5313,7 @@ private:
             if ((binary->op == TokenType_PlusEqual || binary->op == TokenType_MinusEqual) &&
                 current_value.type.llvm_type->isPointerTy())
             {
-                if (auto result = try_pointer_arithmetic(op_char, current_value, rhs))
+                if (auto result = try_pointer_arithmetic(op_char, current_value, rhs, binary->line))
                 {
                     m_builder.CreateStore(result->value, lhs.value, lhs.type.is_volatile);
                     return *result;
@@ -5357,7 +5373,7 @@ private:
 
         if (binary->op == '+' || binary->op == '-')
         {
-            if (auto result = try_pointer_arithmetic(binary->op, lhs, rhs))
+            if (auto result = try_pointer_arithmetic(binary->op, lhs, rhs, binary->line))
                 return *result;
         }
 
@@ -5444,34 +5460,49 @@ private:
         return TypedValue(phi, TypeInfo(m_builder.getInt1Ty(), false));
     }
 
-    std::optional<TypedValue> try_pointer_arithmetic(char op, TypedValue& lhs, TypedValue& rhs)
+    Type* pointer_step_type(const TypeInfo& type, uint32_t line)
     {
-        if (lhs.type.llvm_type->isPointerTy() && rhs.type.llvm_type->isIntegerTy())
+        if (type.function_info || (type.pointee_type && type.pointee_type->isFunctionTy()))
+            error("Cannot do arithmetic on a function pointer", line);
+        if (is_multi_level_pointer(type))
+            return m_builder.getPtrTy();
+        if (!type.pointee_type || type.pointee_type->isVoidTy())
+            return m_builder.getInt8Ty();
+        if (!type.pointee_type->isSized())
+            error("Cannot do arithmetic on a pointer to an incomplete type", line);
+        return type.pointee_type;
+    }
+
+    std::optional<TypedValue> try_pointer_arithmetic(char op, TypedValue& lhs, TypedValue& rhs, uint32_t line)
+    {
+        if (lhs.type.llvm_type->isPointerTy() && rhs.type.llvm_type->isIntegerTy() && (op == '+' || op == '-'))
         {
             rhs = cast_if_needed(rhs, TypeInfo(m_builder.getInt64Ty(), false));
             Value* offset = (op == '+') ? rhs.value : m_builder.CreateNeg(rhs.value);
-            Value* result = m_builder.CreateGEP(lhs.type.pointee_type, lhs.value, offset);
+            Value* result = m_builder.CreateGEP(pointer_step_type(lhs.type, line), lhs.value, offset);
             return TypedValue(result, lhs.type);
         }
-        
+
         if (lhs.type.llvm_type->isIntegerTy() && rhs.type.llvm_type->isPointerTy() && op == '+')
         {
             lhs = cast_if_needed(lhs, TypeInfo(m_builder.getInt64Ty(), false));
-            Value* result = m_builder.CreateGEP(rhs.type.pointee_type, rhs.value, lhs.value);
+            Value* result = m_builder.CreateGEP(pointer_step_type(rhs.type, line), rhs.value, lhs.value);
             return TypedValue(result, rhs.type);
         }
-        
+
         if (lhs.type.llvm_type->isPointerTy() && rhs.type.llvm_type->isPointerTy() && op == '-')
         {
-            Value* lhs_int = m_builder.CreatePtrToInt(lhs.value, m_builder.getInt64Ty());
-            Value* rhs_int = m_builder.CreatePtrToInt(rhs.value, m_builder.getInt64Ty());
-            Value* diff = m_builder.CreateSub(lhs_int, rhs_int);
+            Type* lhs_step = pointer_step_type(lhs.type, line);
+            Type* rhs_step = pointer_step_type(rhs.type, line);
+            if (m_module->getDataLayout().getTypeAllocSize(lhs_step) != m_module->getDataLayout().getTypeAllocSize(rhs_step))
+                error("Cannot subtract pointers to types of different sizes", line);
+            Value* diff = m_builder.CreatePtrDiff(lhs_step, lhs.value, rhs.value);
             return TypedValue(diff, TypeInfo(m_builder.getInt64Ty(), false));
         }
-        
+
         return std::nullopt;
     }
-    
+
     void resolve_array_dims(TypeNode* node)
     {
         for (size_t i = 0; i < node->array_dimensions.size(); i++)
@@ -5526,6 +5557,24 @@ private:
         pointer.pointee_volatile.insert(pointer.pointee_volatile.end(), target.pointee_volatile.begin(), target.pointee_volatile.end());
     }
 
+    std::vector<uint64_t> array_dims(const TypeNode* node)
+    {
+        std::vector<uint64_t> dims;
+        for (size_t i = 0; i < node->array_dimensions.size(); i++)
+        {
+            int dim = node->array_dimensions[i];
+            if (dim == -1)
+            {
+                if (node != m_flexible_field || i + 1 != node->array_dimensions.size())
+                    error("Array size is missing: '[]' needs an array literal initializer, or must be the last "
+                        "field of a struct", node->line);
+                dim = 0;
+            }
+            dims.push_back((uint64_t)dim);
+        }
+        return dims;
+    }
+
     TypeInfo resolve_type_base(TypeNode* node)
     {
         resolve_array_dims(node);
@@ -5555,7 +5604,7 @@ private:
             if (!node->array_dimensions.empty())
             {
                 Type* array_type = func_ptr_type;
-                for (size_t dim : node->array_dimensions)
+                for (uint64_t dim : array_dims(node))
                     array_type = ArrayType::get(array_type, dim);
                 return TypeInfo(array_type, false, node->is_const, func_type, std::make_shared<FunctionInfo>(func_info));
             }
@@ -5567,9 +5616,11 @@ private:
         {
             TypeInfo base_type = resolve_simple_type(node);
             Type* type = base_type.llvm_type;
-            for (size_t dim : node->array_dimensions)
+            for (uint64_t dim : array_dims(node))
                 type = ArrayType::get(type, dim);
-            return TypeInfo(type, base_type.is_unsigned, false, base_type.pointee_type, nullptr, base_type.pointer_const);
+            TypeInfo array(type, base_type.is_unsigned, false, base_type.pointee_type, nullptr, base_type.pointer_const);
+            array.base_const = base_type.base_const;
+            return array;
         }
         
         return resolve_simple_type(node);
@@ -5595,7 +5646,9 @@ private:
         std::vector<bool> ptr_const = node->pointer_const;
         bool top_level_const = !ptr_const.empty() ? ptr_const.back() : false;
 
-        return TypeInfo(m_builder.getPtrTy(), base.is_unsigned, top_level_const, pointee_type, nullptr, ptr_const);
+        TypeInfo pointer(m_builder.getPtrTy(), base.is_unsigned, top_level_const, pointee_type, nullptr, ptr_const);
+        pointer.base_const = base.is_const;
+        return pointer;
     }
 
     TypeInfo resolve_aliased_type(TypeNode* use_node, AliasDecl* alias)
@@ -5696,8 +5749,10 @@ private:
             
             std::vector<bool> ptr_const = node->pointer_const;
             bool top_level_const = !ptr_const.empty() ? ptr_const.back() : false;
-            
-            return TypeInfo(m_builder.getPtrTy(), is_unsigned, top_level_const, pointee_type, nullptr, ptr_const);
+
+            TypeInfo pointer(m_builder.getPtrTy(), is_unsigned, top_level_const, pointee_type, nullptr, ptr_const);
+            pointer.base_const = node->is_const;
+            return pointer;
         }
         
         return TypeInfo(base_type, is_unsigned, node->is_const, nullptr, nullptr, {});
@@ -6109,4 +6164,5 @@ private:
     Functions m_functions;
     Globals m_globals;
     FunctionState m_fn;
+    const TypeNode* m_flexible_field = nullptr;
 };
