@@ -440,6 +440,11 @@ pub i32 main()
 <div class="code-output"><div class="out-head">output</div><pre>50 40 30 20 10
 7 squared is 49</pre></div>
 <ul><li><code>new T</code> gives you one zeroed <code>T</code>, with the struct's field defaults applied.</li><li><code>new T[n]</code> gives you <code>n</code> of them.</li><li><code>free ptr;</code> releases memory from <code>new</code>, from <code>malloc</code>, or from any standard library function that says "Release with <code>free</code>".</li><li><code>&amp;x</code> takes an address and <code>*p</code> dereferences, just like C.</li></ul>
+<p><code>volatile</code> works like in C. Every read and write through a volatile value really happens, in program order, and the optimizer never merges or removes them. Use it for memory-mapped hardware registers and for flags that a signal handler changes. Put it before the type when the thing a pointer points to is volatile (<code>volatile u32* reg</code>), or after a <code>*</code> when the pointer itself is (<code>u32* volatile p</code>). Struct fields can be volatile too. Here the loop reads the register again on every pass:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">volatile u32* status = cast(volatile u32*) 0x40021000;
+*status = 1;
+while (*status &amp; 2) == 0 { }</code></pre></div>
+<p><code>volatile</code> is not a lock. For data shared between threads, use the atomics or a <code>Mutex</code> from <code>threading</code>.</p>
 <h2 id="8-generics"><span class="num">8.</span><span>Generics</span> <a class="anchor" href="#8-generics">#</a></h2>
 <p>Write a function or struct once and use it with any type:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
@@ -901,6 +906,7 @@ enum Msg { Quit, Move(i32 x, i32 y) }   Msg m = Msg.Move(1, 2);
 cast(f32) count      sizeof(Vec2)      sizeof(x)      typeof(x) == i32      a &gt; b ? a : b
 0b1010_0101          0o17              0x1.8p3        "joined " "string"
 static_assert(sizeof(Vec2) == 8, "Vec2 layout");      i32 (i32) fn = cast(i32 (i32)) raw_ptr;
+volatile u32* reg = cast(volatile u32*) 0x40021000;    u32* volatile p = &amp;x;
 typeinfo(Vec2).size  typeinfo(typeof(x)).name                 typeinfo(boxed).kind
 flags |= BIT;        mask &amp;= 0xFF;     x &lt;&lt;= 2;              "tab\t\x41\u{e9}"
 atomic_add(&amp;hits, 1)              atomic_compare_exchange(&amp;state, 0, 1)

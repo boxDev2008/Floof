@@ -69,8 +69,10 @@ struct TypeNode : ASTNode {
     std::vector<std::unique_ptr<TypeNode>> param_types;
     std::vector<std::unique_ptr<TypeNode>> generic_args;
     std::vector<bool> pointer_const;
+    std::vector<bool> pointer_volatile;
     int pointer_depth = 0;
     bool is_const = false;
+    bool is_volatile = false;
     bool is_function_type = false;
 };
 
@@ -1287,8 +1289,15 @@ public:
         std::unique_ptr<TypeNode> type = std::make_unique<TypeNode>();
         type->line = CurrentLine();
         
-        if (Match("const"))
-            type->is_const = true;
+        while (true)
+        {
+            if (Match("const"))
+                type->is_const = true;
+            else if (Match("volatile"))
+                type->is_volatile = true;
+            else
+                break;
+        }
 
         if (Check('('))
             throw std::runtime_error("Function types are written with the return type first, e.g. 'void (i32, i32)' or "
@@ -1315,10 +1324,19 @@ public:
         while (Match('*'))
         {
             type->pointer_depth++;
-            if (Match("const"))
-                type->pointer_const.push_back(true);
-            else
-                type->pointer_const.push_back(false);
+            bool isConst = false;
+            bool isVolatile = false;
+            while (true)
+            {
+                if (Match("const"))
+                    isConst = true;
+                else if (Match("volatile"))
+                    isVolatile = true;
+                else
+                    break;
+            }
+            type->pointer_const.push_back(isConst);
+            type->pointer_volatile.push_back(isVolatile);
         }
         
         while (Check('('))

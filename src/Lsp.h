@@ -167,6 +167,8 @@ inline std::string TypeToString(const TypeNode* t)
     std::string s;
     if (t->is_const)
         s += "const ";
+    if (t->is_volatile)
+        s += "volatile ";
     if (t->is_function_type)
     {
         s += (t->return_type ? TypeToString(t->return_type.get()) : "void") + " (";
@@ -190,6 +192,8 @@ inline std::string TypeToString(const TypeNode* t)
         s += "*";
         if (i < (int)t->pointer_const.size() && t->pointer_const[i])
             s += " const";
+        if (i < (int)t->pointer_volatile.size() && t->pointer_volatile[i])
+            s += " volatile";
     }
     for (size_t i = 0; i < t->array_dimensions.size(); i++)
         s += DimensionText(t, i);
@@ -2370,7 +2374,7 @@ private:
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "new", "free",
             "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "module", "using", "as", "struct", "enum", "pub",
-            "extern", "typename", "attrdef", "require", "const",
+            "extern", "typename", "attrdef", "require", "const", "volatile",
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange", "atomic_add", "atomic_sub",
             "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"
         };

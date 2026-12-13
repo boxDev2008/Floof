@@ -34,6 +34,8 @@ class CodeGenerator
         bool isUnsigned;
         bool isConst;
         std::vector<bool> pointerConst;
+        bool isVolatile = false;
+        std::vector<bool> pointeeVolatile;
         
         std::shared_ptr<FunctionInfo> functionInfo;
         std::string enumName;
@@ -3410,7 +3412,7 @@ private:
         TypedValue initValue = EvaluateRValue(decl->init.get(), &variable.type);
         if (initValue.type != variable.type)
             initValue = CastValue(initValue, variable.type, decl->line);
-        m_builder.CreateStore(initValue.value, variable.storage);
+        m_builder.CreateStore(initValue.value, variable.storage, variable.type.isVolatile);
     }
 
     void InitializeArrayInPlace(Value* arrayPtr, const TypeInfo& arrayTypeInfo, StructInit* init)
@@ -4133,6 +4135,7 @@ private:
                     nullptr,
                     newPointerConst
                 );
+                ApplyDerefVolatility(derefType, ptr.type);
                 
                 return TypedValue(ptr.value, derefType);
             }
@@ -4182,10 +4185,11 @@ private:
                     m_builder.getPtrTy(), var.type.isUnsigned, var.type.isConst,
                     arrayType->getElementType(), nullptr, {var.type.isConst}
                 );
+                ApplyAddressVolatility(ptrType, var.type);
                 return TypedValue(decayed, ptrType);
             }
 
-            return TypedValue(m_builder.CreateLoad(var.type.llvmType, var.storage), var.type);
+            return TypedValue(m_builder.CreateLoad(var.type.llvmType, var.storage, var.type.isVolatile), var.type);
         }
         
         if (auto* num = dynamic_cast<NumberLiteral*>(node))
@@ -4216,7 +4220,7 @@ private:
         if (auto* arr = dynamic_cast<ArrayAccess*>(node))
         {
             TypedValue ptr = EvaluateLValue(arr);
-            return TypedValue(m_builder.CreateLoad(ptr.type.llvmType, ptr.value), ptr.type);
+            return TypedValue(m_builder.CreateLoad(ptr.type.llvmType, ptr.value, ptr.type.isVolatile), ptr.type);
         }
         
         if (auto* member = dynamic_cast<MemberAccess*>(node))
@@ -4224,7 +4228,7 @@ private:
             if (auto enumValue = TryEnumValue(member, expectedType))
                 return *enumValue;
             TypedValue ptr = EvaluateLValue(member);
-            return TypedValue(m_builder.CreateLoad(ptr.type.llvmType, ptr.value), ptr.type);
+            return TypedValue(m_builder.CreateLoad(ptr.type.llvmType, ptr.value, ptr.type.isVolatile), ptr.type);
         }
 
         if (auto* sizeofExpr = dynamic_cast<SizeofExpr*>(node))
@@ -4338,7 +4342,7 @@ private:
                     {m_builder.getInt64(0), m_builder.getInt64(0)});
                 return TypedValue(first, targetType);
             }
-            TypedValue loaded(m_builder.CreateLoad(place.type.llvmType, place.value), place.type);
+            TypedValue loaded(m_builder.CreateLoad(place.type.llvmType, place.value, place.type.isVolatile), place.type);
             return CastValue(loaded, targetType, cast->line);
         }
 
@@ -4665,7 +4669,9 @@ private:
     TypeInfo PeelPointerLevel(const TypeInfo& type)
     {
         std::vector<bool> rest(type.pointerConst.begin(), type.pointerConst.end() - 1);
-        return TypeInfo(m_builder.getPtrTy(), type.isUnsigned, rest.back(), type.pointeeType, nullptr, rest);
+        TypeInfo inner(m_builder.getPtrTy(), type.isUnsigned, rest.back(), type.pointeeType, nullptr, rest);
+        ApplyDerefVolatility(inner, type);
+        return inner;
     }
 
     TypedValue EvaluateArrayAccess(ArrayAccess* access)
@@ -4694,6 +4700,8 @@ private:
             );
             
             TypeInfo elemTypeInfo(elementType, base.type.isUnsigned, base.type.isConst);
+            elemTypeInfo.isVolatile = base.type.isVolatile;
+            elemTypeInfo.pointeeVolatile = base.type.pointeeVolatile;
             
             if (elementType->isArrayTy() || elementType->isPointerTy())
             {
@@ -4712,17 +4720,18 @@ private:
 
             if (IsMultiLevelPointer(base.type))
             {
-                Value* outer = m_builder.CreateLoad(baseType, base.value);
+                Value* outer = m_builder.CreateLoad(baseType, base.value, base.type.isVolatile);
                 Value* slot = m_builder.CreateInBoundsGEP(m_builder.getPtrTy(), outer, index.value);
                 return TypedValue(slot, PeelPointerLevel(base.type));
             }
 
-            Value* ptr = m_builder.CreateLoad(baseType, base.value);
+            Value* ptr = m_builder.CreateLoad(baseType, base.value, base.type.isVolatile);
             Value* gep = m_builder.CreateInBoundsGEP(
                 base.type.pointeeType, ptr, index.value
             );
             
             TypeInfo elemTypeInfo(base.type.pointeeType, base.type.isUnsigned, base.type.isConst);
+            ApplyDerefVolatility(elemTypeInfo, base.type);
             
             if (base.type.pointeeType->isArrayTy() && base.type.functionInfo)
             {
@@ -4893,13 +4902,19 @@ private:
             object.value = SpillToTemporary(object.value, object.type.llvmType);
 
         if (object.type.llvmType->isStructTy())
-            return StructFieldPointer(object.value, object.type.llvmType, object.type.isConst, access->member, access->line);
+        {
+            TypedValue field = StructFieldPointer(object.value, object.type.llvmType, object.type.isConst, access->member, access->line);
+            field.type.isVolatile = field.type.isVolatile || object.type.isVolatile;
+            return field;
+        }
 
         if (IsStructPointer(object.type))
         {
             if (IsLValueNode(access->object.get()))
-                object.value = m_builder.CreateLoad(object.type.llvmType, object.value);
-            return StructFieldPointer(object.value, object.type.pointeeType, object.type.isConst, access->member, access->line);
+                object.value = m_builder.CreateLoad(object.type.llvmType, object.value, object.type.isVolatile);
+            TypedValue field = StructFieldPointer(object.value, object.type.pointeeType, object.type.isConst, access->member, access->line);
+            field.type.isVolatile = field.type.isVolatile || (!object.type.pointeeVolatile.empty() && object.type.pointeeVolatile[0]);
+            return field;
         }
 
         Error("Member access on non-struct type", access->line);
@@ -5086,7 +5101,7 @@ private:
             Error(std::string("Cannot ") + opName + " a constant", incDec->line);
 
         Type* type = lhs.type.llvmType;
-        Value* oldValue = m_builder.CreateLoad(type, lhs.value);
+        Value* oldValue = m_builder.CreateLoad(type, lhs.value, lhs.type.isVolatile);
         Value* newValue = nullptr;
 
         if (type->isPointerTy())
@@ -5109,7 +5124,7 @@ private:
         else
             Error(std::string("Cannot ") + opName + " a value of this type", incDec->line);
 
-        m_builder.CreateStore(newValue, lhs.value);
+        m_builder.CreateStore(newValue, lhs.value, lhs.type.isVolatile);
         TypeInfo resultType = lhs.type;
         resultType.isConst = false;
         return TypedValue(incDec->is_prefix ? newValue : oldValue, resultType);
@@ -5117,7 +5132,9 @@ private:
 
     TypeInfo AddressOfType(const TypeInfo& type)
     {
-        return TypeInfo(m_builder.getPtrTy(), type.isUnsigned, false, type.llvmType, nullptr, {false});
+        TypeInfo pointer(m_builder.getPtrTy(), type.isUnsigned, false, type.llvmType, nullptr, {false});
+        ApplyAddressVolatility(pointer, type);
+        return pointer;
     }
 
     TypedValue EvaluateUnaryExpr(UnaryExpr* unary)
@@ -5137,15 +5154,17 @@ private:
             if (IsMultiLevelPointer(ptr.type))
             {
                 TypeInfo inner = PeelPointerLevel(ptr.type);
-                return TypedValue(m_builder.CreateLoad(inner.llvmType, ptr.value), inner);
+                return TypedValue(m_builder.CreateLoad(inner.llvmType, ptr.value, inner.isVolatile), inner);
             }
 
             bool pointeeIsConst = false;
             if (!ptr.type.pointerConst.empty())
                 pointeeIsConst = ptr.type.isConst;
             
-            auto* loaded = m_builder.CreateLoad(ptr.type.pointeeType, ptr.value);
-            return TypedValue(loaded, TypeInfo(ptr.type.pointeeType, ptr.type.isUnsigned, pointeeIsConst));
+            TypeInfo pointee(ptr.type.pointeeType, ptr.type.isUnsigned, pointeeIsConst);
+            ApplyDerefVolatility(pointee, ptr.type);
+            auto* loaded = m_builder.CreateLoad(ptr.type.pointeeType, ptr.value, pointee.isVolatile);
+            return TypedValue(loaded, pointee);
         }
         
         if (unary->op == '-')
@@ -5221,7 +5240,7 @@ private:
                 }
                 
                 uint64_t size = m_module->getDataLayout().getTypeAllocSize(lhs.type.llvmType);
-                m_builder.CreateMemCpy(lhs.value, MaybeAlign(), rhs.value, MaybeAlign(), size);
+                m_builder.CreateMemCpy(lhs.value, MaybeAlign(), rhs.value, MaybeAlign(), size, lhs.type.isVolatile || rhs.type.isVolatile);
                 
                 return rhs;
             }
@@ -5230,7 +5249,7 @@ private:
             
             if (rhs.type != lhs.type)
                 rhs = CastValue(rhs, lhs.type, binary->line);
-            m_builder.CreateStore(rhs.value, lhs.value);
+            m_builder.CreateStore(rhs.value, lhs.value, lhs.type.isVolatile);
             return rhs;
         }
 
@@ -5256,7 +5275,7 @@ private:
                     Error("Cannot assign to constant expression", binary->line);
             }
             
-            TypedValue currentValue(m_builder.CreateLoad(lhs.type.llvmType, lhs.value), lhs.type);
+            TypedValue currentValue(m_builder.CreateLoad(lhs.type.llvmType, lhs.value, lhs.type.isVolatile), lhs.type);
             TypedValue rhs = EvaluateRValue(binary->right.get());
             
             char opChar;
@@ -5280,7 +5299,7 @@ private:
             {
                 if (auto result = TryPointerArithmetic(opChar, currentValue, rhs))
                 {
-                    m_builder.CreateStore(result->value, lhs.value);
+                    m_builder.CreateStore(result->value, lhs.value, lhs.type.isVolatile);
                     return *result;
                 }
             }
@@ -5322,7 +5341,7 @@ private:
             if (resultValue.type != lhs.type)
                 resultValue = CastValue(resultValue, lhs.type, binary->line);
             
-            m_builder.CreateStore(resultValue.value, lhs.value);
+            m_builder.CreateStore(resultValue.value, lhs.value, lhs.type.isVolatile);
             return resultValue;
         }
 
@@ -5471,6 +5490,43 @@ private:
     }
 
     TypeInfo ResolveType(TypeNode* node)
+    {
+        TypeInfo type = ResolveTypeBase(node);
+        bool mentionsVolatile = node->is_volatile;
+        for (bool v : node->pointer_volatile)
+            mentionsVolatile = mentionsVolatile || v;
+        if (!mentionsVolatile || node->is_function_type)
+            return type;
+
+        std::vector<bool> levels;
+        levels.push_back(node->is_volatile);
+        for (int i = 0; i < node->pointer_depth; i++)
+            levels.push_back(i < (int)node->pointer_volatile.size() && node->pointer_volatile[i]);
+        type.isVolatile = levels.back();
+        type.pointeeVolatile.assign(levels.rbegin() + 1, levels.rend());
+        return type;
+    }
+
+    static void ApplyDerefVolatility(TypeInfo& target, const TypeInfo& pointer)
+    {
+        target.isVolatile = !pointer.pointeeVolatile.empty() && pointer.pointeeVolatile[0];
+        if (pointer.pointeeVolatile.size() > 1)
+            target.pointeeVolatile.assign(pointer.pointeeVolatile.begin() + 1, pointer.pointeeVolatile.end());
+        else
+            target.pointeeVolatile.clear();
+    }
+
+    static void ApplyAddressVolatility(TypeInfo& pointer, const TypeInfo& target)
+    {
+        pointer.isVolatile = false;
+        pointer.pointeeVolatile.clear();
+        if (!target.isVolatile && std::find(target.pointeeVolatile.begin(), target.pointeeVolatile.end(), true) == target.pointeeVolatile.end())
+            return;
+        pointer.pointeeVolatile.push_back(target.isVolatile);
+        pointer.pointeeVolatile.insert(pointer.pointeeVolatile.end(), target.pointeeVolatile.begin(), target.pointeeVolatile.end());
+    }
+
+    TypeInfo ResolveTypeBase(TypeNode* node)
     {
         ResolveArrayDims(node);
         if (node->is_function_type)
