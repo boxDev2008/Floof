@@ -92,7 +92,7 @@
         },
         {
           "name": "keyword.other.flooflang",
-          "match": "\\b(using|require|pub|struct|enum|const|extern|typename|new|free|attrdef)\\b"
+          "match": "\\b(using|require|pub|struct|enum|const|extern|typename|new|free|attrdef|static_assert)\\b"
         },
         {
           "name": "constant.language.boolean.flooflang",
@@ -119,20 +119,32 @@
     "numbers": {
       "patterns": [
         {
+          "name": "constant.numeric.float.hex.flooflang",
+          "match": "\\b0[xX][0-9a-fA-F_]*(\\.[0-9a-fA-F_]+)?[pP][+-]?[0-9_]+[fF]?\\b"
+        },
+        {
           "name": "constant.numeric.hex.flooflang",
-          "match": "\\b0[xX][0-9a-fA-F]+([uUlL]+)?\\b"
+          "match": "\\b0[xX][0-9a-fA-F_]+([uUlL]+)?\\b"
+        },
+        {
+          "name": "constant.numeric.binary.flooflang",
+          "match": "\\b0[bB][01_]+([uUlL]+)?\\b"
+        },
+        {
+          "name": "constant.numeric.octal.flooflang",
+          "match": "\\b0[oO][0-7_]+([uUlL]+)?\\b"
         },
         {
           "name": "constant.numeric.float.flooflang",
-          "match": "\\b-?[0-9]+\\.[0-9]+([eE][+-]?[0-9]+)?[fF]?\\b"
+          "match": "\\b-?[0-9][0-9_]*\\.[0-9_]+([eE][+-]?[0-9_]+)?[fF]?\\b"
         },
         {
           "name": "constant.numeric.float.flooflang",
-          "match": "\\b-?[0-9]+[eE][+-]?[0-9]+[fF]?\\b"
+          "match": "\\b-?[0-9][0-9_]*[eE][+-]?[0-9_]+[fF]?\\b"
         },
         {
           "name": "constant.numeric.integer.flooflang",
-          "match": "\\b-?[0-9]+([uUlL]+)?\\b"
+          "match": "\\b-?[0-9][0-9_]*([uUlL]+)?\\b"
         }
       ]
     },

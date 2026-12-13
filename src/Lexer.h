@@ -5,6 +5,8 @@
 #include <unordered_map>
 #include <algorithm>
 #include <cstdint>
+#include <cstdio>
+#include <cstdlib>
 
 enum TokenType
 {
@@ -122,83 +124,125 @@ private:
         return {TokenType_Identifier, value, token_line};
     }
 
+    template <typename Pred>
+    void readDigits(std::string& value, Pred isDigit)
+    {
+        while (current && (isDigit(current) || (current == '_' && isDigit(peek()))))
+        {
+            if (current != '_')
+                value += current;
+            advance();
+        }
+    }
+
+    static std::string formatFloat(double d)
+    {
+        char buf[64];
+        snprintf(buf, sizeof(buf), "%.17g", d);
+        std::string out = buf;
+        if (out.find_first_of(".eEni") == std::string::npos)
+            out += ".0";
+        return out;
+    }
+
     Token readNumber()
     {
         int token_line = line;
         std::string value;
         value.reserve(16);
-        
-        if (current == '0' && (peek() == 'x' || peek() == 'X'))
+        auto isDec = [](char c) { return std::isdigit((unsigned char)c) != 0; };
+        auto isHex = [](char c) { return std::isxdigit((unsigned char)c) != 0; };
+
+        char base = current == '0' ? (char)std::tolower((unsigned char)peek()) : 0;
+        if (base == 'x')
         {
-            value += current;
             advance();
-            value += current;
             advance();
-            
-            while (current && std::isxdigit(current))
+            std::string digits;
+            readDigits(digits, isHex);
+            std::string fraction;
+            bool isFloat = false;
+            if (current == '.' && isHex(peek()))
             {
-                value += current;
+                isFloat = true;
                 advance();
+                readDigits(fraction, isHex);
             }
+            if (current == 'p' || current == 'P')
+            {
+                isFloat = true;
+                std::string exponent = "p";
+                advance();
+                if (current == '+' || current == '-')
+                {
+                    exponent += current;
+                    advance();
+                }
+                readDigits(exponent, isDec);
+                fraction = (fraction.empty() ? "" : "." + fraction) + exponent;
+            }
+            else if (isFloat)
+                fraction = "." + fraction + "p0";
+            if (isFloat)
+                value = formatFloat(std::strtod(("0x" + digits + fraction).c_str(), nullptr));
+            else
+                value = "0x" + digits;
         }
-        else if (current == '0' && std::isdigit(peek()))
+        else if (base == 'b' && (peek(2) == '0' || peek(2) == '1'))
+        {
+            advance();
+            advance();
+            std::string digits;
+            readDigits(digits, [](char c) { return c == '0' || c == '1'; });
+            value = std::to_string(std::stoull(digits, nullptr, 2));
+        }
+        else if (base == 'o' && peek(2) >= '0' && peek(2) <= '7')
+        {
+            advance();
+            advance();
+            value = "0";
+            readDigits(value, [](char c) { return c >= '0' && c <= '7'; });
+        }
+        else if (current == '0' && std::isdigit((unsigned char)peek()))
         {
             value += current;
             advance();
-            
-            while (current && (current >= '0' && current <= '7'))
-            {
-                value += current;
-                advance();
-            }
+            readDigits(value, [](char c) { return c >= '0' && c <= '7'; });
         }
         else
         {
-            while (current && std::isdigit(current))
+            readDigits(value, isDec);
+
+            if (current == '.' && peek() != '.')
             {
                 value += current;
                 advance();
+                readDigits(value, isDec);
             }
-            
-            if (current == '.')
+
+            if (current == 'e' || current == 'E')
             {
                 value += current;
                 advance();
-                
-                while (current && std::isdigit(current))
+
+                if (current == '+' || current == '-')
                 {
                     value += current;
                     advance();
                 }
-            }
-            
-            if (current && (current == 'e' || current == 'E'))
-            {
-                value += current;
-                advance();
-                
-                if (current && (current == '+' || current == '-'))
-                {
-                    value += current;
-                    advance();
-                }
-                
-                while (current && std::isdigit(current))
-                {
-                    value += current;
-                    advance();
-                }
+
+                readDigits(value, isDec);
             }
         }
-        
-        while (current && (std::tolower(current) == 'u' || 
-                        std::tolower(current) == 'l' || 
+
+        while (current && (std::tolower(current) == 'u' ||
+                        std::tolower(current) == 'l' ||
                         std::tolower(current) == 'f'))
         {
             value += current;
             advance();
         }
-        
+
         return {TokenType_Number, value, token_line};
     }
 

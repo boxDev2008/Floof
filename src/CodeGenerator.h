@@ -193,11 +193,13 @@ public:
 
         RegisterBuiltinTypes();
         IndexDecls(moduleName, moduleTable);
+        IndexOwnConstants(ast);
         RegisterAliases(ast);
         RegisterEnums(ast);
         RegisterStructs(ast);
         DeclareUserFunctions(ast);
         DeclareGlobalVariables(ast);
+        CheckStaticAsserts(ast);
         DefineUserFunctionBodies(ast);
         DefineGlobalInitializer();
         DefineGenericInstanceBodies();
@@ -405,8 +407,41 @@ private:
             globalVar->setAlignment(Align(AttributeResolver::AlignValue(*align)));
         if (FindAttribute(decl->attributes, "thread_local"))
             globalVar->setThreadLocal(true);
+        if (IsTopLevelConst(decl->type.get()) && decl->init && !FindAttribute(decl->attributes, "thread_local"))
+        {
+            try
+            {
+                bool runtime = false;
+                Constant* initializer = GlobalInitializer(decl, type, runtime);
+                if (!runtime)
+                {
+                    globalVar->setInitializer(initializer);
+                    globalVar->setLinkage(GlobalValue::AvailableExternallyLinkage);
+                }
+            }
+            catch (const std::runtime_error&) {}
+        }
         m_globals.vars[name] = {type, globalVar, IsTopLevelConst(decl->type.get())};
         return globalVar;
+    }
+
+    void IndexOwnConstants(const ModuleAST& ast)
+    {
+        for (const auto& decl : ast.globals)
+            if (decl->type && IsTopLevelConst(decl->type.get()))
+                m_globals.pendingConstants[QualifyName(decl->ns, decl->name)] = decl.get();
+    }
+
+    void DeclarePendingConstant(const std::string& key)
+    {
+        auto it = m_globals.pendingConstants.find(key);
+        if (it == m_globals.pendingConstants.end())
+            return;
+        const GlobalVarDecl* decl = it->second;
+        m_globals.pendingConstants.erase(it);
+        m_globals.declaring.insert(key);
+        DeclareGlobal(decl);
+        m_globals.declaring.erase(key);
     }
 
     struct ScopeGuard
@@ -438,6 +473,8 @@ private:
 
         auto probe = [&](const std::string& key) -> Entry* {
             ImportIndexed(key, kind);
+            if (kind == DeclKind::Global)
+                DeclarePendingConstant(key);
             auto it = table.find(key);
             if (it == table.end())
                 return nullptr;
@@ -805,6 +842,19 @@ private:
     {
         for (const auto& decl : ast.globals)
         {
+            const std::string name = QualifyName(decl->ns, decl->name);
+            if (m_globals.vars.count(name))
+                continue;
+            if (m_globals.pendingConstants.count(name))
+                DeclarePendingConstant(name);
+            else
+                DeclareGlobal(decl.get());
+        }
+    }
+
+    void DeclareGlobal(const GlobalVarDecl* decl)
+    {
+        {
             ScopeGuard guard(*this, decl->ns);
             const std::string name = QualifyName(decl->ns, decl->name);
             TypeInfo type;
@@ -818,13 +868,13 @@ private:
                     Error("Array size can only be inferred from an array literal initializer", decl->line);
 
                 type = ResolveTypeWithInferredSize(decl->type.get(), arrInit->fields.size());
-                initializer = GlobalInitializer(decl.get(), type, runtimeInit);
+                initializer = GlobalInitializer(decl, type, runtimeInit);
             }
             else if (decl->type)
             {
                 type = ResolveType(decl->type.get());
                 if (decl->init)
-                    initializer = GlobalInitializer(decl.get(), type, runtimeInit);
+                    initializer = GlobalInitializer(decl, type, runtimeInit);
                 else if (type.llvmType->isStructTy() && FindStructInfo(type.llvmType))
                 {
                     StructInit emptyInit;
@@ -856,9 +906,28 @@ private:
             if (runtimeInit)
             {
                 globalVar->setConstant(false);
-                m_globals.runtimeInits.push_back({decl.get(), globalVar, type});
+                m_globals.runtimeInits.push_back({decl, globalVar, type});
             }
         }
+    }
+
+    static bool DottedName(ExprNode* node, std::string& out)
+    {
+        if (auto* id = dynamic_cast<Identifier*>(node))
+        {
+            if (!id->generic_args.empty())
+                return false;
+            out = id->name;
+            return true;
+        }
+        if (auto* member = dynamic_cast<MemberAccess*>(node))
+        {
+            if (!member->generic_args.empty() || !DottedName(member->object.get(), out))
+                return false;
+            out += "." + member->member;
+            return true;
+        }
+        return false;
     }
 
     TypedValue EvaluateConstantExpr(ExprNode* node, const TypeInfo* expectedType = nullptr)
@@ -890,6 +959,9 @@ private:
             if (auto typeId = TryTypeNameAsValue(id))
                 return *typeId;
             
+            for (const auto& key : m_globals.declaring)
+                if (key == id->name || (key.size() > id->name.size() && key.compare(key.size() - id->name.size() - 1, std::string::npos, "." + id->name) == 0))
+                    Error("'" + id->name + "' depends on its own value", id->line);
             Error("Cannot use variable in constant expression: " + id->name, id->line);
         }
 
@@ -967,6 +1039,13 @@ private:
             TypeInfo targetType = ResolveType(cast->target_type.get());
             
             Constant* constOperand = llvm::cast<Constant>(operand.value);
+            if (targetType.functionInfo && !operand.type.functionInfo && targetType.llvmType->isPointerTy())
+            {
+                if (operand.type.llvmType->isPointerTy())
+                    return TypedValue(constOperand, targetType);
+                if (operand.type.llvmType->isIntegerTy() && !operand.type.llvmType->isIntegerTy(1))
+                    return TypedValue(ConstantExpr::getIntToPtr(constOperand, targetType.llvmType), targetType);
+            }
             Constant* result = ConstantCast(constOperand, operand.type, targetType, cast->line);
             
             return TypedValue(result, targetType);
@@ -1009,6 +1088,22 @@ private:
                 }
                 
                 return negated;
+            }
+            if (unary->op == '!')
+            {
+                TypedValue operand = EvaluateConstantExpr(unary->operand.get());
+                bool value = llvm::cast<Constant>(operand.value)->isNullValue();
+                return TypedValue(m_builder.getInt1(value), TypeInfo(m_builder.getInt1Ty(), false));
+            }
+            if (unary->op == '&')
+            {
+                auto* id = dynamic_cast<Identifier*>(unary->operand.get());
+                Variable* global = id && id->generic_args.empty() ? FindSymbol(m_globals.vars, id->name) : nullptr;
+                if (global && isa<GlobalVariable>(global->storage))
+                    return TypedValue(global->storage, AddressOfType(global->type));
+                if (m_globals.allowRuntimeInit)
+                    throw NeedsRuntimeInit{};
+                Error("Only the address of a global variable is a constant", unary->line);
             }
             if (unary->op == '~')
             {
@@ -1124,15 +1219,19 @@ private:
         {
             if (auto enumValue = TryEnumValue(member, expectedType))
                 return *enumValue;
+            std::string dotted;
+            if (member->generic_args.empty() && DottedName(member, dotted) && FindSymbol(m_globals.vars, dotted))
+            {
+                Identifier qualified;
+                qualified.name = dotted;
+                qualified.line = member->line;
+                return EvaluateConstantExpr(&qualified, expectedType);
+            }
             Error("Expected constant expression", member->line);
         }
 
         if (auto* sizeofExpr = dynamic_cast<SizeofExpr*>(node))
-        {
-            TypeInfo type = ResolveType(sizeofExpr->type.get());
-            uint64_t size = m_module->getDataLayout().getTypeAllocSize(type.llvmType);
-            return TypedValue(m_builder.getInt64(size), TypeInfo(m_builder.getInt64Ty(), true));
-        }
+            return SizeofValue(sizeofExpr);
 
         if (auto* binary = dynamic_cast<BinaryExpr*>(node))
         {
@@ -1146,17 +1245,39 @@ private:
             lhsConst = ConstantCast(lhsConst, lhs.type, commonType, binary->line);
             rhsConst = ConstantCast(rhsConst, rhs.type, commonType, binary->line);
             
+            const bool isFloat = commonType.llvmType->isFloatingPointTy();
+            const bool isSigned = !commonType.isUnsigned;
+            auto fold = [&](llvm::Instruction::BinaryOps op) {
+                return llvm::ConstantFoldBinaryInstruction(op, lhsConst, rhsConst);
+            };
+            auto compare = [&](CmpInst::Predicate fp, CmpInst::Predicate si, CmpInst::Predicate ui) {
+                Constant* c = llvm::ConstantFoldCompareInstruction(isFloat ? fp : (isSigned ? si : ui), lhsConst, rhsConst);
+                if (!c)
+                    Error("Could not fold comparison in constant expression", binary->line);
+                return TypedValue(c, TypeInfo(m_builder.getInt1Ty(), false));
+            };
+            if (!isFloat && (binary->op == '/' || binary->op == '%') && rhsConst->isNullValue())
+                Error("Division by zero in constant expression", binary->line);
+
             Constant* result = nullptr;
             switch (binary->op)
             {
-                case '+': result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::Add,  lhsConst, rhsConst); break;
-                case '-': result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::Sub,  lhsConst, rhsConst); break;
-                case '*': result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::Mul,  lhsConst, rhsConst); break;
-                case '|': result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::Or,   lhsConst, rhsConst); break;
-                case '&': result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::And,  lhsConst, rhsConst); break;
-                case '^': result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::Xor,  lhsConst, rhsConst); break;
-                case TokenType_LeftShift:  result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::Shl,  lhsConst, rhsConst); break;
-                case TokenType_RightShift: result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::LShr, lhsConst, rhsConst); break;
+                case '+': result = fold(isFloat ? Instruction::FAdd : Instruction::Add); break;
+                case '-': result = fold(isFloat ? Instruction::FSub : Instruction::Sub); break;
+                case '*': result = fold(isFloat ? Instruction::FMul : Instruction::Mul); break;
+                case '/': result = fold(isFloat ? Instruction::FDiv : (isSigned ? Instruction::SDiv : Instruction::UDiv)); break;
+                case '%': result = fold(isFloat ? Instruction::FRem : (isSigned ? Instruction::SRem : Instruction::URem)); break;
+                case '|': result = fold(Instruction::Or); break;
+                case '&': result = fold(Instruction::And); break;
+                case '^': result = fold(Instruction::Xor); break;
+                case TokenType_LeftShift:  result = fold(Instruction::Shl); break;
+                case TokenType_RightShift: result = fold(isSigned ? Instruction::AShr : Instruction::LShr); break;
+                case TokenType_EqualEqual:   return compare(CmpInst::FCMP_OEQ, CmpInst::ICMP_EQ, CmpInst::ICMP_EQ);
+                case TokenType_NotEqual:     return compare(CmpInst::FCMP_UNE, CmpInst::ICMP_NE, CmpInst::ICMP_NE);
+                case '<':                    return compare(CmpInst::FCMP_OLT, CmpInst::ICMP_SLT, CmpInst::ICMP_ULT);
+                case TokenType_LessEqual:    return compare(CmpInst::FCMP_OLE, CmpInst::ICMP_SLE, CmpInst::ICMP_ULE);
+                case '>':                    return compare(CmpInst::FCMP_OGT, CmpInst::ICMP_SGT, CmpInst::ICMP_UGT);
+                case TokenType_GreaterEqual: return compare(CmpInst::FCMP_OGE, CmpInst::ICMP_SGE, CmpInst::ICMP_UGE);
                 case TokenType_AndAnd:
                 case TokenType_OrOr:
                 {
@@ -1166,6 +1287,11 @@ private:
                 }
                 default: Error("Unsupported binary operator in constant expression", binary->line);
             }
+            if (!result)
+                Error("Could not fold constant expression", binary->line);
+            if (expectedType && *expectedType != commonType &&
+                (expectedType->llvmType->isIntegerTy() || expectedType->llvmType->isFloatingPointTy()))
+                return TypedValue(ConstantCast(result, commonType, *expectedType, binary->line), *expectedType);
             return TypedValue(result, commonType);
         }
         
@@ -1183,6 +1309,23 @@ private:
         Error("Invalid constant expression for global variable", node->line);
     }
 
+    void CheckStaticAssert(StaticAssertStmt* check)
+    {
+        ScopeGuard guard(*this, check->ns);
+        TypedValue value = EvaluateConstantExpr(check->condition.get());
+        auto* result = llvm::dyn_cast<ConstantInt>(value.value);
+        if (!result)
+            Error("static_assert needs a constant condition", check->line);
+        if (result->isZero())
+            Error(check->message.empty() ? "static_assert failed" : "static_assert failed: " + check->message, check->line);
+    }
+
+    void CheckStaticAsserts(const ModuleAST& ast)
+    {
+        for (const auto& check : ast.static_asserts)
+            CheckStaticAssert(check.get());
+    }
+
     // Thrown while folding a global's initializer that can only be computed at run time.
     struct NeedsRuntimeInit {};
 
@@ -1196,22 +1339,26 @@ private:
     // Fold a global's initializer, or zero it and queue it for the startup initializer when it can't be folded.
     Constant* GlobalInitializer(const GlobalVarDecl* decl, const TypeInfo& type, bool& runtime)
     {
+        const bool saved = m_globals.allowRuntimeInit;
         m_globals.allowRuntimeInit = true;
         try
         {
             TypedValue value = EvaluateConstantExpr(decl->init.get(), &type);
-            m_globals.allowRuntimeInit = false;
-            return cast<Constant>(value.value);
+            m_globals.allowRuntimeInit = saved;
+            Constant* result = cast<Constant>(value.value);
+            if (value.type.llvmType != type.llvmType)
+                result = ConstantCast(result, value.type, type, decl->line);
+            return result;
         }
         catch (const NeedsRuntimeInit&)
         {
-            m_globals.allowRuntimeInit = false;
+            m_globals.allowRuntimeInit = saved;
             runtime = true;
             return Constant::getNullValue(type.llvmType);
         }
         catch (...)
         {
-            m_globals.allowRuntimeInit = false;
+            m_globals.allowRuntimeInit = saved;
             throw;
         }
     }
@@ -3017,7 +3164,7 @@ private:
         return TypeInfo(arrayType, baseType.isUnsigned, false, baseType.pointeeType, nullptr, baseType.pointerConst);
     }
 
-    TypeInfo InferExprType(ExprNode* expr)
+    TypeInfo InferExprType(ExprNode* expr, bool storage = false)
     {
         Function* func = m_builder.GetInsertBlock()->getParent();
         auto savedIP = m_builder.saveIP();
@@ -3025,7 +3172,7 @@ private:
 
         BasicBlock* scratch = BasicBlock::Create(m_context, "infer", func);
         m_builder.SetInsertPoint(scratch);
-        TypeInfo type = EvaluateRValue(expr).type;
+        TypeInfo type = storage ? EvaluateLValue(expr).type : EvaluateRValue(expr).type;
         m_builder.restoreIP(savedIP);
 
         std::vector<BasicBlock*> generated;
@@ -3040,6 +3187,50 @@ private:
             bb->eraseFromParent();
 
         return type;
+    }
+
+    TypeInfo InferExprTypeAnywhere(ExprNode* expr, bool storage)
+    {
+        if (m_builder.GetInsertBlock() && m_builder.GetInsertBlock()->getParent())
+            return InferExprType(expr, storage);
+
+        auto savedIP = m_builder.saveIP();
+        Function* temp = Function::Create(FunctionType::get(m_builder.getVoidTy(), false),
+            Function::InternalLinkage, "__floof.infer", m_module.get());
+        m_builder.SetInsertPoint(BasicBlock::Create(m_context, "entry", temp));
+        FunctionState savedFn = std::move(m_fn);
+        m_fn = {};
+        m_fn.scopes.push_back(Scope{ -1, 0 });
+        auto restore = [&]() {
+            m_fn = std::move(savedFn);
+            temp->eraseFromParent();
+            m_builder.restoreIP(savedIP);
+        };
+        TypeInfo type;
+        try
+        {
+            type = InferExprType(expr, storage);
+        }
+        catch (...)
+        {
+            restore();
+            throw;
+        }
+        restore();
+        return type;
+    }
+
+    TypedValue SizeofValue(SizeofExpr* expr)
+    {
+        TypeInfo type;
+        if (expr->type && (!expr->operand || (!IsValueName(expr->type->name) && IsTypeName(expr->type->name))))
+            type = ResolveType(expr->type.get());
+        else
+            type = InferExprTypeAnywhere(expr->operand.get(), IsLValueNode(expr->operand.get()));
+        if (type.llvmType->isVoidTy())
+            Error("sizeof of a value with no type", expr->line);
+        uint64_t size = m_module->getDataLayout().getTypeAllocSize(type.llvmType);
+        return TypedValue(m_builder.getInt64(size), TypeInfo(m_builder.getInt64Ty(), true));
     }
 
     void GenerateVarDeclHosingAlloc(VarDecl *decl)
@@ -3141,6 +3332,8 @@ private:
                 GenerateExprStmt(s);
             else if (auto* s = dynamic_cast<ReturnStmt*>(stmt.get()))
                 GenerateReturn(s, returnType);
+            else if (auto* s = dynamic_cast<StaticAssertStmt*>(stmt.get()))
+                CheckStaticAssert(s);
             else if (auto* s = dynamic_cast<IfStmt*>(stmt.get()))
             {
                 m_fn.currentScope = ++m_fn.scopeCount;
@@ -4035,12 +4228,7 @@ private:
         }
 
         if (auto* sizeofExpr = dynamic_cast<SizeofExpr*>(node))
-        {
-            TypeInfo type = ResolveType(sizeofExpr->type.get());
-            uint64_t size = m_module->getDataLayout().getTypeAllocSize(type.llvmType);
-            auto* val = m_builder.getInt64(size);
-            return TypedValue(val, TypeInfo(m_builder.getInt64Ty(), true));
-        }
+            return SizeofValue(sizeofExpr);
         
         if (auto* cast = dynamic_cast<CastExpr*>(node))
             return EvaluateCast(cast);
@@ -4162,6 +4350,14 @@ private:
                 Error("Cannot cast 'any' to void", cast->line);
             Value* data = m_builder.CreateExtractValue(operand.value, 1);
             return TypedValue(m_builder.CreateLoad(targetType.llvmType, data), targetType);
+        }
+
+        if (targetType.functionInfo && !operand.type.functionInfo && targetType.llvmType->isPointerTy())
+        {
+            if (operand.type.llvmType->isPointerTy())
+                return TypedValue(operand.value, targetType);
+            if (operand.type.llvmType->isIntegerTy() && !operand.type.llvmType->isIntegerTy(1))
+                return TypedValue(m_builder.CreateIntToPtr(operand.value, targetType.llvmType), targetType);
         }
 
         return CastValue(operand, targetType, cast->line);
@@ -4919,25 +5115,17 @@ private:
         return TypedValue(incDec->is_prefix ? newValue : oldValue, resultType);
     }
 
+    TypeInfo AddressOfType(const TypeInfo& type)
+    {
+        return TypeInfo(m_builder.getPtrTy(), type.isUnsigned, false, type.llvmType, nullptr, {false});
+    }
+
     TypedValue EvaluateUnaryExpr(UnaryExpr* unary)
     {
         if (unary->op == '&')
         {
             TypedValue lval = EvaluateLValue(unary->operand.get());
-            
-            std::vector<bool> ptrConst;
-            ptrConst.push_back(false);
-            
-            TypeInfo ptrType(
-                m_builder.getPtrTy(),
-                false,
-                false,
-                lval.type.llvmType,
-                nullptr,
-                ptrConst
-            );
-
-            return TypedValue(lval.value, ptrType);
+            return TypedValue(lval.value, AddressOfType(lval.type));
         }
         
         if (unary->op == '*')
@@ -5265,8 +5453,26 @@ private:
         return std::nullopt;
     }
     
+    void ResolveArrayDims(TypeNode* node)
+    {
+        for (size_t i = 0; i < node->array_dimensions.size(); i++)
+        {
+            if (node->array_dimensions[i] != -2)
+                continue;
+            TypedValue size = EvaluateConstantExpr(node->dimension_exprs[i].get());
+            auto* constant = llvm::dyn_cast<ConstantInt>(size.value);
+            if (!constant)
+                Error("Array size must be a constant integer", node->line);
+            int64_t value = size.type.isUnsigned ? (int64_t)constant->getZExtValue() : constant->getSExtValue();
+            if (value < 0 || value > INT32_MAX)
+                Error("Array size must be between 0 and " + std::to_string(INT32_MAX) + ", got " + std::to_string(value), node->line);
+            node->array_dimensions[i] = (int)value;
+        }
+    }
+
     TypeInfo ResolveType(TypeNode* node)
     {
+        ResolveArrayDims(node);
         if (node->is_function_type)
         {
             TypeInfo returnType = node->return_type ?
@@ -5820,6 +6026,8 @@ private:
     {
         std::unordered_map<std::string, Variable> vars;
         std::vector<RuntimeGlobalInit> runtimeInits;
+        std::unordered_map<std::string, const GlobalVarDecl*> pendingConstants;
+        std::set<std::string> declaring;
         bool allowRuntimeInit = false;
     };
 

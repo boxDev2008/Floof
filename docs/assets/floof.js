@@ -1,7 +1,7 @@
 (() => {
   const CONTROL = new Set(["if", "else", "while", "for", "match", "is", "break", "continue", "return", "do"]);
   const KEYWORDS = new Set(["module", "using", "as", "require", "pub", "struct", "enum", "const", "extern", "typename", "new", "free", "attrdef"]);
-  const BUILTINS = new Set(["cast", "sizeof", "typeof"]);
+  const BUILTINS = new Set(["cast", "sizeof", "typeof", "static_assert"]);
   const LITERALS = new Set(["true", "false", "null"]);
   const PRIMITIVES = new Set(["void", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "bool", "char", "usize", "ssize", "any", "typeid"]);
   const CONSTRAINTS = new Set(["integer", "signed", "unsigned", "float", "numeric", "pointer"]);
@@ -11,7 +11,7 @@
     ["string", /"(?:\\.|[^"\\\n])*"?/y],
     ["string", /'(?:\\.|[^'\\\n])'/y],
     ["attr", /@[A-Za-z_]\w*/y],
-    ["number", /0[xX][0-9a-fA-F]+[uUlL]*|\d+\.\d+(?:[eE][+-]?\d+)?[fF]?|\d+[eE][+-]?\d+[fF]?|\d+[uUlLfF]*/y],
+    ["number", /0[xX][0-9a-fA-F_]*(?:\.[0-9a-fA-F_]+)?[pP][+-]?[\d_]+[fF]?|0[xX][0-9a-fA-F_]+[uUlL]*|0[bB][01_]+[uUlL]*|0[oO][0-7_]+[uUlL]*|\d[\d_]*\.[\d_]+(?:[eE][+-]?[\d_]+)?[fF]?|\d[\d_]*[eE][+-]?[\d_]+[fF]?|\d[\d_]*[uUlLfF]*/y],
     ["ident", /[A-Za-z_]\w*/y],
     ["ws", /\s+/y],
     ["op", /\.\.|==|!=|<=|>=|&&|\|\||\+\+|--|\+=|-=|\*=|\/=|%=|<<|>>|[-+*\/%=<>!&|^~?:]/y],

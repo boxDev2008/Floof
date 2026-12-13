@@ -151,6 +151,7 @@ static llvm::TargetMachine* makeTargetMachine(OptLevel level = OptLevel::None)
         throw std::runtime_error("Target lookup failed: " + error);
 
     llvm::TargetOptions opt;
+    opt.UseInitArray = true;
     return target->createTargetMachine(
         llvm::Triple(triple), "generic", "", opt,
         llvm::Reloc::PIC_, llvm::CodeModel::Small, codeGenLevel(level));

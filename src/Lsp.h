@@ -150,6 +150,16 @@ inline std::string PayloadToString(const EnumValue& v)
     return s + ")";
 }
 
+inline std::string ExprToString(const ExprNode* e, int depth);
+
+inline std::string DimensionText(const TypeNode* t, size_t i)
+{
+    int d = t->array_dimensions[i];
+    if (d == -2 && i < t->dimension_exprs.size() && t->dimension_exprs[i])
+        return "[" + ExprToString(t->dimension_exprs[i].get(), 0) + "]";
+    return d < 0 ? "[]" : "[" + std::to_string(d) + "]";
+}
+
 inline std::string TypeToString(const TypeNode* t)
 {
     if (!t)
@@ -163,8 +173,8 @@ inline std::string TypeToString(const TypeNode* t)
         for (size_t i = 0; i < t->param_types.size(); i++)
             s += (i ? ", " : "") + TypeToString(t->param_types[i].get());
         s += ")";
-        for (int d : t->array_dimensions)
-            s += d < 0 ? "[]" : "[" + std::to_string(d) + "]";
+        for (size_t i = 0; i < t->array_dimensions.size(); i++)
+            s += DimensionText(t, i);
         return s;
     }
     s += t->name;
@@ -181,8 +191,8 @@ inline std::string TypeToString(const TypeNode* t)
         if (i < (int)t->pointer_const.size() && t->pointer_const[i])
             s += " const";
     }
-    for (int d : t->array_dimensions)
-        s += d < 0 ? "[]" : "[" + std::to_string(d) + "]";
+    for (size_t i = 0; i < t->array_dimensions.size(); i++)
+        s += DimensionText(t, i);
     return s;
 }
 
@@ -261,7 +271,7 @@ inline std::string ExprToString(const ExprNode* e, int depth = 0)
     if (auto* c = dynamic_cast<const CastExpr*>(e))
         return "cast(" + TypeToString(c->target_type.get()) + ") " + sub(c->operand.get());
     if (auto* so = dynamic_cast<const SizeofExpr*>(e))
-        return "sizeof(" + TypeToString(so->type.get()) + ")";
+        return "sizeof(" + (so->type ? TypeToString(so->type.get()) : sub(so->operand.get())) + ")";
     if (auto* t = dynamic_cast<const TernaryExpr*>(e))
         return sub(t->condition.get()) + " ? " + sub(t->then_expr.get()) + " : " + sub(t->else_expr.get());
     if (auto* si = dynamic_cast<const StructInit*>(e))

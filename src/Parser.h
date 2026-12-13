@@ -58,9 +58,12 @@ inline bool HasAttribute(const AttributeList& list, const std::string& name)
     return FindAttribute(list, name) != nullptr;
 }
 
+struct ExprNode;
+
 struct TypeNode : ASTNode {
     std::string name;
     std::vector<int> array_dimensions;
+    std::vector<std::unique_ptr<ExprNode>> dimension_exprs;
     
     std::unique_ptr<TypeNode> return_type;
     std::vector<std::unique_ptr<TypeNode>> param_types;
@@ -156,6 +159,7 @@ struct StructInit : ExprNode {
 
 struct SizeofExpr : ExprNode {
     std::unique_ptr<TypeNode> type;
+    std::unique_ptr<ExprNode> operand;
 };
 
 struct NewExpr : ExprNode {
@@ -180,6 +184,13 @@ struct GlobalVarDecl : StmtNode {
     AttributeList attributes;
     const ModuleScope* ns = nullptr;
     bool is_pub = false;
+};
+
+struct StaticAssertStmt : StmtNode {
+    std::unique_ptr<ExprNode> condition;
+    std::string message;
+    AttributeList attributes;
+    const ModuleScope* ns = nullptr;
 };
 
 struct ExprStmt : StmtNode {
@@ -400,6 +411,7 @@ struct ModuleAST : ASTNode {
     std::vector<std::unique_ptr<GlobalVarDecl>> globals;
     std::vector<std::unique_ptr<ProcDecl>> procs;
     std::vector<std::unique_ptr<RequireDecl>> requires_;
+    std::vector<std::unique_ptr<StaticAssertStmt>> static_asserts;
     std::vector<std::unique_ptr<AttrDef>> attrdefs;
     AttributeList attributes;
 };
@@ -460,6 +472,8 @@ public:
             for (auto& d : module->globals)
                 Resolve(d->attributes, Decl_Global, name);
             for (auto& d : module->requires_)
+                Resolve(d->attributes, Decl_Require, name);
+            for (auto& d : module->static_asserts)
                 Resolve(d->attributes, Decl_Require, name);
 
             for (auto& def : module->attrdefs)
@@ -648,6 +662,7 @@ public:
             module.enums.clear();
             module.procs.clear();
             module.requires_.clear();
+            module.static_asserts.clear();
             module.globals.clear();
             module.aliases.clear();
             return;
@@ -656,6 +671,7 @@ public:
         FilterItems(module.enums);
         FilterItems(module.procs);
         FilterItems(module.requires_);
+        FilterItems(module.static_asserts);
         FilterItems(module.globals);
         FilterItems(module.aliases);
     }
@@ -866,6 +882,8 @@ private:
             RewriteExpr(e->operand);
         else if (auto* e = dynamic_cast<TypeofExpr*>(node))
             RewriteExpr(e->operand);
+        else if (auto* e = dynamic_cast<SizeofExpr*>(node))
+            RewriteExpr(e->operand);
         else if (auto* e = dynamic_cast<SpreadExpr*>(node))
             RewriteExpr(e->operand);
         else if (auto* e = dynamic_cast<TernaryExpr*>(node))
@@ -912,6 +930,8 @@ private:
             RewriteExpr(s->expr);
         else if (auto* s = dynamic_cast<ReturnStmt*>(stmt))
             RewriteExpr(s->value);
+        else if (auto* s = dynamic_cast<StaticAssertStmt*>(stmt))
+            RewriteExpr(s->condition);
         else if (auto* s = dynamic_cast<FreeStmt*>(stmt))
             RewriteExpr(s->value);
         else if (auto* s = dynamic_cast<BlockStmt*>(stmt))
@@ -1072,7 +1092,8 @@ public:
         if (!m_ns->path.empty())
             Fail("A file can only belong to one module", line);
         if (!module.usings.empty() || !module.structs.empty() || !module.enums.empty() || !module.aliases.empty() ||
-            !module.globals.empty() || !module.procs.empty() || !module.attrdefs.empty() || !module.requires_.empty())
+            !module.globals.empty() || !module.procs.empty() || !module.attrdefs.empty() || !module.requires_.empty() ||
+            !module.static_asserts.empty())
             Fail("The module declaration must come first in the file", line);
         m_ns->path = ParseModuleName("module");
         module.attributes = ParseAttributeList();
@@ -1173,6 +1194,17 @@ public:
                 if (is_pub)
                     Fail("'using' cannot be 'pub'", declLine);
                 ParseUsing(*module, declLine);
+            }
+            else if (Check(TokenType_Identifier) && m_current.value == "static_assert" && PeekIs('('))
+            {
+                if (is_pub)
+                    Fail("'static_assert' cannot be 'pub'", declLine);
+                Advance();
+                auto check = ParseStaticAssert(declLine);
+                check->attributes = ParseAttributeList();
+                check->ns = m_ns;
+                Expect(';', "Expected ';' after static_assert");
+                module->static_asserts.push_back(std::move(check));
             }
             else if (Match("require"))
             {
@@ -1315,11 +1347,25 @@ public:
         while (allowArrayDims && Match('['))
         {
             if (Match(']'))
+            {
                 type->array_dimensions.push_back(-1);
+                type->dimension_exprs.push_back(nullptr);
+            }
+            else if (Check(TokenType_Number) && PeekIs(']'))
+            {
+                Match(TokenType_Number);
+                std::string numeric;
+                if (ClassifyNumberLiteral(m_last.value, numeric) != NumberType::I32 || std::stoll(numeric, nullptr, 0) < 0)
+                    throw std::runtime_error("Array size must be a non-negative integer on line " +
+                        std::to_string(m_last.line) + " in module " + m_moduleName);
+                type->array_dimensions.push_back((int)std::stoll(numeric, nullptr, 0));
+                type->dimension_exprs.push_back(nullptr);
+                Expect(']', "Expected ']'");
+            }
             else
             {
-                Expect(TokenType_Number, "Expected array size");
-                type->array_dimensions.push_back(std::stoi(m_last.value));
+                type->array_dimensions.push_back(-2);
+                type->dimension_exprs.push_back(ParseTernary());
                 Expect(']', "Expected ']'");
             }
         }
@@ -1792,6 +1838,8 @@ public:
             auto str = std::make_unique<::StringLiteral>();
             str->line = primaryLine;
             str->value = m_last.value;
+            while (Match(TokenType_String))
+                str->value += m_last.value;
             return str;
         }
 
@@ -1846,8 +1894,10 @@ public:
             {
                 auto sizeofExpr = std::make_unique<SizeofExpr>();
                 sizeofExpr->line = primaryLine;
-                sizeofExpr->type = ParseType();
-                Expect(')', "Expected ')' after sizeof type");
+                auto operand = ParseTypeofOperand(false);
+                sizeofExpr->type = std::move(operand->type);
+                sizeofExpr->operand = std::move(operand->operand);
+                Expect(')', "Expected ')' after sizeof operand");
                 return sizeofExpr;
             }
             
@@ -1921,12 +1971,37 @@ public:
         return var;
     }
 
+    std::unique_ptr<StaticAssertStmt> ParseStaticAssert(uint32_t line)
+    {
+        auto check = std::make_unique<StaticAssertStmt>();
+        check->line = line;
+        Expect('(', "Expected '(' after static_assert");
+        check->condition = ParseExpr();
+        if (Match(','))
+        {
+            Expect(TokenType_String, "Expected a message string in static_assert");
+            check->message = m_last.value;
+            while (Match(TokenType_String))
+                check->message += m_last.value;
+        }
+        Expect(')', "Expected ')' after static_assert");
+        return check;
+    }
+
     std::unique_ptr<StmtNode> ParseStmt(void)
     {
         uint32_t stmtLine = CurrentLine();
 
         if (Check(TokenType_Identifier) && m_current.value == "using" && PeekIs(TokenType_Identifier))
             Fail("'using' goes at the top of the file, after the module declaration", stmtLine);
+
+        if (Check(TokenType_Identifier) && m_current.value == "static_assert" && PeekIs('('))
+        {
+            Advance();
+            auto check = ParseStaticAssert(stmtLine);
+            Expect(';', "Expected ';' after static_assert");
+            return check;
+        }
 
         if (Match("return"))
         {
@@ -2367,7 +2442,7 @@ private:
     static bool IsReservedWord(const std::string& word)
     {
         static const std::set<std::string> words = {
-            "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is",
+            "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "static_assert",
             "new", "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "struct",
             "enum", "pub", "extern", "typename", "attrdef", "require"
         };

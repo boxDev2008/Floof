@@ -86,7 +86,7 @@ pub i32 main()
 <p><code>println</code> replaces each <code>{}</code> with the next argument, whatever its type. <code>print</code> does the same without the newline. To print a literal brace, write <code>{{</code> or <code>}}</code>.</p>
 <p>The types you'll use most:</p>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">bool   char   i8  i16  i32  i64   u8  u16  u32  u64   usize  ssize   f32  f64</code></pre></div>
-<p>Text is <code>const char*</code>, a C string. Strings and characters understand the escapes <code>\n \t \r \0 \a \b \f \v \e \\ \' \"</code>, <code>\xHH</code> for a byte, and <code>\u{1F43E}</code> for a Unicode character (stored as UTF-8). Numbers can be written in hex, like <code>0xFF</code>.</p>
+<p>Text is <code>const char*</code>, a C string. Strings and characters understand the escapes <code>\n \t \r \0 \a \b \f \v \e \\ \' \"</code>, <code>\xHH</code> for a byte, and <code>\u{1F43E}</code> for a Unicode character (stored as UTF-8). Numbers can be written in hex (<code>0xFF</code>), binary (<code>0b1010</code>) or octal (<code>0o17</code>), with <code>_</code> between digits to group them (<code>1_000_000</code>). Hex floats such as <code>0x1.8p3</code> work like in C. Strings written next to each other are joined into one, so <code>"ab" "cd"</code> is <code>"abcd"</code>, which helps split long text over several lines.</p>
 <h2 id="3-loops-and-conditions"><span class="num">3.</span><span>Loops and conditions</span> <a class="anchor" href="#3-loops-and-conditions">#</a></h2>
 <p><code>if</code>, <code>while</code> and <code>for</code> take no parentheses around the condition, but the body always needs <code>{ }</code>.</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
@@ -182,7 +182,7 @@ pub i32 main()
 }</code></pre></div>
 <div class="code-output"><div class="out-head">output</div><pre>sum 10
 product 24</pre></div>
-<p>Arrays are written as <code>type[size] name</code>. With <code>i32[] values = { ... }</code>, the size is counted for you. A fixed array is passed to a function as a pointer to its first element, like in C, unless the parameter is itself an array type such as <code>i32[4]</code>. Then the whole array is copied, and functions can return arrays the same way.</p>
+<p>Arrays are written as <code>type[size] name</code>. With <code>i32[] values = { ... }</code>, the size is counted for you. The size can be any constant expression, so <code>const i32 N = 4;</code> lets you write <code>i32[N * 2] buffer;</code>. A fixed array is passed to a function as a pointer to its first element, like in C, unless the parameter is itself an array type such as <code>i32[4]</code>. Then the whole array is copied, and functions can return arrays the same way.</p>
 <h2 id="5-structs"><span class="num">5.</span><span>Structs</span> <a class="anchor" href="#5-structs">#</a></h2>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
 
@@ -723,6 +723,32 @@ abs(-7) = 7</pre></div>
 <p>The standard library already declares most of libc for you, in the module <code>libc</code>:</p>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using libc;
 usize n = libc.strlen("hello");</code></pre></div>
+<p>A few things help when you mirror C code. <code>sizeof</code> takes a type or a value: <code>sizeof(Header)</code>, <code>sizeof(headers)</code>, <code>sizeof(headers[0])</code>. It never runs the value, it only looks at its type. <code>static_assert</code> stops the build when a constant condition is false, which is a cheap way to check that a struct matches its C layout. It works at the top of a file and inside functions. A global can start out pointing at another global (<code>Header* first = &amp;headers[0];</code>), and a <code>void*</code> from <code>dlsym</code> or <code>GetProcAddress</code> becomes a function pointer with an explicit cast:</p>
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
+
+extern void* dlsym(void* handle, const char* name);
+
+struct Header @packed
+{
+    u8 tag;
+    u32 size;
+}
+
+static_assert(sizeof(Header) == 5, "Header must match the C layout");
+
+const i32 MAX_ITEMS = 16;
+Header[MAX_ITEMS * 2] headers;
+Header* first = &amp;headers[0];
+
+pub i32 main()
+{
+    i32 (const char*) c_puts = cast(i32 (const char*)) dlsym(null, "puts");
+    c_puts("called through dlsym");
+    println("{} headers, {} bytes", sizeof(headers) / sizeof(headers[0]), sizeof(headers));
+    return 0;
+}</code></pre></div>
+<div class="code-output"><div class="out-head">output</div><pre>called through dlsym
+32 headers, 160 bytes</pre></div>
 <h2 id="13-making-a-game-with-raylib"><span class="num">13.</span><span>Making a game with raylib</span> <a class="anchor" href="#13-making-a-game-with-raylib">#</a></h2>
 <p>The <code>vendor</code> library has ready-made bindings for <strong>raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui</strong>, the <strong>stb</strong> libraries and <strong>Magma</strong> (<code>mgapp</code> for windows and input, <code>mgfx</code> for graphics). Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
@@ -872,7 +898,9 @@ enum Dir { Up, Down }               Dir d = Dir.Up;
 enum Msg { Quit, Move(i32 x, i32 y) }   Msg m = Msg.Move(1, 2);
 
 // expressions
-cast(f32) count      sizeof(Vec2)      typeof(x) == i32      a &gt; b ? a : b
+cast(f32) count      sizeof(Vec2)      sizeof(x)      typeof(x) == i32      a &gt; b ? a : b
+0b1010_0101          0o17              0x1.8p3        "joined " "string"
+static_assert(sizeof(Vec2) == 8, "Vec2 layout");      i32 (i32) fn = cast(i32 (i32)) raw_ptr;
 typeinfo(Vec2).size  typeinfo(typeof(x)).name                 typeinfo(boxed).kind
 flags |= BIT;        mask &amp;= 0xFF;     x &lt;&lt;= 2;              "tab\t\x41\u{e9}"
 atomic_add(&amp;hits, 1)              atomic_compare_exchange(&amp;state, 0, 1)
