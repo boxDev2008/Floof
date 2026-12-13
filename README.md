@@ -34,7 +34,7 @@ struct Point
 
 pub i32 main()
 {
-    List<Point> points = list_new<Point>();
+    List<Point> points;
     list_push(&points, Point{ x: 1.0, y: 2.0 });
     list_push(&points, Point{ x: 3.5, y: -1.0 });
 

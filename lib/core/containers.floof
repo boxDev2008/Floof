@@ -24,11 +24,6 @@ pub struct List<T>
     usize cap;
 }
 
-pub List<T> list_new<T>()
-{
-    return List<T>{null, 0, 0};
-}
-
 // Ensures room for at least `cap` elements.
 pub list_reserve<T>(List<T>* list, usize cap)
 {
@@ -116,11 +111,6 @@ pub struct HashMap<K, V>
     usize size;
     usize used;
     usize cap;
-}
-
-pub HashMap<K, V> hash_map_new<K, V>()
-{
-    return HashMap<K, V>{null, null, null, 0, 0, 0};
 }
 
 // Index of the slot holding `key`, or of the slot where it would be inserted.
@@ -273,11 +263,6 @@ pub struct Map<K, V>
     V* values;
     usize size;
     usize cap;
-}
-
-pub Map<K, V> map_new<K, V>()
-{
-    return Map<K, V>{null, null, 0, 0};
 }
 
 // Binary search: index of `key`, or of where it would be inserted.

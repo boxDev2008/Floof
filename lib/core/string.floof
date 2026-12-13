@@ -49,15 +49,10 @@ pub struct Builder
     usize cap;
 }
 
-pub Builder builder_make()
-{
-    return Builder{null, 0, 0};
-}
-
 // A builder with room for `cap` bytes.
 pub Builder builder_make(usize cap)
 {
-    Builder b = builder_make();
+    Builder b;
     builder_grow(&b, cap);
     return b;
 }
@@ -253,7 +248,7 @@ pub write_format(Builder* b, const char* fmt, ..any args)
 // Allocates a formatted string. Release with `free`.
 pub char* format(const char* fmt, ..any args)
 {
-    Builder b = builder_make();
+    Builder b;
     write_format(&b, fmt, ..args);
     to_cstring(&b);
     return b.data;

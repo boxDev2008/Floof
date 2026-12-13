@@ -597,7 +597,7 @@ pub i32 main()
 {
     const char*[] words = { "cat", "dog", "cat", "bird", "dog", "cat" };
 
-    HashMap&lt;const char*, i32&gt; counts = hash_map_new&lt;const char*, i32&gt;();
+    HashMap&lt;const char*, i32&gt; counts;
     for usize i = 0; i &lt; 6; i++
     {
         i32* count = hash_map_get(&amp;counts, words[i]);
@@ -614,12 +614,12 @@ pub i32 main()
     }
     hash_map_free(&amp;counts);
 
-    List&lt;i32&gt; evens = list_new&lt;i32&gt;();
+    List&lt;i32&gt; evens;
     for i32 i = 0; i &lt; 10; i += 2 { list_push(&amp;evens, i); }
     println("{} evens, the last is {}", evens.size, evens.data[evens.size - 1]);
     list_free(&amp;evens);
 
-    string.Builder b = string.builder_make();
+    string.Builder b;
     string.write_string(&amp;b, "evens:");
     for i32 i = 0; i &lt; 10; i += 2 { string.write_format(&amp;b, " {}", i); }
     println(string.to_cstring(&amp;b));
@@ -803,7 +803,7 @@ pub i32 main()
     InitWindow(800, 600, "Floof balls");
     SetTargetFPS(60);
 
-    List&lt;Ball&gt; balls = list_new&lt;Ball&gt;();
+    List&lt;Ball&gt; balls;
 
     while !WindowShouldClose()
     {
