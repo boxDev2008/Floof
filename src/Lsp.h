@@ -488,11 +488,20 @@ struct Project
     std::set<std::string> published_paths;
 };
 
+struct ParsedNote
+{
+    std::string message;
+    std::string module;
+    SrcLoc at;
+};
+
 struct ParsedError
 {
     std::string message;
     std::string module;
     int line = 0;
+    SrcLoc at;
+    std::vector<ParsedNote> notes;
 };
 
 inline ParsedError parse_error_message(const std::string& what)
@@ -530,6 +539,36 @@ inline ParsedError parse_error_message(const std::string& what)
 
     while (!e.message.empty() && (e.message.back() == ',' || e.message.back() == ' '))
         e.message.pop_back();
+    return e;
+}
+
+inline ParsedError parse_error(const std::exception& ex)
+{
+    auto* de = dynamic_cast<const diag::Error*>(&ex);
+    if (!de)
+        return parse_error_message(ex.what());
+
+    ParsedError e;
+    e.module = de->unit;
+    e.line = (int)de->at.line;
+    e.at = de->at;
+    e.at.unit = nullptr;
+    e.message = de->message;
+    if (!de->label.empty())
+        e.message += " (" + de->label + ")";
+    for (const auto& n : de->notes)
+    {
+        if (n.at.line > 0)
+        {
+            ParsedNote note{n.text, n.at.unit ? *n.at.unit : de->unit, n.at};
+            note.at.unit = nullptr;
+            e.notes.push_back(note);
+        }
+        else
+            e.message += "\nnote: " + n.text;
+    }
+    for (const auto& h : de->help)
+        e.message += "\nhelp: " + h;
     return e;
 }
 
@@ -1221,7 +1260,7 @@ private:
             }
             catch (const std::exception& e)
             {
-                int line = parse_error_message(e.what()).line;
+                int line = parse_error(e).line;
                 if (line <= 0)
                     return nullptr;
                 while (line > 1 && blanked.count(line))
@@ -3189,7 +3228,7 @@ private:
 
     void analyze(Project& p)
     {
-        struct Error { std::string module; int line; std::string message; };
+        struct Error { std::string module; int line; std::string message; SrcLoc at = {}; std::vector<ParsedNote> notes = {}; };
         std::vector<Error> errors;
         std::map<std::string, SourceFile*> by_module;
         for (auto& [path, f] : p.files)
@@ -3222,8 +3261,8 @@ private:
             }
             catch (const std::exception& e)
             {
-                ParsedError pe = parse_error_message(e.what());
-                errors.push_back({f->module, pe.line, pe.message});
+                ParsedError pe = parse_error(e);
+                errors.push_back({f->module, pe.line, pe.message, pe.at, pe.notes});
                 broken_modules.insert(f->module);
                 if (!f->last_good_text.empty())
                 {
@@ -3251,9 +3290,9 @@ private:
         }
         catch (const std::exception& e)
         {
-            ParsedError pe = parse_error_message(e.what());
+            ParsedError pe = parse_error(e);
             if (!broken_modules.count(pe.module))
-                errors.push_back({pe.module, pe.line, pe.message});
+                errors.push_back({pe.module, pe.line, pe.message, pe.at, pe.notes});
         }
 
         if (resolved && m_tm)
@@ -3269,8 +3308,8 @@ private:
                 }
                 catch (const std::exception& e)
                 {
-                    ParsedError pe = parse_error_message(e.what());
-                    errors.push_back({name, pe.line, pe.message});
+                    ParsedError pe = parse_error(e);
+                    errors.push_back({pe.module.empty() ? name : pe.module, pe.line, pe.message, pe.at, pe.notes});
                 }
             }
         }
@@ -3296,7 +3335,18 @@ private:
             }
             Json range = make_range(f, line, start, line, end);
 
-            if (err.message.rfind("Expected", 0) == 0 && err.module == f.module)
+            if (err.at.has_col() && err.at.line == (uint32_t)line)
+            {
+                int end_line = std::clamp((int)std::max(err.at.end_line, err.at.line), line, (int)f.line_starts.size());
+                int end_col = err.at.end_col > 0 ? (int)err.at.end_col - 1 : (int)err.at.col;
+                if (end_line > line && end_col <= 0)
+                {
+                    end_line = line;
+                    end_col = (int)text.size();
+                }
+                range = make_range(f, line, (int)err.at.col - 1, end_line, end_col);
+            }
+            else if (err.message.rfind("Expected", 0) == 0 && err.module == f.module)
             {
                 ensure_indexed(f);
                 size_t first = f.token_at_line(line);
@@ -3315,6 +3365,27 @@ private:
              .set("severity", 1)
              .set("source", "floof")
              .set("message", err.message);
+
+            Json related = Json::array();
+            for (const auto& note : err.notes)
+            {
+                auto nit = by_module.find(note.module);
+                if (nit == by_module.end())
+                    continue;
+                SourceFile& nf = *nit->second;
+                ensure_lines(nf);
+                int nline = std::clamp((int)note.at.line, 1, (int)nf.line_starts.size());
+                int ncol = note.at.col > 0 ? (int)note.at.col - 1 : 0;
+                int nend = note.at.end_line == note.at.line && note.at.end_col > note.at.col ? (int)note.at.end_col - 1
+                                                                                             : (int)nf.line(nline).size();
+                Json loc;
+                loc.set("uri", path_to_uri(nf.path)).set("range", make_range(nf, nline, ncol, nline, nend));
+                Json info;
+                info.set("location", loc).set("message", note.message);
+                related.push(info);
+            }
+            if (related.size() > 0)
+                d.set("relatedInformation", related);
             per_file[f.path].push(d);
         }
 

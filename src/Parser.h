@@ -10,10 +10,10 @@
 #include <unordered_map>
 
 #include "Lexer.h"
+#include "Diagnostic.h"
 
-struct ASTNode {
+struct ASTNode : SrcLoc {
     virtual ~ASTNode() = default;
-    uint32_t line = 0;
 };
 
 struct ModuleScope {
@@ -37,10 +37,9 @@ inline std::string qualify_name(const ModuleScope* ns, const std::string& name)
     return (!ns || ns->path.empty()) ? name : ns->path + "." + name;
 }
 
-struct AttributeNode {
+struct AttributeNode : SrcLoc {
     std::string name;
     std::vector<Token> args;
-    uint32_t line = 0;
 };
 
 typedef std::vector<AttributeNode> AttributeList;
@@ -149,6 +148,7 @@ struct MemberAccess : ExprNode {
 };
 
 struct FieldInit {
+    SrcLoc loc;
     std::string name;
     std::unique_ptr<ExprNode> value;
 };
@@ -264,6 +264,7 @@ struct ForStmt : StmtNode {
 typedef std::vector<std::unique_ptr<TypeNode>> GenericConstraint;
 
 struct StructField {
+    SrcLoc loc;
     std::string name;
     std::unique_ptr<TypeNode> type;
     std::unique_ptr<ExprNode> default_value;
@@ -282,6 +283,7 @@ struct StructDecl : ASTNode {
 
 struct EnumValue
 {
+    SrcLoc loc;
     std::string name;
     std::unique_ptr<ExprNode> expr;
     std::vector<std::unique_ptr<TypeNode>> payload;
@@ -357,6 +359,7 @@ inline const Identifier* pattern_binding(const ExprNode* arg, bool* by_ref = nul
 }
 
 struct Parameter {
+    SrcLoc loc;
     std::string name;
     std::unique_ptr<TypeNode> type;
     std::unique_ptr<ExprNode> default_value;
@@ -452,7 +455,7 @@ public:
             for (const auto& def : module->attrdefs)
             {
                 if (is_builtin(def->name))
-                    fail("Cannot redefine builtin attribute '@" + def->name + "'", def->line, name);
+                    fail("Cannot redefine builtin attribute '@" + def->name + "'", *def, name);
                 m_def_module[def.get()] = name;
             }
 
@@ -484,7 +487,9 @@ public:
                 {
                     AttributeList out;
                     std::vector<const AttrDef*> stack;
-                    AttributeNode use{def->name, {}, def->line};
+                    AttributeNode use;
+                    static_cast<SrcLoc&>(use) = *def;
+                    use.name = def->name;
                     expand(use, m_scopes[name], stack, name, out);
                 }
         }
@@ -498,16 +503,23 @@ private:
     std::unordered_map<const AttrDef*, std::string> m_def_module;
     std::unordered_map<std::string, DefMap> m_scopes;
 
-    [[noreturn]] static void fail(const std::string& msg, uint32_t line, const std::string& module)
+    [[noreturn]] static void fail(
+        const std::string& msg,
+        const SrcLoc& at,
+        const std::string& module,
+        const std::string& help = {}
+    )
     {
-        throw std::runtime_error(msg + " on line " + std::to_string(line) + " in module " + module);
+        throw diag::Error(msg, at, module).with_help(help);
     }
 
-    static void add_def(DefMap& map, const AttrDef* def, uint32_t line, const std::string& module)
+    static void add_def(DefMap& map, const AttrDef* def, const SrcLoc& at, const std::string& module)
     {
         auto [it, inserted] = map.emplace(def->name, def);
         if (!inserted && it->second != def)
-            fail("Attribute '@" + def->name + "' is defined in more than one visible module", line, module);
+            throw diag::Error("Attribute '@" + def->name + "' is defined in more than one visible module", at, module)
+                .with_note("one definition is here", *it->second)
+                .with_note("another is here", *def);
     }
 
     DefMap collect_visible(const std::string& unit_name)
@@ -522,7 +534,7 @@ private:
                 continue;
             for (const auto& def : unit->attrdefs)
                 if (same_module || def->is_pub)
-                    add_def(map, def.get(), def->line, unit_name);
+                    add_def(map, def.get(), *def, unit_name);
         }
         return map;
     }
@@ -531,7 +543,7 @@ private:
     {
         auto expect_args = [&](size_t n) {
             if (attr.args.size() != n)
-                fail("Attribute '@" + attr.name + "' expects " + std::to_string(n) + " argument(s)", attr.line, module);
+                fail("Attribute '@" + attr.name + "' expects " + std::to_string(n) + " argument(s)", attr, module);
         };
 
         if (attr.name == "noreturn" || attr.name == "inline" || attr.name == "thread_local" || attr.name == "packed")
@@ -540,7 +552,7 @@ private:
         {
             expect_args(1);
             if (attr.args[0].type != TokenType_String)
-                fail("'@tag' expects a string, got '" + attr.args[0].value + "'", attr.line, module);
+                fail("'@tag' expects a string, got '" + attr.args[0].value + "'", attr, module);
         }
         else if (attr.name == "align")
         {
@@ -551,23 +563,23 @@ private:
                 try { value = align_value(attr); } catch (...) { value = 0; }
             }
             if (value == 0 || (value & (value - 1)) != 0)
-                fail("'@align' expects a power-of-two integer, got '" + attr.args[0].value + "'", attr.line, module);
+                fail("'@align' expects a power-of-two integer, got '" + attr.args[0].value + "'", attr, module);
         }
         else if (attr.name == "callconv")
         {
             expect_args(1);
             const Token& arg = attr.args[0];
             if ((arg.type != TokenType_String && arg.type != TokenType_Identifier) || !is_known_call_conv(arg.value))
-                fail("Unknown calling convention '" + arg.value + "' (expected one of: c, cdecl, stdcall, "
-                     "fastcall, vectorcall, thiscall, win64, sysv)", attr.line, module);
+                fail("Unknown calling convention '" + arg.value + "'", attr, module,
+                     "expected one of: c, cdecl, stdcall, fastcall, vectorcall, thiscall, win64, sysv");
         }
         else if (attr.name == "feat")
         {
             if (attr.args.empty())
-                fail("'@feat' expects at least one feature name", attr.line, module);
+                fail("'@feat' expects at least one feature name", attr, module);
             for (const auto& arg : attr.args)
                 if (arg.type != TokenType_Identifier && arg.type != TokenType_String)
-                    fail("'@feat' arguments must be feature names, got '" + arg.value + "'", attr.line, module);
+                    fail("'@feat' arguments must be feature names, got '" + arg.value + "'", attr, module);
         }
     }
 
@@ -588,21 +600,28 @@ private:
 
         auto it = scope.find(attr.name);
         if (it == scope.end())
-            fail("Unknown attribute '@" + attr.name + "'", attr.line, module);
+        {
+            std::vector<std::string> known = {"align", "callconv", "feat", "noreturn", "inline", "thread_local", "packed", "tag"};
+            for (const auto& [name, d] : scope)
+                known.push_back(name);
+            std::string best = diag::closest(attr.name, known);
+            fail("Unknown attribute '@" + attr.name + "'", attr, module,
+                 best.empty() ? "define it with 'attrdef @" + attr.name + " = ...;'" : "did you mean '@" + best + "'?");
+        }
 
         const AttrDef* def = it->second;
         if (std::find(stack.begin(), stack.end(), def) != stack.end())
-            fail("Attribute '@" + attr.name + "' is defined in terms of itself", attr.line, module);
+            fail("Attribute '@" + attr.name + "' is defined in terms of itself", attr, module);
         if (attr.args.size() != def->params.size())
             fail("Attribute '@" + attr.name + "' expects " + std::to_string(def->params.size()) +
-                 " argument(s), got " + std::to_string(attr.args.size()), attr.line, module);
+                 " argument(s), got " + std::to_string(attr.args.size()), attr, module);
 
         stack.push_back(def);
         const DefMap& def_scope = m_scopes.at(m_def_module.at(def));
         for (const auto& inner : def->attributes)
         {
             AttributeNode copy = inner;
-            copy.line = attr.line;
+            static_cast<SrcLoc&>(copy) = attr;
             for (auto& arg : copy.args)
             {
                 if (arg.type != TokenType_Identifier)
@@ -639,12 +658,12 @@ private:
                 (attr.name == "tag" && kind == Decl_Field) ||
                 (kind == Decl_Proc && (attr.name == "callconv" || attr.name == "noreturn" || attr.name == "inline"));
             if (!allowed)
-                fail("Attribute '@" + attr.name + "' cannot be applied to " + kind_names[kind], attr.line, module);
+                fail("Attribute '@" + attr.name + "' cannot be applied to " + kind_names[kind], attr, module);
 
             if (attr.name != "feat")
                 for (size_t j = 0; j < i; j++)
                     if (out[j].name == attr.name)
-                        fail("Duplicate attribute '@" + attr.name + "'", attr.line, module);
+                        fail("Duplicate attribute '@" + attr.name + "'", attr, module);
         }
 
         attributes = std::move(out);
@@ -712,8 +731,12 @@ private:
 class ModuleResolver
 {
 public:
-    ModuleResolver(std::map<std::string, std::unique_ptr<ModuleAST>>& modules, const std::string& builtin_module)
-        : m_modules(modules), m_builtin_module(builtin_module) {}
+    ModuleResolver(
+        std::map<std::string, std::unique_ptr<ModuleAST>>& modules,
+        const std::string& builtin_module,
+        std::set<std::string> available = {}
+    )
+        : m_modules(modules), m_builtin_module(builtin_module), m_available(std::move(available)) {}
 
     void resolve_all(void)
     {
@@ -722,7 +745,8 @@ public:
         {
             m_unit_name = &name;
             if (name != m_builtin_module && module->scope->path.empty())
-                fail("A file must start with its module declaration, e.g. 'module game;'", 1);
+                throw diag::Error("A file must start with its module declaration", SrcLoc(1), name)
+                    .with_help("add 'module " + name.substr(name.rfind('.') + 1) + ";' as the first line");
             known.insert(module->scope->path);
         }
 
@@ -733,7 +757,14 @@ public:
 
             for (const auto& use : module->usings)
                 if (!known.count(use->name))
-                    fail("Unknown module '" + use->name + "'", use->line);
+                {
+                    std::set<std::string> names = known;
+                    names.insert(m_available.begin(), m_available.end());
+                    std::string hint = diag::did_you_mean(use->name, names);
+                    throw diag::Error("Unknown module '" + use->name + "'", *use, name).with_label("not found")
+                        .with_help(hint.empty() ? "check the spelling, or pass the file or folder that declares 'module "
+                            + use->name + ";' to the compiler" : hint);
+                }
 
             for (auto& decl : module->globals)
                 rewrite_expr(decl->init);
@@ -761,20 +792,24 @@ public:
 
     static void check_duplicates(const std::map<std::string, std::unique_ptr<ModuleAST>>& modules)
     {
-        struct Seen { const std::string* unit; uint32_t line; bool is_proc; };
+        struct Seen { const std::string* unit; SrcLoc at; bool is_proc; };
         std::unordered_map<std::string, Seen> seen;
 
         for (const auto& [name, module] : modules)
         {
             auto add = [&](const auto& decl, bool is_proc) {
                 std::string key = qualify_name(decl->ns, decl->name);
-                auto [it, inserted] = seen.emplace(key, Seen{&name, decl->line, is_proc});
+                auto [it, inserted] = seen.emplace(key, Seen{&name, *decl, is_proc});
                 if (inserted || (is_proc && it->second.is_proc))
                     return;
-                std::string where = *it->second.unit == name ? "" : " in module " + *it->second.unit;
-                throw std::runtime_error("'" + decl->name + "' is already declared on line " +
-                    std::to_string(it->second.line) + where + ", on line " + std::to_string(decl->line) +
-                    " in module " + name);
+                SrcLoc prev = it->second.at;
+                if (!prev.unit)
+                    prev.unit = it->second.unit;
+                throw diag::Error("'" + decl->name + "' is already declared", *decl, name)
+                    .with_label("redeclared here")
+                    .with_note("'" + decl->name + "' was first declared here", prev)
+                    .with_help(is_proc ? "functions can share a name only when their parameter types differ"
+                                       : "rename one of them");
             };
             for (const auto& decl : module->structs)
                 add(decl, false);
@@ -792,13 +827,14 @@ public:
 private:
     std::map<std::string, std::unique_ptr<ModuleAST>>& m_modules;
     std::string m_builtin_module;
+    std::set<std::string> m_available;
     std::vector<std::set<std::string>> m_locals;
     const ModuleScope* m_scope = nullptr;
     const std::string* m_unit_name = nullptr;
 
-    [[noreturn]] void fail(const std::string& msg, uint32_t line) const
+    [[noreturn]] void fail(const std::string& msg, const SrcLoc& at) const
     {
-        throw std::runtime_error(msg + " on line " + std::to_string(line) + " in module " + *m_unit_name);
+        throw diag::Error(msg, at, *m_unit_name);
     }
 
     bool is_local(const std::string& name) const
@@ -829,7 +865,7 @@ private:
 
         MemberAccess* target = chain[0];
         auto qualified = std::make_unique<Identifier>();
-        qualified->line = target->line;
+        static_cast<SrcLoc&>(*qualified) = *target;
         qualified->name = root->name + "." + target->member;
         qualified->generic_args = std::move(target->generic_args);
 
@@ -851,7 +887,7 @@ private:
         if (auto* e = dynamic_cast<MemberAccess*>(node))
         {
             if (!e->generic_args.empty())
-                fail("Type arguments can only be given to a function, but '" + e->member + "' is a member", e->line);
+                fail("Type arguments can only be given to a function, but '" + e->member + "' is a member", *e);
             rewrite_expr(e->object);
         }
         else if (auto* e = dynamic_cast<BinaryExpr*>(node))
@@ -1000,9 +1036,11 @@ public:
         while (check('@'))
         {
             AttributeNode attr;
-            attr.line = current_line();
+            Token at_tok = m_current;
             advance();
             expect(TokenType_Identifier, "Expected attribute name after '@'");
+            mark(attr, at_tok);
+            finish(attr);
             attr.name = m_last.value;
 
             if (match('('))
@@ -1011,8 +1049,7 @@ public:
                 {
                     do {
                         if (!match(TokenType_Identifier) && !match(TokenType_Number) && !match(TokenType_String))
-                            throw std::runtime_error("Expected identifier, number or string as argument of '@"
-                                + attr.name + "' on line " + std::to_string(current_line()) + " in module " + m_module_name);
+                            fail_unexpected("Expected identifier, number or string as argument of '@" + attr.name + "'");
                         attr.args.push_back(m_last);
                     } while (match(','));
                 }
@@ -1022,8 +1059,8 @@ public:
             attributes.push_back(std::move(attr));
 
             if (check(',') && peek_is('@'))
-                throw std::runtime_error("Attributes are separated by spaces, not commas (write '@" + attributes.back().name
-                    + " @...'), on line " + std::to_string(current_line()) + " in module " + m_module_name);
+                fail_here("Attributes are separated by spaces, not commas",
+                    "remove the ',' and write '@" + attributes.back().name + " @...'");
         }
 
         return attributes;
@@ -1032,9 +1069,9 @@ public:
     std::unique_ptr<AttrDef> parse_attr_def(void)
     {
         auto def = std::make_unique<AttrDef>();
-        def->line = current_line();
         expect('@', "Expected '@' after 'attrdef'");
         expect(TokenType_Identifier, "Expected attribute name after '@'");
+        mark(*def, m_last);
         def->name = m_last.value;
 
         if (match('('))
@@ -1044,8 +1081,7 @@ public:
                 do {
                     expect(TokenType_Identifier, "Expected parameter name in attrdef");
                     if (std::find(def->params.begin(), def->params.end(), m_last.value) != def->params.end())
-                        throw std::runtime_error("Duplicate attrdef parameter '" + m_last.value + "' on line "
-                            + std::to_string(current_line()) + " in module " + m_module_name);
+                        fail("Duplicate attrdef parameter '" + m_last.value + "'", m_last);
                     def->params.push_back(m_last.value);
                 } while (match(','));
             }
@@ -1055,8 +1091,7 @@ public:
         expect('=', "Expected '=' after attrdef name");
         def->attributes = parse_attribute_list();
         if (def->attributes.empty())
-            throw std::runtime_error("attrdef '@" + def->name + "' must contain at least one attribute on line "
-                + std::to_string(def->line) + " in module " + m_module_name);
+            fail("attrdef '@" + def->name + "' must contain at least one attribute", *def);
         expect(';', "Expected ';' after attrdef");
         return def;
     }
@@ -1073,24 +1108,19 @@ public:
         return module;
     }
 
-    [[noreturn]] void fail(const std::string& msg, uint32_t line) const
-    {
-        throw std::runtime_error(msg + " on line " + std::to_string(line) + " in module " + m_module_name);
-    }
-
     std::string parse_module_name(const char* what)
     {
         expect(TokenType_Identifier, std::string("Expected module name after '") + what + "'");
         std::string name = m_last.value;
         if (check('.'))
             fail("Module names can't contain '.'; use one name such as '" + name + "_" +
-                 (peek_is(TokenType_Identifier) ? m_next.value : std::string("name")) + "'", current_line());
+                 (peek_is(TokenType_Identifier) ? m_next.value : std::string("name")) + "'", m_current);
         return name;
     }
 
     void parse_module_decl(ModuleAST& module)
     {
-        uint32_t line = current_line();
+        Token line = m_current;
         advance();
         if (!m_ns->path.empty())
             fail("A file can only belong to one module", line);
@@ -1103,14 +1133,15 @@ public:
         expect(';', "Expected ';' after module declaration");
     }
 
-    void parse_using(ModuleAST& module, uint32_t line)
+    void parse_using(ModuleAST& module, const Token& line)
     {
         auto use = std::make_unique<UsingDecl>();
-        use->line = line;
+        mark(*use, line);
         if (check(TokenType_Identifier) && m_current.value == "namespace" && peek_is(TokenType_Identifier))
             fail("Namespaces were replaced by modules: write 'using m;' to use a module as 'm.name', "
                  "or 'using m as *;' to use its names directly", line);
         use->name = parse_module_name("using");
+        mark(*use, m_last);
 
         if (match("as"))
         {
@@ -1150,23 +1181,23 @@ public:
             return;
         }
         if (check(TokenType_Identifier) && m_current.value == "namespace" && peek_is(TokenType_Identifier))
-            fail("Namespaces were replaced by modules: start the file with 'module name;' instead", current_line());
+            fail("Namespaces were replaced by modules: start the file with 'module name;' instead", m_current);
 
         if (check('@'))
-            throw std::runtime_error("Attributes go after the declaration, e.g. 'foo() @inline { }' or "
-                "'struct Foo @align(16) { }', on line " + std::to_string(current_line()) + " in module " + m_module_name);
+            fail_here("Attributes go after the declaration",
+                "write them after the name, e.g. 'foo() @inline { }' or 'struct Foo @align(16) { }'");
 
         if (check(TokenType_Identifier) || check('('))
         {
-            uint32_t decl_line = current_line();
+            Token decl_line = m_current;
             const bool is_pub = match("pub");
             const bool is_extern = match("extern");
             bool is_c_abi = false;
             if (is_extern && match(TokenType_String))
             {
                 if (m_last.value != "C")
-                    throw std::runtime_error("Unknown extern ABI \"" + m_last.value + "\" (only \"C\" is supported) on line "
-                        + std::to_string(decl_line) + " in module " + m_module_name);
+                    throw diag::Error("Unknown extern ABI \"" + m_last.value + "\"", loc_of(m_last), m_module_name)
+                        .with_help("only \"C\" is supported: write 'extern \"C\"'");
                 is_c_abi = true;
             }
 
@@ -1174,7 +1205,6 @@ public:
             {
                 std::unique_ptr<StructDecl> decl = parse_struct_decl();
                 decl->is_pub = is_pub;
-                decl->line = decl_line;
                 decl->ns = m_ns;
                 module->structs.push_back(std::move(decl));
             }
@@ -1182,7 +1212,6 @@ public:
             {
                 std::unique_ptr<EnumDecl> decl = parse_enum_decl();
                 decl->is_pub = is_pub;
-                decl->line = decl_line;
                 decl->ns = m_ns;
                 module->enums.push_back(std::move(decl));
             }
@@ -1212,7 +1241,7 @@ public:
             else if (match("require"))
             {
                 auto require_decl = std::make_unique<RequireDecl>();
-                require_decl->line = decl_line;
+                mark(*require_decl, m_last);
                 expect(TokenType_String, "Expected library name string after 'require'");
                 require_decl->library = m_last.value;
                 require_decl->attributes = parse_attribute_list();
@@ -1222,10 +1251,10 @@ public:
             else if (match("typename"))
             {
                 std::unique_ptr<AliasDecl> alias = std::make_unique<AliasDecl>();
-                alias->line = decl_line;
                 alias->is_pub = is_pub;
                 alias->ns = m_ns;
-                expect(TokenType_Identifier, "Expected alias name after '='");
+                expect(TokenType_Identifier, "Expected alias name after 'typename'");
+                mark(*alias, m_last);
                 alias->name = m_last.value;
                 alias->attributes = parse_attribute_list();
                 expect('=', "Expected '=' after type in alias declaration");
@@ -1242,7 +1271,6 @@ public:
                     std::unique_ptr<ProcDecl> proc = parse_proc_decl(is_extern, std::move(type));
                     proc->is_c_abi = is_c_abi;
                     proc->is_pub = is_pub;
-                    proc->line = decl_line;
                     proc->ns = m_ns;
                     module->procs.push_back(std::move(proc));
                 }
@@ -1250,8 +1278,8 @@ public:
                 {
                     auto var = std::make_unique<GlobalVarDecl>();
                     var->type = std::move(type);
-                    var->line = current_line();
                     expect(TokenType_Identifier, "Expected global variable name");
+                    mark(*var, m_last);
                     var->name = m_last.value;
                     var->is_pub = is_pub;
                     var->is_extern = is_extern;
@@ -1261,7 +1289,8 @@ public:
                     if (match('='))
                     {
                         if (is_extern)
-                            fail("An 'extern' variable is defined in C and cannot have an initializer", var->line);
+                            throw diag::Error("An 'extern' variable is defined in C and cannot have an initializer",
+                                loc_of(m_last), m_module_name).with_help("remove the '= ...' initializer");
                         var->init = parse_expr();
                     }
 
@@ -1270,30 +1299,21 @@ public:
                 }
                 else
                 {
-                    std::string name = check(TokenType_Identifier) ? m_current.value : std::string(1, (char)m_current.type);
-                    throw std::runtime_error("Unexpected token at top level: " + name + " (declarations are written "
-                        "'type name', e.g. 'i32 count = 0;' or 'i32 main()') on line " + std::to_string(current_line())
-                        + " in module " + m_module_name);
+                    throw diag::Error("Unexpected " + describe(m_current) + " at top level", loc_of(m_current), m_module_name)
+                        .with_help("declarations are written 'type name', e.g. 'i32 count = 0;' or 'i32 main()'");
                 }
             }
         }
         else
         {
-            std::string msg = "Unexpected token at module level: ";
-            if (m_current.type == TokenType_Identifier)
-                msg += m_current.value;
-            else if (m_current.type < 256)
-                msg += std::string(1, (char)m_current.type);
-            else
-                msg += "token type " + std::to_string(m_current.type);
-            throw std::runtime_error(msg + " on line " + std::to_string(current_line()) + " in module " + m_module_name);
+            fail_here("Unexpected " + describe(m_current) + " at module level");
         }
     }
 
     std::unique_ptr<TypeNode> parse_type(bool allow_array_dims = true)
     {
         std::unique_ptr<TypeNode> type = std::make_unique<TypeNode>();
-        type->line = current_line();
+        mark(*type, m_current);
         
         while (true)
         {
@@ -1306,8 +1326,8 @@ public:
         }
 
         if (check('('))
-            throw std::runtime_error("Function types are written with the return type first, e.g. 'void (i32, i32)' or "
-                "'i32 (i32 a, i32 b)', on line " + std::to_string(current_line()) + " in module " + m_module_name);
+            fail_here("Function types are written with the return type first",
+                "write e.g. 'void (i32, i32)' or 'i32 (i32 a, i32 b)'");
 
         expect(TokenType_Identifier, "Expected type name");
         type->name = m_last.value;
@@ -1349,7 +1369,7 @@ public:
         {
             advance();
             auto function = std::make_unique<TypeNode>();
-            function->line = type->line;
+            start_from(*function, *type);
             function->is_function_type = true;
 
             if (!check(')'))
@@ -1380,8 +1400,7 @@ public:
                 match(TokenType_Number);
                 std::string numeric;
                 if (classify_number_literal(m_last.value, numeric) != NumberType::I32 || std::stoll(numeric, nullptr, 0) < 0)
-                    throw std::runtime_error("Array size must be a non-negative integer on line " +
-                        std::to_string(m_last.line) + " in module " + m_module_name);
+                    fail("Array size must be a non-negative integer", m_last);
                 type->array_dimensions.push_back((int)std::stoll(numeric, nullptr, 0));
                 type->dimension_exprs.push_back(nullptr);
                 expect(']', "Expected ']'");
@@ -1405,16 +1424,15 @@ public:
     std::unique_ptr<ExprNode> parse_assignment(void)
     {
         auto expr = parse_ternary();
-        
-        uint32_t op_line = current_line();
 
         if (match('='))
         {
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = '=';
             binary->right = parse_assignment();
+            finish(*binary);
             return binary;
         }
 
@@ -1423,10 +1441,11 @@ public:
             match(TokenType_PercentEqual) || is_bitwise_assign())
         {
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = m_last.type;
             binary->right = parse_assignment();
+            finish(*binary);
             return binary;
         }
         
@@ -1439,13 +1458,13 @@ public:
 
         if (match('?'))
         {
-            uint32_t op_line = current_line();
             auto ternary = std::make_unique<TernaryExpr>();
-            ternary->line = op_line;
+            start_from(*ternary, *expr);
             ternary->condition = std::move(expr);
             ternary->then_expr = parse_expr();
             expect(':', "Expected ':' in ternary expression");
             ternary->else_expr = parse_ternary();
+            finish(*ternary);
             return ternary;
         }
 
@@ -1458,15 +1477,15 @@ public:
 
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match(TokenType_OrOr))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = TokenType_OrOr;
             binary->right = parse_logical_and();
+            finish(*binary);
             expr = std::move(binary);
         }
 
@@ -1479,15 +1498,15 @@ public:
 
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match(TokenType_AndAnd))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = TokenType_AndAnd;
             binary->right = parse_comparison();
+            finish(*binary);
             expr = std::move(binary);
         }
 
@@ -1500,15 +1519,15 @@ public:
         
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match('|'))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = '|';
             binary->right = parse_bitwise_xor();
+            finish(*binary);
             expr = std::move(binary);
         }
         
@@ -1521,15 +1540,15 @@ public:
         
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match('^'))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = '^';
             binary->right = parse_bitwise_and();
+            finish(*binary);
             expr = std::move(binary);
         }
         
@@ -1542,15 +1561,15 @@ public:
         
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match('&'))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = '&';
             binary->right = parse_shift();
+            finish(*binary);
             expr = std::move(binary);
         }
         
@@ -1563,14 +1582,13 @@ public:
         
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match(TokenType_EqualEqual) && !match(TokenType_NotEqual) &&
                 !match('<') && !match(TokenType_LessEqual) &&
                 !match('>') && !match(TokenType_GreaterEqual) && !match("is"))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             
             if (m_last.type == TokenType_EqualEqual)
@@ -1587,6 +1605,7 @@ public:
                 binary->op = m_last.value[0];
             
             binary->right = parse_bitwise_or();
+            finish(*binary);
             expr = std::move(binary);
         }
         
@@ -1599,15 +1618,15 @@ public:
         
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match(TokenType_LeftShift) && !match(TokenType_RightShift))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = (m_last.type == TokenType_LeftShift) ? TokenType_LeftShift : TokenType_RightShift;
             binary->right = parse_additive();
+            finish(*binary);
             expr = std::move(binary);
         }
         
@@ -1620,15 +1639,15 @@ public:
         
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match('+') && !match('-'))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = m_last.value[0];
             binary->right = parse_multiplicative();
+            finish(*binary);
             expr = std::move(binary);
         }
         
@@ -1641,15 +1660,15 @@ public:
         
         while (true)
         {
-            uint32_t op_line = current_line();
             if (!match('*') && !match('/') && !match('%'))
                 break;
 
             auto binary = std::make_unique<BinaryExpr>();
-            binary->line = op_line;
+            start_from(*binary, *expr);
             binary->left = std::move(expr);
             binary->op = m_last.value[0];
             binary->right = parse_unary();
+            finish(*binary);
             expr = std::move(binary);
         }
         
@@ -1658,24 +1677,25 @@ public:
 
     std::unique_ptr<ExprNode> parse_unary(void)
     {
-        uint32_t op_line = current_line();
         if (match(TokenType_PlusPlus) || match(TokenType_MinusMinus))
         {
             auto inc_dec = std::make_unique<IncDecExpr>();
-            inc_dec->line = op_line;
+            mark(*inc_dec, m_last);
             inc_dec->is_increment = m_last.type == TokenType_PlusPlus;
             inc_dec->is_prefix = true;
             inc_dec->operand = parse_unary();
+            finish(*inc_dec);
             return inc_dec;
         }
 
         if (match('-') || match('!') || match('&') || match('*') || match('~'))
         {
             auto unary = std::make_unique<UnaryExpr>();
-            unary->line = op_line;
+            mark(*unary, m_last);
             unary->op = m_last.value[0];
             unary->is_prefix = true;
             unary->operand = parse_unary();
+            finish(*unary);
             return unary;
         }
         
@@ -1684,41 +1704,49 @@ public:
 
     std::unique_ptr<ExprNode> parse_postfix(void)
     {
-        return parse_postfix_ops(parse_primary());
+        Token start = m_current;
+        auto expr = parse_primary();
+        if (expr && !expr->unit)
+            mark(*expr, start);
+        if (expr)
+            finish(*expr);
+        return parse_postfix_ops(std::move(expr));
     }
 
     std::unique_ptr<ExprNode> parse_postfix_ops(std::unique_ptr<ExprNode> expr)
     {
         while (true)
         {
-            uint32_t op_line = current_line();
             if (match('['))
             {
                 auto access = std::make_unique<ArrayAccess>();
-                access->line = op_line;
+                start_from(*access, *expr);
                 access->array = std::move(expr);
                 access->index = parse_expr();
                 expect(']', "Expected ']'");
+                finish(*access);
                 expr = std::move(access);
             }
             else if (match('.'))
             {
                 auto member = std::make_unique<MemberAccess>();
-                member->line = op_line;
+                start_from(*member, *expr);
                 member->object = std::move(expr);
                 expect(TokenType_Identifier, "Expected member name");
                 member->member = m_last.value;
                 try_parse_generic_args(member->generic_args);
+                finish(*member);
 
                 std::string path;
                 if (!m_parsing_statement && check('{') && dotted_path(member->object.get(), path))
                 {
                     auto init = std::make_unique<StructInit>();
-                    init->line = op_line;
+                    start_from(*init, *member);
                     init->type_name = path + "." + member->member;
                     init->type_args = std::move(member->generic_args);
                     advance();
                     parse_struct_init_fields(*init);
+                    finish(*init);
                     expr = std::move(init);
                     continue;
                 }
@@ -1728,19 +1756,21 @@ public:
             else if (match('('))
             {
                 auto call = std::make_unique<CallExpr>();
-                call->line = op_line;
+                start_from(*call, *expr);
                 call->callee = std::move(expr);
                 
                 parse_call_args(call->args);
+                finish(*call);
                 expr = std::move(call);
             }
             else if (match(TokenType_PlusPlus) || match(TokenType_MinusMinus))
             {
                 auto inc_dec = std::make_unique<IncDecExpr>();
-                inc_dec->line = op_line;
+                start_from(*inc_dec, *expr);
                 inc_dec->is_increment = m_last.type == TokenType_PlusPlus;
                 inc_dec->is_prefix = false;
                 inc_dec->operand = std::move(expr);
+                finish(*inc_dec);
                 expr = std::move(inc_dec);
             }
             else
@@ -1779,6 +1809,7 @@ public:
                 FieldInit fi;
                 if (check(TokenType_Identifier) && peek_is(':'))
                 {
+                    fi.loc = loc_of(m_current);
                     fi.name = m_current.value;
                     advance();
                     advance();
@@ -1846,12 +1877,12 @@ public:
 
     std::unique_ptr<ExprNode> parse_primary(void)
     {
-        uint32_t primary_line = current_line();
+        Token primary_tok = m_current;
 
         if (match(TokenType_Number))
         {
             auto num = std::make_unique<NumberLiteral>();
-            num->line = primary_line;
+            mark(*num, primary_tok);
             num->value = m_last.value;
             num->type = classify_number_literal(m_last.value, num->numeric_part);
             return num;
@@ -1860,7 +1891,7 @@ public:
         if (match(TokenType_String))
         {
             auto str = std::make_unique<::StringLiteral>();
-            str->line = primary_line;
+            mark(*str, primary_tok);
             str->value = m_last.value;
             while (match(TokenType_String))
                 str->value += m_last.value;
@@ -1870,7 +1901,7 @@ public:
         if (match(TokenType_Char))
         {
             auto chr = std::make_unique<CharLiteral>();
-            chr->line = primary_line;
+            mark(*chr, primary_tok);
             chr->value = m_last.value;
             return chr;
         }
@@ -1886,14 +1917,13 @@ public:
         if (match('{'))
         {
             auto init = std::make_unique<StructInit>();
-            init->line = primary_line;
+            mark(*init, primary_tok);
             parse_struct_init_fields(*init);
             return init;
         }
 
         if (check('['))
-            throw std::runtime_error("Array literals are written with braces, e.g. '{ 1, 2, 3 }', on line " +
-                                     std::to_string(primary_line) + " in module " + m_module_name);
+            fail_here("Array literals are written with braces", "write e.g. '{ 1, 2, 3 }'");
         
         if (match(TokenType_Identifier))
         {
@@ -1902,7 +1932,7 @@ public:
             if (name == "true" || name == "false")
             {
                 auto bool_lit = std::make_unique<BoolLiteral>();
-                bool_lit->line = primary_line;
+                mark(*bool_lit, primary_tok);
                 bool_lit->value = (name == "true");
                 return bool_lit;
             }
@@ -1910,14 +1940,14 @@ public:
             if (name == "null")
             {
                 auto null_lit = std::make_unique<NullLiteral>();
-                null_lit->line = primary_line;
+                mark(*null_lit, primary_tok);
                 return null_lit;
             }
 
             if (name == "sizeof" && match('('))
             {
                 auto sizeof_expr = std::make_unique<SizeofExpr>();
-                sizeof_expr->line = primary_line;
+                mark(*sizeof_expr, primary_tok);
                 auto operand = parse_typeof_operand(false);
                 sizeof_expr->type = std::move(operand->type);
                 sizeof_expr->operand = std::move(operand->operand);
@@ -1928,7 +1958,7 @@ public:
             if (name == "cast" && match('('))
             {
                 auto cast = std::make_unique<CastExpr>();
-                cast->line = primary_line;
+                mark(*cast, primary_tok);
                 cast->target_type = parse_type();
                 expect(')', "Expected ')' after cast type");
                 cast->operand = parse_unary();
@@ -1938,7 +1968,7 @@ public:
             if (name == "new" && check(TokenType_Identifier))
             {
                 auto new_expr = std::make_unique<NewExpr>();
-                new_expr->line = primary_line;
+                mark(*new_expr, primary_tok);
                 new_expr->type = parse_type(false);
                 if (match('['))
                 {
@@ -1951,7 +1981,7 @@ public:
             if ((name == "typeof" || name == "typeinfo") && match('('))
             {
                 auto typeof_expr = parse_typeof_operand(name == "typeinfo");
-                typeof_expr->line = primary_line;
+                mark(*typeof_expr, primary_tok);
                 expect(')', "Expected ')' after " + name + " operand");
                 return typeof_expr;
             }
@@ -1962,7 +1992,7 @@ public:
             if (!m_parsing_statement && match('{'))
             {
                 auto init = std::make_unique<StructInit>();
-                init->line = primary_line;
+                mark(*init, primary_tok);
                 init->type_name = name;
                 init->type_args = std::move(generic_args);
                 parse_struct_init_fields(*init);
@@ -1970,22 +2000,22 @@ public:
             }
             
             auto ident = std::make_unique<Identifier>();
-            ident->line = primary_line;
+            mark(*ident, primary_tok);
             ident->name = name;
             ident->generic_args = std::move(generic_args);
             return ident;
         }
         
-        throw std::runtime_error("Expected expression on line " + std::to_string(primary_line) + " in module " + m_module_name);
+        fail_unexpected("Expected expression");
     }
 
     std::unique_ptr<VarDecl> parse_var_decl(std::unique_ptr<TypeNode> type)
     {
         auto var = std::make_unique<VarDecl>();
         var->type = std::move(type);
-        var->line = current_line();
 
         expect(TokenType_Identifier, "Expected variable name");
+        mark(*var, m_last);
         var->name = m_last.value;
 
         if (match('='))
@@ -1995,10 +2025,10 @@ public:
         return var;
     }
 
-    std::unique_ptr<StaticAssertStmt> parse_static_assert(uint32_t line)
+    std::unique_ptr<StaticAssertStmt> parse_static_assert(const Token& line)
     {
         auto check = std::make_unique<StaticAssertStmt>();
-        check->line = line;
+        mark(*check, line);
         expect('(', "Expected '(' after static_assert");
         check->condition = parse_expr();
         if (match(','))
@@ -2009,12 +2039,21 @@ public:
                 check->message += m_last.value;
         }
         expect(')', "Expected ')' after static_assert");
+        finish(*check);
         return check;
     }
 
     std::unique_ptr<StmtNode> parse_stmt(void)
     {
-        uint32_t stmt_line = current_line();
+        auto stmt = parse_stmt_node();
+        if (stmt && stmt->unit && stmt->end_line <= stmt->line && !dynamic_cast<VarDecl*>(stmt.get()))
+            finish(*stmt);
+        return stmt;
+    }
+
+    std::unique_ptr<StmtNode> parse_stmt_node(void)
+    {
+        Token stmt_line = m_current;
 
         if (check(TokenType_Identifier) && m_current.value == "using" && peek_is(TokenType_Identifier))
             fail("'using' goes at the top of the file, after the module declaration", stmt_line);
@@ -2030,7 +2069,7 @@ public:
         if (match("return"))
         {
             auto ret = std::make_unique<ReturnStmt>();
-            ret->line = stmt_line;
+            mark(*ret, stmt_line);
             if (!match(';'))
             {
                 ret->value = parse_expr();
@@ -2042,7 +2081,7 @@ public:
         if (match("break"))
         {
             auto break_stmt = std::make_unique<BreakStmt>();
-            break_stmt->line = stmt_line;
+            mark(*break_stmt, stmt_line);
             expect(';', "Expected ';' after 'break'");
             return break_stmt;
         }
@@ -2050,7 +2089,7 @@ public:
         if (match("continue"))
         {
             auto continue_stmt = std::make_unique<ContinueStmt>();
-            continue_stmt->line = stmt_line;
+            mark(*continue_stmt, stmt_line);
             expect(';', "Expected ';' after 'continue'");
             return continue_stmt;
         }
@@ -2058,7 +2097,7 @@ public:
         if (match("if"))
         {
             auto statement = std::make_unique<IfStmt>();
-            statement->line = stmt_line;
+            mark(*statement, stmt_line);
             m_parsing_statement = true;
             statement->condition = parse_expr();
             m_parsing_statement = false;
@@ -2068,7 +2107,7 @@ public:
                 if (check(TokenType_Identifier) && m_current.value == "if")
                 {
                     auto block = std::make_unique<BlockStmt>();
-                    block->line = current_line();
+                    mark(*block, m_current);
                     block->statements.push_back(parse_stmt());
                     statement->else_branch = std::move(block);
                 }
@@ -2081,7 +2120,7 @@ public:
         if (match("while"))
         {
             auto statement = std::make_unique<WhileStmt>();
-            statement->line = stmt_line;
+            mark(*statement, stmt_line);
             m_parsing_statement = true;
             statement->condition = parse_expr();
             m_parsing_statement = false;
@@ -2092,10 +2131,10 @@ public:
         if (match("do"))
         {
             auto statement = std::make_unique<DoWhileStmt>();
-            statement->line = stmt_line;
+            mark(*statement, stmt_line);
             statement->then_branch = parse_block();
             if (!match("while"))
-                throw std::runtime_error(std::string("Expected 'while' after 'do' block on line ") + std::to_string(m_lexer.get_current_line()) + " in module " + m_module_name);
+                fail_unexpected("Expected 'while' after 'do' block");
             m_parsing_statement = true;
             statement->condition = parse_expr();
             m_parsing_statement = false;
@@ -2106,14 +2145,14 @@ public:
         if (match("for"))
         {
             auto stmt = parse_for_stmt();
-            stmt->line = stmt_line;
+            mark(*stmt, stmt_line);
             return stmt;
         }
 
         if (check(TokenType_Identifier) && m_current.value == "free" && !peek_is('=') && match("free"))
         {
             auto free_stmt = std::make_unique<FreeStmt>();
-            free_stmt->line = stmt_line;
+            mark(*free_stmt, stmt_line);
             free_stmt->value = parse_expr();
             expect(';', "Expected ';' after 'free'");
             return free_stmt;
@@ -2122,7 +2161,7 @@ public:
         if (match("match"))
         {
             auto stmt = parse_match_stmt();
-            stmt->line = stmt_line;
+            mark(*stmt, stmt_line);
             return stmt;
         }
         
@@ -2133,44 +2172,43 @@ public:
         
         if (auto type = try_parse_decl_type(false))
         {
-            auto var = parse_var_decl(std::move(type));
-            var->line = stmt_line;
-            return var;
+            return parse_var_decl(std::move(type));
         }
 
         if (check(TokenType_Identifier) && peek_is(':'))
-            throw std::runtime_error("Variables are declared C-style with an explicit type, e.g. 'i32 " + m_current.value
-                + " = 0;' ('name: type' and 'name := value' are not supported) on line "
-                + std::to_string(stmt_line) + " in module " + m_module_name);
+            throw diag::Error("Variables are declared C-style with an explicit type", loc_of(m_current), m_module_name)
+                .with_label("'name: type' and 'name := value' are not supported")
+                .with_help("write the type first, e.g. 'i32 " + m_current.value + " = 0;'");
 
         if (check(TokenType_Identifier))
         {
             std::string ident_name = m_current.value;
-            uint32_t ident_line = current_line();
+            Token ident_line = m_current;
             advance();
 
             {
                 auto ident = std::make_unique<Identifier>();
                 ident->name = ident_name;
-                ident->line = ident_line;
+                mark(*ident, ident_line);
                 try_parse_generic_args(ident->generic_args);
+                finish(*ident);
                 
                 std::unique_ptr<ExprNode> expr = parse_postfix_ops(std::move(ident));
                 
-                uint32_t assign_line = current_line();
                 if (match('=') || match(TokenType_PlusEqual) || match(TokenType_MinusEqual) ||
                     match(TokenType_StarEqual) || match(TokenType_SlashEqual) || match(TokenType_PercentEqual) || is_bitwise_assign())
                 {
                     auto binary = std::make_unique<BinaryExpr>();
-                    binary->line = assign_line;
+                    start_from(*binary, *expr);
                     binary->left = std::move(expr);
                     binary->op = m_last.type;
                     binary->right = parse_assignment();
+                    finish(*binary);
                     expr = std::move(binary);
                 }
                 
                 auto stmt = std::make_unique<ExprStmt>();
-                stmt->line = stmt_line;
+                mark(*stmt, stmt_line);
                 stmt->expr = std::move(expr);
                 expect(';', "Expected ';'");
                 return stmt;
@@ -2178,7 +2216,7 @@ public:
         }
         
         auto stmt = std::make_unique<ExprStmt>();
-        stmt->line = stmt_line;
+        mark(*stmt, stmt_line);
         stmt->expr = parse_expr();
         expect(';', "Expected ';' after expression");
         return stmt;
@@ -2186,17 +2224,21 @@ public:
 
     std::unique_ptr<BlockStmt> parse_block(void)
     {
-        uint32_t block_line = current_line();
+        Token block_line = m_current;
         expect('{', "Expected '{'");
         
         auto block = std::make_unique<BlockStmt>();
-        block->line = block_line;
+        mark(*block, block_line);
         
-        while (!check('}') && !check(TokenType_EOF))
+        while (!check('}') && m_current.type != TokenType_EOF)
         {
             block->statements.push_back(parse_stmt());
         }
-        
+
+        if (m_current.type == TokenType_EOF)
+            throw diag::Error("Unexpected end of file: this '{' is never closed", loc_of(block_line), m_module_name)
+                .with_label("unclosed '{'")
+                .with_help("add the missing '}'");
         expect('}', "Expected '}'");
         return block;
     }
@@ -2207,7 +2249,7 @@ public:
         
         expect(TokenType_Identifier, "Expected enum name");
         enum_decl->name = m_last.value;
-        enum_decl->line = m_lexer.get_current_line();
+        mark(*enum_decl, m_last);
         enum_decl->generic_params = parse_generic_params(enum_decl->generic_constraints);
 
         if (match(':'))
@@ -2220,6 +2262,7 @@ public:
         {
             expect(TokenType_Identifier, "Expected enum value name");
             EnumValue val;
+            val.loc = loc_of(m_last);
             val.name = m_last.value;
 
             if (match('('))
@@ -2236,7 +2279,8 @@ public:
                 }
                 expect(')', "Expected ')'");
                 if (val.payload.empty())
-                    fail("Enum value '" + val.name + "' has empty '()'; leave the parentheses out", current_line());
+                    throw diag::Error("Enum value '" + val.name + "' has empty '()'", loc_of(m_last), m_module_name)
+                        .with_help("leave the parentheses out: '" + val.name + "'");
             }
             
             if (match('='))
@@ -2250,7 +2294,7 @@ public:
         
         expect('}', "Expected '}'");
         if (!enum_decl->generic_params.empty() && !enum_decl->is_tagged())
-            fail("Generic enum '" + enum_decl->name + "' must have a value that holds data", enum_decl->line);
+            fail("Generic enum '" + enum_decl->name + "' must have a value that holds data", *enum_decl);
         return enum_decl;
     }
 
@@ -2297,7 +2341,6 @@ public:
     std::unique_ptr<MatchStmt> parse_match_stmt(void)
     {
         auto match_stmt = std::make_unique<MatchStmt>();
-        match_stmt->line = current_line();
         
         m_parsing_statement = true;
         match_stmt->value = parse_expr();
@@ -2324,7 +2367,7 @@ public:
                     {
                         auto* id = dynamic_cast<Identifier*>(arg.get());
                         if (!id || !id->generic_args.empty() || id->name.find('.') != std::string::npos)
-                            fail("A match pattern binds plain names, like 'Shape.Circle(radius)'", arg->line);
+                            fail("A match pattern binds plain names, like 'Shape.Circle(radius)'", *arg);
                         case_stmt->bindings.push_back(id->name);
                     }
                     case_stmt->has_bindings = true;
@@ -2349,7 +2392,7 @@ public:
 
         expect(TokenType_Identifier, "Expected struct name");
         struct_decl->name = m_last.value;
-        struct_decl->line = m_lexer.get_current_line();
+        mark(*struct_decl, m_last);
         struct_decl->generic_params = parse_generic_params(struct_decl->generic_constraints);
         struct_decl->attributes = parse_attribute_list();
             
@@ -2361,6 +2404,7 @@ public:
             field->type = parse_type();
 
             expect(TokenType_Identifier, "Expected field name after field type");
+            field->loc = loc_of(m_last);
             field->name = m_last.value;
             field->attributes = parse_attribute_list();
 
@@ -2370,8 +2414,8 @@ public:
             struct_decl->fields.push_back(std::move(field));
 
             if (check(','))
-                throw std::runtime_error("Struct fields end with ';', not ',', on line " + std::to_string(current_line())
-                    + " in module " + m_module_name);
+                throw diag::Error("Struct fields end with ';', not ','", loc_of(m_current), m_module_name)
+                    .with_help("replace this ',' with ';'");
             expect(';', "Expected ';' after struct field");
         }
 
@@ -2386,13 +2430,12 @@ public:
         std::unique_ptr<ProcDecl> proc = std::make_unique<ProcDecl>();
         proc->name = m_last.value;
         proc->return_type = std::move(return_type);
-        proc->line = m_lexer.get_current_line();
+        mark(*proc, m_last);
         proc->is_extern = is_extern;
         proc->generic_params = parse_generic_params(proc->generic_constraints);
 
         if (is_extern && !proc->generic_params.empty())
-            throw std::runtime_error("Extern proc '" + proc->name + "' cannot be generic on line "
-                + std::to_string(m_lexer.get_current_line()) + " in module " + m_module_name);
+            fail("Extern proc '" + proc->name + "' cannot be generic", *proc);
 
         expect('(', "Expected '(' after proc name");
         bool has_default = false;
@@ -2407,9 +2450,8 @@ public:
                 if (match('.'))
                 {
                     if (!is_extern)
-                        throw std::runtime_error("C-style '...' is only allowed on extern procs; use a typed"
-                            " variadic parameter like '..any args' instead on line "
-                            + std::to_string(m_lexer.get_current_line()) + " in module " + m_module_name);
+                        throw diag::Error("C-style '...' is only allowed on extern procs", loc_of(m_last), m_module_name)
+                            .with_help("use a typed variadic parameter instead, like '..any args'");
                     proc->is_vararg = true;
                     expect(')', "Expected ')' after '...'");
                     break;
@@ -2418,13 +2460,13 @@ public:
 
             param.type = parse_type();
             expect(TokenType_Identifier, "Expected parameter name after parameter type");
+            param.loc = loc_of(m_last);
             param.name = m_last.value;
 
             if (param.is_variadic)
             {
                 if (!check(')'))
-                    throw std::runtime_error("Variadic parameter '" + param.name + "' must be the last"
-                        " parameter on line " + std::to_string(m_lexer.get_current_line()) + " in module " + m_module_name);
+                    fail("Variadic parameter '" + param.name + "' must be the last parameter", param.loc);
             }
             else if (match('='))
             {
@@ -2433,10 +2475,8 @@ public:
             }
             else if (has_default)
             {
-                throw std::runtime_error(
-                    "Required parameter '" + param.name + "' cannot follow a parameter"
-                    " with a default value on line " + std::to_string(m_lexer.get_current_line())
-                    + " in module " + m_module_name);
+                throw diag::Error("Required parameter '" + param.name + "' cannot follow a parameter with a default value",
+                    param.loc, m_module_name).with_help("give '" + param.name + "' a default value or move it before the defaulted ones");
             }
 
             proc->params.push_back(std::move(param));
@@ -2446,8 +2486,8 @@ public:
         }
 
         if (check(TokenType_Arrow))
-            throw std::runtime_error("The return type of '" + proc->name + "' goes before its name, e.g. 'i32 "
-                + proc->name + "(...)', on line " + std::to_string(current_line()) + " in module " + m_module_name);
+            throw diag::Error("The return type of '" + proc->name + "' goes before its name", loc_of(m_current), m_module_name)
+                .with_help("write it C-style, e.g. 'i32 " + proc->name + "(...)'");
 
         proc->attributes = parse_attribute_list();
 
@@ -2461,7 +2501,84 @@ public:
 
 private:
 
-    uint32_t current_line() const { return m_lexer.get_current_line(); }
+    uint32_t current_line() const { return (uint32_t)m_current.line; }
+
+    SrcLoc loc_of(const Token& t) const
+    {
+        SrcLoc l;
+        l.unit = &m_module_name;
+        l.line = (uint32_t)t.line;
+        l.col = (uint32_t)t.col + 1;
+        l.end_line = l.line;
+        l.end_col = l.col + (uint32_t)std::max(1, t.len);
+        return l;
+    }
+
+    SrcLoc after(const Token& t) const
+    {
+        SrcLoc l = loc_of(t);
+        l.col = l.end_col;
+        l.end_col = l.col + 1;
+        return l;
+    }
+
+    void mark(SrcLoc& node, const Token& t) const
+    {
+        node = loc_of(t);
+    }
+
+    void start_from(SrcLoc& node, const SrcLoc& from) const
+    {
+        node = from;
+        if (!node.unit)
+            node.unit = &m_module_name;
+    }
+
+    void finish(SrcLoc& node) const
+    {
+        if (m_prev.line <= 0)
+            return;
+        SrcLoc end = loc_of(m_prev);
+        if (end.line < node.line || (end.line == node.line && end.end_col <= node.col))
+            return;
+        node.end_line = end.end_line;
+        node.end_col = end.end_col;
+    }
+
+    static std::string describe(const Token& t)
+    {
+        switch (t.type)
+        {
+        case TokenType_EOF: return "end of file";
+        case TokenType_String: return "string \"" + t.value + "\"";
+        case TokenType_Char: return "character '" + t.value + "'";
+        case TokenType_Number: return "number '" + t.value + "'";
+        default: return "'" + t.value + "'";
+        }
+    }
+
+    [[noreturn]] void fail(const std::string& msg, const SrcLoc& at) const
+    {
+        throw diag::Error(msg, at, m_module_name);
+    }
+
+    [[noreturn]] void fail(const std::string& msg, const Token& t) const
+    {
+        throw diag::Error(msg, loc_of(t), m_module_name);
+    }
+
+    [[noreturn]] void fail_here(const std::string& msg, const std::string& help = {}) const
+    {
+        throw diag::Error(msg, loc_of(m_current), m_module_name).with_help(help);
+    }
+
+    [[noreturn]] void fail_unexpected(const std::string& msg) const
+    {
+        bool gap = m_prev.line > 0 && (m_current.type == TokenType_EOF || m_current.line > m_prev.line);
+        if (gap)
+            throw diag::Error(msg, after(m_prev), m_module_name).with_label("expected here");
+        throw diag::Error(msg, loc_of(m_current), m_module_name).with_label("found " + describe(m_current));
+    }
 
     static bool is_reserved_word(const std::string& word)
     {
@@ -2504,8 +2621,7 @@ private:
         do {
             expect(TokenType_Identifier, "Expected type parameter name");
             if (std::find(params.begin(), params.end(), m_last.value) != params.end())
-                throw std::runtime_error("Duplicate type parameter '" + m_last.value + "' on line "
-                    + std::to_string(m_lexer.get_current_line()) + " in module " + m_module_name);
+                fail("Duplicate type parameter '" + m_last.value + "'", m_last);
             params.push_back(m_last.value);
 
             GenericConstraint constraint;
@@ -2529,11 +2645,18 @@ private:
 
         if (check(TokenType_RightShift) || check(TokenType_GreaterEqual))
         {
-            const int line = m_current.line;
-            m_last = {(TokenType)'>', ">", line};
-            m_current = (m_current.type == TokenType_RightShift)
-                ? Token{(TokenType)'>', ">", line}
-                : Token{(TokenType)'=', "=", line};
+            Token rest = m_current;
+            rest.col += 1;
+            rest.len = 1;
+            rest.offset += 1;
+            m_last = m_current;
+            m_last.type = (TokenType)'>';
+            m_last.value = ">";
+            m_last.len = 1;
+            m_prev = m_last;
+            rest.type = m_current.type == TokenType_RightShift ? (TokenType)'>' : (TokenType)'=';
+            rest.value = m_current.type == TokenType_RightShift ? ">" : "=";
+            m_current = rest;
             return;
         }
 
@@ -2624,10 +2747,11 @@ private:
                 if (check('.') && peek_is('.'))
                 {
                     auto spread = std::make_unique<SpreadExpr>();
-                    spread->line = current_line();
+                    mark(*spread, m_current);
                     advance();
                     advance();
                     spread->operand = parse_expr();
+                    finish(*spread);
                     args.push_back(std::move(spread));
                 }
                 else
@@ -2641,11 +2765,11 @@ private:
     struct State
     {
         Lexer::State lexer;
-        Token current, last, next;
+        Token current, last, next, prev;
         bool has_next;
     };
 
-    State save_state(void) const { return {m_lexer.save_state(), m_current, m_last, m_next, m_has_next}; }
+    State save_state(void) const { return {m_lexer.save_state(), m_current, m_last, m_next, m_prev, m_has_next}; }
 
     void restore_state(const State& state)
     {
@@ -2653,11 +2777,14 @@ private:
         m_current = state.current;
         m_last = state.last;
         m_next = state.next;
+        m_prev = state.prev;
         m_has_next = state.has_next;
     }
 
     void advance(void)
     {
+        if (m_current.type != TokenType_EOF || m_current.line > 0)
+            m_prev = m_current;
         if (m_has_next)
         {
             m_current = m_next;
@@ -2718,7 +2845,7 @@ private:
     void expect(int type, const std::string& msg)
     {
         if (!match(type))
-            throw std::runtime_error(msg + " on line " + std::to_string(m_lexer.get_current_line()) + " in module " + m_module_name);
+            fail_unexpected(msg);
     }
 
     const std::string &m_module_name;
@@ -2726,6 +2853,7 @@ private:
     Token m_current;
     Token m_last;
     Token m_next;
+    Token m_prev{TokenType_EOF, "", 0};
     bool m_has_next = false;
     bool m_parsing_statement = false;
     ModuleScope* m_ns = nullptr;

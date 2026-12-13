@@ -47,6 +47,7 @@ struct Token
     bool space_before = false;
     int col = 0;
     size_t offset = 0;
+    int len = 0;
 };
 
 class Lexer
@@ -401,6 +402,7 @@ public:
         token.space_before = skipped;
         token.offset = token_start;
         token.col = (int)(token_start - std::min(token_start, line_start));
+        token.len = (int)(pos - std::min(pos, token_start));
         return token;
     }
 
