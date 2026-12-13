@@ -1,14 +1,3 @@
-#pragma once
-
-#include <llvm/IR/CallingConv.h>
-#include <llvm/IR/DataLayout.h>
-#include <llvm/IR/DerivedTypes.h>
-#include <llvm/IR/LLVMContext.h>
-#include <llvm/TargetParser/Triple.h>
-
-#include <algorithm>
-#include <vector>
-
 namespace cabi
 {
 

@@ -1,15 +1,3 @@
-#pragma once
-
-#include "Console.h"
-#include "Target.h"
-
-#include <filesystem>
-#include <ostream>
-#include <set>
-#include <stdexcept>
-#include <string>
-#include <vector>
-
 namespace cli
 {
     namespace fs = std::filesystem;

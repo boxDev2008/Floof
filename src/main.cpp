@@ -1,14 +1,3 @@
-#include "Console.h"
-#include "Target.h"
-#include "CommandLine.h"
-#include "Driver.h"
-#include "Lsp.h"
-
-#include <iostream>
-#include <memory>
-#include <set>
-#include <string>
-
 static int run_lsp(void)
 {
     target::init_llvm();

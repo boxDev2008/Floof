@@ -1,13 +1,3 @@
-#pragma once
-
-#include <string>
-#include <cctype>
-#include <unordered_map>
-#include <algorithm>
-#include <cstdint>
-#include <cstdio>
-#include <cstdlib>
-
 enum TokenType
 {
     TokenType_Identifier = 256,

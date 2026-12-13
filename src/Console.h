@@ -1,25 +1,3 @@
-#pragma once
-
-#include <iostream>
-#include <sstream>
-#include <iomanip>
-#include <string>
-#include <cstdio>
-#include <cstdlib>
-
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-#include <io.h>
-#else
-#include <unistd.h>
-#endif
-
 namespace console
 {
     constexpr const char* RESET   = "\033[0m";

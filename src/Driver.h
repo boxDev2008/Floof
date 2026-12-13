@@ -1,25 +1,3 @@
-#pragma once
-
-#include "Parser.h"
-#include "CodeGenerator.h"
-#include "Diagnostic.h"
-#include "Stdlib.h"
-#include "Linker.h"
-#include "Console.h"
-#include "Target.h"
-#include "CommandLine.h"
-
-#include <filesystem>
-#include <fstream>
-#include <sstream>
-#include <map>
-#include <set>
-#include <thread>
-#include <mutex>
-#include <atomic>
-#include <chrono>
-#include <random>
-
 namespace driver
 {
     namespace fs = std::filesystem;

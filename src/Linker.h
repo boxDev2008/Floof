@@ -1,14 +1,3 @@
-#pragma once
-
-#include <lld/Common/Driver.h>
-#include <llvm/Support/raw_ostream.h>
-#include <llvm/TargetParser/Triple.h>
-
-#include <filesystem>
-#include <stdexcept>
-#include <string>
-#include <vector>
-
 #ifdef _WIN32
 LLD_HAS_DRIVER(coff)
 #else

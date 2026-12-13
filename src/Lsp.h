@@ -1,33 +1,3 @@
-#pragma once
-
-#include "Parser.h"
-#include "CodeGenerator.h"
-#include "Json.h"
-#include "Stdlib.h"
-
-#include <filesystem>
-#include <fstream>
-#include <sstream>
-#include <functional>
-#include <cstdio>
-#include <cstring>
-#include <chrono>
-
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-#include <io.h>
-#include <fcntl.h>
-#else
-#include <poll.h>
-#include <unistd.h>
-#endif
-
 namespace lsp
 {
 namespace fs = std::filesystem;

@@ -28,7 +28,7 @@ clang++ \
     -fexceptions \
     $CXXFLAGS \
     -Isrc \
-    src/main.cpp \
+    src/build.cpp \
     -llldELF -llldCommon \
     $(llvm-config --libs all --system-libs) \
     -o "$OUTDIR/floof"

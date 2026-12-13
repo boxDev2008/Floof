@@ -34,7 +34,7 @@ clang-cl ^
     /I"src" ^
     /I"%LLVM_DIR%\include" ^
     /Fe:"%OUTDIR%\floof.exe" ^
-    src\main.cpp ^
+    src\build.cpp ^
     tools\dist\libxml2_stub.c ^
     /link ^
     /LIBPATH:"%LLVM_DIR%\lib" ^

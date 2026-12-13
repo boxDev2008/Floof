@@ -1,5 +1,3 @@
-#pragma once
-
 constexpr const char* BUILTIN_MODULE_NAME = "__builtin";
 
 constexpr const char* BUILTIN_MODULE_SOURCE = R"floof(

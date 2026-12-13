@@ -116,7 +116,7 @@ build_linux() {
     echo "building floof (linux)"
     stage "$out"
     clang++ -std=c++20 -O2 -DNDEBUG -fPIC -fexceptions -I"$ROOT/src" -I"$llvm/include" \
-        "$ROOT/src/main.cpp" "$ROOT/tools/dist/polly_stub.cpp" -o "$out/floof" \
+        "$ROOT/src/build.cpp" "$ROOT/tools/dist/polly_stub.cpp" -o "$out/floof" \
         "$llvm/lib/liblldELF.a" "$llvm/lib/liblldCommon.a" \
         $("$llvm/bin/llvm-config" --link-static --ldflags --libs all | sed 's/-lPolly[A-Za-z]*//g') \
         "$CACHE/linux-deps/libz.a" "$CACHE/linux-deps/libzstd.a" -lrt -ldl -lm -lpthread \
@@ -218,7 +218,7 @@ build_windows() {
     done
     clang-cl --target=x86_64-pc-windows-msvc -fuse-ld=lld /nologo /std:c++20 /O2 /MT /EHsc /DNDEBUG /D_CRT_SECURE_NO_WARNINGS \
         "${WIN_INCLUDES[@]}" /I"$ROOT/src" /I"$llvm/include" \
-        /Fo"$CACHE/floof-main.obj" /Fe"$out/floof.exe" "$ROOT/src/main.cpp" \
+        /Fo"$CACHE/floof-main.obj" /Fe"$out/floof.exe" "$ROOT/src/build.cpp" \
         /link "${WIN_LIBPATHS[@]}" /libpath:"$llvm/lib" lldCOFF.lib lldCommon.lib "${llvm_libs[@]}" \
         "$CACHE/win-deps/zlib.lib" "$CACHE/win-deps/zstd.lib" "$CACHE/win-deps/libxml2_stub.lib" version.lib ntdll.lib
     rm -f "$out/floof.lib" "$out/floof.exp"

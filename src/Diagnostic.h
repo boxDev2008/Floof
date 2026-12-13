@@ -1,12 +1,3 @@
-#pragma once
-
-#include <string>
-#include <vector>
-#include <stdexcept>
-#include <algorithm>
-#include <map>
-#include <cstdint>
-
 struct SrcLoc
 {
     const std::string* unit = nullptr;

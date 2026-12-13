@@ -1,17 +1,3 @@
-#pragma once
-
-#include <vector>
-#include <set>
-#include <memory>
-#include <stdexcept>
-#include <cstdint>
-#include <algorithm>
-#include <map>
-#include <unordered_map>
-
-#include "Lexer.h"
-#include "Diagnostic.h"
-
 struct ASTNode : SrcLoc {
     virtual ~ASTNode() = default;
 };
