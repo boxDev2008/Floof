@@ -1010,6 +1010,21 @@ private:
                 
                 return negated;
             }
+            if (unary->op == '~')
+            {
+                TypedValue operand = EvaluateConstantExpr(unary->operand.get(), expectedType);
+                if (!operand.type.llvmType->isIntegerTy() || operand.type.llvmType->isIntegerTy(1))
+                    Error("'~' needs an integer", unary->line);
+                Constant* constOperand = llvm::cast<Constant>(operand.value);
+                Constant* result = llvm::ConstantFoldBinaryInstruction(llvm::Instruction::Xor,
+                    constOperand, llvm::Constant::getAllOnesValue(constOperand->getType()));
+                if (expectedType && operand.type != *expectedType)
+                {
+                    result = ConstantCast(result, operand.type, *expectedType, unary->line);
+                    return TypedValue(result, *expectedType);
+                }
+                return TypedValue(result, operand.type);
+            }
             Error("Unsupported unary operator in constant expression", unary->line);
         }
         
@@ -4959,6 +4974,16 @@ private:
             TypedValue cond = EnsureBooleanType(EvaluateRValue(unary->operand.get()), unary->line);
             Value* result = m_builder.CreateNot(cond.value);
             return TypedValue(result, TypeInfo(m_builder.getInt1Ty(), false));
+        }
+
+        if (unary->op == '~')
+        {
+            TypedValue operand = EvaluateRValue(unary->operand.get());
+            if (!operand.type.llvmType->isIntegerTy() || operand.type.llvmType->isIntegerTy(1))
+                Error("'~' needs an integer", unary->line);
+            TypeInfo type = operand.type;
+            type.isConst = false;
+            return TypedValue(m_builder.CreateNot(operand.value), type);
         }
         
         Error("Unknown unary operator", unary->line);
