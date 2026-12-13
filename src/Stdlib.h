@@ -24,13 +24,13 @@ namespace stdlib
         const char* name;
     };
 
-    inline const std::vector<Library>& Libraries(void)
+    inline const std::vector<Library>& libraries(void)
     {
         static const std::vector<Library> libs = {{"libc"}, {"core"}, {"vendor"}};
         return libs;
     }
 
-    inline fs::path ExecutablePath(void)
+    inline fs::path executable_path(void)
     {
         std::error_code ec;
 #ifdef _WIN32
@@ -54,32 +54,32 @@ namespace stdlib
 #endif
     }
 
-    static bool LooksLikeRoot(const fs::path& dir)
+    static bool looks_like_root(const fs::path& dir)
     {
         std::error_code ec;
-        for (const auto& lib : Libraries())
+        for (const auto& lib : libraries())
             if (fs::is_directory(dir / lib.name, ec))
                 return true;
         return false;
     }
 
-    inline fs::path Root(void)
+    inline fs::path root(void)
     {
         static const fs::path root = []() -> fs::path
         {
             if (const char* home = std::getenv("FLOOF_HOME"); home && *home)
             {
                 fs::path p = fs::path(home) / "lib";
-                if (LooksLikeRoot(p))
+                if (looks_like_root(p))
                     return fs::weakly_canonical(p);
             }
 
-            fs::path exe = ExecutablePath();
+            fs::path exe = executable_path();
             if (exe.empty())
                 return {};
             for (fs::path dir = exe.parent_path(); !dir.empty(); dir = dir.parent_path())
             {
-                if (LooksLikeRoot(dir / "lib"))
+                if (looks_like_root(dir / "lib"))
                     return fs::weakly_canonical(dir / "lib");
                 if (dir == dir.parent_path())
                     break;
@@ -89,7 +89,7 @@ namespace stdlib
         return root;
     }
 
-    inline bool Contains(const fs::path& dir, const fs::path& file)
+    inline bool contains(const fs::path& dir, const fs::path& file)
     {
         if (dir.empty())
             return false;

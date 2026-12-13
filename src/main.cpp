@@ -27,13 +27,13 @@ namespace fs = std::filesystem;
 using Clock = std::chrono::steady_clock;
 using Seconds = std::chrono::duration<double>;
 
-static void EnableConsoleFeatures(void)
+static void enable_console_features(void)
 {
 #ifdef _WIN32
-    HANDLE hOut = GetStdHandle(STD_OUTPUT_HANDLE);
-    DWORD dwMode = 0;
-    GetConsoleMode(hOut, &dwMode);
-    SetConsoleMode(hOut, dwMode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    HANDLE out_handle = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    GetConsoleMode(out_handle, &mode);
+    SetConsoleMode(out_handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
     SetConsoleOutputCP(CP_UTF8);
 #endif
 }
@@ -50,7 +50,7 @@ namespace C
     constexpr const char* BYELLOW = "\033[93m";
 }
 
-static std::string fmtSeconds(double s)
+static std::string fmt_seconds(double s)
 {
     std::ostringstream o;
     o << std::fixed << std::setprecision(6) << s << "s";
@@ -64,7 +64,7 @@ static void step(const std::string& msg)
 
 enum class OptLevel { None, Minimal, Aggressive };
 
-static OptLevel parseOptLevel(const std::string& name)
+static OptLevel parse_opt_level(const std::string& name)
 {
     if (name == "none")
         return OptLevel::None;
@@ -78,8 +78,8 @@ static OptLevel parseOptLevel(const std::string& name)
 struct Options
 {
     std::vector<fs::path> inputs;
-    std::vector<fs::path> linkInputs;
-    std::vector<std::string> libraryPaths;
+    std::vector<fs::path> link_inputs;
+    std::vector<std::string> library_paths;
     std::vector<std::string> libraries;
     std::set<std::string> flags;
     fs::path output;
@@ -87,7 +87,7 @@ struct Options
     OptLevel opt = OptLevel::None;
 };
 
-static void initLLVM(void)
+static void init_llvm(void)
 {
     llvm::InitializeAllTargetInfos();
     llvm::InitializeAllTargets();
@@ -96,7 +96,7 @@ static void initLLVM(void)
     llvm::InitializeAllAsmPrinters();
 }
 
-static void addTargetFlags(std::set<std::string>& flags, const llvm::Triple& triple)
+static void add_target_flags(std::set<std::string>& flags, const llvm::Triple& triple)
 {
     if (triple.isOSWindows())
         flags.insert("WIN32");
@@ -131,7 +131,7 @@ static void addTargetFlags(std::set<std::string>& flags, const llvm::Triple& tri
     flags.insert(triple.isLittleEndian() ? "LITTLE_ENDIAN" : "BIG_ENDIAN");
 }
 
-static llvm::CodeGenOptLevel codeGenLevel(OptLevel level)
+static llvm::CodeGenOptLevel code_gen_level(OptLevel level)
 {
     switch (level)
     {
@@ -142,7 +142,7 @@ static llvm::CodeGenOptLevel codeGenLevel(OptLevel level)
     return llvm::CodeGenOptLevel::None;
 }
 
-static llvm::TargetMachine* makeTargetMachine(OptLevel level = OptLevel::None)
+static llvm::TargetMachine* make_target_machine(OptLevel level = OptLevel::None)
 {
     std::string triple = llvm::sys::getDefaultTargetTriple();
     std::string error;
@@ -154,21 +154,21 @@ static llvm::TargetMachine* makeTargetMachine(OptLevel level = OptLevel::None)
     opt.UseInitArray = true;
     return target->createTargetMachine(
         llvm::Triple(triple), "generic", "", opt,
-        llvm::Reloc::PIC_, llvm::CodeModel::Small, codeGenLevel(level));
+        llvm::Reloc::PIC_, llvm::CodeModel::Small, code_gen_level(level));
 }
 
 using ModuleMap = std::map<std::string, std::unique_ptr<ModuleAST>>;
 
 using SourceList = std::vector<std::pair<std::string, fs::path>>;
 
-static std::string unitKey(const fs::path& file, const fs::path& base)
+static std::string unit_key(const fs::path& file, const fs::path& base)
 {
     auto rel = fs::relative(file, base).replace_extension("").generic_string();
     std::replace(rel.begin(), rel.end(), '/', '.');
     return rel;
 }
 
-static void collectDir(const fs::path& dir, const fs::path& base, SourceList& out)
+static void collect_dir(const fs::path& dir, const fs::path& base, SourceList& out)
 {
     std::vector<fs::path> found;
     for (const auto& entry : fs::recursive_directory_iterator(dir))
@@ -176,16 +176,16 @@ static void collectDir(const fs::path& dir, const fs::path& base, SourceList& ou
             found.push_back(entry.path());
     std::sort(found.begin(), found.end());
     for (const auto& path : found)
-        out.emplace_back(unitKey(path, base), path);
+        out.emplace_back(unit_key(path, base), path);
 }
 
-static SourceList collectInputs(const std::vector<fs::path>& inputs)
+static SourceList collect_inputs(const std::vector<fs::path>& inputs)
 {
     SourceList out;
     for (const auto& input : inputs)
     {
         if (fs::is_directory(input))
-            collectDir(input, input, out);
+            collect_dir(input, input, out);
         else if (fs::is_regular_file(input))
             out.emplace_back(input.stem().string(), input);
         else
@@ -194,7 +194,7 @@ static SourceList collectInputs(const std::vector<fs::path>& inputs)
     return out;
 }
 
-static std::string readFile(const fs::path& path)
+static std::string read_file(const fs::path& path)
 {
     std::ifstream file(path, std::ios::binary);
     std::stringstream buf;
@@ -202,25 +202,25 @@ static std::string readFile(const fs::path& path)
     return buf.str();
 }
 
-static std::string declaredModule(const std::string& text)
+static std::string declared_module(const std::string& text)
 {
     Lexer lexer(text);
-    Token first = lexer.Next();
+    Token first = lexer.next();
     if (first.type != TokenType_Identifier || first.value != "module")
         return {};
-    Token name = lexer.Next();
+    Token name = lexer.next();
     return name.type == TokenType_Identifier ? name.value : std::string();
 }
 
-static ModuleMap parseSourceFiles(SourceList& files, const SourceList& library, const AttributeFilter& filter)
+static ModuleMap parse_source_files(SourceList& files, const SourceList& library, const AttributeFilter& filter)
 {
     ModuleMap modules;
 
     {
-        static const std::string builtinName = BUILTIN_MODULE_NAME;
+        static const std::string builtin_name = BUILTIN_MODULE_NAME;
         Lexer lexer(BUILTIN_MODULE_SOURCE);
-        Parser parser(lexer, builtinName);
-        modules.emplace(builtinName, parser.ParseModule());
+        Parser parser(lexer, builtin_name);
+        modules.emplace(builtin_name, parser.parse_module());
     }
 
     std::set<fs::path> seen;
@@ -236,7 +236,7 @@ static ModuleMap parseSourceFiles(SourceList& files, const SourceList& library, 
         auto slot = modules.emplace(name, nullptr).first;
         Lexer lexer(text);
         Parser parser(lexer, slot->first);
-        slot->second = parser.ParseModule();
+        slot->second = parser.parse_module();
         parsed.emplace_back(name, path);
 
         wanted.push_back(slot->second->scope->path);
@@ -249,17 +249,17 @@ static ModuleMap parseSourceFiles(SourceList& files, const SourceList& library, 
 
     for (auto& [key, path] : files)
         if (seen.insert(fs::weakly_canonical(path)).second)
-            parse(key, path, readFile(path));
+            parse(key, path, read_file(path));
 
     struct LibraryFile { std::string key; fs::path path; std::string text; };
-    std::map<std::string, std::vector<LibraryFile>> byModule;
+    std::map<std::string, std::vector<LibraryFile>> by_module;
     for (const auto& [key, path] : library)
     {
         if (!seen.insert(fs::weakly_canonical(path)).second)
             continue;
-        std::string text = readFile(path);
-        std::string module = declaredModule(text);
-        byModule[module].push_back({key, path, std::move(text)});
+        std::string text = read_file(path);
+        std::string module = declared_module(text);
+        by_module[module].push_back({key, path, std::move(text)});
     }
 
     std::set<std::string> loaded;
@@ -269,29 +269,29 @@ static ModuleMap parseSourceFiles(SourceList& files, const SourceList& library, 
         wanted.pop_back();
         if (!loaded.insert(module).second)
             continue;
-        auto it = byModule.find(module);
-        if (it == byModule.end())
+        auto it = by_module.find(module);
+        if (it == by_module.end())
             continue;
         for (auto& file : it->second)
             parse(file.key, file.path, file.text);
     }
 
-    if (auto it = byModule.find(""); it != byModule.end())
+    if (auto it = by_module.find(""); it != by_module.end())
         for (auto& file : it->second)
             parse(file.key, file.path, file.text);
 
     files = std::move(parsed);
 
-    ModuleResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
-    AttributeResolver(modules, BUILTIN_MODULE_NAME).ResolveAll();
+    ModuleResolver(modules, BUILTIN_MODULE_NAME).resolve_all();
+    AttributeResolver(modules, BUILTIN_MODULE_NAME).resolve_all();
     for (auto& [name, module] : modules)
-        filter.FilterModule(*module);
-    ModuleResolver::CheckDuplicates(modules);
+        filter.filter_module(*module);
+    ModuleResolver::check_duplicates(modules);
 
     return modules;
 }
 
-static std::set<std::string> collectRequiredLibraries(const ModuleMap& modules, const std::vector<std::string>& used)
+static std::set<std::string> collect_required_libraries(const ModuleMap& modules, const std::vector<std::string>& used)
 {
     std::set<std::string> libs;
 
@@ -308,7 +308,7 @@ struct ModuleOutput
     std::set<uint64_t> reflected;
 };
 
-static void optimizeModule(llvm::Module& mod, llvm::TargetMachine& tm, OptLevel level)
+static void optimize_module(llvm::Module& mod, llvm::TargetMachine& tm, OptLevel level)
 {
     if (level == OptLevel::None)
         return;
@@ -329,7 +329,7 @@ static void optimizeModule(llvm::Module& mod, llvm::TargetMachine& tm, OptLevel 
     pb.buildPerModuleDefaultPipeline(ol).run(mod, mam);
 }
 
-static void emitObject(llvm::Module& mod, llvm::TargetMachine& tm, const fs::path& obj)
+static void emit_object(llvm::Module& mod, llvm::TargetMachine& tm, const fs::path& obj)
 {
     std::error_code ec;
     llvm::raw_fd_ostream dest(obj.string(), ec, llvm::sys::fs::OF_None);
@@ -342,32 +342,32 @@ static void emitObject(llvm::Module& mod, llvm::TargetMachine& tm, const fs::pat
     dest.flush();
 }
 
-static ModuleOutput compileModule(
+static ModuleOutput compile_module(
     const std::string& name,
     const ModuleAST& ast,
-    const ModuleMap& allModules,
+    const ModuleMap& all_modules,
     const fs::path& obj,
-    const llvm::TargetMachine& baseTM,
+    const llvm::TargetMachine& base_tm,
     OptLevel level
 )
 {
     llvm::LLVMContext ctx;
 
     std::unique_ptr<llvm::TargetMachine> tm(
-        baseTM.getTarget().createTargetMachine(
-            baseTM.getTargetTriple(), baseTM.getTargetCPU(),
-            baseTM.getTargetFeatureString(), baseTM.Options,
-            baseTM.getRelocationModel(), baseTM.getCodeModel(), baseTM.getOptLevel()));
+        base_tm.getTarget().createTargetMachine(
+            base_tm.getTargetTriple(), base_tm.getTargetCPU(),
+            base_tm.getTargetFeatureString(), base_tm.Options,
+            base_tm.getRelocationModel(), base_tm.getCodeModel(), base_tm.getOptLevel()));
 
     CodeGenerator cg(ctx,
         const_cast<ModuleAST&>(ast), name,
-        const_cast<ModuleMap&>(allModules),
+        const_cast<ModuleMap&>(all_modules),
         tm->getTargetTriple(), tm->createDataLayout());
 
-    ModuleOutput out{cg.UsedModules(), cg.ReflectedTypes()};
-    auto mod = cg.GetModule();
-    optimizeModule(*mod, *tm, level);
-    emitObject(*mod, *tm, obj);
+    ModuleOutput out{cg.used_modules(), cg.reflected_types()};
+    auto mod = cg.get_module();
+    optimize_module(*mod, *tm, level);
+    emit_object(*mod, *tm, obj);
     return out;
 }
 
@@ -377,10 +377,10 @@ struct CompileTask
     fs::path obj;
 };
 
-static std::set<std::string> compileAll(
+static std::set<std::string> compile_all(
     const std::vector<CompileTask>& tasks,
     const ModuleMap& modules,
-    llvm::TargetMachine* baseTM,
+    llvm::TargetMachine* base_tm,
     OptLevel level,
     std::set<uint64_t>& reflected
 )
@@ -388,11 +388,11 @@ static std::set<std::string> compileAll(
     std::set<std::string> used;
     if (tasks.empty())
         return used;
-    const size_t threadCount = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), tasks.size()));
+    const size_t thread_count = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), tasks.size()));
 
     std::atomic<size_t> next{0};
-    std::mutex printMx, errorMx;
-    std::exception_ptr firstErr;
+    std::mutex print_mx, error_mx;
+    std::exception_ptr first_err;
 
     auto worker = [&]()
     {
@@ -406,39 +406,39 @@ static std::set<std::string> compileAll(
             auto t0 = Clock::now();
             try
             {
-                auto out = compileModule(task.name, *modules.at(task.name), modules, task.obj, *baseTM, level);
-                std::lock_guard lk(errorMx);
+                auto out = compile_module(task.name, *modules.at(task.name), modules, task.obj, *base_tm, level);
+                std::lock_guard lk(error_mx);
                 used.insert(out.used.begin(), out.used.end());
                 reflected.insert(out.reflected.begin(), out.reflected.end());
             }
-            catch (...) { std::lock_guard lk(errorMx); if (!firstErr) firstErr = std::current_exception(); }
+            catch (...) { std::lock_guard lk(error_mx); if (!first_err) first_err = std::current_exception(); }
             double elapsed = Seconds(Clock::now() - t0).count();
 
             if (task.name == BUILTIN_MODULE_NAME)
                 continue;
 
-            std::lock_guard lk(printMx);
+            std::lock_guard lk(print_mx);
             step("Compiled " + std::string(C::CYAN) + task.name + ".floof" +
-                 C::RESET + C::DIM + " (" + fmtSeconds(elapsed) + ")" + C::RESET);
+                 C::RESET + C::DIM + " (" + fmt_seconds(elapsed) + ")" + C::RESET);
         }
     };
 
     std::vector<std::thread> threads;
-    for (size_t i = 0; i < threadCount; ++i)
+    for (size_t i = 0; i < thread_count; ++i)
         threads.emplace_back(worker);
     for (auto& t : threads)
         t.join();
 
-    if (firstErr)
-        std::rethrow_exception(firstErr);
+    if (first_err)
+        std::rethrow_exception(first_err);
     return used;
 }
 
-static std::vector<CompileTask> compileReachable(
+static std::vector<CompileTask> compile_reachable(
     const std::vector<std::string>& roots,
     const ModuleMap& modules,
     std::set<uint64_t>& reflected,
-    const fs::path& objDir,
+    const fs::path& obj_dir,
     llvm::TargetMachine* tm,
     OptLevel level
 )
@@ -453,9 +453,9 @@ static std::vector<CompileTask> compileReachable(
         std::vector<CompileTask> tasks;
         for (const auto& name : wave)
             if (scheduled.insert(name).second)
-                tasks.push_back({name, objDir / (name + ".o")});
+                tasks.push_back({name, obj_dir / (name + ".o")});
 
-        auto used = compileAll(tasks, modules, tm, level, reflected);
+        auto used = compile_all(tasks, modules, tm, level, reflected);
         all.insert(all.end(), tasks.begin(), tasks.end());
 
         wave.clear();
@@ -464,17 +464,17 @@ static std::vector<CompileTask> compileReachable(
                 wave.push_back(name);
     }
 
-    const size_t userModuleCount = std::count_if(all.begin(), all.end(),
+    const size_t user_module_count = std::count_if(all.begin(), all.end(),
         [](const CompileTask& t) { return t.name != BUILTIN_MODULE_NAME; });
-    step(std::string("Compiled ") + C::BGREEN + std::to_string(userModuleCount) + C::RESET + " module(s)" +
-         C::DIM + " (" + fmtSeconds(Seconds(Clock::now() - t0).count()) + ")" + C::RESET);
+    step(std::string("Compiled ") + C::BGREEN + std::to_string(user_module_count) + C::RESET + " module(s)" +
+         C::DIM + " (" + fmt_seconds(Seconds(Clock::now() - t0).count()) + ")" + C::RESET);
     return all;
 }
 
 static void link(
     const std::vector<fs::path>& objects,
     const Options& opt,
-    const std::set<std::string>& requiredLibraries,
+    const std::set<std::string>& required_libraries,
     const llvm::Triple& triple
 )
 {
@@ -482,28 +482,28 @@ static void link(
     job.triple = triple;
     job.output = opt.output;
     job.debug = opt.debug;
-    job.runtimeDir = stdlib::Root() / "build" / "runtime";
+    job.runtime_dir = stdlib::root() / "build" / "runtime";
     job.inputs = objects;
-    job.inputs.insert(job.inputs.end(), opt.linkInputs.begin(), opt.linkInputs.end());
-    job.libraryPaths = opt.libraryPaths;
-    if (fs::path thirdParty = stdlib::Root() / "build" / "third_party"; fs::is_directory(thirdParty))
-        job.libraryPaths.push_back(thirdParty.string());
-    job.libraries.assign(requiredLibraries.begin(), requiredLibraries.end());
+    job.inputs.insert(job.inputs.end(), opt.link_inputs.begin(), opt.link_inputs.end());
+    job.library_paths = opt.library_paths;
+    if (fs::path third_party = stdlib::root() / "build" / "third_party"; fs::is_directory(third_party))
+        job.library_paths.push_back(third_party.string());
+    job.libraries.assign(required_libraries.begin(), required_libraries.end());
     job.libraries.insert(job.libraries.end(), opt.libraries.begin(), opt.libraries.end());
 
     std::cout << C::DIM << "  └─ " << C::RESET << "Linking..." << std::flush;
     auto t0 = Clock::now();
     std::string warnings;
-    try { warnings = linker::Link(job); }
+    try { warnings = linker::link(job); }
     catch (...) { std::cout << "\n"; throw; }
     double elapsed = Seconds(Clock::now() - t0).count();
 
-    std::cout << C::DIM << " (" << fmtSeconds(elapsed) << ")" << C::RESET << "\n";
+    std::cout << C::DIM << " (" << fmt_seconds(elapsed) << ")" << C::RESET << "\n";
     if (!warnings.empty())
         std::cout << C::BYELLOW << warnings << C::RESET << "\n";
 }
 
-static fs::path makeTempDir(void)
+static fs::path make_temp_dir(void)
 {
     std::random_device rd;
     for (int attempt = 0; attempt < 16; ++attempt)
@@ -517,7 +517,7 @@ static fs::path makeTempDir(void)
 
 struct TempDir
 {
-    fs::path path = makeTempDir();
+    fs::path path = make_temp_dir();
     ~TempDir() { std::error_code ec; fs::remove_all(path, ec); }
 };
 
@@ -539,34 +539,34 @@ static void compile(Options opt)
 
     if (opt.debug)
         opt.flags.insert("DEBUG");
-    auto tm = std::unique_ptr<llvm::TargetMachine>(makeTargetMachine(opt.opt));
-    addTargetFlags(opt.flags, tm->getTargetTriple());
+    auto tm = std::unique_ptr<llvm::TargetMachine>(make_target_machine(opt.opt));
+    add_target_flags(opt.flags, tm->getTargetTriple());
 
-    if (stdlib::Root().empty())
+    if (stdlib::root().empty())
         throw std::runtime_error("Could not find the standard library: put lib/ next to the floof executable or set FLOOF_HOME");
 
-    SourceList files = collectInputs(opt.inputs);
-    const size_t userCount = files.size();
-    if (userCount == 0)
+    SourceList files = collect_inputs(opt.inputs);
+    const size_t user_count = files.size();
+    if (user_count == 0)
         throw std::runtime_error("No .floof source files found");
     SourceList library;
-    for (const auto& lib : stdlib::Libraries())
-        collectDir(stdlib::Root() / lib.name, stdlib::Root(), library);
+    for (const auto& lib : stdlib::libraries())
+        collect_dir(stdlib::root() / lib.name, stdlib::root(), library);
 
-    std::set<fs::path> userPaths;
-    for (size_t i = 0; i < userCount; ++i)
-        userPaths.insert(fs::weakly_canonical(files[i].second));
+    std::set<fs::path> user_paths;
+    for (size_t i = 0; i < user_count; ++i)
+        user_paths.insert(fs::weakly_canonical(files[i].second));
 
-    auto modules = parseSourceFiles(files, library, AttributeFilter(opt.flags));
+    auto modules = parse_source_files(files, library, AttributeFilter(opt.flags));
 
     std::vector<std::string> entry = {BUILTIN_MODULE_NAME};
     for (const auto& [name, path] : files)
-        if (userPaths.count(fs::weakly_canonical(path)))
+        if (user_paths.count(fs::weakly_canonical(path)))
             entry.push_back(name);
 
-    TempDir objDir;
+    TempDir obj_dir;
     std::set<uint64_t> reflected;
-    auto tasks = compileReachable(entry, modules, reflected, objDir.path, tm.get(), opt.opt);
+    auto tasks = compile_reachable(entry, modules, reflected, obj_dir.path, tm.get(), opt.opt);
 
     std::vector<fs::path> objects;
     std::vector<std::string> used;
@@ -577,19 +577,19 @@ static void compile(Options opt)
     }
     {
         llvm::LLVMContext ctx;
-        auto registry = CodeGenerator::BuildTypeRegistry(ctx, reflected, tm->getTargetTriple(), tm->createDataLayout());
-        objects.push_back(objDir.path / "__floof_types.o");
-        emitObject(*registry, *tm, objects.back());
+        auto registry = CodeGenerator::build_type_registry(ctx, reflected, tm->getTargetTriple(), tm->createDataLayout());
+        objects.push_back(obj_dir.path / "__floof_types.o");
+        emit_object(*registry, *tm, objects.back());
     }
     if (!opt.output.parent_path().empty())
         fs::create_directories(opt.output.parent_path());
-    link(objects, opt, collectRequiredLibraries(modules, used), tm->getTargetTriple());
+    link(objects, opt, collect_required_libraries(modules, used), tm->getTargetTriple());
 
     double total = Seconds(Clock::now() - t0).count();
-    std::cout << "\n" << C::BGREEN << "✓ " << C::BOLD << "Build completed successfully! " << C::DIM << '(' << fmtSeconds(total) << ")\n\n" << C::RESET;
+    std::cout << "\n" << C::BGREEN << "✓ " << C::BOLD << "Build completed successfully! " << C::DIM << '(' << fmt_seconds(total) << ")\n\n" << C::RESET;
 }
 
-static void printUsage(std::ostream& out)
+static void print_usage(std::ostream& out)
 {
     out << C::BOLD << "Usage: " << C::RESET << "floof [options] <file.floof | dir>...\n"
         << "       floof lsp\n\n"
@@ -607,7 +607,7 @@ static void printUsage(std::ostream& out)
         << C::CYAN << "  -h, --help" << C::RESET << "      Show this help\n";
 }
 
-static Options parseArgs(int argc, char** argv)
+static Options parse_args(int argc, char** argv)
 {
     Options opt;
     for (int i = 1; i < argc; ++i)
@@ -625,13 +625,13 @@ static Options parseArgs(int argc, char** argv)
         if (arg == "-g")
             opt.debug = true;
         else if (arg.rfind("-O", 0) == 0)
-            opt.opt = parseOptLevel(value("-O"));
+            opt.opt = parse_opt_level(value("-O"));
         else if (arg.rfind("-o", 0) == 0)
             opt.output = value("-o");
         else if (arg.rfind("-D", 0) == 0)
             opt.flags.insert(value("-D"));
         else if (arg.rfind("-L", 0) == 0)
-            opt.libraryPaths.push_back(value("-L"));
+            opt.library_paths.push_back(value("-L"));
         else if (arg.rfind("-l", 0) == 0)
             opt.libraries.push_back(value("-l"));
         else if (arg.size() > 1 && arg[0] == '-')
@@ -641,7 +641,7 @@ static Options parseArgs(int argc, char** argv)
         else if (!fs::exists(arg))
             throw std::runtime_error("No such file or directory: " + arg);
         else
-            opt.linkInputs.push_back(arg);
+            opt.link_inputs.push_back(arg);
     }
     if (opt.inputs.empty())
         throw std::runtime_error("No input files (try 'floof --help')");
@@ -652,25 +652,25 @@ int main(int argc, char** argv)
 {
     try
     {
-        EnableConsoleFeatures();
+        enable_console_features();
 
         if (argc >= 2 && std::string(argv[1]) == "lsp")
         {
-            initLLVM();
-            std::unique_ptr<llvm::TargetMachine> tm(makeTargetMachine());
-            std::set<std::string> targetFlags;
-            addTargetFlags(targetFlags, tm->getTargetTriple());
-            return lsp::Server(tm.get(), targetFlags).Run();
+            init_llvm();
+            std::unique_ptr<llvm::TargetMachine> tm(make_target_machine());
+            std::set<std::string> target_flags;
+            add_target_flags(target_flags, tm->getTargetTriple());
+            return lsp::Server(tm.get(), target_flags).run();
         }
 
         if (argc < 2 || std::string(argv[1]) == "-h" || std::string(argv[1]) == "--help")
         {
-            printUsage(argc < 2 ? std::cerr : std::cout);
+            print_usage(argc < 2 ? std::cerr : std::cout);
             return argc < 2 ? 1 : 0;
         }
 
-        initLLVM();
-        compile(parseArgs(argc, argv));
+        init_llvm();
+        compile(parse_args(argc, argv));
     }
     catch (const std::exception& e)
     {

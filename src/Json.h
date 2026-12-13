@@ -33,16 +33,16 @@ public:
     static Json object() { return Json(ObjectT{}); }
 
     Kind kind() const { return m_kind; }
-    bool isNull() const { return m_kind == Null; }
-    bool isString() const { return m_kind == String; }
-    bool isNumber() const { return m_kind == Number; }
-    bool isObject() const { return m_kind == Object; }
-    bool isArray() const { return m_kind == Array; }
+    bool is_null() const { return m_kind == Null; }
+    bool is_string() const { return m_kind == String; }
+    bool is_number() const { return m_kind == Number; }
+    bool is_object() const { return m_kind == Object; }
+    bool is_array() const { return m_kind == Array; }
 
-    bool asBool(bool def = false) const { return m_kind == Bool ? m_bool : def; }
-    double asNumber(double def = 0) const { return m_kind == Number ? m_number : def; }
-    int asInt(int def = 0) const { return m_kind == Number ? (int)m_number : def; }
-    const std::string& asString() const { static const std::string empty; return m_kind == String ? m_string : empty; }
+    bool as_bool(bool def = false) const { return m_kind == Bool ? m_bool : def; }
+    double as_number(double def = 0) const { return m_kind == Number ? m_number : def; }
+    int as_int(int def = 0) const { return m_kind == Number ? (int)m_number : def; }
+    const std::string& as_string() const { static const std::string empty; return m_kind == String ? m_string : empty; }
 
     const ArrayT& items() const { static const ArrayT empty; return m_kind == Array ? *m_array : empty; }
     const ObjectT& members() const { static const ObjectT empty; return m_kind == Object ? *m_object : empty; }
@@ -92,15 +92,15 @@ public:
     std::string dump() const
     {
         std::string out;
-        dumpTo(out);
+        dump_to(out);
         return out;
     }
 
     static Json parse(const std::string& text)
     {
         size_t pos = 0;
-        Json value = parseValue(text, pos);
-        skipWs(text, pos);
+        Json value = parse_value(text, pos);
+        skip_ws(text, pos);
         if (pos != text.size())
             throw std::runtime_error("Trailing characters in JSON");
         return value;
@@ -114,7 +114,7 @@ private:
     std::shared_ptr<ArrayT> m_array;
     std::shared_ptr<ObjectT> m_object;
 
-    static void escapeTo(std::string& out, const std::string& s)
+    static void escape_to(std::string& out, const std::string& s)
     {
         out += '"';
         for (unsigned char c : s)
@@ -142,7 +142,7 @@ private:
         out += '"';
     }
 
-    void dumpTo(std::string& out) const
+    void dump_to(std::string& out) const
     {
         switch (m_kind)
         {
@@ -160,7 +160,7 @@ private:
             }
             break;
         }
-        case String: escapeTo(out, m_string); break;
+        case String: escape_to(out, m_string); break;
         case Array:
         {
             out += '[';
@@ -170,7 +170,7 @@ private:
                 if (!first)
                     out += ',';
                 first = false;
-                v.dumpTo(out);
+                v.dump_to(out);
             }
             out += ']';
             break;
@@ -184,9 +184,9 @@ private:
                 if (!first)
                     out += ',';
                 first = false;
-                escapeTo(out, k);
+                escape_to(out, k);
                 out += ':';
-                v.dumpTo(out);
+                v.dump_to(out);
             }
             out += '}';
             break;
@@ -194,13 +194,13 @@ private:
         }
     }
 
-    static void skipWs(const std::string& s, size_t& pos)
+    static void skip_ws(const std::string& s, size_t& pos)
     {
         while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t' || s[pos] == '\n' || s[pos] == '\r'))
             pos++;
     }
 
-    static void appendUtf8(std::string& out, uint32_t cp)
+    static void append_utf8(std::string& out, uint32_t cp)
     {
         if (cp < 0x80)
             out += (char)cp;
@@ -224,7 +224,7 @@ private:
         }
     }
 
-    static uint32_t parseHex4(const std::string& s, size_t& pos)
+    static uint32_t parse_hex4(const std::string& s, size_t& pos)
     {
         if (pos + 4 > s.size())
             throw std::runtime_error("Bad \\u escape in JSON");
@@ -233,7 +233,7 @@ private:
         return v;
     }
 
-    static std::string parseString(const std::string& s, size_t& pos)
+    static std::string parse_string(const std::string& s, size_t& pos)
     {
         std::string out;
         pos++;
@@ -257,14 +257,14 @@ private:
             case 'f': out += '\f'; break;
             case 'u':
             {
-                uint32_t cp = parseHex4(s, pos);
+                uint32_t cp = parse_hex4(s, pos);
                 if (cp >= 0xD800 && cp <= 0xDBFF && pos + 1 < s.size() && s[pos] == '\\' && s[pos + 1] == 'u')
                 {
                     pos += 2;
-                    uint32_t lo = parseHex4(s, pos);
+                    uint32_t lo = parse_hex4(s, pos);
                     cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00);
                 }
-                appendUtf8(out, cp);
+                append_utf8(out, cp);
                 break;
             }
             default: out += e; break;
@@ -276,20 +276,20 @@ private:
         return out;
     }
 
-    static Json parseValue(const std::string& s, size_t& pos)
+    static Json parse_value(const std::string& s, size_t& pos)
     {
-        skipWs(s, pos);
+        skip_ws(s, pos);
         if (pos >= s.size())
             throw std::runtime_error("Unexpected end of JSON");
 
         char c = s[pos];
         if (c == '"')
-            return Json(parseString(s, pos));
+            return Json(parse_string(s, pos));
         if (c == '{')
         {
             Json obj = Json::object();
             pos++;
-            skipWs(s, pos);
+            skip_ws(s, pos);
             if (pos < s.size() && s[pos] == '}')
             {
                 pos++;
@@ -297,16 +297,16 @@ private:
             }
             while (true)
             {
-                skipWs(s, pos);
+                skip_ws(s, pos);
                 if (pos >= s.size() || s[pos] != '"')
                     throw std::runtime_error("Expected key in JSON object");
-                std::string key = parseString(s, pos);
-                skipWs(s, pos);
+                std::string key = parse_string(s, pos);
+                skip_ws(s, pos);
                 if (pos >= s.size() || s[pos] != ':')
                     throw std::runtime_error("Expected ':' in JSON object");
                 pos++;
-                obj.set(key, parseValue(s, pos));
-                skipWs(s, pos);
+                obj.set(key, parse_value(s, pos));
+                skip_ws(s, pos);
                 if (pos < s.size() && s[pos] == ',')
                 {
                     pos++;
@@ -324,7 +324,7 @@ private:
         {
             Json arr = Json::array();
             pos++;
-            skipWs(s, pos);
+            skip_ws(s, pos);
             if (pos < s.size() && s[pos] == ']')
             {
                 pos++;
@@ -332,8 +332,8 @@ private:
             }
             while (true)
             {
-                arr.push(parseValue(s, pos));
-                skipWs(s, pos);
+                arr.push(parse_value(s, pos));
+                skip_ws(s, pos);
                 if (pos < s.size() && s[pos] == ',')
                 {
                     pos++;
