@@ -48,7 +48,7 @@ namespace driver
             catch (const diag::Error& e)
             {
                 std::cout.flush();
-                std::cerr << "\n" << diag::render(e, m_sources, console::stderr_has_color()) << "\n";
+                std::cerr << diag::render(e, m_sources, console::stderr_has_color()) << "\n";
                 return 1;
             }
         }
