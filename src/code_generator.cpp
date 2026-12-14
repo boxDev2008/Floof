@@ -5533,7 +5533,11 @@ private:
                     ? evaluate_r_value(binary->right.get(), &lhs.type)
                     : evaluate_l_value(binary->right.get());
                 
-                if (rhs.type != lhs.type)
+                TypeInfo lhs_value_type = lhs.type;
+                TypeInfo rhs_value_type = rhs.type;
+                lhs_value_type.is_const = false;
+                rhs_value_type.is_const = false;
+                if (rhs_value_type != lhs_value_type)
                     error("Type mismatch in aggregate assignment", *binary);
                 
                 if (rhs_is_aggregate_r_value) {
