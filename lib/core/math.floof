@@ -2,6 +2,8 @@ module math;
 
 using libc;
 
+require "bcrypt" @feat(WIN32);
+
 pub const f32 PI = 3.14159265358979323846;
 pub const f32 TAU = 6.28318530717958647692;
 pub const f32 HALF_PI = 1.57079632679489661923;
@@ -1233,80 +1235,117 @@ pub f32 ease_in_bounce(f32 t)
     return 1.0f - ease_out_bounce(1.0f - t);
 }
 
-// PCG32 random number generator.
-pub struct Rng
+u64 random_state @thread_local = 0;
+u64 random_inc @thread_local = 0;
+
+u64 os_seed() @feat(LINUX)
 {
-    u64 state;
-    u64 inc;
+    u64 seed = 0;
+    libc.getrandom(cast(void*) &seed, sizeof(u64), 0);
+    return seed;
 }
 
-pub Rng rng_make(u64 seed)
+u64 os_seed() @feat(WIN32)
 {
-    Rng r = Rng{0, 1442695040888963407};
-    rng_u32(&r);
-    r.state += seed;
-    rng_u32(&r);
-    return r;
+    u64 seed = 0;
+    libc.BCryptGenRandom(null, cast(u8*) &seed, sizeof(u64), libc.BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+    return seed;
 }
 
-pub u32 rng_u32(Rng* r)
+u64 os_seed() @feat(DARWIN)
 {
-    u64 old = r.state;
-    r.state = old * 6364136223846793005 + r.inc;
+    u64 seed = 0;
+    libc.arc4random_buf(cast(void*) &seed, sizeof(u64));
+    return seed;
+}
+
+u64 os_seed() @feat(BSD_FAMILY)
+{
+    u64 seed = 0;
+    libc.arc4random_buf(cast(void*) &seed, sizeof(u64));
+    return seed;
+}
+
+// Seeds this thread's random numbers: the same seed gives the same sequence. Without it each thread starts from an OS-random seed.
+pub random_seed(u64 seed)
+{
+    random_state = 0;
+    random_inc = 1442695040888963407;
+    random_u32();
+    random_state += seed;
+    random_u32();
+}
+
+pub u32 random_u32()
+{
+    if random_inc == 0 { random_seed(os_seed()); }
+    u64 old = random_state;
+    random_state = old * 6364136223846793005 + random_inc;
     u32 xorshifted = cast(u32) (((old >> 18) ^ old) >> 27);
     u32 rot = cast(u32) (old >> 59);
     return (xorshifted >> rot) | (xorshifted << ((32 - rot) & 31));
 }
 
-// Uniform in [0, 1).
-pub f32 rng_f32(Rng* r)
+pub u64 random_u64()
 {
-    return cast(f32) (rng_u32(r) >> 8) * (1.0f / 16777216.0f);
+    return (cast(u64) random_u32() << 32) | cast(u64) random_u32();
+}
+
+// Uniform in [0, 1).
+pub f32 random_f32()
+{
+    return cast(f32) (random_u32() >> 8) * (1.0f / 16777216.0f);
 }
 
 // Uniform in [lo, hi).
-pub f32 rng_range(Rng* r, f32 lo, f32 hi)
+pub f32 random_range(f32 lo, f32 hi)
 {
-    return lo + (hi - lo) * rng_f32(r);
+    return lo + (hi - lo) * random_f32();
 }
 
 // Uniform in [lo, hi], both inclusive.
-pub i32 rng_range(Rng* r, i32 lo, i32 hi)
+pub i32 random_range(i32 lo, i32 hi)
 {
-    u32 span = cast(u32) (hi - lo) + 1;
-    if span == 0 { return cast(i32) rng_u32(r); }
-    return lo + cast(i32) (rng_u32(r) % span);
+    u32 span = cast(u32) hi - cast(u32) lo + 1;
+    if span == 0 { return cast(i32) random_u32(); }
+    u32 limit = (~span + 1) % span;
+    u32 x = random_u32();
+    while x < limit
+    {
+        x = random_u32();
+    }
+    return cast(i32) (cast(u32) lo + x % span);
 }
 
-pub bool rng_bool(Rng* r)
+pub bool random_bool()
 {
-    return (rng_u32(r) & 1) == 1;
+    return (random_u32() & 1) == 1;
 }
 
-pub bool rng_chance(Rng* r, f32 probability)
+pub bool random_chance(f32 probability)
 {
-    return rng_f32(r) < probability;
+    return random_f32() < probability;
 }
 
 // Random direction of length 1.
-pub Vec2 rng_unit_vec2(Rng* r)
+pub Vec2 random_unit_vec2()
 {
-    return from_angle(rng_f32(r) * TAU);
+    return from_angle(random_f32() * TAU);
 }
 
 // Random direction of length 1.
-pub Vec3 rng_unit_vec3(Rng* r)
+pub Vec3 random_unit_vec3()
 {
-    f32 z = rng_range(r, -1.0f, 1.0f);
-    f32 a = rng_f32(r) * TAU;
+    f32 z = random_range(-1.0f, 1.0f);
+    f32 a = random_f32() * TAU;
     f32 s = libc.sqrtf(1.0f - z * z);
     return Vec3{s * libc.cosf(a), s * libc.sinf(a), z};
 }
 
 // Uniformly distributed point inside a circle around the origin.
-pub Vec2 rng_in_circle(Rng* r, f32 radius)
+pub Vec2 random_in_circle(f32 radius)
 {
-    return scale(rng_unit_vec2(r), radius * libc.sqrtf(rng_f32(r)));
+    return scale(random_unit_vec2(), radius * libc.sqrtf(random_f32()));
 }
 
 u32 noise_hash(i32 x, i32 y)

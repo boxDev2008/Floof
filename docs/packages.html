@@ -174,11 +174,6 @@ const f32 F32_MAX = 3.40282347e38;</code></pre></div>
     f32 w;
     f32 h;
 }</code></pre></div>
-<div class="ref" id="math.Rng"><a class="ref-name" href="#math.Rng">Rng</a><pre><code class="lang-floof">struct Rng
-{
-    u64 state;
-    u64 inc;
-}</code></pre><p class="ref-doc">PCG32 random number generator.</p></div>
 <h3 id="math-func">Functions <a class="anchor" href="#math-func">#</a></h3>
 <div class="ref" id="math.sqrt"><a class="ref-name" href="#math.sqrt">sqrt</a><pre><code class="lang-floof">f32 sqrt(f32 x)</code></pre></div>
 <div class="ref" id="math.sin"><a class="ref-name" href="#math.sin">sin</a><pre><code class="lang-floof">f32 sin(f32 x)</code></pre></div>
@@ -355,16 +350,17 @@ const f32 F32_MAX = 3.40282347e38;</code></pre></div>
 <div class="ref" id="math.ease_out_elastic"><a class="ref-name" href="#math.ease_out_elastic">ease_out_elastic</a><pre><code class="lang-floof">f32 ease_out_elastic(f32 t)</code></pre></div>
 <div class="ref" id="math.ease_out_bounce"><a class="ref-name" href="#math.ease_out_bounce">ease_out_bounce</a><pre><code class="lang-floof">f32 ease_out_bounce(f32 t)</code></pre></div>
 <div class="ref" id="math.ease_in_bounce"><a class="ref-name" href="#math.ease_in_bounce">ease_in_bounce</a><pre><code class="lang-floof">f32 ease_in_bounce(f32 t)</code></pre></div>
-<div class="ref" id="math.rng_make"><a class="ref-name" href="#math.rng_make">rng_make</a><pre><code class="lang-floof">Rng rng_make(u64 seed)</code></pre></div>
-<div class="ref" id="math.rng_u32"><a class="ref-name" href="#math.rng_u32">rng_u32</a><pre><code class="lang-floof">u32 rng_u32(Rng* r)</code></pre></div>
-<div class="ref" id="math.rng_f32"><a class="ref-name" href="#math.rng_f32">rng_f32</a><pre><code class="lang-floof">f32 rng_f32(Rng* r)</code></pre><p class="ref-doc">Uniform in [0, 1).</p></div>
-<div class="ref" id="math.rng_range"><a class="ref-name" href="#math.rng_range">rng_range</a><pre><code class="lang-floof">f32 rng_range(Rng* r, f32 lo, f32 hi)</code></pre><p class="ref-doc">Uniform in [lo, hi).</p></div>
-<div class="ref" id="math.rng_range-1"><a class="ref-name" href="#math.rng_range-1">rng_range</a><pre><code class="lang-floof">i32 rng_range(Rng* r, i32 lo, i32 hi)</code></pre><p class="ref-doc">Uniform in [lo, hi], both inclusive.</p></div>
-<div class="ref" id="math.rng_bool"><a class="ref-name" href="#math.rng_bool">rng_bool</a><pre><code class="lang-floof">bool rng_bool(Rng* r)</code></pre></div>
-<div class="ref" id="math.rng_chance"><a class="ref-name" href="#math.rng_chance">rng_chance</a><pre><code class="lang-floof">bool rng_chance(Rng* r, f32 probability)</code></pre></div>
-<div class="ref" id="math.rng_unit_vec2"><a class="ref-name" href="#math.rng_unit_vec2">rng_unit_vec2</a><pre><code class="lang-floof">Vec2 rng_unit_vec2(Rng* r)</code></pre><p class="ref-doc">Random direction of length 1.</p></div>
-<div class="ref" id="math.rng_unit_vec3"><a class="ref-name" href="#math.rng_unit_vec3">rng_unit_vec3</a><pre><code class="lang-floof">Vec3 rng_unit_vec3(Rng* r)</code></pre><p class="ref-doc">Random direction of length 1.</p></div>
-<div class="ref" id="math.rng_in_circle"><a class="ref-name" href="#math.rng_in_circle">rng_in_circle</a><pre><code class="lang-floof">Vec2 rng_in_circle(Rng* r, f32 radius)</code></pre><p class="ref-doc">Uniformly distributed point inside a circle around the origin.</p></div>
+<div class="ref" id="math.random_seed"><a class="ref-name" href="#math.random_seed">random_seed</a><pre><code class="lang-floof">random_seed(u64 seed)</code></pre><p class="ref-doc">Seeds this thread's random numbers: the same seed gives the same sequence. Without it each thread starts from an OS-random seed.</p></div>
+<div class="ref" id="math.random_u32"><a class="ref-name" href="#math.random_u32">random_u32</a><pre><code class="lang-floof">u32 random_u32()</code></pre></div>
+<div class="ref" id="math.random_u64"><a class="ref-name" href="#math.random_u64">random_u64</a><pre><code class="lang-floof">u64 random_u64()</code></pre></div>
+<div class="ref" id="math.random_f32"><a class="ref-name" href="#math.random_f32">random_f32</a><pre><code class="lang-floof">f32 random_f32()</code></pre><p class="ref-doc">Uniform in [0, 1).</p></div>
+<div class="ref" id="math.random_range"><a class="ref-name" href="#math.random_range">random_range</a><pre><code class="lang-floof">f32 random_range(f32 lo, f32 hi)</code></pre><p class="ref-doc">Uniform in [lo, hi).</p></div>
+<div class="ref" id="math.random_range-1"><a class="ref-name" href="#math.random_range-1">random_range</a><pre><code class="lang-floof">i32 random_range(i32 lo, i32 hi)</code></pre><p class="ref-doc">Uniform in [lo, hi], both inclusive.</p></div>
+<div class="ref" id="math.random_bool"><a class="ref-name" href="#math.random_bool">random_bool</a><pre><code class="lang-floof">bool random_bool()</code></pre></div>
+<div class="ref" id="math.random_chance"><a class="ref-name" href="#math.random_chance">random_chance</a><pre><code class="lang-floof">bool random_chance(f32 probability)</code></pre></div>
+<div class="ref" id="math.random_unit_vec2"><a class="ref-name" href="#math.random_unit_vec2">random_unit_vec2</a><pre><code class="lang-floof">Vec2 random_unit_vec2()</code></pre><p class="ref-doc">Random direction of length 1.</p></div>
+<div class="ref" id="math.random_unit_vec3"><a class="ref-name" href="#math.random_unit_vec3">random_unit_vec3</a><pre><code class="lang-floof">Vec3 random_unit_vec3()</code></pre><p class="ref-doc">Random direction of length 1.</p></div>
+<div class="ref" id="math.random_in_circle"><a class="ref-name" href="#math.random_in_circle">random_in_circle</a><pre><code class="lang-floof">Vec2 random_in_circle(f32 radius)</code></pre><p class="ref-doc">Uniformly distributed point inside a circle around the origin.</p></div>
 <div class="ref" id="math.perlin"><a class="ref-name" href="#math.perlin">perlin</a><pre><code class="lang-floof">f32 perlin(f32 x, f32 y)</code></pre><p class="ref-doc">2D gradient noise, roughly in [-1, 1].</p></div>
 <div class="ref" id="math.fbm"><a class="ref-name" href="#math.fbm">fbm</a><pre><code class="lang-floof">f32 fbm(f32 x, f32 y, i32 octaves)</code></pre><p class="ref-doc">Layered perlin noise for terrain and clouds, roughly in [-1, 1].</p></div>
 <h2 id="hash"><span><code class="pkg">hash</code></span> <a class="anchor" href="#hash">#</a></h2><p>Hash functions used by <code>HashMap</code>. Add overloads here for your own key types.</p>
