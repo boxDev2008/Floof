@@ -39,6 +39,15 @@ class CodeGenerator
         bool operator!=(const TypeInfo& other) const {
             return !(*this == other);
         }
+
+        bool copies_into(const TypeInfo& target) const {
+            if (llvm_type != target.llvm_type ||
+                is_unsigned != target.is_unsigned ||
+                pointee_type != target.pointee_type ||
+                pointer_const != target.pointer_const)
+                return false;
+            return !pointee_type || !base_const || target.base_const;
+        }
     };
 
     struct TypedValue
@@ -2863,8 +2872,12 @@ private:
         if (t->isPointerTy())
             return "void*";
         if (t->isArrayTy())
-            return raw_type_name(TypeInfo(t->getArrayElementType(), type.is_unsigned)) + "[" +
-                   std::to_string(t->getArrayNumElements()) + "]";
+        {
+            TypeInfo element = type;
+            element.llvm_type = t->getArrayElementType();
+            element.is_const = false;
+            return raw_type_name(element) + "[" + std::to_string(t->getArrayNumElements()) + "]";
+        }
         return mangle_type_suffix(type);
     }
 
@@ -5533,12 +5546,7 @@ private:
                     ? evaluate_r_value(binary->right.get(), &lhs.type)
                     : evaluate_l_value(binary->right.get());
                 
-                TypeInfo lhs_value_type = lhs.type;
-                TypeInfo rhs_value_type = rhs.type;
-                lhs_value_type.is_const = false;
-                rhs_value_type.is_const = false;
-                if (rhs_value_type != lhs_value_type)
-                    error("Type mismatch in aggregate assignment", *binary);
+                check_aggregate_copy(rhs.type, lhs.type, *binary);
                 
                 if (rhs_is_aggregate_r_value) {
                     auto* temp_alloca = m_builder.CreateAlloca(rhs.type.llvm_type, nullptr, "temp_aggregate");
@@ -6298,8 +6306,19 @@ private:
         return levels;
     }
 
+    void check_aggregate_copy(const TypeInfo& from, const TypeInfo& to, const SrcLoc& line)
+    {
+        if (from.copies_into(to))
+            return;
+        throw make_error("Cannot copy '" + type_display_name(from) + "' into '" + type_display_name(to) + "'", line)
+            .with_label("the types differ");
+    }
+
     TypedValue convert(TypedValue value, const TypeInfo& target_type, const SrcLoc& line)
     {
+        Type* from_type = value.type.llvm_type;
+        if ((from_type->isStructTy() || from_type->isArrayTy()) && from_type == target_type.llvm_type)
+            check_aggregate_copy(value.type, target_type, line);
         check_const_conversion(value.type, target_type, line);
         return cast_if_needed(value, target_type, line);
     }
