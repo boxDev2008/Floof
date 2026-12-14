@@ -3,7 +3,7 @@ pub i32 lua_upvalueindex(i32 i)
     return LUA_REGISTRYINDEX - i;
 }
 
-pub lua_call(lua_State* L, i32 nargs, i32 nresults)
+pub void lua_call(lua_State* L, i32 nargs, i32 nresults)
 {
     lua_callk(L, nargs, nresults, 0, null);
 }
@@ -28,22 +28,22 @@ pub lua_Integer lua_tointeger(lua_State* L, i32 idx)
     return lua_tointegerx(L, idx, null);
 }
 
-pub lua_pop(lua_State* L, i32 count)
+pub void lua_pop(lua_State* L, i32 count)
 {
     lua_settop(L, -count - 1);
 }
 
-pub lua_newtable(lua_State* L)
+pub void lua_newtable(lua_State* L)
 {
     lua_createtable(L, 0, 0);
 }
 
-pub lua_pushcfunction(lua_State* L, lua_CFunction f)
+pub void lua_pushcfunction(lua_State* L, lua_CFunction f)
 {
     lua_pushcclosure(L, f, 0);
 }
 
-pub lua_register(lua_State* L, const char* name, lua_CFunction f)
+pub void lua_register(lua_State* L, const char* name, lua_CFunction f)
 {
     lua_pushcclosure(L, f, 0);
     lua_setglobal(L, name);
@@ -89,7 +89,7 @@ pub bool lua_isnoneornil(lua_State* L, i32 idx)
     return lua_type(L, idx) <= 0;
 }
 
-pub lua_pushglobaltable(lua_State* L)
+pub void lua_pushglobaltable(lua_State* L)
 {
     lua_rawgeti(L, LUA_REGISTRYINDEX, LUA_RIDX_GLOBALS);
 }
@@ -99,18 +99,18 @@ pub const char* lua_tostring(lua_State* L, i32 idx)
     return lua_tolstring(L, idx, null);
 }
 
-pub lua_insert(lua_State* L, i32 idx)
+pub void lua_insert(lua_State* L, i32 idx)
 {
     lua_rotate(L, idx, 1);
 }
 
-pub lua_remove(lua_State* L, i32 idx)
+pub void lua_remove(lua_State* L, i32 idx)
 {
     lua_rotate(L, idx, -1);
     lua_settop(L, -2);
 }
 
-pub lua_replace(lua_State* L, i32 idx)
+pub void lua_replace(lua_State* L, i32 idx)
 {
     lua_copy(L, -1, idx);
     lua_settop(L, -2);
@@ -136,7 +136,7 @@ pub i32 lua_resetthread(lua_State* L)
     return lua_closethread(L, null);
 }
 
-pub luaL_openlibs(lua_State* L)
+pub void luaL_openlibs(lua_State* L)
 {
     luaL_openselectedlibs(L, -1, 0);
 }
@@ -183,17 +183,17 @@ pub i32 luaL_getmetatable(lua_State* L, const char* tname)
     return lua_getfield(L, LUA_REGISTRYINDEX, tname);
 }
 
-pub luaL_argcheck(lua_State* L, bool cond, i32 arg, const char* extramsg)
+pub void luaL_argcheck(lua_State* L, bool cond, i32 arg, const char* extramsg)
 {
     if !cond { luaL_argerror(L, arg, extramsg); }
 }
 
-pub luaL_pushfail(lua_State* L)
+pub void luaL_pushfail(lua_State* L)
 {
     lua_pushnil(L);
 }
 
-pub luaL_newlib(lua_State* L, const luaL_Reg* funcs)
+pub void luaL_newlib(lua_State* L, const luaL_Reg* funcs)
 {
     i32 n = 0;
     while funcs[n].name != null { n++; }

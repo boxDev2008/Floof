@@ -1254,6 +1254,9 @@ public:
 
                 if (check(TokenType_Identifier) && (peek_is('(') || peek_is('<')))
                 {
+                    if (!type)
+                        throw diag::Error("Proc '" + m_current.value + "' is missing a return type", loc_of(m_current), m_module_name)
+                            .with_help("write the return type before the name, e.g. 'void " + m_current.value + "()'");
                     std::unique_ptr<ProcDecl> proc = parse_proc_decl(is_extern, std::move(type));
                     proc->is_c_abi = is_c_abi;
                     proc->is_pub = is_pub;

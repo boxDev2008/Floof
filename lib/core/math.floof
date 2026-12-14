@@ -1267,7 +1267,7 @@ u64 os_seed() @feat(BSD_FAMILY)
 }
 
 // Seeds this thread's random numbers: the same seed gives the same sequence. Without it each thread starts from an OS-random seed.
-pub random_seed(u64 seed)
+pub void random_seed(u64 seed)
 {
     random_state = 0;
     random_inc = 1442695040888963407;

@@ -11,4 +11,4 @@ pub extern "C" i32 stbsp_vsnprintf(char* buf, i32 count, const char* fmt, void* 
 pub extern "C" i32 stbsp_sprintf(char* buf, const char* fmt, ...);
 pub extern "C" i32 stbsp_snprintf(char* buf, i32 count, const char* fmt, ...);
 pub extern "C" i32 stbsp_vsprintfcb(STBSP_SPRINTFCB callback, void* user, char* buf, const char* fmt, void* va);
-pub extern "C" stbsp_set_separators(char comma, char period);
+pub extern "C" void stbsp_set_separators(char comma, char period);

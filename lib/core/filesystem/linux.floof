@@ -126,7 +126,7 @@ pub bool dir_next(Dir* dir, DirEntry* out)
     return false;
 }
 
-pub dir_close(Dir* dir)
+pub void dir_close(Dir* dir)
 {
     if dir.handle != null { libc.closedir(dir.handle); }
     dir.handle = null;

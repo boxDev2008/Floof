@@ -2,7 +2,7 @@ module net @feat(LINUX);
 
 using libc;
 
-startup()
+void startup()
 {
 }
 
@@ -40,12 +40,12 @@ i64 sys_open(i32 family, i32 type, i32 protocol)
     return cast(i64) fd;
 }
 
-sys_close(i64 h)
+void sys_close(i64 h)
 {
     libc.close(cast(i32) h);
 }
 
-sys_prepare_listener(i64 h)
+void sys_prepare_listener(i64 h)
 {
     sys_set_option(h, libc.SOL_SOCKET, libc.SO_REUSEADDR, 1);
 }

@@ -52,7 +52,7 @@ pub bool join(Thread t)
 }
 
 // Lets the thread run on its own; it is released when it finishes.
-pub detach(Thread t)
+pub void detach(Thread t)
 {
     if t.handle != null { libc.CloseHandle(t.handle); }
 }
@@ -64,7 +64,7 @@ pub u64 thread_id()
 }
 
 // Sleeps the calling thread for `ms` milliseconds.
-pub sleep(u64 ms)
+pub void sleep(u64 ms)
 {
     libc.Sleep(cast(u32) ms);
 }
@@ -76,7 +76,7 @@ pub u64 ticks_ms()
 }
 
 // Gives the rest of the time slice to another thread.
-pub yield()
+pub void yield()
 {
     libc.SwitchToThread();
 }

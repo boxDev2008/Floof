@@ -202,21 +202,21 @@ pub struct MgappInitInfo
 }
 
 pub extern "C" i32 mgapp_run(const MgappInitInfo* info);
-pub extern "C" mgapp_close();
-pub extern "C" mgapp_cancel_close();
-pub extern "C" mgapp_show(bool value);
-pub extern "C" mgapp_minimize();
-pub extern "C" mgapp_maximize();
-pub extern "C" mgapp_restore();
+pub extern "C" void mgapp_close();
+pub extern "C" void mgapp_cancel_close();
+pub extern "C" void mgapp_show(bool value);
+pub extern "C" void mgapp_minimize();
+pub extern "C" void mgapp_maximize();
+pub extern "C" void mgapp_restore();
 pub extern "C" bool mgapp_maximized();
 pub extern "C" f32 mgapp_time();
 pub extern "C" f32 mgapp_frame_time();
 pub extern "C" f32 mgapp_delta_time();
 pub extern "C" i32 mgapp_width();
 pub extern "C" i32 mgapp_height();
-pub extern "C" mgapp_set_cursor(MgCursor cursor);
+pub extern "C" void mgapp_set_cursor(MgCursor cursor);
 pub extern "C" MgCursor mgapp_create_cursor(const u8* rgba, i32 width, i32 height, i32 hotspot_x, i32 hotspot_y);
-pub extern "C" mgapp_destroy_cursor(MgCursor cursor);
+pub extern "C" void mgapp_destroy_cursor(MgCursor cursor);
 pub extern "C" bool mgapp_key_down(MgKey key);
 pub extern "C" bool mgapp_key_pressed(MgKey key);
 pub extern "C" bool mgapp_key_pressed_repeat(MgKey key);
@@ -243,11 +243,11 @@ pub struct MgappImeComposition
     i32 clause_count;
 }
 
-pub extern "C" mgapp_ime_set_mode(MgappImeMode mode);
+pub extern "C" void mgapp_ime_set_mode(MgappImeMode mode);
 pub extern "C" MgappImeMode mgapp_ime_get_mode();
-pub extern "C" mgapp_ime_set_area(i32 x, i32 y, i32 width, i32 height, i32 caret_x);
+pub extern "C" void mgapp_ime_set_area(i32 x, i32 y, i32 width, i32 height, i32 caret_x);
 pub extern "C" bool mgapp_ime_get_composition(MgappImeComposition* out);
-pub extern "C" mgapp_ime_cancel();
+pub extern "C" void mgapp_ime_cancel();
 pub extern "C" bool mgapp_mouse_down(MgMouseButton button);
 pub extern "C" bool mgapp_mouse_pressed(MgMouseButton button);
 pub extern "C" bool mgapp_mouse_released(MgMouseButton button);
@@ -259,9 +259,9 @@ pub extern "C" i32 mgapp_mouse_y();
 pub extern "C" bool mgapp_mouse_inside();
 pub extern "C" u32 mgapp_dpi();
 pub extern "C" f32 mgapp_dpi_scale();
-pub extern "C" mgapp_set_clipboard(const char* text);
+pub extern "C" void mgapp_set_clipboard(const char* text);
 pub extern "C" const char* mgapp_get_clipboard();
-pub extern "C" mgapp_set_caption_area(i32 x, i32 y, i32 width, i32 height);
+pub extern "C" void mgapp_set_caption_area(i32 x, i32 y, i32 width, i32 height);
 pub extern "C" void* mgapp_primary_handle();
 pub extern "C" void* mgapp_secondary_handle();
 

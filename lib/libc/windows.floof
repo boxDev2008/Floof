@@ -34,12 +34,12 @@ pub extern "C" void* CreateThread(void* security, usize stack_size, u32 (void*) 
 pub extern "C" u32 WaitForSingleObject(void* handle, u32 milliseconds);
 pub extern "C" i32 CloseHandle(void* handle);
 pub extern "C" u32 GetCurrentThreadId();
-pub extern "C" Sleep(u32 milliseconds);
+pub extern "C" void Sleep(u32 milliseconds);
 pub extern "C" i32 SwitchToThread();
 pub extern "C" u32 GetActiveProcessorCount(u16 group);
 pub extern "C" i32 WaitOnAddress(void* address, void* compare, usize size, u32 milliseconds);
-pub extern "C" WakeByAddressSingle(void* address);
-pub extern "C" WakeByAddressAll(void* address);
+pub extern "C" void WakeByAddressSingle(void* address);
+pub extern "C" void WakeByAddressAll(void* address);
 pub extern "C" u64 GetTickCount64();
 pub extern "C" i32 BCryptGenRandom(void* algorithm, u8* buffer, u32 size, u32 flags);
 pub extern "C" u32 GetLastError();

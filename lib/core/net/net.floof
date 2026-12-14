@@ -516,7 +516,7 @@ pub bool shutdown(Socket s)
 }
 
 // Closes the socket and sets its handle to -1.
-pub close(Socket* s)
+pub void close(Socket* s)
 {
     if s.handle >= 0 { sys_close(s.handle); }
     s.handle = -1;

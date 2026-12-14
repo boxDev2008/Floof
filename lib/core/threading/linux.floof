@@ -53,7 +53,7 @@ pub bool join(Thread t)
 }
 
 // Lets the thread run on its own; it is released when it finishes.
-pub detach(Thread t)
+pub void detach(Thread t)
 {
     if t.handle != null { libc.pthread_detach(cast(u64) t.handle); }
 }
@@ -65,7 +65,7 @@ pub u64 thread_id()
 }
 
 // Sleeps the calling thread for `ms` milliseconds.
-pub sleep(u64 ms)
+pub void sleep(u64 ms)
 {
     libc.timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
     while libc.nanosleep(&t, &t) != 0 { }
@@ -80,7 +80,7 @@ pub u64 ticks_ms()
 }
 
 // Gives the rest of the time slice to another thread.
-pub yield()
+pub void yield()
 {
     libc.sched_yield();
 }

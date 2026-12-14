@@ -46,7 +46,7 @@ pub struct EnumValue
     usize count;
 }
 
-write_float(f64 value, bool is_f32)
+void write_float(f64 value, bool is_f32)
 {
     char[32] buf;
     f64 mag = value < 0.0 ? -value : value;
@@ -73,7 +73,7 @@ write_float(f64 value, bool is_f32)
     printf("%s", buf);
 }
 
-write_text(const char* text, usize len)
+void write_text(const char* text, usize len)
 {
     if len > 0
     {
@@ -99,7 +99,7 @@ any field_any(any value, StructField* field)
     return any{ field.type.id, value.data + field.offset };
 }
 
-write_items(u8* data, TypeInfo* elem, usize count)
+void write_items(u8* data, TypeInfo* elem, usize count)
 {
     putchar('[');
     for usize i = 0; i < count; i++
@@ -110,7 +110,7 @@ write_items(u8* data, TypeInfo* elem, usize count)
     putchar(']');
 }
 
-write_enum(any arg, TypeInfo* info, TypeInfo* base, EnumValue* values, usize count, usize tag_offset)
+void write_enum(any arg, TypeInfo* info, TypeInfo* base, EnumValue* values, usize count, usize tag_offset)
 {
     bool signed = false;
     if base.kind is TypeKind.Integer(s) { signed = s; }
@@ -137,7 +137,7 @@ write_enum(any arg, TypeInfo* info, TypeInfo* base, EnumValue* values, usize cou
     printf("%s(%lld)", info.name, tag);
 }
 
-write_reflected(any arg)
+void write_reflected(any arg)
 {
     TypeInfo* info = typeinfo(arg);
     if info == null
@@ -165,7 +165,7 @@ write_reflected(any arg)
     }
 }
 
-write_value(any arg, bool nested = false)
+void write_value(any arg, bool nested = false)
 {
     match typeof(arg)
     {
@@ -208,7 +208,7 @@ write_value(any arg, bool nested = false)
     }
 }
 
-pub print(const char* fmt, ..any args)
+pub void print(const char* fmt, ..any args)
 {
     usize i = 0;
     usize run = 0;
@@ -238,7 +238,7 @@ pub print(const char* fmt, ..any args)
     write_text(fmt + run, i - run);
 }
 
-pub println(const char* fmt, ..any args)
+pub void println(const char* fmt, ..any args)
 {
     print(fmt, ..args);
     putchar('\n');

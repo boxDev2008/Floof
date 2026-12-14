@@ -5,7 +5,7 @@ require "m" @feat(POSIX);
 
 pub extern "C" const char* stbhw_get_last_error();
 pub extern "C" i32 stbhw_build_tileset_from_image(stbhw_tileset* ts, u8* pixels, i32 stride_in_bytes, i32 w, i32 h);
-pub extern "C" stbhw_free_tileset(stbhw_tileset* ts);
+pub extern "C" void stbhw_free_tileset(stbhw_tileset* ts);
 pub extern "C" i32 stbhw_generate_image(stbhw_tileset* ts, i32** weighting, u8* pixels, i32 stride_in_bytes, i32 w, i32 h);
 pub struct stbhw_tile
 {
@@ -41,5 +41,5 @@ pub struct stbhw_config
     i32[4][4] corner_type_color_template;
 }
 
-pub extern "C" stbhw_get_template_size(stbhw_config* c, i32* w, i32* h);
+pub extern "C" void stbhw_get_template_size(stbhw_config* c, i32* w, i32* h);
 pub extern "C" i32 stbhw_make_template(stbhw_config* c, u8* data, i32 w, i32 h, i32 stride_in_bytes);

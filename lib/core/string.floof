@@ -74,7 +74,7 @@ pub Builder builder_from(char* buf, usize size)
 }
 
 // Frees the builder's buffer. Not for a builder from `builder_from`, whose buffer is yours.
-pub builder_destroy(Builder* b)
+pub void builder_destroy(Builder* b)
 {
     b.len = 0;
     b.overflow = 0;
@@ -84,14 +84,14 @@ pub builder_destroy(Builder* b)
 }
 
 // Empties the builder, keeping its buffer.
-pub builder_reset(Builder* b)
+pub void builder_reset(Builder* b)
 {
     b.len = 0;
     b.overflow = 0;
 }
 
 // Ensures room for at least `cap` bytes in total. Does nothing for a fixed builder.
-pub builder_grow(Builder* b, usize cap)
+pub void builder_grow(Builder* b, usize cap)
 {
     if b.fixed || cap <= b.cap { return; }
     b.data = cast(char*) libc.realloc(cast(void*) b.data, cap);
@@ -129,7 +129,7 @@ pub const char* to_cstring(Builder* b)
     return b.data;
 }
 
-pub write_byte(Builder* b, char c)
+pub void write_byte(Builder* b, char c)
 {
     if reserve(b, 1) == 0
     {
@@ -140,7 +140,7 @@ pub write_byte(Builder* b, char c)
     b.len++;
 }
 
-pub write_bytes(Builder* b, const char* bytes, usize n)
+pub void write_bytes(Builder* b, const char* bytes, usize n)
 {
     if n == 0 { return; }
     usize fit = reserve(b, n);
@@ -154,12 +154,12 @@ pub write_bytes(Builder* b, const char* bytes, usize n)
     b.len += fit;
 }
 
-pub write_string(Builder* b, const char* s)
+pub void write_string(Builder* b, const char* s)
 {
     write_bytes(b, s, libc.strlen(s));
 }
 
-pub write_uint(Builder* b, u64 v)
+pub void write_uint(Builder* b, u64 v)
 {
     char[20] digits;
     usize i = 20;
@@ -173,7 +173,7 @@ pub write_uint(Builder* b, u64 v)
     write_bytes(b, cast(const char*) digits + i, 20 - i);
 }
 
-pub write_int(Builder* b, i64 v)
+pub void write_int(Builder* b, i64 v)
 {
     if v < 0
     {
@@ -198,7 +198,7 @@ i32 integer_digits(f64 v, i32 limit)
 }
 
 // The shortest text that reads back as the same value.
-pub write_float(Builder* b, f64 v)
+pub void write_float(Builder* b, f64 v)
 {
     char[32] buf;
     i32 n = 0;
@@ -210,7 +210,7 @@ pub write_float(Builder* b, f64 v)
     write_bytes(b, cast(const char*) buf, cast(usize) n);
 }
 
-write_f32(Builder* b, f32 v)
+void write_f32(Builder* b, f32 v)
 {
     char[32] buf;
     i32 n = 0;
@@ -222,7 +222,7 @@ write_f32(Builder* b, f32 v)
     write_bytes(b, cast(const char*) buf, cast(usize) n);
 }
 
-write_any(Builder* b, any arg)
+void write_any(Builder* b, any arg)
 {
     match typeof(arg)
     {
@@ -257,7 +257,7 @@ write_any(Builder* b, any arg)
 }
 
 // Appends `fmt` with each `{}` replaced by the next argument.
-pub format(Builder* b, const char* fmt, ..any args)
+pub void format(Builder* b, const char* fmt, ..any args)
 {
     usize i = 0;
     usize run = 0;

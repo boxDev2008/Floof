@@ -40,8 +40,8 @@ pub struct stbtt_aligned_quad
     f32 t1;
 }
 
-pub extern "C" stbtt_GetBakedQuad(const stbtt_bakedchar* chardata, i32 pw, i32 ph, i32 char_index, f32* xpos, f32* ypos, stbtt_aligned_quad* q, i32 opengl_fillrule);
-pub extern "C" stbtt_GetScaledFontVMetrics(const u8* fontdata, i32 index, f32 size, f32* ascent, f32* descent, f32* lineGap);
+pub extern "C" void stbtt_GetBakedQuad(const stbtt_bakedchar* chardata, i32 pw, i32 ph, i32 char_index, f32* xpos, f32* ypos, stbtt_aligned_quad* q, i32 opengl_fillrule);
+pub extern "C" void stbtt_GetScaledFontVMetrics(const u8* fontdata, i32 index, f32 size, f32* ascent, f32* descent, f32* lineGap);
 pub struct stbtt_packedchar
 {
     u16 x0;
@@ -58,7 +58,7 @@ pub struct stbtt_packedchar
 pub struct stbrp_rect { }
 
 pub extern "C" i32 stbtt_PackBegin(stbtt_pack_context* spc, u8* pixels, i32 width, i32 height, i32 stride_in_bytes, i32 padding, void* alloc_context);
-pub extern "C" stbtt_PackEnd(stbtt_pack_context* spc);
+pub extern "C" void stbtt_PackEnd(stbtt_pack_context* spc);
 pub extern "C" i32 stbtt_PackFontRange(stbtt_pack_context* spc, const u8* fontdata, i32 font_index, f32 font_size, i32 first_unicode_char_in_range, i32 num_chars_in_range, stbtt_packedchar* chardata_for_range);
 pub struct stbtt_pack_range
 {
@@ -72,11 +72,11 @@ pub struct stbtt_pack_range
 }
 
 pub extern "C" i32 stbtt_PackFontRanges(stbtt_pack_context* spc, const u8* fontdata, i32 font_index, stbtt_pack_range* ranges, i32 num_ranges);
-pub extern "C" stbtt_PackSetOversampling(stbtt_pack_context* spc, u32 h_oversample, u32 v_oversample);
-pub extern "C" stbtt_PackSetSkipMissingCodepoints(stbtt_pack_context* spc, i32 skip);
-pub extern "C" stbtt_GetPackedQuad(const stbtt_packedchar* chardata, i32 pw, i32 ph, i32 char_index, f32* xpos, f32* ypos, stbtt_aligned_quad* q, i32 align_to_integer);
+pub extern "C" void stbtt_PackSetOversampling(stbtt_pack_context* spc, u32 h_oversample, u32 v_oversample);
+pub extern "C" void stbtt_PackSetSkipMissingCodepoints(stbtt_pack_context* spc, i32 skip);
+pub extern "C" void stbtt_GetPackedQuad(const stbtt_packedchar* chardata, i32 pw, i32 ph, i32 char_index, f32* xpos, f32* ypos, stbtt_aligned_quad* q, i32 align_to_integer);
 pub extern "C" i32 stbtt_PackFontRangesGatherRects(stbtt_pack_context* spc, const stbtt_fontinfo* info, stbtt_pack_range* ranges, i32 num_ranges, stbrp_rect* rects);
-pub extern "C" stbtt_PackFontRangesPackRects(stbtt_pack_context* spc, stbrp_rect* rects, i32 num_rects);
+pub extern "C" void stbtt_PackFontRangesPackRects(stbtt_pack_context* spc, stbrp_rect* rects, i32 num_rects);
 pub extern "C" i32 stbtt_PackFontRangesRenderIntoRects(stbtt_pack_context* spc, const stbtt_fontinfo* info, stbtt_pack_range* ranges, i32 num_ranges, stbrp_rect* rects);
 pub struct stbtt_pack_context
 {
@@ -126,16 +126,16 @@ pub extern "C" i32 stbtt_FindGlyphIndex(const stbtt_fontinfo* info, i32 unicode_
 pub extern "C" f32 stbtt_ScaleForPixelHeight(const stbtt_fontinfo* info, f32 pixels);
 pub extern "C" f32 stbtt_ScaleForPixelWidth(const stbtt_fontinfo* info, f32 pixels);
 pub extern "C" f32 stbtt_ScaleForMappingEmToPixels(const stbtt_fontinfo* info, f32 pixels);
-pub extern "C" stbtt_GetFontVMetrics(const stbtt_fontinfo* info, i32* ascent, i32* descent, i32* lineGap);
-pub extern "C" stbtt_GetFontHMetrics(const stbtt_fontinfo* info, i32* vertTypoAscender, i32* vertTypoDescender, i32* vertTypoLineGap);
+pub extern "C" void stbtt_GetFontVMetrics(const stbtt_fontinfo* info, i32* ascent, i32* descent, i32* lineGap);
+pub extern "C" void stbtt_GetFontHMetrics(const stbtt_fontinfo* info, i32* vertTypoAscender, i32* vertTypoDescender, i32* vertTypoLineGap);
 pub extern "C" i32 stbtt_GetFontVMetricsOS2(const stbtt_fontinfo* info, i32* typoAscent, i32* typoDescent, i32* typoLineGap);
-pub extern "C" stbtt_GetFontBoundingBox(const stbtt_fontinfo* info, i32* x0, i32* y0, i32* x1, i32* y1);
+pub extern "C" void stbtt_GetFontBoundingBox(const stbtt_fontinfo* info, i32* x0, i32* y0, i32* x1, i32* y1);
 pub extern "C" i32 stbtt_GetFontUnderlineMetrics(const stbtt_fontinfo* info, i32* position, i32* thickness);
-pub extern "C" stbtt_GetCodepointHMetrics(const stbtt_fontinfo* info, i32 codepoint, i32* advanceWidth, i32* leftSideBearing);
+pub extern "C" void stbtt_GetCodepointHMetrics(const stbtt_fontinfo* info, i32 codepoint, i32* advanceWidth, i32* leftSideBearing);
 pub extern "C" i32 stbtt_GetCodepointKernAdvance(const stbtt_fontinfo* info, i32 ch1, i32 ch2);
 pub extern "C" i32 stbtt_GetCodepointBox(const stbtt_fontinfo* info, i32 codepoint, i32* x0, i32* y0, i32* x1, i32* y1);
-pub extern "C" stbtt_GetGlyphHMetrics(const stbtt_fontinfo* info, i32 glyph_index, i32* advanceWidth, i32* leftSideBearing);
-pub extern "C" stbtt_GetGlyphVMetrics(const stbtt_fontinfo* info, i32 glyph_index, i32* advanceHeight, i32* topSideBearing);
+pub extern "C" void stbtt_GetGlyphHMetrics(const stbtt_fontinfo* info, i32 glyph_index, i32* advanceWidth, i32* leftSideBearing);
+pub extern "C" void stbtt_GetGlyphVMetrics(const stbtt_fontinfo* info, i32 glyph_index, i32* advanceHeight, i32* topSideBearing);
 pub extern "C" i32 stbtt_GetGlyphKernAdvance(const stbtt_fontinfo* info, i32 glyph1, i32 glyph2);
 pub extern "C" i32 stbtt_GetGlyphBox(const stbtt_fontinfo* info, i32 glyph_index, i32* x0, i32* y0, i32* x1, i32* y1);
 pub struct stbtt_kerningentry
@@ -166,25 +166,25 @@ pub struct stbtt_vertex
 pub extern "C" i32 stbtt_IsGlyphEmpty(const stbtt_fontinfo* info, i32 glyph_index);
 pub extern "C" i32 stbtt_GetCodepointShape(const stbtt_fontinfo* info, i32 unicode_codepoint, stbtt_vertex** vertices);
 pub extern "C" i32 stbtt_GetGlyphShape(const stbtt_fontinfo* info, i32 glyph_index, stbtt_vertex** vertices);
-pub extern "C" stbtt_FreeShape(const stbtt_fontinfo* info, stbtt_vertex* vertices);
+pub extern "C" void stbtt_FreeShape(const stbtt_fontinfo* info, stbtt_vertex* vertices);
 pub extern "C" u8* stbtt_FindSVGDoc(const stbtt_fontinfo* info, i32 gl);
 pub extern "C" i32 stbtt_GetCodepointSVG(const stbtt_fontinfo* info, i32 unicode_codepoint, const char** svg);
 pub extern "C" i32 stbtt_GetGlyphSVG(const stbtt_fontinfo* info, i32 gl, const char** svg);
-pub extern "C" stbtt_FreeBitmap(u8* bitmap, void* userdata);
+pub extern "C" void stbtt_FreeBitmap(u8* bitmap, void* userdata);
 pub extern "C" u8* stbtt_GetCodepointBitmap(const stbtt_fontinfo* info, f32 scale_x, f32 scale_y, i32 codepoint, i32* width, i32* height, i32* xoff, i32* yoff);
 pub extern "C" u8* stbtt_GetCodepointBitmapSubpixel(const stbtt_fontinfo* info, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 codepoint, i32* width, i32* height, i32* xoff, i32* yoff);
-pub extern "C" stbtt_MakeCodepointBitmap(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, i32 codepoint);
-pub extern "C" stbtt_MakeCodepointBitmapSubpixel(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 codepoint);
-pub extern "C" stbtt_MakeCodepointBitmapSubpixelPrefilter(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 oversample_x, i32 oversample_y, f32* sub_x, f32* sub_y, i32 codepoint);
-pub extern "C" stbtt_GetCodepointBitmapBox(const stbtt_fontinfo* font, i32 codepoint, f32 scale_x, f32 scale_y, i32* ix0, i32* iy0, i32* ix1, i32* iy1);
-pub extern "C" stbtt_GetCodepointBitmapBoxSubpixel(const stbtt_fontinfo* font, i32 codepoint, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32* ix0, i32* iy0, i32* ix1, i32* iy1);
+pub extern "C" void stbtt_MakeCodepointBitmap(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, i32 codepoint);
+pub extern "C" void stbtt_MakeCodepointBitmapSubpixel(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 codepoint);
+pub extern "C" void stbtt_MakeCodepointBitmapSubpixelPrefilter(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 oversample_x, i32 oversample_y, f32* sub_x, f32* sub_y, i32 codepoint);
+pub extern "C" void stbtt_GetCodepointBitmapBox(const stbtt_fontinfo* font, i32 codepoint, f32 scale_x, f32 scale_y, i32* ix0, i32* iy0, i32* ix1, i32* iy1);
+pub extern "C" void stbtt_GetCodepointBitmapBoxSubpixel(const stbtt_fontinfo* font, i32 codepoint, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32* ix0, i32* iy0, i32* ix1, i32* iy1);
 pub extern "C" u8* stbtt_GetGlyphBitmap(const stbtt_fontinfo* info, f32 scale_x, f32 scale_y, i32 glyph, i32* width, i32* height, i32* xoff, i32* yoff);
 pub extern "C" u8* stbtt_GetGlyphBitmapSubpixel(const stbtt_fontinfo* info, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 glyph, i32* width, i32* height, i32* xoff, i32* yoff);
-pub extern "C" stbtt_MakeGlyphBitmap(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, i32 glyph);
-pub extern "C" stbtt_MakeGlyphBitmapSubpixel(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 glyph);
-pub extern "C" stbtt_MakeGlyphBitmapSubpixelPrefilter(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 oversample_x, i32 oversample_y, f32* sub_x, f32* sub_y, i32 glyph);
-pub extern "C" stbtt_GetGlyphBitmapBox(const stbtt_fontinfo* font, i32 glyph, f32 scale_x, f32 scale_y, i32* ix0, i32* iy0, i32* ix1, i32* iy1);
-pub extern "C" stbtt_GetGlyphBitmapBoxSubpixel(const stbtt_fontinfo* font, i32 glyph, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32* ix0, i32* iy0, i32* ix1, i32* iy1);
+pub extern "C" void stbtt_MakeGlyphBitmap(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, i32 glyph);
+pub extern "C" void stbtt_MakeGlyphBitmapSubpixel(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 glyph);
+pub extern "C" void stbtt_MakeGlyphBitmapSubpixelPrefilter(const stbtt_fontinfo* info, u8* output, i32 out_w, i32 out_h, i32 out_stride, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 oversample_x, i32 oversample_y, f32* sub_x, f32* sub_y, i32 glyph);
+pub extern "C" void stbtt_GetGlyphBitmapBox(const stbtt_fontinfo* font, i32 glyph, f32 scale_x, f32 scale_y, i32* ix0, i32* iy0, i32* ix1, i32* iy1);
+pub extern "C" void stbtt_GetGlyphBitmapBoxSubpixel(const stbtt_fontinfo* font, i32 glyph, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32* ix0, i32* iy0, i32* ix1, i32* iy1);
 pub struct stbtt__bitmap
 {
     i32 w;
@@ -193,8 +193,8 @@ pub struct stbtt__bitmap
     u8* pixels;
 }
 
-pub extern "C" stbtt_Rasterize(stbtt__bitmap* result, f32 flatness_in_pixels, stbtt_vertex* vertices, i32 num_verts, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 x_off, i32 y_off, i32 invert, void* userdata);
-pub extern "C" stbtt_FreeSDF(u8* bitmap, void* userdata);
+pub extern "C" void stbtt_Rasterize(stbtt__bitmap* result, f32 flatness_in_pixels, stbtt_vertex* vertices, i32 num_verts, f32 scale_x, f32 scale_y, f32 shift_x, f32 shift_y, i32 x_off, i32 y_off, i32 invert, void* userdata);
+pub extern "C" void stbtt_FreeSDF(u8* bitmap, void* userdata);
 pub extern "C" u8* stbtt_GetGlyphSDF(const stbtt_fontinfo* info, f32 scale, i32 glyph, i32 padding, u8 onedge_value, f32 pixel_dist_scale, i32* width, i32* height, i32* xoff, i32* yoff);
 pub extern "C" u8* stbtt_GetCodepointSDF(const stbtt_fontinfo* info, f32 scale, i32 codepoint, i32 padding, u8 onedge_value, f32 pixel_dist_scale, i32* width, i32* height, i32* xoff, i32* yoff);
 pub extern "C" i32 stbtt_FindMatchingFont(const u8* fontdata, const char* name, i32 flags);

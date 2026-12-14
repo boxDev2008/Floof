@@ -18,9 +18,9 @@ pub struct stbrp_rect
     i32 was_packed;
 }
 
-pub extern "C" stbrp_init_target(stbrp_context* context, i32 width, i32 height, stbrp_node* nodes, i32 num_nodes);
-pub extern "C" stbrp_setup_allow_out_of_mem(stbrp_context* context, i32 allow_out_of_mem);
-pub extern "C" stbrp_setup_heuristic(stbrp_context* context, i32 heuristic);
+pub extern "C" void stbrp_init_target(stbrp_context* context, i32 width, i32 height, stbrp_node* nodes, i32 num_nodes);
+pub extern "C" void stbrp_setup_allow_out_of_mem(stbrp_context* context, i32 allow_out_of_mem);
+pub extern "C" void stbrp_setup_heuristic(stbrp_context* context, i32 heuristic);
 pub const i32 STBRP_HEURISTIC_Skyline_default = 0;
 pub const i32 STBRP_HEURISTIC_Skyline_BL_sortHeight = 0;
 pub const i32 STBRP_HEURISTIC_Skyline_BF_sortHeight = 1;

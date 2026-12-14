@@ -6,7 +6,7 @@ require "ws2_32";
 
 i32 started = 0;
 
-startup()
+void startup()
 {
     if atomic_load(&started) != 0 { return; }
     u8[512] data;
@@ -48,12 +48,12 @@ i64 sys_open(i32 family, i32 type, i32 protocol)
     return cast(i64) s;
 }
 
-sys_close(i64 h)
+void sys_close(i64 h)
 {
     libc.closesocket(cast(u64) h);
 }
 
-sys_prepare_listener(i64 h)
+void sys_prepare_listener(i64 h)
 {
     sys_set_option(h, libc.SOL_SOCKET, libc.SO_EXCLUSIVEADDRUSE, 1);
 }

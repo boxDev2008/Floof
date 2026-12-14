@@ -478,7 +478,7 @@ for n in sorted(command_feat, key=command_order.index):
     plist = ", ".join(params)
     pfns.append(f"    pub typename PFN_{n} = {ret} ({plist});")
     if n in exported:
-        externs.append(f"    pub extern \"C\" {'' if ret == 'void' else ret + ' '}{n}({plist}){feat(command_feat[n])};")
+        externs.append(f"    pub extern \"C\" {ret} {n}({plist}){feat(command_feat[n])};")
 
 out += pfns + [""] + externs
 body = "\n".join(out[HEADER_LINES:]).split("\n")

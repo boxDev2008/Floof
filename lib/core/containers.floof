@@ -25,7 +25,7 @@ pub struct List<T>
 }
 
 // Ensures room for at least `cap` elements.
-pub list_reserve<T>(List<T>* list, usize cap)
+pub void list_reserve<T>(List<T>* list, usize cap)
 {
     if cap <= list.cap { return; }
     list.data = cast(T*) libc.realloc(cast(void*) list.data, cap * sizeof(T));
@@ -33,7 +33,7 @@ pub list_reserve<T>(List<T>* list, usize cap)
 }
 
 // Sets the size to `size`. New elements are zeroed.
-pub list_resize<T>(List<T>* list, usize size)
+pub void list_resize<T>(List<T>* list, usize size)
 {
     list_reserve(list, size);
     if size > list.size
@@ -43,7 +43,7 @@ pub list_resize<T>(List<T>* list, usize size)
     list.size = size;
 }
 
-pub list_push<T>(List<T>* list, T value)
+pub void list_push<T>(List<T>* list, T value)
 {
     if list.size == list.cap
     {
@@ -60,7 +60,7 @@ pub T list_pop<T>(List<T>* list)
 }
 
 // Inserts `value` at `index`, shifting later elements up.
-pub list_insert<T>(List<T>* list, usize index, T value)
+pub void list_insert<T>(List<T>* list, usize index, T value)
 {
     if list.size == list.cap
     {
@@ -89,12 +89,12 @@ pub T list_swap_remove<T>(List<T>* list, usize index)
     return value;
 }
 
-pub list_clear<T>(List<T>* list)
+pub void list_clear<T>(List<T>* list)
 {
     list.size = 0;
 }
 
-pub list_free<T>(List<T>* list)
+pub void list_free<T>(List<T>* list)
 {
     free list.data;
     list.data = null;
@@ -140,7 +140,7 @@ pub usize hash_map_slot<K, V>(HashMap<K, V>* map, K key, bool* found)
 }
 
 // Reallocates to `cap` slots (a power of two) and reinserts every entry.
-pub hash_map_rehash<K, V>(HashMap<K, V>* map, usize cap)
+pub void hash_map_rehash<K, V>(HashMap<K, V>* map, usize cap)
 {
     K* old_keys = map.keys;
     V* old_values = map.values;
@@ -171,7 +171,7 @@ pub hash_map_rehash<K, V>(HashMap<K, V>* map, usize cap)
 }
 
 // Inserts `key` or replaces its value.
-pub hash_map_set<K, V>(HashMap<K, V>* map, K key, V value)
+pub void hash_map_set<K, V>(HashMap<K, V>* map, K key, V value)
 {
     if (map.used + 1) * 4 > map.cap * 3
     {
@@ -236,14 +236,14 @@ pub bool hash_map_next<K, V>(HashMap<K, V>* map, usize* it, K* key, V* value)
     return false;
 }
 
-pub hash_map_clear<K, V>(HashMap<K, V>* map)
+pub void hash_map_clear<K, V>(HashMap<K, V>* map)
 {
     if map.cap > 0 { libc.memset(cast(void*) map.states, 0, map.cap); }
     map.size = 0;
     map.used = 0;
 }
 
-pub hash_map_free<K, V>(HashMap<K, V>* map)
+pub void hash_map_free<K, V>(HashMap<K, V>* map)
 {
     free map.keys;
     free map.values;
@@ -287,7 +287,7 @@ pub usize map_search<K, V>(Map<K, V>* map, K key, bool* found)
 }
 
 // Inserts `key` or replaces its value.
-pub map_set<K, V>(Map<K, V>* map, K key, V value)
+pub void map_set<K, V>(Map<K, V>* map, K key, V value)
 {
     bool found = false;
     usize i = map_search(map, key, &found);
@@ -342,12 +342,12 @@ pub bool map_remove<K, V>(Map<K, V>* map, K key)
     return true;
 }
 
-pub map_clear<K, V>(Map<K, V>* map)
+pub void map_clear<K, V>(Map<K, V>* map)
 {
     map.size = 0;
 }
 
-pub map_free<K, V>(Map<K, V>* map)
+pub void map_free<K, V>(Map<K, V>* map)
 {
     free map.keys;
     free map.values;

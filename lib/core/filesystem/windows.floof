@@ -211,7 +211,7 @@ pub bool dir_next(Dir* dir, DirEntry* out)
     return false;
 }
 
-pub dir_close(Dir* dir)
+pub void dir_close(Dir* dir)
 {
     if dir.handle != null { libc.FindClose(dir.handle); }
     free dir.find_data;

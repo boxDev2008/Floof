@@ -103,7 +103,7 @@ pub bool try_lock(Mutex* m)
     return atomic_compare_exchange(&m.state, 0, 1);
 }
 
-pub lock(Mutex* m)
+pub void lock(Mutex* m)
 {
     if atomic_compare_exchange(&m.state, 0, 1) { return; }
     for i32 i = 0; i < 100; i++
@@ -116,13 +116,13 @@ pub lock(Mutex* m)
     }
 }
 
-pub unlock(Mutex* m)
+pub void unlock(Mutex* m)
 {
     if atomic_exchange(&m.state, 0) == 2 { wake_one(&m.state); }
 }
 
 // Unlocks `m`, sleeps until signaled, then locks `m` again. May wake spuriously, so wait in a loop.
-pub wait(Cond* c, Mutex* m)
+pub void wait(Cond* c, Mutex* m)
 {
     u32 seq = atomic_load(&c.seq);
     unlock(m);
@@ -141,21 +141,21 @@ pub bool wait(Cond* c, Mutex* m, u64 ms)
 }
 
 // Wakes one thread waiting on `c`.
-pub signal(Cond* c)
+pub void signal(Cond* c)
 {
     atomic_add(&c.seq, 1);
     wake_one(&c.seq);
 }
 
 // Wakes every thread waiting on `c`.
-pub broadcast(Cond* c)
+pub void broadcast(Cond* c)
 {
     atomic_add(&c.seq, 1);
     wake_all(&c.seq);
 }
 
 // Locks for writing.
-pub lock(RwLock* rw)
+pub void lock(RwLock* rw)
 {
     lock(&rw.mutex);
     rw.writers_waiting += 1;
@@ -165,7 +165,7 @@ pub lock(RwLock* rw)
     unlock(&rw.mutex);
 }
 
-pub unlock(RwLock* rw)
+pub void unlock(RwLock* rw)
 {
     lock(&rw.mutex);
     rw.writer = false;
@@ -174,7 +174,7 @@ pub unlock(RwLock* rw)
 }
 
 // Locks for reading.
-pub lock_shared(RwLock* rw)
+pub void lock_shared(RwLock* rw)
 {
     lock(&rw.mutex);
     while rw.writer || rw.writers_waiting > 0 { wait(&rw.cond, &rw.mutex); }
@@ -182,7 +182,7 @@ pub lock_shared(RwLock* rw)
     unlock(&rw.mutex);
 }
 
-pub unlock_shared(RwLock* rw)
+pub void unlock_shared(RwLock* rw)
 {
     lock(&rw.mutex);
     rw.readers -= 1;
@@ -191,7 +191,7 @@ pub unlock_shared(RwLock* rw)
 }
 
 // Takes one unit, blocking while the count is zero.
-pub acquire(Semaphore* s)
+pub void acquire(Semaphore* s)
 {
     while true
     {
@@ -227,25 +227,25 @@ pub bool try_acquire(Semaphore* s)
 }
 
 // Returns `n` units, waking waiters.
-pub release(Semaphore* s, u32 n = 1)
+pub void release(Semaphore* s, u32 n = 1)
 {
     atomic_add(&s.count, n);
     if n == 1 { wake_one(&s.count); }
     else { wake_all(&s.count); }
 }
 
-pub add(WaitGroup* wg, u32 n)
+pub void add(WaitGroup* wg, u32 n)
 {
     atomic_add(&wg.count, n);
 }
 
-pub done(WaitGroup* wg)
+pub void done(WaitGroup* wg)
 {
     if atomic_sub(&wg.count, 1) == 1 { wake_all(&wg.count); }
 }
 
 // Blocks until the count drops to zero.
-pub wait(WaitGroup* wg)
+pub void wait(WaitGroup* wg)
 {
     while true
     {
@@ -271,7 +271,7 @@ pub bool wait(WaitGroup* wg, u64 ms)
 }
 
 // Calls `fn` the first time any thread reaches this `Once`; other callers wait until it has returned.
-pub call_once(Once* once, void () fn)
+pub void call_once(Once* once, void () fn)
 {
     if atomic_load(&once.state) == 2 { return; }
     if atomic_compare_exchange(&once.state, 0, 1)
@@ -320,7 +320,7 @@ pub Pool* pool_new(u32 threads)
 }
 
 // Queues `fn(arg)` to run on one of the pool's threads.
-pub pool_submit(Pool* p, void (void*) fn, void* arg)
+pub void pool_submit(Pool* p, void (void*) fn, void* arg)
 {
     Task* t = new Task;
     t.fn = fn;
@@ -334,13 +334,13 @@ pub pool_submit(Pool* p, void (void*) fn, void* arg)
     unlock(&p.mutex);
 }
 
-pub pool_submit<T>(Pool* p, void (T*) fn, T* arg)
+pub void pool_submit<T>(Pool* p, void (T*) fn, T* arg)
 {
     pool_submit(p, cast(void (void*)) fn, cast(void*) arg);
 }
 
 // Blocks until every submitted task has finished.
-pub pool_wait(Pool* p)
+pub void pool_wait(Pool* p)
 {
     lock(&p.mutex);
     while p.pending > 0 { wait(&p.idle, &p.mutex); }
@@ -348,7 +348,7 @@ pub pool_wait(Pool* p)
 }
 
 // Finishes the queued tasks, stops the threads and frees the pool.
-pub pool_free(Pool* p)
+pub void pool_free(Pool* p)
 {
     lock(&p.mutex);
     p.stopping = true;

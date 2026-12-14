@@ -125,11 +125,11 @@ pub struct STBIR_RESIZE
     stbir__info* samplers;
 }
 
-pub extern "C" stbir_resize_init(STBIR_RESIZE* resize, const void* input_pixels, i32 input_w, i32 input_h, stbir_int64 input_stride_in_bytes, void* output_pixels, i32 output_w, i32 output_h, stbir_int64 output_stride_in_bytes, stbir_pixel_layout pixel_layout, stbir_datatype data_type);
-pub extern "C" stbir_set_datatypes(STBIR_RESIZE* resize, stbir_datatype input_type, stbir_datatype output_type);
-pub extern "C" stbir_set_pixel_callbacks(STBIR_RESIZE* resize, stbir_input_callback input_cb, stbir_output_callback output_cb);
-pub extern "C" stbir_set_user_data(STBIR_RESIZE* resize, void* user_data);
-pub extern "C" stbir_set_buffer_ptrs(STBIR_RESIZE* resize, const void* input_pixels, stbir_int64 input_stride_in_bytes, void* output_pixels, stbir_int64 output_stride_in_bytes);
+pub extern "C" void stbir_resize_init(STBIR_RESIZE* resize, const void* input_pixels, i32 input_w, i32 input_h, stbir_int64 input_stride_in_bytes, void* output_pixels, i32 output_w, i32 output_h, stbir_int64 output_stride_in_bytes, stbir_pixel_layout pixel_layout, stbir_datatype data_type);
+pub extern "C" void stbir_set_datatypes(STBIR_RESIZE* resize, stbir_datatype input_type, stbir_datatype output_type);
+pub extern "C" void stbir_set_pixel_callbacks(STBIR_RESIZE* resize, stbir_input_callback input_cb, stbir_output_callback output_cb);
+pub extern "C" void stbir_set_user_data(STBIR_RESIZE* resize, void* user_data);
+pub extern "C" void stbir_set_buffer_ptrs(STBIR_RESIZE* resize, const void* input_pixels, stbir_int64 input_stride_in_bytes, void* output_pixels, stbir_int64 output_stride_in_bytes);
 pub extern "C" i32 stbir_set_pixel_layouts(STBIR_RESIZE* resize, stbir_pixel_layout input_pixel_layout, stbir_pixel_layout output_pixel_layout);
 pub extern "C" i32 stbir_set_edgemodes(STBIR_RESIZE* resize, stbir_edge horizontal_edge, stbir_edge vertical_edge);
 pub extern "C" i32 stbir_set_filters(STBIR_RESIZE* resize, stbir_filter horizontal_filter, stbir_filter vertical_filter);
@@ -140,7 +140,7 @@ pub extern "C" i32 stbir_set_input_subrect(STBIR_RESIZE* resize, f64 s0, f64 t0,
 pub extern "C" i32 stbir_set_output_pixel_subrect(STBIR_RESIZE* resize, i32 subx, i32 suby, i32 subw, i32 subh);
 pub extern "C" i32 stbir_set_non_pm_alpha_speed_over_quality(STBIR_RESIZE* resize, i32 non_pma_alpha_speed_over_quality);
 pub extern "C" i32 stbir_build_samplers(STBIR_RESIZE* resize);
-pub extern "C" stbir_free_samplers(STBIR_RESIZE* resize);
+pub extern "C" void stbir_free_samplers(STBIR_RESIZE* resize);
 pub extern "C" i32 stbir_resize_extended(STBIR_RESIZE* resize);
 pub extern "C" i32 stbir_build_samplers_with_splits(STBIR_RESIZE* resize, i32 try_splits);
 pub extern "C" i32 stbir_resize_extended_split(STBIR_RESIZE* resize, i32 split_start, i32 split_count);

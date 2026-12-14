@@ -61,7 +61,7 @@ struct Ball
     Color color;
 }
 
-spawn(List&lt;Ball&gt;* balls, Vector2 at)
+void spawn(List&lt;Ball&gt;* balls, Vector2 at)
 {
     Ball ball = {
         pos: at,
@@ -72,7 +72,7 @@ spawn(List&lt;Ball&gt;* balls, Vector2 at)
     list_push(balls, ball);
 }
 
-update(Ball* b, f32 dt)
+void update(Ball* b, f32 dt)
 {
     b.vel.y += 900 * dt;
     b.pos.x += b.vel.x * dt;
@@ -242,7 +242,7 @@ Result&lt;i32, ParseError&gt; add(const char* a, const char* b)
     return x != Result.Ok ? x : y;
 }
 
-print_error(ParseError e)
+void print_error(ParseError e)
 {
     match e
     {
@@ -339,13 +339,13 @@ i32 sum(..i32 numbers)
     return total;
 }
 
-log(const char* level, const char* fmt, ..any args)
+void log(const char* level, const char* fmt, ..any args)
 {
     print("[{}] ", level);
     println(fmt, ..args);
 }
 
-describe(any value)
+void describe(any value)
 {
     match typeof(value)
     {
@@ -438,8 +438,8 @@ abs(-7) = 7</pre></div>
 const char* os_name() @feat(LINUX) { return "Linux"; }
 const char* os_name() @feat(WIN32) { return "Windows"; }
 
-trace(const char* msg) @feat(VERBOSE) { println("trace: {}", msg); }
-trace(const char* msg) @feat(QUIET) { }
+void trace(const char* msg) @feat(VERBOSE) { println("trace: {}", msg); }
+void trace(const char* msg) @feat(QUIET) { }
 
 pub i32 main()
 {

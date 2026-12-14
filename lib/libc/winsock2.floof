@@ -80,6 +80,6 @@ pub extern "C" i32 getpeername(u64 s, void* addr, i32* len);
 pub extern "C" i32 shutdown(u64 s, i32 how);
 pub extern "C" i32 ioctlsocket(u64 s, i32 cmd, u32* arg);
 pub extern "C" i32 getaddrinfo(const char* node, const char* service, const addrinfo* hints, addrinfo** out);
-pub extern "C" freeaddrinfo(addrinfo* info);
+pub extern "C" void freeaddrinfo(addrinfo* info);
 pub extern "C" i32 inet_pton(i32 family, const char* src, void* dst);
 pub extern "C" const char* inet_ntop(i32 family, const void* src, char* dst, usize size);

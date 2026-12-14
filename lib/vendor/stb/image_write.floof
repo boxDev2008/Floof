@@ -22,4 +22,4 @@ pub extern "C" i32 stbi_write_bmp_strided_to_func(stbi_write_func func, void* co
 pub extern "C" i32 stbi_write_tga_strided_to_func(stbi_write_func func, void* context, i32 w, i32 h, i32 comp, const void* data, ssize stride_in_bytes);
 pub extern "C" i32 stbi_write_hdr_strided_to_func(stbi_write_func func, void* context, i32 w, i32 h, i32 comp, const f32* data, ssize stride_in_bytes);
 pub extern "C" i32 stbi_write_jpg_strided_to_func(stbi_write_func func, void* context, i32 x, i32 y, i32 comp, const void* data, ssize stride_in_bytes, i32 quality);
-pub extern "C" stbi_flip_vertically_on_write(i32 flip_boolean);
+pub extern "C" void stbi_flip_vertically_on_write(i32 flip_boolean);

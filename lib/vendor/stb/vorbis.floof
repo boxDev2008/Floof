@@ -33,7 +33,7 @@ pub struct stb_vorbis_comment
 pub extern "C" stb_vorbis_info stb_vorbis_get_info(stb_vorbis* f);
 pub extern "C" stb_vorbis_comment stb_vorbis_get_comment(stb_vorbis* f);
 pub extern "C" i32 stb_vorbis_get_error(stb_vorbis* f);
-pub extern "C" stb_vorbis_close(stb_vorbis* f);
+pub extern "C" void stb_vorbis_close(stb_vorbis* f);
 pub extern "C" i32 stb_vorbis_get_sample_offset(stb_vorbis* f);
 pub extern "C" stb_vorbis_int64 stb_vorbis_get_sample_offset64(stb_vorbis* f);
 pub extern "C" i32 stb_vorbis_get_playback_sample_offset(stb_vorbis* f);
@@ -41,7 +41,7 @@ pub extern "C" stb_vorbis_int64 stb_vorbis_get_playback_sample_offset64(stb_vorb
 pub extern "C" u32 stb_vorbis_get_file_offset(stb_vorbis* f);
 pub extern "C" stb_vorbis* stb_vorbis_open_pushdata(const u8* datablock, i32 datablock_length_in_bytes, i32* datablock_memory_consumed_in_bytes, i32* error, const stb_vorbis_alloc* alloc_buffer);
 pub extern "C" i32 stb_vorbis_decode_frame_pushdata(stb_vorbis* f, const u8* datablock, i32 datablock_length_in_bytes, i32* channels, f32*** output, i32* samples);
-pub extern "C" stb_vorbis_flush_pushdata(stb_vorbis* f);
+pub extern "C" void stb_vorbis_flush_pushdata(stb_vorbis* f);
 pub extern "C" i32 stb_vorbis_decode_filename(const char* filename, i32* channels, i32* sample_rate, i16** output);
 pub extern "C" i32 stb_vorbis_decode_memory(const u8* mem, i32 len, i32* channels, i32* sample_rate, i16** output);
 pub extern "C" stb_vorbis* stb_vorbis_open_memory(const u8* data, i32 len, i32* error, const stb_vorbis_alloc* alloc_buffer);

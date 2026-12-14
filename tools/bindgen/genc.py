@@ -630,7 +630,7 @@ def generate(t):
                 skipped.append(f"function {name}: {e}")
                 continue
             emitted.add(name)
-            line = f"    pub extern \"C\" {'' if ret == 'void' else ret + ' '}{name}({', '.join(params)})"
+            line = f"    pub extern \"C\" {ret} {name}({', '.join(params)})"
             items.append((("extern", name), lambda f, line=line: [line + feat_attr(f) + ";"]))
 
     exprs = []

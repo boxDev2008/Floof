@@ -137,7 +137,7 @@ f32 area(f32 width, f32 height)
     return width * height;
 }
 
-greet(const char* name, const char* greeting = "Hello")
+void greet(const char* name, const char* greeting = "Hello")
 {
     println("{}, {}!", greeting, name);
 }
@@ -156,7 +156,7 @@ rectangle: 12
 Hello, Floof!
 Good morning, Floof!</pre></div>
 <p>This shows the main features of functions:</p>
-<ul><li>The <strong>return type</strong> goes before the name. If you leave it out (like <code>greet</code>), the function returns nothing. Writing <code>void</code> also works.</li><li>Several functions can share a name if their parameters differ. This is <strong>overloading</strong>, as with the two <code>area</code> functions.</li><li>A parameter can have a <strong>default value</strong>.</li><li><code>pub</code> makes a function visible to other files. <code>main</code> should be <code>pub</code>.</li></ul>
+<ul><li>The <strong>return type</strong> goes before the name. It is always required: a function that returns nothing is declared <code>void</code>, like <code>greet</code>.</li><li>Several functions can share a name if their parameters differ. This is <strong>overloading</strong>, as with the two <code>area</code> functions.</li><li>A parameter can have a <strong>default value</strong>.</li><li><code>pub</code> makes a function visible to other files. <code>main</code> should be <code>pub</code>.</li></ul>
 <h3 id="passing-functions-around">Passing functions around <a class="anchor" href="#passing-functions-around">#</a></h3>
 <p>A function type is written as the return type followed by the parameter types, so <code>i32 (i32, i32)</code> is "takes two <code>i32</code>s, returns an <code>i32</code>". <code>typename</code> gives a type a shorter name:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module main;
@@ -205,7 +205,7 @@ Vec2 add(Vec2 a, Vec2 b)
     return { a.x + b.x, a.y + b.y };
 }
 
-move(Player* p, Vec2 delta)
+void move(Player* p, Vec2 delta)
 {
     p.pos = add(p.pos, delta);
 }
@@ -347,7 +347,7 @@ enum Shape
     Empty
 }
 
-grow(Shape* s, f32 factor)
+void grow(Shape* s, f32 factor)
 {
     match s
     {
@@ -506,13 +506,13 @@ i32 sum(..i32 numbers)
     return total;
 }
 
-log(const char* level, const char* fmt, ..any args)
+void log(const char* level, const char* fmt, ..any args)
 {
     print("[{}] ", level);
     println(fmt, ..args);
 }
 
-describe(any value)
+void describe(any value)
 {
     match typeof(value)
     {
@@ -557,7 +557,7 @@ struct Player
 
 enum Shape { Circle(f32 radius), Empty }
 
-fields(any value)
+void fields(any value)
 {
     TypeInfo* info = typeinfo(value);
     if info.kind is TypeKind.Struct(fields, count, _)
@@ -651,7 +651,7 @@ pub struct Cat
     i32 lives = 9;
 }
 
-pub speak(Cat c)
+pub void speak(Cat c)
 {
     count_visit();
     println("{} says meow ({} lives left)", c.name, c.lives);
@@ -667,11 +667,11 @@ pub struct Dog
 
 i32 visits = 0;
 
-count_visit() { visits += 1; }      // no `pub`: only module zoo can use it
+void count_visit() { visits += 1; }      // no `pub`: only module zoo can use it
 
 pub i32 total_visits() { return visits; }
 
-pub speak(Dog d)
+pub void speak(Dog d)
 {
     count_visit();
     println("{} says woof", d.name);
@@ -679,7 +679,7 @@ pub speak(Dog d)
 <div class="file-label">src/util.floof</div>
 <div class="code-block"><div class="code-head"><span class="label">src/util.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module util;
 
-pub banner(const char* title)
+pub void banner(const char* title)
 {
     println("=== {} ===", title);
 }</code></pre></div>
@@ -770,7 +770,7 @@ struct Ball
     Color color;
 }
 
-spawn(List&lt;Ball&gt;* balls, Vector2 at)
+void spawn(List&lt;Ball&gt;* balls, Vector2 at)
 {
     Ball ball = {
         pos: at,
@@ -781,7 +781,7 @@ spawn(List&lt;Ball&gt;* balls, Vector2 at)
     list_push(balls, ball);
 }
 
-update(Ball* b, f32 dt)
+void update(Ball* b, f32 dt)
 {
     b.vel.y += 900 * dt;
     b.pos.x += b.vel.x * dt;
@@ -843,8 +843,8 @@ pub i32 main()
 const char* os_name() @feat(LINUX) { return "Linux"; }
 const char* os_name() @feat(WIN32) { return "Windows"; }
 
-trace(const char* msg) @feat(VERBOSE) { println("trace: {}", msg); }
-trace(const char* msg) @feat(QUIET) { }
+void trace(const char* msg) @feat(VERBOSE) { println("trace: {}", msg); }
+void trace(const char* msg) @feat(QUIET) { }
 
 pub i32 main()
 {
@@ -861,7 +861,7 @@ const char* os_name() { return "Windows"; }</code></pre></div>
 <h3 id="other-attributes">Other attributes <a class="anchor" href="#other-attributes">#</a></h3>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">struct Particle @align(16) { f32 x; f32 y; }     // align to 16 bytes
 f32 sq(f32 x) @inline { return x * x; }          // always inline
-crash() @noreturn { libc.exit(1); }              // never returns
+void crash() @noreturn { libc.exit(1); }              // never returns
 struct Header @packed { u8 tag; u32 size; }      // no padding: 5 bytes
 struct User { const char* name @tag("json:name"); }   // text for typeinfo to read
 i32 frame_count @thread_local = 0;                // one copy per thread
@@ -895,7 +895,7 @@ typename Id = u32;                  typename Callback = void (i32 code);
 
 // functions
 i32 add(i32 a, i32 b = 1) { ... }   // the return type comes first
-log(const char* fmt, ..any args)    // no return type means void
+void log(const char* fmt, ..any args)  // write void when nothing is returned
 T first&lt;T&gt;(T* items) { ... }        // generic
 
 // types and data
