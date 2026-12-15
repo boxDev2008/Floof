@@ -57,18 +57,55 @@ namespace target
         return llvm::CodeGenOptLevel::None;
     }
 
-    inline std::unique_ptr<llvm::TargetMachine> make_machine(OptLevel level = OptLevel::None)
+    inline llvm::Triple host_triple(void)
     {
-        std::string triple = llvm::sys::getDefaultTargetTriple();
+        llvm::Triple host(llvm::sys::getDefaultTargetTriple());
+        if (host.isOSWindows())
+            return llvm::Triple(host.getArchName().str() + "-w64-windows-gnu");
+        return host;
+    }
+
+    inline llvm::Triple resolve_triple(const std::string& name)
+    {
+        if (name.empty())
+            return host_triple();
+        if (name == "linux")
+            return llvm::Triple("x86_64-pc-linux-gnu");
+        if (name == "windows")
+            return llvm::Triple("x86_64-w64-windows-gnu");
+        if (std::count(name.begin(), name.end(), '-') >= 2)
+            return llvm::Triple(llvm::Triple::normalize(name));
+        throw std::runtime_error("Unknown target '" + name + "' (expected linux, windows or an LLVM triple)");
+    }
+
+    inline std::string platform_name(const llvm::Triple& triple)
+    {
+        std::string os = triple.getOSName().str();
+        if (triple.isOSWindows())
+            os = "windows";
+        else if (triple.isOSLinux())
+            os = "linux";
+        else if (triple.isOSDarwin())
+            os = "macos";
+        std::string arch = triple.getArchName().str();
+        if (triple.getArch() == llvm::Triple::x86_64)
+            arch = "x64";
+        else if (triple.getArch() == llvm::Triple::aarch64)
+            arch = "arm64";
+        return os + "-" + arch;
+    }
+
+    inline std::unique_ptr<llvm::TargetMachine> make_machine(OptLevel level = OptLevel::None, const llvm::Triple& triple = host_triple())
+    {
         std::string error;
-        const llvm::Target* target = llvm::TargetRegistry::lookupTarget(llvm::Triple(triple), error);
+        const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, error);
         if (!target)
             throw std::runtime_error("Target lookup failed: " + error);
 
         llvm::TargetOptions opt;
-        opt.UseInitArray = true;
+        opt.UseInitArray = triple.isOSBinFormatELF();
         return std::unique_ptr<llvm::TargetMachine>(target->createTargetMachine(
-            llvm::Triple(triple), "generic", "", opt,
+            triple, "generic", "", opt,
             llvm::Reloc::PIC_, llvm::CodeModel::Small, code_gen_level(level)));
     }
 

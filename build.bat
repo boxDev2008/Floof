@@ -38,6 +38,8 @@ clang-cl ^
     tools\dist\libxml2_stub.c ^
     /link ^
     /LIBPATH:"%LLVM_DIR%\lib" ^
+    lldELF.lib ^
+    lldMinGW.lib ^
     lldCOFF.lib ^
     lldCommon.lib ^
     %LLVM_LIBS% ^
@@ -46,16 +48,8 @@ clang-cl ^
 
 if errorlevel 1 exit /b %errorlevel%
 
-rem compiler-rt's builtins, which floof links into every program
-if not exist "lib\build\runtime" mkdir "lib\build\runtime"
-set "RT_LIB="
-for /d %%d in ("%LLVM_DIR%\lib\clang\*") do (
-    if exist "%%d\lib\windows\clang_rt.builtins-x86_64.lib" set "RT_LIB=%%d\lib\windows\clang_rt.builtins-x86_64.lib"
+if not exist "lib\build\windows-x64\runtime\crt2.o" (
+    echo Note: lib\build\windows-x64 is missing. Copy it from a floof release or run tools/thirdparty/build.sh on Linux.
 )
-if "%RT_LIB%"=="" (
-    echo Could not find clang_rt.builtins-x86_64.lib under %LLVM_DIR%\lib\clang
-    exit /b 1
-)
-copy /y "%RT_LIB%" "lib\build\runtime\clang_rt.builtins.lib" > nul
 
 echo Built %OUTDIR%\floof.exe

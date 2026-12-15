@@ -1,7 +1,7 @@
 #include <stddef.h>
 #include <stdlib.h>
 
-// The official LLVM release for Windows uses libxml2 only to merge /manifestinput files, which floof never passes
+// The official LLVM releases use libxml2 only to merge /manifestinput files in lld's COFF linker, which floof never passes
 void (*xmlFree)(void*) = free;
 void xmlSetGenericErrorFunc(void* ctx, void* handler) {}
 void* xmlReadMemory(const char* buffer, int size, const char* url, const char* encoding, int options) { return NULL; }

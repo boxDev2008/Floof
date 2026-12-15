@@ -1,7 +1,8 @@
 module lua;
 
-require "lua" @feat(POSIX);
-require "lua55" @feat(WIN32);
+require "lua";
+require "m" @feat(POSIX);
+require "dl" @feat(LINUX);
 
 pub const i32 LUAI_IS32INT = 1;
 pub const i32 LUA_INT_INT = 1;

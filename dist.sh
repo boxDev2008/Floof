@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Builds release packages for Linux and Windows into dist/: floof-linux-x64/, floof-windows-x64/ and a zip of each.
+# Builds one release folder, dist/floof/, and dist/floof.zip: floof (Linux) and floof.exe (Windows) side by side, sharing
+# lib/, which holds the standard library and lib/build/<platform>/ with the runtime and the static third-party libraries
+# for every platform, so either compiler can build for Linux and Windows.
 # Both compilers link LLVM statically, from the official LLVM release archives cached in dist/.cache.
-# Windows is cross-compiled with clang-cl and lld-link against the MSVC CRT and Windows SDK from xwin
+# floof.exe is cross-compiled with clang-cl and lld-link against the MSVC CRT and Windows SDK from xwin
 # (XWIN_DIR, default ~/.cache/cargo-xwin/xwin; create one with: xwin --accept-license splat --output <dir>).
-# Usage: ./dist.sh [linux|windows]...   (default: both)
+# The third-party libraries and the MinGW-w64 runtime come from tools/thirdparty/build.sh.
+# Usage: ./dist.sh [linux|windows]...   (default: both; builds only those compilers, the folder keeps the other)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 DIST="$ROOT/dist"
 CACHE="$DIST/.cache"
-TP="$ROOT/tools/thirdparty"
-TP_SRC="$TP/src"
 
 LLVM_VERSION="${LLVM_VERSION:-$(llvm-config --version)}"
 LLVM_URL="https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VERSION"
@@ -61,19 +62,24 @@ fetch_llvm() {
     rm -f "$CACHE/$archive"
 }
 
+OUT="$DIST/floof"
+
 stage() {
-    local out="$1"
-    rm -rf "$out"
-    mkdir -p "$out/lib/build/third_party"
-    cp "$ROOT/LICENSE" "$out/"
-    cp -r "$ROOT/lib/core" "$ROOT/lib/libc" "$ROOT/lib/vendor" "$out/lib/"
+    mkdir -p "$OUT"
+    rm -rf "$OUT/lib"
+    mkdir -p "$OUT/lib/build"
+    cp "$ROOT/LICENSE" "$OUT/"
+    cp -r "$ROOT/lib/core" "$ROOT/lib/libc" "$ROOT/lib/vendor" "$OUT/lib/"
+    for platform in linux-x64 windows-x64; do
+        [ -d "$ROOT/lib/build/$platform/third_party" ] || { echo "missing lib/build/$platform: run tools/thirdparty/build.sh"; exit 1; }
+        cp -r "$ROOT/lib/build/$platform" "$OUT/lib/build/"
+    done
 }
 
 package() {
-    local name="$1"
-    rm -f "$DIST/$name.zip"
-    (cd "$DIST" && zip -qr "$name.zip" "$name")
-    echo "built dist/$name.zip ($(du -h "$DIST/$name.zip" | cut -f1))"
+    rm -f "$DIST/floof.zip"
+    (cd "$DIST" && zip -qr floof.zip floof)
+    echo "built dist/floof.zip ($(du -h "$DIST/floof.zip" | cut -f1))"
 }
 
 # Usage: linux_lib <output .a> <obj dir> <clang flags>... -- <sources>...
@@ -98,13 +104,10 @@ linux_lib() {
 }
 
 build_linux() {
-    local llvm="$CACHE/llvm-linux" out="$DIST/floof-linux-x64"
+    local llvm="$CACHE/llvm-linux"
     fetch_llvm "LLVM-$LLVM_VERSION-Linux-X64.tar.zst" llvm-linux \
         '*/include/llvm/*' '*/include/llvm-c/*' '*/include/lld/*' '*/lib/libLLVM*.a' '*/lib/liblld*.a' '*/bin/llvm-config' \
         '*/lib/clang/*/lib/*/libclang_rt.builtins.a' '*/lib/clang/*/lib/*/clang_rt.crt*.o'
-
-    echo "building linux third-party libraries"
-    "$TP/build.sh" > /dev/null
 
     echo "building zlib and zstd (linux)"
     fetch_source madler/zlib zlib "$ZLIB_TAG"
@@ -114,20 +117,18 @@ build_linux() {
     linux_lib "$CACHE/linux-deps/libzstd.a" "$CACHE/linux-deps/zstd" -DZSTD_DISABLE_ASM -- $(zstd_sources)
 
     echo "building floof (linux)"
-    stage "$out"
+    clang -c -O2 -fPIC -o "$CACHE/linux-deps/libxml2_stub.o" "$ROOT/tools/dist/libxml2_stub.c"
     clang++ -std=c++20 -O2 -DNDEBUG -fPIC -fexceptions -I"$ROOT/src" -I"$llvm/include" \
-        "$ROOT/src/build.cpp" "$ROOT/tools/dist/polly_stub.cpp" -o "$out/floof" \
-        "$llvm/lib/liblldELF.a" "$llvm/lib/liblldCommon.a" \
+        "$ROOT/src/build.cpp" "$ROOT/tools/dist/polly_stub.cpp" "$CACHE/linux-deps/libxml2_stub.o" -o "$OUT/floof" \
+        "$llvm/lib/liblldELF.a" "$llvm/lib/liblldMinGW.a" "$llvm/lib/liblldCOFF.a" "$llvm/lib/liblldCommon.a" \
         $("$llvm/bin/llvm-config" --link-static --ldflags --libs all | sed 's/-lPolly[A-Za-z]*//g') \
         "$CACHE/linux-deps/libz.a" "$CACHE/linux-deps/libzstd.a" -lrt -ldl -lm -lpthread \
         -static-libstdc++ -static-libgcc
-    strip "$out/floof"
+    strip "$OUT/floof"
     local rt
     rt="$(dirname "$(find "$llvm/lib/clang" -path '*x86_64*' -name libclang_rt.builtins.a | head -1)")"
-    mkdir -p "$out/lib/build/runtime"
-    cp "$rt/libclang_rt.builtins.a" "$rt/clang_rt.crtbegin.o" "$rt/clang_rt.crtend.o" "$out/lib/build/runtime/"
-    cp "$ROOT"/lib/build/third_party/*.a "$out/lib/build/third_party/"
-    package floof-linux-x64
+    mkdir -p "$OUT/lib/build/linux-x64/runtime"
+    cp "$rt/libclang_rt.builtins.a" "$rt/clang_rt.crtbegin.o" "$rt/clang_rt.crtend.o" "$OUT/lib/build/linux-x64/runtime/"
 }
 
 WIN_INCLUDES=()
@@ -166,42 +167,12 @@ win_lib() {
     llvm-lib /nologo "/out:$out" "${objs[@]}"
 }
 
-build_windows_third_party() {
-    local build="$CACHE/win-third-party"
-    local imgui="$TP_SRC/cimgui/imgui"
-    rm -rf "$build"
-    mkdir -p "$build/headers"
-    ln -s /usr/include/GLFW "$build/headers/GLFW"
-    ln -s /usr/include/vulkan "$build/headers/vulkan"
-    ln -s /usr/include/vk_video "$build/headers/vk_video"
-
-    win_lib "$WIN_THIRD_PARTY/box2d.lib" "$build/box2d" /std:c17 -DBOX2D_VALIDATE -I"$TP_SRC/box2d/include" -I"$TP_SRC/box2d/src" \
-        -- "$TP_SRC"/box2d/src/*.c
-    win_lib "$WIN_THIRD_PARTY/miniaudio.lib" "$build/miniaudio" -I"$TP_SRC/miniaudio" -- "$TP_SRC/miniaudio/miniaudio.c"
-    win_lib "$WIN_THIRD_PARTY/cimgui.lib" "$build/cimgui" /std:c++17 /GR- -I"$imgui" -I"$imgui/backends" -I"$TP_SRC/cimgui" \
-        -I"$build/headers" '-DIMGUI_USER_CONFIG="../cimconfig.h"' '-DIMGUI_IMPL_API=extern "C"' \
-        -DIMGUI_DISABLE_OBSOLETE_FUNCTIONS=1 -DCIMGUI_USE_GLFW -DCIMGUI_USE_OPENGL3 \
-        -- "$TP_SRC/cimgui/cimgui.cpp" "$TP_SRC/cimgui/cimgui_impl.cpp" "$imgui"/imgui*.cpp \
-        "$imgui/backends/imgui_impl_glfw.cpp" "$imgui/backends/imgui_impl_opengl3.cpp"
-    win_lib "$WIN_THIRD_PARTY/stb.lib" "$build/stb" -I"$TP_SRC/stb" -I"$TP_SRC/stb_image_resize" -I"$TP_SRC/stb_sprintf" -I"$TP/stb" \
-        -- "$TP"/stb/*.c
-    win_lib "$WIN_THIRD_PARTY/mgapp.lib" "$build/magma" -I"$TP_SRC/magma" -I"$build/headers" -- "$TP/magma/mgapp.c"
-    win_lib "$WIN_THIRD_PARTY/mgfx.lib" "$build/magma" -I"$TP_SRC/magma" -I"$build/headers" -- "$TP/magma/mgfx.c"
-}
-
 build_windows() {
-    local llvm="$CACHE/llvm-windows" out="$DIST/floof-windows-x64"
+    local llvm="$CACHE/llvm-windows"
     setup_windows_sdk
     fetch_llvm "clang+llvm-$LLVM_VERSION-x86_64-pc-windows-msvc.tar.zst" llvm-windows \
         '*/include/llvm/*' '*/include/llvm-c/*' '*/include/lld/*' '*/lib/LLVM*.lib' '*/lib/lld*.lib' \
         '*/lib/clang/*/lib/windows/clang_rt.builtins-x86_64.lib'
-
-    [ -d "$TP_SRC/box2d" ] || "$TP/build.sh" > /dev/null
-
-    stage "$out"
-    WIN_THIRD_PARTY="$out/lib/build/third_party"
-    echo "building windows third-party libraries"
-    build_windows_third_party
 
     echo "building zlib and zstd (windows)"
     fetch_source madler/zlib zlib "$ZLIB_TAG"
@@ -218,15 +189,13 @@ build_windows() {
     done
     clang-cl --target=x86_64-pc-windows-msvc -fuse-ld=lld /nologo /std:c++20 /O2 /MT /EHsc /DNDEBUG /D_CRT_SECURE_NO_WARNINGS \
         "${WIN_INCLUDES[@]}" /I"$ROOT/src" /I"$llvm/include" \
-        /Fo"$CACHE/floof-main.obj" /Fe"$out/floof.exe" "$ROOT/src/build.cpp" \
-        /link "${WIN_LIBPATHS[@]}" /libpath:"$llvm/lib" lldCOFF.lib lldCommon.lib "${llvm_libs[@]}" \
+        /Fo"$CACHE/floof-main.obj" /Fe"$OUT/floof.exe" "$ROOT/src/build.cpp" \
+        /link "${WIN_LIBPATHS[@]}" /libpath:"$llvm/lib" lldELF.lib lldMinGW.lib lldCOFF.lib lldCommon.lib "${llvm_libs[@]}" \
         "$CACHE/win-deps/zlib.lib" "$CACHE/win-deps/zstd.lib" "$CACHE/win-deps/libxml2_stub.lib" version.lib ntdll.lib
-    rm -f "$out/floof.lib" "$out/floof.exp"
-    mkdir -p "$out/lib/build/runtime"
-    cp "$(find "$llvm/lib/clang" -name clang_rt.builtins-x86_64.lib | head -1)" "$out/lib/build/runtime/clang_rt.builtins.lib"
-    package floof-windows-x64
+    rm -f "$OUT/floof.lib" "$OUT/floof.exp"
 }
 
+stage
 for target in "${TARGETS[@]}"; do
     case "$target" in
         linux) build_linux ;;
@@ -234,3 +203,4 @@ for target in "${TARGETS[@]}"; do
         *) echo "Usage: $0 [linux|windows]..."; exit 1 ;;
     esac
 done
+package

@@ -9,11 +9,14 @@ THIRD="$HERE/../thirdparty/src"
 mkdir -p "$OUT"
 
 python3 "$HERE/genc.py" /usr/include/raylib.h --module raylib --out "$OUT/raylib.floof" \
-    --require 'require "raylib";' \
+    --require 'require "raylib";' --require 'require "X11" @feat(LINUX);' --require 'require "m" @feat(POSIX);' \
+    --require 'require "dl" @feat(LINUX);' --require 'require "pthread" @feat(LINUX);' --require 'require "opengl32" @feat(WIN32);' \
+    --require 'require "gdi32" @feat(WIN32);' --require 'require "winmm" @feat(WIN32);' \
     --macro-skip RLAPI,RAYLIB_H,RL_MALLOC,RL_CALLOC,RL_REALLOC,RL_FREE,CLITERAL
 
 python3 "$HERE/genc.py" /usr/include/GLFW/glfw3.h --module glfw --out "$OUT/glfw.floof" \
-    --require 'require "glfw" @feat(POSIX);' --require 'require "glfw3" @feat(WIN32);' \
+    --require 'require "glfw";' --require 'require "m" @feat(POSIX);' --require 'require "dl" @feat(LINUX);' \
+    --require 'require "pthread" @feat(LINUX);' --require 'require "gdi32" @feat(WIN32);' \
     --define GLFW_INCLUDE_NONE --define GLFW_INCLUDE_VULKAN \
     --map 'VkInstance=void*' --map 'VkPhysicalDevice=void*' --map 'VkSurfaceKHR=void*' \
     --map 'VkResult=i32' --map 'VkAllocationCallbacks=void' --map 'PFN_vkGetInstanceProcAddr=void*' \
@@ -22,12 +25,13 @@ python3 "$HERE/genc.py" /usr/include/GLFW/glfw3.h --module glfw --out "$OUT/glfw
 python3 "$HERE/genvk.py" --xml /usr/share/vulkan/registry/vk.xml --out "$OUT/vulkan.floof"
 
 python3 "$HERE/genc.py" /usr/include/sqlite3.h --module sqlite --out "$OUT/sqlite.floof" \
-    --require 'require "sqlite3";' --skip '^sqlite3_destructor_type$' --extra "$HERE/extra/sqlite.floof" \
+    --require 'require "sqlite3";' --require 'require "m" @feat(POSIX);' --require 'require "dl" @feat(LINUX);' \
+    --require 'require "pthread" @feat(LINUX);' --skip '^sqlite3_destructor_type$' --extra "$HERE/extra/sqlite.floof" \
     --map 'void (*)(void *)=void*' \
     --macro-skip SQLITE_EXTERN,SQLITE_API,SQLITE_CDECL,SQLITE_APICALL,SQLITE_STDCALL,SQLITE_CALLBACK,SQLITE_SYSAPI,SQLITE_DEPRECATED,SQLITE_EXPERIMENTAL
 
 python3 "$HERE/genc.py" /usr/include/luaconf.h /usr/include/lua.h /usr/include/lauxlib.h /usr/include/lualib.h \
-    --module lua --out "$OUT/lua.floof" --require 'require "lua" @feat(POSIX);' --require 'require "lua55" @feat(WIN32);' \
+    --module lua --out "$OUT/lua.floof" --require 'require "lua";' --require 'require "m" @feat(POSIX);' --require 'require "dl" @feat(LINUX);' \
     --enum-style const --extra "$HERE/extra/lua.floof" \
     --macro-skip LUA_API,LUALIB_API,LUAMOD_API,LUAI_FUNC,LUAI_DDEC,LUAI_DDEF,LUA_KCONTEXT
 

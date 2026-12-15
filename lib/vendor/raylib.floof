@@ -1,6 +1,13 @@
 module raylib;
 
 require "raylib";
+require "X11" @feat(LINUX);
+require "m" @feat(POSIX);
+require "dl" @feat(LINUX);
+require "pthread" @feat(LINUX);
+require "opengl32" @feat(WIN32);
+require "gdi32" @feat(WIN32);
+require "winmm" @feat(WIN32);
 
 pub const i32 RAYLIB_VERSION_MAJOR = 6;
 pub const i32 RAYLIB_VERSION_MINOR = 2;

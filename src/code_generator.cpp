@@ -338,7 +338,7 @@ private:
                 reject_duplicate(m_generics.structs, decl->ns, decl->name, entry);
                 if (!decl->generic_params.empty())
                     m_generics.structs[qualify_name(decl->ns, decl->name)] = decl;
-                else if (m_types.defer_struct_bodies)
+                else if (m_types.defer_struct_bodies || m_struct_depth > 0)
                     declare_struct(decl, qualify_name(decl->ns, decl->name));
                 else
                     register_struct(decl, qualify_name(decl->ns, decl->name));
@@ -799,7 +799,11 @@ private:
             return;
         const StructDecl* decl = it->second;
         m_types.pending_struct_bodies.erase(it);
+        m_struct_depth++;
         define_struct_body(decl, name);
+        m_struct_depth--;
+        if (m_struct_depth == 0 && !m_types.defer_struct_bodies)
+            define_pending_structs();
     }
 
     void define_pending_structs(void)
@@ -6573,4 +6577,5 @@ private:
     Globals m_globals;
     FunctionState m_fn;
     const TypeNode* m_flexible_field = nullptr;
+    int m_struct_depth = 0;
 };

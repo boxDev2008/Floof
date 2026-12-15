@@ -1,6 +1,9 @@
 module sqlite;
 
 require "sqlite3";
+require "m" @feat(POSIX);
+require "dl" @feat(LINUX);
+require "pthread" @feat(LINUX);
 
 pub const char* SQLITE_VERSION = "3.54.1";
 pub const i32 SQLITE_VERSION_NUMBER = 3054001;

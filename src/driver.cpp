@@ -80,14 +80,15 @@ namespace driver
 
         void build(void)
         {
-            resolve_output_path();
+            const llvm::Triple triple = target::resolve_triple(m_options.target);
+            resolve_output_path(triple);
 
             std::cout << console::BCYAN << "Building " << console::BOLD << m_options.output.string() << console::RESET << "...\n\n";
             auto t0 = Clock::now();
 
             if (m_options.debug)
                 m_options.flags.insert("DEBUG");
-            m_machine = target::make_machine(m_options.opt);
+            m_machine = target::make_machine(m_options.opt, triple);
             target::add_flags(m_options.flags, m_machine->getTargetTriple());
 
             if (stdlib::root().empty())
@@ -133,17 +134,17 @@ namespace driver
                       << console::DIM << '(' << console::seconds(total) << ")\n\n" << console::RESET;
         }
 
-        void resolve_output_path(void)
+        void resolve_output_path(const llvm::Triple& triple)
         {
-            if (!m_options.output.empty())
-                return;
-            fs::path first = fs::absolute(m_options.inputs.front()).lexically_normal();
-            if (!first.has_filename())
-                first = first.parent_path();
-            m_options.output = fs::is_directory(first) ? first.filename() : first.stem();
-#ifdef _WIN32
-            m_options.output += ".exe";
-#endif
+            if (m_options.output.empty())
+            {
+                fs::path first = fs::absolute(m_options.inputs.front()).lexically_normal();
+                if (!first.has_filename())
+                    first = first.parent_path();
+                m_options.output = fs::is_directory(first) ? first.filename() : first.stem();
+            }
+            if (triple.isOSWindows() && !m_options.output.has_extension())
+                m_options.output += ".exe";
         }
 
         static std::string unit_key(const fs::path& file, const fs::path& base)
@@ -418,11 +419,11 @@ namespace driver
             job.triple = m_machine->getTargetTriple();
             job.output = m_options.output;
             job.debug = m_options.debug;
-            job.runtime_dir = stdlib::root() / "build" / "runtime";
+            job.platform_dir = stdlib::root() / "build" / target::platform_name(job.triple);
             job.inputs = objects;
             job.inputs.insert(job.inputs.end(), m_options.link_inputs.begin(), m_options.link_inputs.end());
             job.library_paths = m_options.library_paths;
-            if (fs::path third_party = stdlib::root() / "build" / "third_party"; fs::is_directory(third_party))
+            if (fs::path third_party = job.platform_dir / "third_party"; fs::is_directory(third_party))
                 job.library_paths.push_back(third_party.string());
             job.libraries.assign(required.begin(), required.end());
             job.libraries.insert(job.libraries.end(), m_options.libraries.begin(), m_options.libraries.end());

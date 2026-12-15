@@ -1,7 +1,10 @@
 module glfw;
 
-require "glfw" @feat(POSIX);
-require "glfw3" @feat(WIN32);
+require "glfw";
+require "m" @feat(POSIX);
+require "dl" @feat(LINUX);
+require "pthread" @feat(LINUX);
+require "gdi32" @feat(WIN32);
 
 pub const i32 GLFW_VERSION_MAJOR = 3;
 pub const i32 GLFW_VERSION_MINOR = 5;

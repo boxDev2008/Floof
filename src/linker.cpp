@@ -1,8 +1,5 @@
-#ifdef _WIN32
-LLD_HAS_DRIVER(coff)
-#else
+LLD_HAS_DRIVER(mingw)
 LLD_HAS_DRIVER(elf)
-#endif
 
 namespace linker
 {
@@ -15,13 +12,13 @@ namespace linker
         std::vector<fs::path> inputs;
         std::vector<std::string> library_paths;
         std::vector<std::string> libraries;
-        fs::path runtime_dir;
+        fs::path platform_dir;
         bool debug = false;
     };
 
     inline fs::path runtime_file(const Job& job, const char* name)
     {
-        fs::path file = job.runtime_dir / name;
+        fs::path file = job.platform_dir / "runtime" / name;
         if (!fs::exists(file))
             throw std::runtime_error("Missing " + file.string() + ": rebuild floof or reinstall its lib/ folder");
         return file;
@@ -64,46 +61,22 @@ namespace linker
 
     inline std::vector<std::string> elf_args(const Job& job)
     {
-        const auto lib_dirs = system_lib_dirs(job.triple);
+        const fs::path sysroot = job.platform_dir / "sysroot";
+        if (!fs::exists(sysroot / "Scrt1.o"))
+            throw std::runtime_error("Missing " + (sysroot / "Scrt1.o").string() + ": reinstall floof's lib/ folder");
         const fs::path builtins = runtime_file(job, "libclang_rt.builtins.a");
         const fs::path crt_begin = runtime_file(job, "clang_rt.crtbegin.o");
         const fs::path crt_end = runtime_file(job, "clang_rt.crtend.o");
 
-        fs::path crt_dir;
-        bool pie = true;
-        for (const auto& dir : lib_dirs)
-            if (fs::exists(dir / "Scrt1.o"))
-            {
-                crt_dir = dir;
-                break;
-            }
-        if (crt_dir.empty())
-        {
-            pie = false;
-            for (const auto& dir : lib_dirs)
-                if (fs::exists(dir / "crt1.o"))
-                {
-                    crt_dir = dir;
-                    break;
-                }
-        }
-        if (crt_dir.empty())
-            throw std::runtime_error("Could not find the C runtime startup files (Scrt1.o / crt1.o): "
-                                     "install your distribution's libc development package (e.g. libc6-dev)");
-
         std::vector<std::string> args = {"ld.lld", "--hash-style=gnu", "--build-id", "--eh-frame-hdr",
-                                         "-m", elf_emulation(job.triple)};
-        if (pie)
-            args.push_back("-pie");
-        args.insert(args.end(), {"-dynamic-linker", dynamic_linker(job.triple), "-o", job.output.string()});
-
-        args.push_back((crt_dir / (pie ? "Scrt1.o" : "crt1.o")).string());
-        args.push_back((crt_dir / "crti.o").string());
-        args.push_back(crt_begin.string());
+                                         "-m", elf_emulation(job.triple), "-pie", "--allow-shlib-undefined",
+                                         "-dynamic-linker", dynamic_linker(job.triple), "-o", job.output.string(),
+                                         (sysroot / "Scrt1.o").string(), (sysroot / "crti.o").string(), crt_begin.string()};
 
         for (const auto& p : job.library_paths)
             args.push_back("-L" + p);
-        for (const auto& d : lib_dirs)
+        args.push_back("-L" + sysroot.string());
+        for (const auto& d : system_lib_dirs(job.triple))
             args.push_back("-L" + d.string());
 
         for (const auto& i : job.inputs)
@@ -111,53 +84,50 @@ namespace linker
         for (const auto& l : job.libraries)
             args.push_back("-l" + l);
 
-        bool has_unwinder = false;
-        for (const auto& d : lib_dirs)
-            if (fs::exists(d / "libgcc_s.so.1"))
-            {
-                has_unwinder = true;
-                break;
-            }
-
+        args.push_back(runtime_file(job, "libglibc_compat.a").string());
         args.push_back(builtins.string());
-        if (has_unwinder)
-            args.insert(args.end(), {"--as-needed", "-l:libgcc_s.so.1", "--no-as-needed"});
-        args.insert(args.end(), {"-lc", builtins.string()});
-
-        args.push_back(crt_end.string());
-        args.push_back((crt_dir / "crtn.o").string());
+        args.insert(args.end(), {"--as-needed", (sysroot / "libgcc_s.so.1").string(), "-lpthread", "-ldl", "-lrt", "-lm",
+                                 "--no-as-needed", "-lc", builtins.string(), crt_end.string(), (sysroot / "crtn.o").string()});
         return args;
     }
 
-    inline std::vector<std::string> coff_args(const Job& job)
+    inline std::vector<std::string> mingw_args(const Job& job)
     {
-        std::vector<std::string> args = {"lld-link", "/nologo", "/out:" + job.output.string(),
-                                         "/defaultlib:libcmt", "/defaultlib:oldnames"};
-        if (job.debug)
-            args.push_back("/debug");
+        if (job.triple.getArch() != llvm::Triple::x86_64)
+            throw std::runtime_error("Linking is not supported for " + job.triple.str());
+        const fs::path runtime = runtime_file(job, "crt2.o").parent_path();
+
+        std::vector<std::string> args = {"ld.lld", "-m", "i386pep", "-o", job.output.string(),
+                                         (runtime / "crt2.o").string(), (runtime / "crtbegin.o").string()};
         for (const auto& p : job.library_paths)
-            args.push_back("/libpath:" + p);
+            args.push_back("-L" + p);
+        args.push_back("-L" + runtime.string());
+
         for (const auto& i : job.inputs)
             args.push_back(i.string());
         for (const auto& l : job.libraries)
-            args.push_back(fs::path(l).has_extension() ? l : l + ".lib");
-        args.push_back(runtime_file(job, "clang_rt.builtins.lib").string());
+            args.push_back("-l" + l);
+
+        for (const char* lib : {"mingw32", "gcc", "gcc_eh", "moldname", "mingwex", "msvcrt", "kernel32",
+                                "pthread", "advapi32", "shell32", "user32"})
+            args.push_back(std::string("-l") + lib);
+        args.push_back((runtime / "crtend.o").string());
         return args;
     }
 
     inline std::string link(const Job& job)
     {
-#ifdef _WIN32
-        if (!job.triple.isOSWindows() || !job.triple.isKnownWindowsMSVCEnvironment())
+        std::vector<std::string> args;
+        lld::DriverDef driver = {lld::MinGW, &lld::mingw::link};
+        if (job.triple.isWindowsGNUEnvironment())
+            args = mingw_args(job);
+        else if (job.triple.isOSBinFormatELF() && job.triple.isOSLinux())
+        {
+            args = elf_args(job);
+            driver = {lld::Gnu, &lld::elf::link};
+        }
+        else
             throw std::runtime_error("Linking is not supported for " + job.triple.str());
-        std::vector<std::string> args = coff_args(job);
-        const lld::DriverDef driver = {lld::WinLink, &lld::coff::link};
-#else
-        if (!job.triple.isOSBinFormatELF())
-            throw std::runtime_error("Linking is not supported for " + job.triple.str());
-        std::vector<std::string> args = elf_args(job);
-        const lld::DriverDef driver = {lld::Gnu, &lld::elf::link};
-#endif
 
         std::vector<const char*> argv;
         for (const auto& a : args)

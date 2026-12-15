@@ -10,6 +10,7 @@ namespace cli
         std::vector<std::string> libraries;
         std::set<std::string> flags;
         fs::path output;
+        std::string target;
         bool debug = false;
         target::OptLevel opt = target::OptLevel::None;
     };
@@ -41,6 +42,7 @@ namespace cli
             << CYAN << "  -l <lib>" << RESET  << "        Link a library\n"
             << CYAN << "  -g" << RESET        << "              Debug build (also defines DEBUG)\n"
             << CYAN << "  -O <level>" << RESET << "      Optimization: none (default), minimal or aggressive\n"
+            << CYAN << "  --target <os>" << RESET << "   Build for linux, windows or an LLVM triple (default: this machine)\n"
             << CYAN << "  -h, --help" << RESET << "      Show this help\n";
     }
 
@@ -59,7 +61,15 @@ namespace cli
                 return argv[++i];
             };
 
-            if (arg == "-g")
+            if (arg == "--target")
+            {
+                if (i + 1 >= argc)
+                    throw std::runtime_error("Missing value after --target");
+                opt.target = argv[++i];
+            }
+            else if (arg.rfind("--target=", 0) == 0)
+                opt.target = arg.substr(9);
+            else if (arg == "-g")
                 opt.debug = true;
             else if (arg.rfind("-O", 0) == 0)
                 opt.opt = parse_opt_level(value("-O"));

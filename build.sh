@@ -29,14 +29,14 @@ clang++ \
     $CXXFLAGS \
     -Isrc \
     src/build.cpp \
-    -llldELF -llldCommon \
+    -llldELF -llldMinGW -llldCOFF -llldCommon \
     $(llvm-config --libs all --system-libs) \
     -o "$OUTDIR/floof"
 
 # compiler-rt's builtins and crtbegin/crtend, which floof links into every program in place of libgcc
 RT_DIR="$(dirname "$(clang --rtlib=compiler-rt -print-libgcc-file-name)")"
-mkdir -p lib/build/runtime
+mkdir -p lib/build/linux-x64/runtime
 for f in libclang_rt.builtins.a clang_rt.crtbegin.o clang_rt.crtend.o; do
     [ -f "$RT_DIR/$f" ] || { echo "missing $RT_DIR/$f: install compiler-rt"; exit 1; }
-    cp "$RT_DIR/$f" lib/build/runtime/
+    cp "$RT_DIR/$f" lib/build/linux-x64/runtime/
 done
