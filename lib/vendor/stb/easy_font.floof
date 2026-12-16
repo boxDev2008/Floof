@@ -1,5 +1,3 @@
-module stb_easy_font;
-
 require "stb";
 require "m" @feat(POSIX);
 

@@ -1,8 +1,6 @@
-module hash;
+using libc.string;
 
-using libc;
-
-// Hash used by HashMap. For your own key types, add an overload in a file that declares `module hash;`.
+// Hash used by HashMap. For your own key types, declare a `pub` overload next to the type.
 pub u64 hash<T: integer>(T x)
 {
     u64 golden = (cast(u64) 2654435769 << 32) | 2135587861;
@@ -26,7 +24,7 @@ pub u64 hash(const char* s)
     return h;
 }
 
-// Equality used by HashMap. For your own key types, add an overload in a file that declares `module hash;`.
+// Equality used by HashMap. For your own key types, declare a `pub` overload next to the type.
 pub bool equal<T: integer | float>(T a, T b)
 {
     return a == b;
@@ -34,5 +32,5 @@ pub bool equal<T: integer | float>(T a, T b)
 
 pub bool equal(const char* a, const char* b)
 {
-    return libc.strcmp(a, b) == 0;
+    return libc.string.strcmp(a, b) == 0;
 }

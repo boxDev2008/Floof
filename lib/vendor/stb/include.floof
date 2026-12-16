@@ -1,5 +1,3 @@
-module stb_include;
-
 require "stb";
 require "m" @feat(POSIX);
 

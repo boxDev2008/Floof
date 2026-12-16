@@ -75,8 +75,8 @@ floof mygame --target windows -L win64/mylib -l mylib</code></pre></div>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">const char* os_name() @feat(LINUX) { return "Linux"; }
 const char* os_name() @feat(WIN32) { return "Windows"; }
 void trace(const char* msg) @feat(VERBOSE) { println("trace: {}", msg); }</code></pre></div>
-<p>Put it on the module declaration to keep or drop a whole file. This is the easy way to give a module one file per platform:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">module platform @feat(WIN32);    // platform/windows.floof: compiled only for Windows
+<p>Put it on the first line, followed by <code>;</code>, to keep or drop a whole file:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">@feat(WIN32);    // the whole file is compiled only for Windows
 
 const char* os_name() { return "Windows"; }</code></pre></div>
 <p>These flags are defined for you:</p>

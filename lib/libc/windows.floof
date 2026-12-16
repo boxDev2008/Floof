@@ -1,5 +1,3 @@
-module libc;
-
 pub const u32 CP_UTF8 = 65001;
 pub const u32 BCRYPT_USE_SYSTEM_PREFERRED_RNG = 2;
 pub const u32 INVALID_FILE_ATTRIBUTES = 4294967295;

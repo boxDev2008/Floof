@@ -1,5 +1,3 @@
-module stb_vorbis;
-
 require "stb";
 require "m" @feat(POSIX);
 

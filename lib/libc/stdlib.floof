@@ -1,5 +1,3 @@
-module libc;
-
 pub extern "C" void* malloc(usize size);
 pub extern "C" void* calloc(usize count, usize size);
 pub extern "C" void* realloc(void* ptr, usize size);

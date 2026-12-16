@@ -958,6 +958,13 @@ private:
             if (stdlib::contains(folder, file) && folder.string().size() > root.string().size())
                 root = folder;
         bool is_workspace = !root.empty();
+        if (is_workspace)
+            for (fs::path dir = file.parent_path(); dir != root && stdlib::contains(root, dir); dir = dir.parent_path())
+                if (fs::exists(dir / "main.floof"))
+                {
+                    root = dir;
+                    break;
+                }
         if (!is_workspace)
             root = file.parent_path();
 
@@ -1020,6 +1027,11 @@ private:
              !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
         {
             if (skip_stdlib && it->is_directory() && it->path().lexically_normal() == std_root)
+            {
+                it.disable_recursion_pending();
+                continue;
+            }
+            if (it->is_directory() && fs::exists(it->path() / "main.floof"))
             {
                 it.disable_recursion_pending();
                 continue;
@@ -1721,6 +1733,21 @@ private:
         return file.ast && file.ast->scope ? *file.ast->scope : empty;
     }
 
+    const ModuleScope& full_scope(const std::vector<SourceFile*>& files, SourceFile& file)
+    {
+        if (file.ast && file.ast->scope)
+            inherit_usings(*file.ast, [&](const std::string& path) -> const ModuleAST* {
+                for (SourceFile* f : files)
+                    if (f->module == path)
+                    {
+                        ensure_indexed(*f);
+                        return f->ast.get();
+                    }
+                return nullptr;
+            }, [](const auto&...) {});
+        return scope_of(file);
+    }
+
     struct Context
     {
         Project* project = nullptr;
@@ -1737,7 +1764,7 @@ private:
         c.file = file_for(params["textDocument"]["uri"].as_string(), &c.project);
         c.files = all_files(c.project);
         ensure_indexed(*c.file);
-        c.scope = &scope_of(*c.file);
+        c.scope = &full_scope(c.files, *c.file);
         if (params.has("position"))
         {
             c.offset = position_to_offset(*c.file, params["position"]);
@@ -1754,8 +1781,7 @@ private:
             return 1;
         if (d.module_path.empty())
             return 2;
-        const auto& stars = c.scope->usings;
-        return std::find(stars.begin(), stars.end(), d.module_path) != stars.end() ? 2 : 1;
+        return c.scope->opens(d.module_path) ? 2 : 1;
     }
 
     std::vector<const Decl*> find_top_level(
@@ -1765,10 +1791,11 @@ private:
     )
     {
         std::string module, plain = name;
-        if (size_t dot = name.find('.'); dot != std::string::npos)
+        if (size_t dot = name.rfind('.'); dot != std::string::npos)
         {
-            auto alias = c.scope->aliases.find(name.substr(0, dot));
-            module = alias != c.scope->aliases.end() ? alias->second : name.substr(0, dot);
+            module = c.scope->module_called(name.substr(0, dot));
+            if (module.empty())
+                module = name.substr(0, dot);
             plain = name.substr(dot + 1);
         }
         return find_in_module(c, module, plain, filter);
@@ -2088,12 +2115,33 @@ private:
             return r;
         }
 
-        if (auto alias = c.scope->aliases.find(s.name); alias != c.scope->aliases.end())
-        {
-            r.kind = Thing::Module;
-            r.module = alias->second;
-        }
         return r;
+    }
+
+    size_t module_prefix(const Context& c, const SourceFile& f, const std::vector<Segment>& segs, Thing& out)
+    {
+        if (segs.empty() || segs[0].kind != Segment::Name)
+            return 0;
+        const Token& root = f.tokens[segs[0].tok];
+        if (find_local(f, root.line, root.col, segs[0].name))
+            return 0;
+        bool hidden = false;
+        for (const Decl* d : find_top_level(c, segs[0].name))
+            hidden = hidden || (d->kind == Decl::Global && rank(c, *d) >= 2);
+
+        size_t found = 0;
+        std::string path;
+        for (size_t i = 0; i < segs.size() && segs[i].kind == Segment::Name; i++)
+        {
+            path += (i ? "." : "") + segs[i].name;
+            if (c.scope->aliases.count(path) || (!hidden && !c.scope->module_called(path).empty()))
+            {
+                found = i + 1;
+                out.kind = Thing::Module;
+                out.module = c.scope->module_called(path);
+            }
+        }
+        return found;
     }
 
     Thing evaluate(
@@ -2104,7 +2152,14 @@ private:
     )
     {
         Thing cur;
-        for (size_t i = 0; i < segs.size(); i++)
+        size_t first = 0;
+        if (size_t count = module_prefix(c, f, segs, cur))
+        {
+            if (last_decls)
+                last_decls->clear();
+            first = count;
+        }
+        for (size_t i = first; i < segs.size(); i++)
         {
             const Segment& s = segs[i];
             bool called = i + 1 < segs.size() && segs[i + 1].kind == Segment::Call;
@@ -2382,7 +2437,7 @@ private:
     {
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "new", "free",
-            "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "module", "using", "as", "struct", "enum", "pub",
+            "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "as", "struct", "enum", "pub",
             "extern", "typename", "attrdef", "require", "const", "volatile",
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange", "atomic_add", "atomic_sub",
             "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"
@@ -2506,7 +2561,7 @@ private:
                 continue;
             Context fc = c;
             fc.file = f;
-            fc.scope = &scope_of(*f);
+            fc.scope = &full_scope(c.files, *f);
 
             int from = 0, to = (int)f->tokens.size();
             if (target.scope >= 0)
@@ -2704,10 +2759,48 @@ private:
 
         int prev = end > 0 ? (int)f.tokens[end - 1].type : -1;
 
+        int k = end - 1;
+        while (k >= 1 && f.tokens[k].type == '.' && f.tokens[k - 1].type == TokenType_Identifier)
+            k -= 2;
+        if (k >= 0 && f.tokens[k].type == TokenType_Identifier && f.tokens[k].value == "using")
+        {
+            std::string typed;
+            for (int i = k + 1; i < end; i++)
+                typed += token_text(f.tokens[i]);
+            std::set<std::string> names;
+            for (SourceFile* sf : c.files)
+                if (!scope_of(*sf).path.empty() && scope_of(*sf).path != c.scope->path)
+                    names.insert(scope_of(*sf).path);
+            for (const auto& n : names)
+            {
+                if (n.rfind(typed, 0) != 0)
+                    continue;
+                add(Json::object().set("label", n.substr(typed.size())).set("kind", 9).set("detail", "module " + n));
+            }
+            return items;
+        }
+
         if (prev == '.' && !(end >= 2 && f.tokens[end - 2].type == '.'))
         {
             auto segs = read_chain(f, end - 1);
             Thing t = evaluate(c, f, segs);
+            std::string path;
+            for (const auto& s : segs)
+                path += s.kind == Segment::Name ? s.name + "." : "(";
+            std::set<std::string> next;
+            auto add_part = [&](const std::string& module) {
+                if (module.rfind(path, 0) == 0 && module.size() > path.size())
+                    next.insert(module.substr(path.size(), module.find('.', path.size()) - path.size()));
+            };
+            if (t.kind != Thing::Value)
+            {
+                for (const auto& [name, module] : c.scope->all_aliases())
+                    add_part(name);
+                for (const auto& module : c.scope->all_usings())
+                    add_part(module);
+            }
+            for (const auto& part : next)
+                add(Json::object().set("label", part).set("kind", 9).set("detail", "module " + path + part));
             if (t.kind == Thing::Module)
             {
                 for (SourceFile* sf : c.files)
@@ -2759,27 +2852,6 @@ private:
             return items;
         }
 
-        int k = end - 1;
-        while (k >= 1 && f.tokens[k].type == '.' && f.tokens[k - 1].type == TokenType_Identifier)
-            k -= 2;
-        if (k >= 0 && f.tokens[k].type == TokenType_Identifier && (f.tokens[k].value == "using" || f.tokens[k].value == "module"))
-        {
-            std::string typed;
-            for (int i = k + 1; i < end; i++)
-                typed += token_text(f.tokens[i]);
-            std::set<std::string> names;
-            for (SourceFile* sf : c.files)
-                if (!scope_of(*sf).path.empty() && scope_of(*sf).path != c.scope->path)
-                    names.insert(scope_of(*sf).path);
-            for (const auto& n : names)
-            {
-                if (n.rfind(typed, 0) != 0)
-                    continue;
-                add(Json::object().set("label", n.substr(typed.size())).set("kind", 9).set("detail", "module " + n));
-            }
-            return items;
-        }
-
         if (const ProcScope* scope = enclosing_proc(f, c.line))
         {
             std::set<std::string> shadowed;
@@ -2804,7 +2876,10 @@ private:
                 if (score >= 2)
                     add(completion_for(d, score == 3 ? "1" : "2"));
             }
-        for (const auto& [alias, module] : c.scope->aliases)
+        std::map<std::string, std::string> roots;
+        for (const auto& [alias, module] : c.scope->all_aliases())
+            roots.emplace(alias.substr(0, alias.find('.')), module);
+        for (const auto& [alias, module] : roots)
             add(Json::object().set("label", alias).set("kind", 9).set("detail", "module " + module).set("sortText", "3" + alias));
         for (const auto& t : builtin_types())
             add(Json::object().set("label", t).set("kind", 25).set("detail", "builtin type").set("sortText", "4" + t));

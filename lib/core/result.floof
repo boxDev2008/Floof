@@ -1,5 +1,3 @@
-module result;
-
 // Either a value or an error.
 pub enum Result<T, E>
 {

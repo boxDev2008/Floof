@@ -1,5 +1,3 @@
-module stb_connected_components;
-
 require "stb";
 require "m" @feat(POSIX);
 

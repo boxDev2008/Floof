@@ -1,5 +1,3 @@
-module glfw;
-
 require "glfw";
 require "m" @feat(POSIX);
 require "dl" @feat(LINUX);

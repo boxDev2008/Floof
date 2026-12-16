@@ -8,13 +8,12 @@ offsets and sizes measured by compiling a probe for each target: unions become t
 bitfields are packed into whole integers, and a struct whose layout cannot be reproduced becomes an
 opaque block of the right size and alignment. #define constants are evaluated by a compiled probe.
 
-    python3 genc.py /usr/include/raylib.h --module raylib --out raylib.floof --require 'require "raylib";'
+    python3 genc.py /usr/include/raylib.h --out raylib.floof --require 'require "raylib";'
 """
 import argparse, json, os, re, shutil, struct, subprocess, sys, tempfile
 
 ap = argparse.ArgumentParser()
 ap.add_argument("headers", nargs="+")
-ap.add_argument("--module", required=True)
 ap.add_argument("--out", required=True)
 ap.add_argument("--require", action="append", default=[], help="a require line, e.g. 'require \"raylib\";'")
 ap.add_argument("--define", action="append", default=[], help="preprocessor define used when reading the headers")
@@ -809,7 +808,7 @@ if args.extra:
     content += [""] + ["    " + l if l.strip() else "" for l in open(args.extra).read().rstrip().split("\n")]
 while content and content[-1] == "":
     content.pop()
-out = [f"module {args.module};", ""] + list(args.require) + ([""] if args.require else [])
+out = list(args.require) + ([""] if args.require else [])
 out += [l[4:] if l.startswith("    ") else l for l in "\n".join(content).split("\n")]
 
 
@@ -834,6 +833,11 @@ open(args.out, "w").write("\n".join(out) + "\n")
 all_skipped = sorted(set(s for t in targets for s in results[t.name][1]))
 opaque = sorted(set(p.name for t in targets for p in results[t.name][2] if p.opaque_forced))
 
+def module_path(path):
+    parts = path.removesuffix(".floof").split("/")
+    return ".".join(parts[parts.index("vendor"):]) if "vendor" in parts else parts[-1]
+
+
 if args.sizes:
     for t in targets:
         suffix = "" if t is primary else f"_{t.name}"
@@ -842,7 +846,7 @@ if args.sizes:
             + [wrapper_source(), "int main(void) {"]
         c += [f'  printf("{p.name} %zu\\n", sizeof({p.root_ctype}));' for p in plans]
         open(args.sizes + suffix + ".c", "w").write("\n".join(c + ["  return 0; }"]) + "\n")
-        fl = ["module main;", "", f"using {args.module} as *;", "", "pub i32 main()", "{"] \
+        fl = [f"using {module_path(args.out)} as *;", "", "pub i32 main()", "{"] \
             + [f'    println("{p.name} {{}}", sizeof({renames.get(p.name, p.name)}));' for p in plans]
         open(args.sizes + suffix + ".floof", "w").write("\n".join(fl + ["    return 0;", "}"]) + "\n")
 

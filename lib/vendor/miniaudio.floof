@@ -1,5 +1,3 @@
-module miniaudio;
-
 require "miniaudio";
 require "m" @feat(POSIX);
 require "pthread" @feat(POSIX);

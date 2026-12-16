@@ -1,5 +1,3 @@
-module stb_perlin;
-
 require "stb";
 require "m" @feat(POSIX);
 

@@ -197,16 +197,6 @@ namespace driver
             return path.generic_string();
         }
 
-        static std::string declared_module(const std::string& text)
-        {
-            Lexer lexer(text);
-            Token first = lexer.next();
-            if (first.type != TokenType_Identifier || first.value != "module")
-                return {};
-            Token name = lexer.next();
-            return name.type == TokenType_Identifier ? name.value : std::string();
-        }
-
         void parse_unit(const std::string& name, const std::string& display, const std::string& text)
         {
             auto slot = m_modules.emplace(name, nullptr).first;
@@ -224,18 +214,17 @@ namespace driver
             SourceList parsed;
             std::vector<std::string> wanted;
 
-            auto parse = [&](const std::string& key, const fs::path& path, const std::string& text)
+            auto parse = [&](const std::string& name, const fs::path& path)
             {
-                std::string name = key;
-                for (int n = 2; m_modules.count(name); ++n)
-                    name = key + "~" + std::to_string(n);
-
-                parse_unit(name, display_path(path), text);
+                if (m_modules.count(name))
+                {
+                    auto same = std::find_if(parsed.begin(), parsed.end(), [&](const auto& file) { return file.first == name; });
+                    throw std::runtime_error("Two files are the module '" + name + "': " + display_path(path) +
+                        (same != parsed.end() ? " and " + display_path(same->second) : ""));
+                }
+                parse_unit(name, display_path(path), read_file(path));
                 parsed.emplace_back(name, path);
-
-                const ModuleAST& ast = *m_modules.at(name);
-                wanted.push_back(ast.scope->path);
-                for (const auto& use : ast.usings)
+                for (const auto& use : m_modules.at(name)->usings)
                     wanted.push_back(use->name);
             };
 
@@ -244,44 +233,31 @@ namespace driver
 
             for (auto& [key, path] : files)
                 if (seen.insert(fs::weakly_canonical(path)).second)
-                    parse(key, path, read_file(path));
+                    parse(key, path);
 
-            std::map<std::string, std::vector<LibraryFile>> by_module;
+            std::map<std::string, fs::path> available;
             for (const auto& [key, path] : library)
-            {
-                if (!seen.insert(fs::weakly_canonical(path)).second)
-                    continue;
-                std::string text = read_file(path);
-                std::string module = declared_module(text);
-                by_module[module].push_back({key, path, std::move(text)});
-            }
+                if (seen.insert(fs::weakly_canonical(path)).second)
+                    available.emplace(key, path);
 
             std::set<std::string> loaded;
             while (!wanted.empty())
             {
                 std::string module = std::move(wanted.back());
                 wanted.pop_back();
-                if (!loaded.insert(module).second)
+                if (!loaded.insert(module).second || m_modules.count(module))
                     continue;
-                auto it = by_module.find(module);
-                if (it == by_module.end())
-                    continue;
-                for (auto& file : it->second)
-                    parse(file.key, file.path, file.text);
+                if (auto it = available.find(module); it != available.end())
+                    parse(it->first, it->second);
             }
-
-            if (auto it = by_module.find(""); it != by_module.end())
-                for (auto& file : it->second)
-                    parse(file.key, file.path, file.text);
 
             files = std::move(parsed);
 
-            std::set<std::string> available;
-            for (const auto& [module, module_files] : by_module)
-                if (!module.empty())
-                    available.insert(module);
+            std::set<std::string> names;
+            for (const auto& [module, path] : available)
+                names.insert(module);
 
-            ModuleResolver(m_modules, BUILTIN_MODULE_NAME, std::move(available)).resolve_all();
+            ModuleResolver(m_modules, BUILTIN_MODULE_NAME, std::move(names)).resolve_all();
             AttributeResolver(m_modules, BUILTIN_MODULE_NAME).resolve_all();
             AttributeFilter filter(m_options.flags);
             for (auto& [name, module] : m_modules)

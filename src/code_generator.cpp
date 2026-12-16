@@ -180,6 +180,7 @@ public:
         m_module->setTargetTriple(triple);
         m_module->setDataLayout(data_layout);
         m_ns = ast.scope.get();
+        m_unit_scope = m_ns;
 
         register_builtin_types();
         index_decls(module_name, module_table);
@@ -475,34 +476,41 @@ private:
             return &it->second;
         };
 
-        if (size_t dot = name.find('.'); dot != std::string::npos)
-            if (auto alias = m_ns->aliases.find(name.substr(0, dot)); alias != m_ns->aliases.end())
-                if (Entry* entry = probe(alias->second + name.substr(dot)))
+        if (size_t dot = name.substr(0, name.find('<')).rfind('.'); dot != std::string::npos)
+        {
+            const std::string module = m_ns->module_called(name.substr(0, dot));
+            if (!module.empty())
+                if (Entry* entry = probe(module + name.substr(dot)))
                     return entry;
+            return probe(name);
+        }
 
         if (!m_ns->path.empty())
             if (Entry* entry = probe(m_ns->path + "." + name))
                 return entry;
 
-        Entry* hit = nullptr;
-        std::string hit_key;
-        for (const auto& use : m_ns->usings)
+        for (const auto* usings : {&m_ns->usings, &m_ns->inherited_usings})
         {
-            std::string key = use + "." + name;
-            Entry* entry = probe(key);
-            if (entry && hit && entry != hit)
-                error("'" + name + "' is ambiguous between '" + hit_key + "' and '" + key + "'");
-            if (entry)
+            Entry* hit = nullptr;
+            std::string hit_key;
+            for (const auto& use : *usings)
             {
-                hit = entry;
-                hit_key = key;
+                std::string key = use + "." + name;
+                Entry* entry = probe(key);
+                if (entry && hit && entry != hit)
+                    error("'" + name + "' is ambiguous between '" + hit_key + "' and '" + key + "'");
+                if (entry)
+                {
+                    hit = entry;
+                    hit_key = key;
+                }
             }
-        }
-        if (hit)
-        {
-            if (out_key)
-                *out_key = hit_key;
-            return hit;
+            if (hit)
+            {
+                if (out_key)
+                    *out_key = hit_key;
+                return hit;
+            }
         }
 
         return probe(name);
@@ -519,9 +527,9 @@ private:
         }
         std::string module = key.substr(0, dot);
         std::string name = key.substr(dot + 1);
-        if (module == m_ns->path || std::find(m_ns->usings.begin(), m_ns->usings.end(), module) != m_ns->usings.end())
+        if (module == m_ns->path || m_ns->opens(module))
             out.push_back(name);
-        for (const auto& [alias, target] : m_ns->aliases)
+        for (const auto& [alias, target] : m_ns->all_aliases())
             if (target == module)
                 out.push_back(alias + "." + name);
         return out;
@@ -598,8 +606,8 @@ private:
         size_t dot = name.rfind('.');
         std::string prefix = dot == std::string::npos ? name : name.substr(0, dot);
         std::string member = dot == std::string::npos ? "" : name.substr(dot + 1);
-        auto alias = m_ns->aliases.find(prefix);
-        const std::string module = alias != m_ns->aliases.end() ? alias->second : prefix;
+        const std::string known = m_ns->module_called(prefix);
+        const std::string module = known.empty() ? prefix : known;
 
         const bool imported = m_ns->imports(module);
         for (const auto& [key, entries] : m_imports.decl_index)
@@ -613,8 +621,11 @@ private:
                     return "'" + member + "' is not pub in module '" + module + "'; mark it 'pub' to use it here";
             }
 
+        if (known.empty() && prefix.find('.') != std::string::npos)
+            return "add 'using " + prefix + ";' at the top of the file";
+
         if (dot == std::string::npos)
-            for (const auto& [use, target] : m_ns->aliases)
+            for (const auto& [use, target] : m_ns->all_aliases())
                 if (auto it = m_imports.decl_index.find(target + "." + name); it != m_imports.decl_index.end())
                     for (const auto& entry : it->second)
                         if (entry.is_pub)
@@ -1342,6 +1353,19 @@ private:
         {
             if (auto enum_value = try_enum_value(member, expected_type))
                 return *enum_value;
+            std::string owner;
+            if (dynamic_cast<MemberAccess*>(member->object.get()) && dotted_name(member->object.get(), owner))
+            {
+                auto type_name = std::make_unique<Identifier>();
+                type_name->name = owner;
+                static_cast<SrcLoc&>(*type_name) = *member;
+                MemberAccess qualified;
+                qualified.member = member->member;
+                qualified.object = std::move(type_name);
+                static_cast<SrcLoc&>(qualified) = *member;
+                if (auto enum_value = try_enum_value(&qualified, expected_type))
+                    return *enum_value;
+            }
             std::string dotted;
             if (member->generic_args.empty() && dotted_name(member, dotted) && find_symbol(m_globals.vars, dotted))
             {
@@ -2605,6 +2629,79 @@ private:
         return out + ")";
     }
 
+    bool in_generic_instance() const
+    {
+        return m_fn.decl && !m_fn.decl->generic_params.empty();
+    }
+
+    bool accepts(
+        const std::vector<OverloadCandidate>& candidates,
+        const std::vector<const ProcDecl*>& templates,
+        const std::vector<TypeInfo>& arg_types,
+        int spread_index
+    )
+    {
+        for (const auto& cand : candidates)
+            if (score_candidate(cand.info, arg_types, spread_index) >= 0)
+                return true;
+        for (const ProcDecl* tmpl : templates)
+        {
+            ScopeGuard guard(*this, tmpl->ns);
+            std::vector<TypeInfo> type_args;
+            if (infer_type_arguments(tmpl, arg_types, spread_index, type_args) &&
+                check_generic_constraints(tmpl->name, tmpl->generic_params, tmpl->generic_constraints, type_args).empty())
+                return true;
+        }
+        return false;
+    }
+
+    std::string module_of_type(const TypeInfo& type)
+    {
+        std::string name = type.enum_name;
+        if (name.empty())
+        {
+            const TypeInfo* base = &type;
+            Type* value = base->llvm_type->isPointerTy() && base->pointee_type ? base->pointee_type : base->llvm_type;
+            if (EnumInfo* tagged = tagged_enum_of(value))
+                name = tagged->name;
+            else if (value->isStructTy())
+                name = struct_name_for(value);
+        }
+        name = name.substr(0, name.find('<'));
+        const size_t dot = name.rfind('.');
+        return dot == std::string::npos ? std::string() : name.substr(0, dot);
+    }
+
+    void add_argument_overloads(
+        const std::string& name,
+        const std::vector<TypeInfo>& arg_types,
+        std::vector<OverloadCandidate>& candidates,
+        std::vector<const ProcDecl*>& templates
+    )
+    {
+        const std::string plain = name.substr(name.rfind('.') + 1);
+        std::set<std::string> modules = {m_unit_scope->path};
+        for (const auto& module : m_unit_scope->all_usings())
+            modules.insert(module);
+        for (const auto& type : arg_types)
+            modules.insert(module_of_type(type));
+        modules.erase(m_ns->path);
+
+        for (const auto& module : modules)
+        {
+            const std::string key = module.empty() ? plain : module + "." + plain;
+            if (auto it = m_imports.decl_index.find(key); it != m_imports.decl_index.end())
+                for (const auto& entry : it->second)
+                    if (entry.kind == DeclKind::Proc && entry.is_pub)
+                        import_decl(entry);
+            if (auto it = m_functions.overloads.find(key); it != m_functions.overloads.end())
+                for (const auto& f : it->second)
+                    candidates.push_back({f});
+            if (auto it = m_generics.procs.find(key); it != m_generics.procs.end())
+                templates.insert(templates.end(), it->second.begin(), it->second.end());
+        }
+    }
+
     FunctionInfo resolve_call(Identifier* callee, const std::vector<TypeInfo>& arg_types, int spread_index, const SrcLoc& line)
     {
         const std::string& name = callee->name;
@@ -2618,6 +2715,12 @@ private:
         auto* generic_set = find_symbol(m_generics.procs, name);
         if (!generic_set && !callee->generic_args.empty())
             error("'" + name + "' is not a generic function", line);
+
+        std::vector<const ProcDecl*> templates;
+        if (generic_set)
+            templates = *generic_set;
+        if (in_generic_instance() && callee->generic_args.empty() && !accepts(candidates, templates, arg_types, spread_index))
+            add_argument_overloads(name, arg_types, candidates, templates);
 
         std::vector<std::string> constraint_notes;
         auto no_match = [&](const std::string& msg) {
@@ -2634,9 +2737,8 @@ private:
             return e;
         };
 
-        if (generic_set)
+        if (!templates.empty())
         {
-            const std::vector<const ProcDecl*> templates = *generic_set;
             std::vector<TypeInfo> explicit_args;
             for (const auto& arg : callee->generic_args)
                 explicit_args.push_back(resolve_type(arg.get()));
@@ -6002,6 +6104,11 @@ private:
         Type* base_type = nullptr;
         bool is_unsigned = false;
 
+        if (size_t dot = node->name.rfind('.'); dot != std::string::npos)
+            if (const std::string module = node->name.substr(0, dot); m_ns->module_called(module).empty())
+                throw make_error("Unknown type '" + node->name + "'", *node).with_label("module '" + module + "' is not imported")
+                    .with_help("add 'using " + module + ";' at the top of the file");
+
         if (node->generic_args.empty())
         {
             auto binding_it = m_generics.type_bindings.find(node->name);
@@ -6568,6 +6675,7 @@ private:
     IRBuilder<> m_builder;
     std::unique_ptr<Module> m_module;
     const ModuleScope* m_ns = nullptr;
+    const ModuleScope* m_unit_scope = nullptr;
 
     Imports m_imports;
     TypeTables m_types;

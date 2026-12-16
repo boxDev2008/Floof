@@ -1,3 +1,1 @@
-module libc;
-
 pub extern "C" i32 sched_yield();

@@ -1,5 +1,3 @@
-module libc;
-
 require "m";
 
 pub extern "C" f64 sqrt(f64 x);

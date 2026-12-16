@@ -1,5 +1,3 @@
-module stb_rect_pack;
-
 require "stb";
 require "m" @feat(POSIX);
 

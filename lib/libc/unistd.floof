@@ -1,5 +1,3 @@
-module libc;
-
 pub const i32 F_OK = 0;
 pub const i32 R_OK = 4;
 pub const i32 W_OK = 2;

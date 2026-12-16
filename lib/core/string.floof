@@ -1,35 +1,35 @@
-module string;
-
-using libc;
+using libc.stdio;
+using libc.stdlib;
+using libc.string;
 
 pub bool equal(const char* a, const char* b)
 {
-    return libc.strcmp(a, b) == 0;
+    return libc.string.strcmp(a, b) == 0;
 }
 
 pub bool has_prefix(const char* s, const char* prefix)
 {
-    return libc.strncmp(s, prefix, libc.strlen(prefix)) == 0;
+    return libc.string.strncmp(s, prefix, libc.string.strlen(prefix)) == 0;
 }
 
 pub bool has_suffix(const char* s, const char* suffix)
 {
-    usize n = libc.strlen(s);
-    usize m = libc.strlen(suffix);
-    return n >= m && libc.memcmp(cast(const void*) (s + (n - m)), cast(const void*) suffix, m) == 0;
+    usize n = libc.string.strlen(s);
+    usize m = libc.string.strlen(suffix);
+    return n >= m && libc.string.memcmp(cast(const void*) (s + (n - m)), cast(const void*) suffix, m) == 0;
 }
 
 // Byte offset of the first occurrence of `substr`, or -1.
 pub ssize index(const char* s, const char* substr)
 {
-    char* found = libc.strstr(s, substr);
+    char* found = libc.string.strstr(s, substr);
     if found == null { return -1; }
     return cast(ssize) (found - s);
 }
 
 pub bool contains(const char* s, const char* substr)
 {
-    return libc.strstr(s, substr) != null;
+    return libc.string.strstr(s, substr) != null;
 }
 
 // Copies `s` into `buf`, cut short to fit. Always NUL-terminated when `size` > 0.
@@ -94,7 +94,7 @@ pub void builder_reset(Builder* b)
 pub void builder_grow(Builder* b, usize cap)
 {
     if b.fixed || cap <= b.cap { return; }
-    b.data = cast(char*) libc.realloc(cast(void*) b.data, cap);
+    b.data = cast(char*) libc.stdlib.realloc(cast(void*) b.data, cap);
     b.cap = cap;
 }
 
@@ -150,13 +150,13 @@ pub void write_bytes(Builder* b, const char* bytes, usize n)
         b.overflow += n - fit;
     }
     if fit == 0 { return; }
-    libc.memcpy(cast(void*) (b.data + b.len), cast(const void*) bytes, fit);
+    libc.string.memcpy(cast(void*) (b.data + b.len), cast(const void*) bytes, fit);
     b.len += fit;
 }
 
 pub void write_string(Builder* b, const char* s)
 {
-    write_bytes(b, s, libc.strlen(s));
+    write_bytes(b, s, libc.string.strlen(s));
 }
 
 pub void write_uint(Builder* b, u64 v)
@@ -204,8 +204,8 @@ pub void write_float(Builder* b, f64 v)
     i32 n = 0;
     for i32 precision = integer_digits(v, 17); precision <= 17; precision++
     {
-        n = libc.snprintf(buf, 32, "%.*g", precision, v);
-        if libc.strtod(buf, null) == v { break; }
+        n = libc.stdio.snprintf(buf, 32, "%.*g", precision, v);
+        if libc.stdlib.strtod(buf, null) == v { break; }
     }
     write_bytes(b, cast(const char*) buf, cast(usize) n);
 }
@@ -216,8 +216,8 @@ void write_f32(Builder* b, f32 v)
     i32 n = 0;
     for i32 precision = integer_digits(cast(f64) v, 9); precision <= 9; precision++
     {
-        n = libc.snprintf(buf, 32, "%.*g", precision, cast(f64) v);
-        if cast(f32) libc.strtod(buf, null) == v { break; }
+        n = libc.stdio.snprintf(buf, 32, "%.*g", precision, cast(f64) v);
+        if cast(f32) libc.stdlib.strtod(buf, null) == v { break; }
     }
     write_bytes(b, cast(const char*) buf, cast(usize) n);
 }
@@ -248,7 +248,7 @@ void write_any(Builder* b, any arg)
             if typeof(arg) >> 63 == 1
             {
                 char[24] buf;
-                i32 n = libc.snprintf(buf, 24, "%p", cast(void*) arg);
+                i32 n = libc.stdio.snprintf(buf, 24, "%p", cast(void*) arg);
                 write_bytes(b, cast(const char*) buf, cast(usize) n);
             }
             else { write_bytes(b, "{?}", 3); }

@@ -1,5 +1,3 @@
-module stb_sprintf;
-
 require "stb";
 require "m" @feat(POSIX);
 

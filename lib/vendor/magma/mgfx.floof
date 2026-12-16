@@ -1,5 +1,3 @@
-module mgfx;
-
 require "mgfx";
 require "vulkan" @feat(LINUX);
 require "EGL" @feat(LINUX);

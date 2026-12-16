@@ -1,5 +1,3 @@
-module libc;
-
 pub extern "C" void* opendir(const char* path);
 pub extern "C" void* readdir(void* dir);
 pub extern "C" i32 closedir(void* dir);

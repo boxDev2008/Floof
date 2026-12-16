@@ -1,5 +1,3 @@
-module lua;
-
 require "lua";
 require "m" @feat(POSIX);
 require "dl" @feat(LINUX);

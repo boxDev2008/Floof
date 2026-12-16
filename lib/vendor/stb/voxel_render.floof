@@ -1,5 +1,3 @@
-module stb_voxel_render;
-
 require "stb";
 require "m" @feat(POSIX);
 

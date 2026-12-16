@@ -1,0 +1,577 @@
+using libc.dirent;
+using libc.stdio;
+using libc.stdlib;
+using libc.string;
+using libc.sys.stat;
+using libc.unistd;
+using libc.windows;
+
+// One entry of a directory listing.
+pub struct DirEntry
+{
+    const char* name;
+    bool is_dir;
+}
+
+// An open directory, read with `dir_next`.
+pub struct Dir
+{
+    void* handle;
+    const char* path;
+    void* find_data;
+    char* name;
+    bool pending;
+}
+
+char* copy_n(const char* s, usize n)
+{
+    char* r = cast(char*) libc.stdlib.malloc(n + 1);
+    libc.string.memcpy(cast(void*) r, cast(const void*) s, n);
+    r[n] = '\0';
+    return r;
+}
+
+bool is_dot(const char* name)
+{
+    return name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0'));
+}
+
+ssize last_sep(const char* p)
+{
+    ssize last = -1;
+    for usize i = 0; p[i] != '\0'; i++
+    {
+        if is_sep(p[i]) { last = cast(ssize) i; }
+    }
+    return last;
+}
+
+pub bool is_file(const char* path)
+{
+    return exists(path) && !is_dir(path);
+}
+
+// Reads a whole file into a NUL-terminated buffer and stores its length in `*size`.
+// Returns null on failure. Release with `free`.
+pub char* read_file(const char* path, usize* size)
+{
+    if is_dir(path) { return null; }
+    void* f = open_file(path, "rb");
+    if f == null { return null; }
+
+    i64 len = stream_size(f);
+    if len < 0
+    {
+        libc.stdio.fclose(f);
+        return null;
+    }
+
+    char* data = cast(char*) libc.stdlib.malloc(cast(usize) len + 1);
+    usize got = libc.stdio.fread(cast(void*) data, 1, cast(usize) len, f);
+    libc.stdio.fclose(f);
+    data[got] = '\0';
+    if size != null { *size = got; }
+    return data;
+}
+
+// Reads a whole file as text. Returns null on failure. Release with `free`.
+pub char* read_file(const char* path)
+{
+    return read_file(path, null);
+}
+
+// Creates or overwrites a file with `size` bytes from `data`.
+pub bool write_file(const char* path, const void* data, usize size)
+{
+    void* f = open_file(path, "wb");
+    if f == null { return false; }
+    usize n = libc.stdio.fwrite(data, 1, size, f);
+    return libc.stdio.fclose(f) == 0 && n == size;
+}
+
+pub bool write_file(const char* path, const char* text)
+{
+    return write_file(path, cast(const void*) text, libc.string.strlen(text));
+}
+
+pub bool append_file(const char* path, const char* text)
+{
+    void* f = open_file(path, "ab");
+    if f == null { return false; }
+    usize size = libc.string.strlen(text);
+    usize n = libc.stdio.fwrite(cast(const void*) text, 1, size, f);
+    return libc.stdio.fclose(f) == 0 && n == size;
+}
+
+// Copies a file, overwriting `to` if it exists.
+pub bool copy_file(const char* from, const char* to)
+{
+    void* src = open_file(from, "rb");
+    if src == null { return false; }
+    void* dst = open_file(to, "wb");
+    if dst == null
+    {
+        libc.stdio.fclose(src);
+        return false;
+    }
+
+    usize chunk = 65536;
+    void* buf = libc.stdlib.malloc(chunk);
+    bool ok = true;
+    while true
+    {
+        usize n = libc.stdio.fread(buf, 1, chunk, src);
+        if n == 0 { break; }
+        if libc.stdio.fwrite(cast(const void*) buf, 1, n, dst) != n
+        {
+            ok = false;
+            break;
+        }
+    }
+    free buf;
+    libc.stdio.fclose(src);
+    return libc.stdio.fclose(dst) == 0 && ok;
+}
+
+// Creates a directory and any missing parents. Succeeds if it already exists.
+pub bool make_dirs(const char* path)
+{
+    if is_dir(path) { return true; }
+    usize n = libc.string.strlen(path);
+    char* p = copy_n(path, n);
+    for usize i = root_length(p); i <= n; i++
+    {
+        if i > 0 && (p[i] == '\0' || is_sep(p[i]))
+        {
+            char saved = p[i];
+            p[i] = '\0';
+            if !is_dir(p) { make_dir(p); }
+            p[i] = saved;
+        }
+    }
+    free p;
+    return is_dir(path);
+}
+
+bool remove_children(const char* path)
+{
+    Dir d = dir_open(path);
+    if d.handle == null { return false; }
+    bool ok = true;
+    DirEntry e;
+    while dir_next(&d, &e)
+    {
+        char* child = path_join(path, e.name);
+        if !remove_all(child) { ok = false; }
+        free child;
+    }
+    dir_close(&d);
+    return ok;
+}
+
+// `a` and `b` joined with one separator. An absolute `b` is returned as is. Release with `free`.
+pub char* path_join(const char* a, const char* b)
+{
+    usize na = libc.string.strlen(a);
+    usize nb = libc.string.strlen(b);
+    if na == 0 || root_length(b) > 0 { return copy_n(b, nb); }
+
+    usize sep = is_sep(a[na - 1]) ? 0 : 1;
+    char* r = cast(char*) libc.stdlib.malloc(na + sep + nb + 1);
+    libc.string.memcpy(cast(void*) r, cast(const void*) a, na);
+    if sep == 1 { r[na] = SEPARATOR; }
+    libc.string.memcpy(cast(void*) (r + na + sep), cast(const void*) b, nb + 1);
+    return r;
+}
+
+// The last component of `path`, pointing into `path`: "a/b.txt" gives "b.txt".
+pub const char* path_base(const char* path)
+{
+    ssize last = last_sep(path);
+    if last < 0
+    {
+        return path + root_length(path);
+    }
+    return path + cast(usize) last + 1;
+}
+
+// The extension including the dot, pointing into `path`: "a/b.tar.gz" gives ".gz", "a/.hidden" gives "".
+pub const char* path_ext(const char* path)
+{
+    const char* base = path_base(path);
+    char* dot = libc.string.strrchr(base, '.');
+    if dot == null || dot == base { return base + libc.string.strlen(base); }
+    return dot;
+}
+
+// The last component without its extension: "a/b.tar.gz" gives "b.tar". Release with `free`.
+pub char* path_stem(const char* path)
+{
+    const char* base = path_base(path);
+    const char* ext = path_ext(path);
+    return copy_n(base, cast(usize) (ext - base));
+}
+
+// Everything before the last component: "a/b/c.txt" gives "a/b", "c.txt" gives ".". Release with `free`.
+pub char* path_dir(const char* path)
+{
+    usize root = root_length(path);
+    ssize last = last_sep(path);
+    if last < 0
+    {
+        if root > 0 { return copy_n(path, root); }
+        return copy_n(".", 1);
+    }
+    usize end = cast(usize) last;
+    if end < root { return copy_n(path, root); }
+    return copy_n(path, end);
+}
+
+pub const char SEPARATOR @feat(LINUX) = '/';
+
+bool is_sep(char c) @feat(LINUX)
+{
+    return c == '/';
+}
+
+usize root_length(const char* p) @feat(LINUX)
+{
+    return p[0] == '/' ? 1 : 0;
+}
+
+void* open_file(const char* path, const char* mode) @feat(LINUX)
+{
+    return libc.stdio.fopen(path, mode);
+}
+
+i64 stream_size(void* f) @feat(LINUX)
+{
+    libc.stdio.fseek(f, 0, libc.stdio.SEEK_END);
+    i64 len = libc.stdio.ftell(f);
+    libc.stdio.fseek(f, 0, libc.stdio.SEEK_SET);
+    return len;
+}
+
+pub bool exists(const char* path) @feat(LINUX)
+{
+    return libc.unistd.access(path, libc.unistd.F_OK) == 0;
+}
+
+pub bool is_dir(const char* path) @feat(LINUX)
+{
+    void* d = libc.dirent.opendir(path);
+    if d == null { return false; }
+    libc.dirent.closedir(d);
+    return true;
+}
+
+// Size of the file in bytes, or -1 if it cannot be read.
+pub i64 file_size(const char* path) @feat(LINUX)
+{
+    i64[18] st;
+    if libc.sys.stat.stat(path, cast(void*) st) != 0 { return -1; }
+    return st[6];
+}
+
+// Last modification time in seconds since the Unix epoch, or -1. Useful for hot reloading.
+pub i64 modified_time(const char* path) @feat(LINUX)
+{
+    i64[18] st;
+    if libc.sys.stat.stat(path, cast(void*) st) != 0 { return -1; }
+    return st[11];
+}
+
+// Renames or moves a file or directory, replacing `to` if it is a file.
+pub bool move(const char* from, const char* to) @feat(LINUX)
+{
+    return libc.stdio.rename(from, to) == 0;
+}
+
+pub bool make_dir(const char* path) @feat(LINUX)
+{
+    return libc.sys.stat.mkdir(path, 0755) == 0;
+}
+
+// Removes a file or an empty directory.
+pub bool remove(const char* path) @feat(LINUX)
+{
+    if libc.unistd.unlink(path) == 0 { return true; }
+    return libc.unistd.rmdir(path) == 0;
+}
+
+// Removes a file, or a directory and everything in it. Symbolic links are removed, not followed.
+pub bool remove_all(const char* path) @feat(LINUX)
+{
+    if libc.unistd.unlink(path) == 0 { return true; }
+    if !is_dir(path) { return false; }
+    bool ok = remove_children(path);
+    return libc.unistd.rmdir(path) == 0 && ok;
+}
+
+// The working directory. Release with `free`.
+pub char* current_dir() @feat(LINUX)
+{
+    return libc.unistd.getcwd(null, 0);
+}
+
+pub bool set_current_dir(const char* path) @feat(LINUX)
+{
+    return libc.unistd.chdir(path) == 0;
+}
+
+// Opens a directory for listing. `handle` is null on failure.
+pub Dir dir_open(const char* path) @feat(LINUX)
+{
+    return Dir{libc.dirent.opendir(path), path, null, null, false};
+}
+
+// Reads the next entry, skipping "." and "..". `out.name` is valid until the next call.
+pub bool dir_next(Dir* dir, DirEntry* out) @feat(LINUX)
+{
+    if dir.handle == null { return false; }
+    while true
+    {
+        void* ent = libc.dirent.readdir(dir.handle);
+        if ent == null { return false; }
+        const char* raw = cast(const char*) ent;
+        const char* name = raw + 19;
+        if is_dot(name) { continue; }
+
+        u8 kind = cast(u8) raw[18];
+        bool directory = kind == 4;
+        if kind == 0 || kind == 10
+        {
+            char* full = path_join(dir.path, name);
+            directory = is_dir(full);
+            free full;
+        }
+        *out = DirEntry{name, directory};
+        return true;
+    }
+    return false;
+}
+
+pub void dir_close(Dir* dir) @feat(LINUX)
+{
+    if dir.handle != null { libc.dirent.closedir(dir.handle); }
+    dir.handle = null;
+}
+
+pub const char SEPARATOR @feat(WIN32) = '\\';
+
+bool is_sep(char c) @feat(WIN32)
+{
+    return c == '/' || c == '\\';
+}
+
+usize root_length(const char* p) @feat(WIN32)
+{
+    if p[0] != '\0' && p[1] == ':'
+    {
+        return is_sep(p[2]) ? 3 : 2;
+    }
+    return is_sep(p[0]) ? 1 : 0;
+}
+
+u16* widen(const char* s) @feat(WIN32)
+{
+    i32 n = libc.windows.MultiByteToWideChar(libc.windows.CP_UTF8, 0, s, -1, null, 0);
+    if n <= 0
+    {
+        u16* empty = cast(u16*) libc.stdlib.malloc(2);
+        empty[0] = 0;
+        return empty;
+    }
+    u16* w = cast(u16*) libc.stdlib.malloc(cast(usize) n * 2);
+    libc.windows.MultiByteToWideChar(libc.windows.CP_UTF8, 0, s, -1, w, n);
+    return w;
+}
+
+char* narrow(const u16* w) @feat(WIN32)
+{
+    i32 n = libc.windows.WideCharToMultiByte(libc.windows.CP_UTF8, 0, w, -1, null, 0, null, null);
+    if n <= 0 { return copy_n("", 0); }
+    char* s = cast(char*) libc.stdlib.malloc(cast(usize) n);
+    libc.windows.WideCharToMultiByte(libc.windows.CP_UTF8, 0, w, -1, s, n, null, null);
+    return s;
+}
+
+u32 attributes(const char* path) @feat(WIN32)
+{
+    u16* w = widen(path);
+    u32 attrs = libc.windows.GetFileAttributesW(w);
+    free w;
+    return attrs;
+}
+
+void* open_file(const char* path, const char* mode) @feat(WIN32)
+{
+    u16* wpath = widen(path);
+    u16* wmode = widen(mode);
+    void* f = libc.stdio._wfopen(wpath, wmode);
+    free wpath;
+    free wmode;
+    return f;
+}
+
+i64 stream_size(void* f) @feat(WIN32)
+{
+    libc.stdio._fseeki64(f, 0, libc.stdio.SEEK_END);
+    i64 len = libc.stdio._ftelli64(f);
+    libc.stdio._fseeki64(f, 0, libc.stdio.SEEK_SET);
+    return len;
+}
+
+pub bool exists(const char* path) @feat(WIN32)
+{
+    return attributes(path) != libc.windows.INVALID_FILE_ATTRIBUTES;
+}
+
+pub bool is_dir(const char* path) @feat(WIN32)
+{
+    u32 attrs = attributes(path);
+    return attrs != libc.windows.INVALID_FILE_ATTRIBUTES && (attrs & libc.windows.FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+// Size of the file in bytes, or -1 if it cannot be read.
+pub i64 file_size(const char* path) @feat(WIN32)
+{
+    u32[9] info;
+    u16* w = widen(path);
+    i32 ok = libc.windows.GetFileAttributesExW(w, 0, cast(void*) info);
+    free w;
+    if ok == 0 { return -1; }
+    return (cast(i64) info[7] << 32) | cast(i64) info[8];
+}
+
+// Last modification time in seconds since the Unix epoch, or -1. Useful for hot reloading.
+pub i64 modified_time(const char* path) @feat(WIN32)
+{
+    u32[9] info;
+    u16* w = widen(path);
+    i32 ok = libc.windows.GetFileAttributesExW(w, 0, cast(void*) info);
+    free w;
+    if ok == 0 { return -1; }
+    i64 ticks = (cast(i64) info[6] << 32) | cast(i64) info[5];
+    return ticks / 10000000 - 11644473600;
+}
+
+// Renames or moves a file or directory, replacing `to` if it is a file.
+pub bool move(const char* from, const char* to) @feat(WIN32)
+{
+    u16* wfrom = widen(from);
+    u16* wto = widen(to);
+    i32 ok = libc.windows.MoveFileExW(wfrom, wto, libc.windows.MOVEFILE_REPLACE_EXISTING | libc.windows.MOVEFILE_COPY_ALLOWED);
+    free wfrom;
+    free wto;
+    return ok != 0;
+}
+
+pub bool make_dir(const char* path) @feat(WIN32)
+{
+    u16* w = widen(path);
+    i32 ok = libc.windows.CreateDirectoryW(w, null);
+    free w;
+    return ok != 0;
+}
+
+// Removes a file or an empty directory.
+pub bool remove(const char* path) @feat(WIN32)
+{
+    u16* w = widen(path);
+    bool ok = libc.windows.DeleteFileW(w) != 0 || libc.windows.RemoveDirectoryW(w) != 0;
+    free w;
+    return ok;
+}
+
+// Removes a file, or a directory and everything in it. Symbolic links are removed, not followed.
+pub bool remove_all(const char* path) @feat(WIN32)
+{
+    u32 attrs = attributes(path);
+    if attrs == libc.windows.INVALID_FILE_ATTRIBUTES { return false; }
+
+    u16* w = widen(path);
+    bool ok = true;
+    if (attrs & libc.windows.FILE_ATTRIBUTE_DIRECTORY) == 0
+    {
+        if (attrs & libc.windows.FILE_ATTRIBUTE_READONLY) != 0 { libc.windows.SetFileAttributesW(w, libc.windows.FILE_ATTRIBUTE_NORMAL); }
+        ok = libc.windows.DeleteFileW(w) != 0;
+    }
+    else
+    {
+        if (attrs & libc.windows.FILE_ATTRIBUTE_REPARSE_POINT) == 0 { ok = remove_children(path); }
+        ok = libc.windows.RemoveDirectoryW(w) != 0 && ok;
+    }
+    free w;
+    return ok;
+}
+
+// The working directory. Release with `free`.
+pub char* current_dir() @feat(WIN32)
+{
+    u32 n = libc.windows.GetCurrentDirectoryW(0, null);
+    u16* buf = cast(u16*) libc.stdlib.malloc(cast(usize) n * 2);
+    libc.windows.GetCurrentDirectoryW(n, buf);
+    char* r = narrow(buf);
+    free buf;
+    return r;
+}
+
+pub bool set_current_dir(const char* path) @feat(WIN32)
+{
+    u16* w = widen(path);
+    i32 ok = libc.windows.SetCurrentDirectoryW(w);
+    free w;
+    return ok != 0;
+}
+
+// Opens a directory for listing. `handle` is null on failure.
+pub Dir dir_open(const char* path) @feat(WIN32)
+{
+    char* pattern = path_join(path, "*");
+    u16* w = widen(pattern);
+    free pattern;
+    void* data = libc.stdlib.malloc(640);
+    void* handle = libc.windows.FindFirstFileW(w, data);
+    free w;
+    if cast(i64) handle == -1
+    {
+        free data;
+        return Dir{null, path, null, null, false};
+    }
+    return Dir{handle, path, data, null, true};
+}
+
+// Reads the next entry, skipping "." and "..". `out.name` is valid until the next call.
+pub bool dir_next(Dir* dir, DirEntry* out) @feat(WIN32)
+{
+    if dir.handle == null { return false; }
+    while true
+    {
+        if !dir.pending
+        {
+            if libc.windows.FindNextFileW(dir.handle, dir.find_data) == 0 { return false; }
+        }
+        dir.pending = false;
+
+        u32* words = cast(u32*) dir.find_data;
+        u16* wname = cast(u16*) (cast(u8*) dir.find_data + 44);
+        free dir.name;
+        dir.name = narrow(wname);
+        if is_dot(dir.name) { continue; }
+
+        *out = DirEntry{dir.name, (words[0] & libc.windows.FILE_ATTRIBUTE_DIRECTORY) != 0};
+        return true;
+    }
+    return false;
+}
+
+pub void dir_close(Dir* dir) @feat(WIN32)
+{
+    if dir.handle != null { libc.windows.FindClose(dir.handle); }
+    free dir.find_data;
+    free dir.name;
+    dir.handle = null;
+    dir.find_data = null;
+    dir.name = null;
+}

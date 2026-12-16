@@ -338,7 +338,7 @@ header_version = next(int(re.search(r"(\d+)\s*$", "".join(t.itertext()).strip())
                       if t.get("category") == "define" and t.find("name") is not None
                       and t.find("name").text == "VK_HEADER_VERSION")
 
-out = ["module vulkan;", "", 'require "vulkan" @feat(POSIX);', 'require "vulkan-1" @feat(WIN32);', ""]
+out = ['require "vulkan" @feat(POSIX);', 'require "vulkan-1" @feat(WIN32);', ""]
 HEADER_LINES = len(out)
 emit = out.append
 
@@ -490,7 +490,7 @@ if args.sizes:
     c = ["#include <stdio.h>", "#include <vulkan/vulkan.h>", "int main(void) {"]
     c += [f'  printf("{n} %zu\\n", sizeof({n}));' for n in plain]
     open(args.sizes + ".c", "w").write("\n".join(c + ["  return 0; }"]) + "\n")
-    fl = ["module main;", "", "using vulkan as *;", "", "pub i32 main()", "{"] \
+    fl = ["using vendor.vulkan as *;", "", "pub i32 main()", "{"] \
         + [f'    println("{n} {{}}", sizeof({n}));' for n in plain]
     open(args.sizes + ".floof", "w").write("\n".join(fl + ["    return 0;", "}"]) + "\n")
 

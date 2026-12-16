@@ -1,5 +1,3 @@
-module stb_herringbone_wang_tile;
-
 require "stb";
 require "m" @feat(POSIX);
 

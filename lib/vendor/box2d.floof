@@ -1,5 +1,3 @@
-module box2d;
-
 require "box2d";
 require "m" @feat(POSIX);
 

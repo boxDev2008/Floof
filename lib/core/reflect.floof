@@ -1,6 +1,4 @@
-module reflect;
-
-using libc;
+using libc.string;
 
 // The value of a field inside a value: a struct field, or a piece of data an enum value holds.
 pub any field_value(any value, StructField* field)
@@ -15,7 +13,7 @@ pub StructField* find_field(TypeInfo* info, const char* name)
     {
         for usize i = 0; i < count; i++
         {
-            if libc.strcmp(fields[i].name, name) == 0 { return &fields[i]; }
+            if libc.string.strcmp(fields[i].name, name) == 0 { return &fields[i]; }
         }
     }
     return null;

@@ -1,5 +1,3 @@
-module stb_hexwave;
-
 require "stb";
 require "m" @feat(POSIX);
 

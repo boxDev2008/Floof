@@ -6,15 +6,46 @@ struct ModuleScope {
     std::string path;
     std::vector<std::string> usings;
     std::map<std::string, std::string> aliases;
+    std::vector<std::string> inherited_usings;
+    std::map<std::string, std::string> inherited_aliases;
 
     bool imports(const std::string& module) const
     {
-        if (module == path || std::find(usings.begin(), usings.end(), module) != usings.end())
+        if (module == path || opens(module))
             return true;
-        for (const auto& [alias, target] : aliases)
-            if (target == module)
-                return true;
+        for (const auto* names : {&aliases, &inherited_aliases})
+            for (const auto& [alias, target] : *names)
+                if (target == module)
+                    return true;
         return false;
+    }
+
+    bool opens(const std::string& module) const
+    {
+        return std::find(usings.begin(), usings.end(), module) != usings.end() ||
+            std::find(inherited_usings.begin(), inherited_usings.end(), module) != inherited_usings.end();
+    }
+
+    std::vector<std::string> all_usings(void) const
+    {
+        std::vector<std::string> all = usings;
+        all.insert(all.end(), inherited_usings.begin(), inherited_usings.end());
+        return all;
+    }
+
+    std::map<std::string, std::string> all_aliases(void) const
+    {
+        std::map<std::string, std::string> all = aliases;
+        all.insert(inherited_aliases.begin(), inherited_aliases.end());
+        return all;
+    }
+
+    std::string module_called(const std::string& name) const
+    {
+        for (const auto* names : {&aliases, &inherited_aliases})
+            if (auto alias = names->find(name); alias != names->end())
+                return alias->second;
+        return !name.empty() && imports(name) ? name : std::string();
     }
 };
 
@@ -372,6 +403,7 @@ struct ProcDecl : ASTNode {
 struct UsingDecl : ASTNode {
     std::string name;
     std::string alias;
+    bool is_pub = false;
 };
 
 struct RequireDecl : ASTNode {
@@ -407,6 +439,45 @@ struct ModuleAST : ASTNode {
     std::vector<std::unique_ptr<AttrDef>> attrdefs;
     AttributeList attributes;
 };
+
+template <typename Lookup, typename Conflict>
+void inherit_usings(ModuleAST& module, const Lookup& find_module, const Conflict& on_conflict)
+{
+    ModuleScope& scope = *module.scope;
+    scope.inherited_usings.clear();
+    scope.inherited_aliases.clear();
+
+    std::set<std::string> visited = {scope.path};
+    for (const auto& own : module.usings)
+    {
+        std::vector<std::string> pending = {own->name};
+        while (!pending.empty())
+        {
+            const std::string path = std::move(pending.back());
+            pending.pop_back();
+            const ModuleAST* from = visited.insert(path).second ? find_module(path) : nullptr;
+            if (!from)
+                continue;
+            for (const auto& use : from->usings)
+            {
+                if (!use->is_pub)
+                    continue;
+                pending.push_back(use->name);
+                if (use->alias == "*")
+                {
+                    if (use->name != scope.path && !scope.opens(use->name))
+                        scope.inherited_usings.push_back(use->name);
+                }
+                else if (!scope.aliases.count(use->alias))
+                {
+                    auto [it, inserted] = scope.inherited_aliases.emplace(use->alias, use->name);
+                    if (!inserted && it->second != use->name)
+                        on_conflict(*own, use->alias, it->second, use->name);
+                }
+            }
+        }
+    }
+}
 
 class AttributeResolver
 {
@@ -730,11 +801,11 @@ public:
         for (auto& [name, module] : m_modules)
         {
             m_unit_name = &name;
-            if (name != m_builtin_module && module->scope->path.empty())
-                throw diag::Error("A file must start with its module declaration", SrcLoc(1), name)
-                    .with_help("add 'module " + name.substr(name.rfind('.') + 1) + ";' as the first line");
             known.insert(module->scope->path);
+            for (const auto& decl : module->globals)
+                m_globals[module->scope->path][decl->name] |= decl->is_pub;
         }
+        m_available.insert(known.begin(), known.end());
 
         for (auto& [name, module] : m_modules)
         {
@@ -744,13 +815,18 @@ public:
             for (const auto& use : module->usings)
                 if (!known.count(use->name))
                 {
-                    std::set<std::string> names = known;
-                    names.insert(m_available.begin(), m_available.end());
-                    std::string hint = diag::did_you_mean(use->name, names);
                     throw diag::Error("Unknown module '" + use->name + "'", *use, name).with_label("not found")
-                        .with_help(hint.empty() ? "check the spelling, or pass the file or folder that declares 'module "
-                            + use->name + ";' to the compiler" : hint);
+                        .with_help(unknown_module_help(use->name));
                 }
+
+            inherit_usings(*module, [&](const std::string& path) -> const ModuleAST* {
+                auto it = m_modules.find(path);
+                return it == m_modules.end() ? nullptr : it->second.get();
+            }, [&](const UsingDecl& use, const std::string& alias, const std::string& a, const std::string& b) {
+                throw diag::Error("'" + alias + "' could be module '" + a + "' or '" + b + "'", use, name)
+                    .with_label("brings in another '" + alias + "'")
+                    .with_help("choose one with 'using " + a + " as " + alias + ";' in this file");
+            });
 
             for (auto& decl : module->globals)
                 rewrite_expr(decl->init);
@@ -816,6 +892,7 @@ private:
     std::set<std::string> m_available;
     std::vector<std::set<std::string>> m_locals;
     const ModuleScope* m_scope = nullptr;
+    std::map<std::string, std::map<std::string, bool>> m_globals;
     const std::string* m_unit_name = nullptr;
 
     [[noreturn]] void fail(const std::string& msg, const SrcLoc& at) const
@@ -827,6 +904,44 @@ private:
     {
         for (const auto& scope : m_locals)
             if (scope.count(name))
+                return true;
+        return false;
+    }
+
+    [[noreturn]] void fail_not_imported(const std::string& module, const SrcLoc& at) const
+    {
+        throw diag::Error("Module '" + module + "' is not imported", at, *m_unit_name)
+            .with_help(m_available.count(module) ? "add 'using " + module + ";' at the top of the file"
+                                                 : unknown_module_help(module));
+    }
+
+    std::string unknown_module_help(const std::string& name) const
+    {
+        for (const auto& module : m_available)
+            if (module.size() > name.size() && module.compare(module.size() - name.size() - 1, std::string::npos, "." + name) == 0)
+                return "did you mean 'using " + module + ";'?";
+        for (const auto& module : m_available)
+            if (module.rfind(name + ".", 0) == 0)
+                return "'" + name + "' is a folder; name a module in it, such as 'using " + module + ";'";
+        std::string hint = diag::did_you_mean(name, m_available);
+        std::string path = name;
+        std::replace(path.begin(), path.end(), '.', '/');
+        return hint.empty() ? "a module is named by its file: no '" + path + ".floof' was given to the compiler" : hint;
+    }
+
+    bool is_global(const std::string& name) const
+    {
+        auto declares = [&](const std::string& module, bool only_pub) {
+            auto globals = m_globals.find(module);
+            if (globals == m_globals.end())
+                return false;
+            auto global = globals->second.find(name);
+            return global != globals->second.end() && (global->second || !only_pub);
+        };
+        if (declares(m_scope->path, false))
+            return true;
+        for (const auto& module : m_scope->all_usings())
+            if (declares(module, true))
                 return true;
         return false;
     }
@@ -846,17 +961,36 @@ private:
         if (!root || !root->generic_args.empty() || is_local(root->name))
             return;
 
-        if (!m_scope->aliases.count(root->name) && !m_scope->imports(root->name))
-            return;
+        std::vector<std::string> prefixes = {root->name};
+        for (size_t i = 0; i + 1 < chain.size() && chain[i]->generic_args.empty(); i++)
+            prefixes.push_back(prefixes.back() + "." + chain[i]->member);
 
-        MemberAccess* target = chain[0];
+        const bool hidden = is_global(root->name);
+        size_t found = prefixes.size();
+        while (found > 0)
+        {
+            const std::string& prefix = prefixes[found - 1];
+            if (m_scope->aliases.count(prefix) || (!hidden && !m_scope->module_called(prefix).empty()))
+                break;
+            found--;
+        }
+        if (found == 0)
+        {
+            if (!hidden)
+                for (size_t i = prefixes.size(); i-- > 1;)
+                    if (m_available.count(prefixes[i]))
+                        fail_not_imported(prefixes[i], *chain[i]);
+            return;
+        }
+
+        MemberAccess* target = chain[found - 1];
         auto qualified = std::make_unique<Identifier>();
         static_cast<SrcLoc&>(*qualified) = *target;
-        qualified->name = root->name + "." + target->member;
+        qualified->name = prefixes[found - 1] + "." + target->member;
         qualified->generic_args = std::move(target->generic_args);
 
-        if (chain.size() > 1)
-            chain[1]->object = std::move(qualified);
+        if (chain.size() > found)
+            chain[found]->object = std::move(qualified);
         else
             expr = std::move(qualified);
     }
@@ -898,6 +1032,9 @@ private:
         }
         else if (auto* e = dynamic_cast<StructInit*>(node))
         {
+            if (size_t dot = e->type_name.rfind('.'); dot != std::string::npos)
+                if (const std::string module = e->type_name.substr(0, dot); m_scope->module_called(module).empty())
+                    fail_not_imported(module, *e);
             for (auto& field : e->fields)
                 rewrite_expr(field.value);
         }
@@ -1087,6 +1224,8 @@ public:
         std::unique_ptr<ModuleAST> module = std::make_unique<ModuleAST>();
         module->scope = std::make_unique<ModuleScope>();
         m_ns = module->scope.get();
+        if (m_module_name != BUILTIN_MODULE_NAME)
+            m_ns->path = m_module_name;
 
         while (m_current.type != TokenType_EOF)
             parse_top_level(*module);
@@ -1094,29 +1233,31 @@ public:
         return module;
     }
 
-    std::string parse_module_name(const char* what)
+    std::string parse_module_name(void)
     {
-        expect(TokenType_Identifier, std::string("Expected module name after '") + what + "'");
+        expect(TokenType_Identifier, "Expected module name after 'using'");
         std::string name = m_last.value;
-        if (check('.'))
-            fail("Module names can't contain '.'; use one name such as '" + name + "_" +
-                 (peek_is(TokenType_Identifier) ? m_next.value : std::string("name")) + "'", m_current);
+        while (match('.'))
+        {
+            expect(TokenType_Identifier, "Expected a name after '" + name + ".'");
+            name += "." + m_last.value;
+        }
         return name;
     }
 
-    void parse_module_decl(ModuleAST& module)
+    bool is_empty(const ModuleAST& module) const
     {
-        Token line = m_current;
-        advance();
-        if (!m_ns->path.empty())
-            fail("A file can only belong to one module", line);
-        if (!module.usings.empty() || !module.structs.empty() || !module.enums.empty() || !module.aliases.empty() ||
-            !module.globals.empty() || !module.procs.empty() || !module.attrdefs.empty() || !module.requires_.empty() ||
-            !module.static_asserts.empty())
-            fail("The module declaration must come first in the file", line);
-        m_ns->path = parse_module_name("module");
+        return module.usings.empty() && module.structs.empty() && module.enums.empty() && module.aliases.empty() &&
+            module.globals.empty() && module.procs.empty() && module.attrdefs.empty() && module.requires_.empty() &&
+            module.static_asserts.empty() && module.attributes.empty();
+    }
+
+    void parse_file_attributes(ModuleAST& module)
+    {
+        if (!is_empty(module))
+            fail_here("Attributes for the whole file go on its first line", "move this to the top of the file");
         module.attributes = parse_attribute_list();
-        expect(';', "Expected ';' after module declaration");
+        expect(';', "Expected ';' after the attributes of the file");
     }
 
     void parse_using(ModuleAST& module, const Token& line)
@@ -1126,7 +1267,7 @@ public:
         if (check(TokenType_Identifier) && m_current.value == "namespace" && peek_is(TokenType_Identifier))
             fail("Namespaces were replaced by modules: write 'using m;' to use a module as 'm.name', "
                  "or 'using m as *;' to use its names directly", line);
-        use->name = parse_module_name("using");
+        use->name = parse_module_name();
         mark(*use, m_last);
 
         if (match("as"))
@@ -1163,11 +1304,16 @@ public:
         ModuleAST* module = &module_ref;
         if (check(TokenType_Identifier) && m_current.value == "module" && peek_is(TokenType_Identifier))
         {
-            parse_module_decl(module_ref);
+            fail_here("A file's module is named by its path, not declared",
+                "remove this line; 'game/shop.floof' is the module 'game.shop'");
+        }
+        if (check('@'))
+        {
+            parse_file_attributes(module_ref);
             return;
         }
         if (check(TokenType_Identifier) && m_current.value == "namespace" && peek_is(TokenType_Identifier))
-            fail("Namespaces were replaced by modules: start the file with 'module name;' instead", m_current);
+            fail("Namespaces were replaced by modules: a file is the module named by its path", m_current);
 
         if (check('@'))
             fail_here("Attributes go after the declaration",
@@ -1209,9 +1355,8 @@ public:
             }
             else if (match("using"))
             {
-                if (is_pub)
-                    fail("'using' cannot be 'pub'", decl_line);
                 parse_using(*module, decl_line);
+                module->usings.back()->is_pub = is_pub;
             }
             else if (check(TokenType_Identifier) && m_current.value == "static_assert" && peek_is('('))
             {

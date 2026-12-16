@@ -1,5 +1,3 @@
-module stb_image_write;
-
 require "stb";
 require "m" @feat(POSIX);
 

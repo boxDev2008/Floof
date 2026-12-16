@@ -1,5 +1,3 @@
-module libc;
-
 pub const i32 EINTR = 4;
 pub const i32 EAGAIN = 11;
 pub const i32 EPIPE = 32;

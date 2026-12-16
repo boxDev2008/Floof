@@ -1,0 +1,150 @@
+pub const i32 AF_UNSPEC @feat(LINUX) = 0;
+pub const i32 AF_INET @feat(LINUX) = 2;
+pub const i32 AF_INET6 @feat(LINUX) = 10;
+pub const i32 SOCK_STREAM @feat(LINUX) = 1;
+pub const i32 SOCK_DGRAM @feat(LINUX) = 2;
+pub const i32 SOCK_CLOEXEC @feat(LINUX) = 524288;
+pub const i32 IPPROTO_TCP @feat(LINUX) = 6;
+pub const i32 IPPROTO_UDP @feat(LINUX) = 17;
+pub const i32 IPPROTO_IPV6 @feat(LINUX) = 41;
+pub const i32 SOL_SOCKET @feat(LINUX) = 1;
+pub const i32 SO_REUSEADDR @feat(LINUX) = 2;
+pub const i32 SO_ERROR @feat(LINUX) = 4;
+pub const i32 SO_BROADCAST @feat(LINUX) = 6;
+pub const i32 SO_KEEPALIVE @feat(LINUX) = 9;
+pub const i32 TCP_NODELAY @feat(LINUX) = 1;
+pub const i32 IPV6_V6ONLY @feat(LINUX) = 26;
+pub const i32 MSG_NOSIGNAL @feat(LINUX) = 16384;
+pub const i32 SHUT_RDWR @feat(LINUX) = 2;
+pub const i32 SOMAXCONN @feat(LINUX) = 4096;
+pub const i32 AI_PASSIVE @feat(LINUX) = 1;
+
+pub struct addrinfo @feat(LINUX)
+{
+    i32 ai_flags;
+    i32 ai_family;
+    i32 ai_socktype;
+    i32 ai_protocol;
+    u32 ai_addrlen;
+    void* ai_addr;
+    char* ai_canonname;
+    addrinfo* ai_next;
+}
+
+pub extern "C" i32 socket(i32 domain, i32 type, i32 protocol) @feat(LINUX);
+pub extern "C" i32 bind(i32 fd, const void* addr, u32 len) @feat(LINUX);
+pub extern "C" i32 connect(i32 fd, const void* addr, u32 len) @feat(LINUX);
+pub extern "C" i32 listen(i32 fd, i32 backlog) @feat(LINUX);
+pub extern "C" i32 accept4(i32 fd, void* addr, u32* len, i32 flags) @feat(LINUX);
+pub extern "C" ssize send(i32 fd, const void* buf, usize len, i32 flags) @feat(LINUX);
+pub extern "C" ssize recv(i32 fd, void* buf, usize len, i32 flags) @feat(LINUX);
+pub extern "C" ssize sendto(i32 fd, const void* buf, usize len, i32 flags, const void* addr, u32 addr_len) @feat(LINUX);
+pub extern "C" ssize recvfrom(i32 fd, void* buf, usize len, i32 flags, void* addr, u32* addr_len) @feat(LINUX);
+pub extern "C" i32 setsockopt(i32 fd, i32 level, i32 name, const void* value, u32 len) @feat(LINUX);
+pub extern "C" i32 getsockopt(i32 fd, i32 level, i32 name, void* value, u32* len) @feat(LINUX);
+pub extern "C" i32 getsockname(i32 fd, void* addr, u32* len) @feat(LINUX);
+pub extern "C" i32 getpeername(i32 fd, void* addr, u32* len) @feat(LINUX);
+pub extern "C" i32 shutdown(i32 fd, i32 how) @feat(LINUX);
+pub extern "C" i32 getaddrinfo(const char* node, const char* service, const addrinfo* hints, addrinfo** out) @feat(LINUX);
+pub extern "C" void freeaddrinfo(addrinfo* info) @feat(LINUX);
+pub extern "C" i32 inet_pton(i32 family, const char* src, void* dst) @feat(LINUX);
+pub extern "C" const char* inet_ntop(i32 family, const void* src, char* dst, u32 size) @feat(LINUX);
+
+pub const i16 POLLIN @feat(LINUX) = 1;
+pub const i16 POLLOUT @feat(LINUX) = 4;
+pub const i16 POLLERR @feat(LINUX) = 8;
+pub const i16 POLLHUP @feat(LINUX) = 16;
+pub const i16 POLLNVAL @feat(LINUX) = 32;
+
+pub struct pollfd @feat(LINUX)
+{
+    i32 fd;
+    i16 events;
+    i16 revents;
+}
+
+pub extern "C" i32 poll(pollfd* fds, u64 count, i32 timeout) @feat(LINUX);
+
+pub const i32 AF_UNSPEC @feat(WIN32) = 0;
+pub const i32 AF_INET @feat(WIN32) = 2;
+pub const i32 AF_INET6 @feat(WIN32) = 23;
+pub const i32 SOCK_STREAM @feat(WIN32) = 1;
+pub const i32 SOCK_DGRAM @feat(WIN32) = 2;
+pub const i32 IPPROTO_TCP @feat(WIN32) = 6;
+pub const i32 IPPROTO_UDP @feat(WIN32) = 17;
+pub const i32 IPPROTO_IPV6 @feat(WIN32) = 41;
+pub const i32 SOL_SOCKET @feat(WIN32) = 65535;
+pub const i32 SO_ERROR @feat(WIN32) = 4103;
+pub const i32 SO_BROADCAST @feat(WIN32) = 32;
+pub const i32 SO_KEEPALIVE @feat(WIN32) = 8;
+pub const i32 SO_EXCLUSIVEADDRUSE @feat(WIN32) = -5;
+pub const i32 TCP_NODELAY @feat(WIN32) = 1;
+pub const i32 IPV6_V6ONLY @feat(WIN32) = 27;
+pub const i32 SD_BOTH @feat(WIN32) = 2;
+pub const i32 SOMAXCONN @feat(WIN32) = 2147483647;
+pub const i32 AI_PASSIVE @feat(WIN32) = 1;
+pub const i32 FIONBIO @feat(WIN32) = -2147195266;
+pub const u64 INVALID_SOCKET @feat(WIN32) = 18446744073709551615;
+pub const i16 POLLIN @feat(WIN32) = 768;
+pub const i16 POLLOUT @feat(WIN32) = 16;
+pub const i16 POLLERR @feat(WIN32) = 1;
+pub const i16 POLLHUP @feat(WIN32) = 2;
+pub const i16 POLLNVAL @feat(WIN32) = 4;
+
+pub const i32 WSAEINTR @feat(WIN32) = 10004;
+pub const i32 WSAEWOULDBLOCK @feat(WIN32) = 10035;
+pub const i32 WSAEINPROGRESS @feat(WIN32) = 10036;
+pub const i32 WSAEMSGSIZE @feat(WIN32) = 10040;
+pub const i32 WSAEADDRINUSE @feat(WIN32) = 10048;
+pub const i32 WSAEADDRNOTAVAIL @feat(WIN32) = 10049;
+pub const i32 WSAENETUNREACH @feat(WIN32) = 10051;
+pub const i32 WSAECONNABORTED @feat(WIN32) = 10053;
+pub const i32 WSAECONNRESET @feat(WIN32) = 10054;
+pub const i32 WSAENOTCONN @feat(WIN32) = 10057;
+pub const i32 WSAESHUTDOWN @feat(WIN32) = 10058;
+pub const i32 WSAETIMEDOUT @feat(WIN32) = 10060;
+pub const i32 WSAECONNREFUSED @feat(WIN32) = 10061;
+pub const i32 WSAEHOSTUNREACH @feat(WIN32) = 10065;
+
+pub struct addrinfo @feat(WIN32)
+{
+    i32 ai_flags;
+    i32 ai_family;
+    i32 ai_socktype;
+    i32 ai_protocol;
+    usize ai_addrlen;
+    char* ai_canonname;
+    void* ai_addr;
+    addrinfo* ai_next;
+}
+
+pub struct pollfd @feat(WIN32)
+{
+    u64 fd;
+    i16 events;
+    i16 revents;
+}
+
+pub extern "C" i32 WSAStartup(u16 version, void* data) @feat(WIN32);
+pub extern "C" i32 WSAGetLastError() @feat(WIN32);
+pub extern "C" i32 WSAPoll(pollfd* fds, u32 count, i32 timeout) @feat(WIN32);
+pub extern "C" u64 socket(i32 family, i32 type, i32 protocol) @feat(WIN32);
+pub extern "C" i32 closesocket(u64 s) @feat(WIN32);
+pub extern "C" i32 bind(u64 s, const void* addr, i32 len) @feat(WIN32);
+pub extern "C" i32 connect(u64 s, const void* addr, i32 len) @feat(WIN32);
+pub extern "C" i32 listen(u64 s, i32 backlog) @feat(WIN32);
+pub extern "C" u64 accept(u64 s, void* addr, i32* len) @feat(WIN32);
+pub extern "C" i32 send(u64 s, const void* buf, i32 len, i32 flags) @feat(WIN32);
+pub extern "C" i32 recv(u64 s, void* buf, i32 len, i32 flags) @feat(WIN32);
+pub extern "C" i32 sendto(u64 s, const void* buf, i32 len, i32 flags, const void* addr, i32 addr_len) @feat(WIN32);
+pub extern "C" i32 recvfrom(u64 s, void* buf, i32 len, i32 flags, void* addr, i32* addr_len) @feat(WIN32);
+pub extern "C" i32 setsockopt(u64 s, i32 level, i32 name, const void* value, i32 len) @feat(WIN32);
+pub extern "C" i32 getsockopt(u64 s, i32 level, i32 name, void* value, i32* len) @feat(WIN32);
+pub extern "C" i32 getsockname(u64 s, void* addr, i32* len) @feat(WIN32);
+pub extern "C" i32 getpeername(u64 s, void* addr, i32* len) @feat(WIN32);
+pub extern "C" i32 shutdown(u64 s, i32 how) @feat(WIN32);
+pub extern "C" i32 ioctlsocket(u64 s, i32 cmd, u32* arg) @feat(WIN32);
+pub extern "C" i32 getaddrinfo(const char* node, const char* service, const addrinfo* hints, addrinfo** out) @feat(WIN32);
+pub extern "C" void freeaddrinfo(addrinfo* info) @feat(WIN32);
+pub extern "C" i32 inet_pton(i32 family, const char* src, void* dst) @feat(WIN32);
+pub extern "C" const char* inet_ntop(i32 family, const void* src, char* dst, usize size) @feat(WIN32);

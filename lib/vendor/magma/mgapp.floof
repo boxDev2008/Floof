@@ -1,5 +1,3 @@
-module mgapp;
-
 require "mgapp";
 require "X11" @feat(LINUX);
 require "Xcursor" @feat(LINUX);

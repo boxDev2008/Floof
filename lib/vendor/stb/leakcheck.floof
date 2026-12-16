@@ -1,5 +1,3 @@
-module stb_leakcheck;
-
 require "stb";
 require "m" @feat(POSIX);
 

@@ -1,5 +1,3 @@
-module stb_divide;
-
 require "stb";
 require "m" @feat(POSIX);
 

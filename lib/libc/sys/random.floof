@@ -1,4 +1,2 @@
-module libc;
-
 pub extern "C" ssize getrandom(void* buf, usize len, u32 flags) @feat(LINUX);
 pub extern "C" void arc4random_buf(void* buf, usize len) @feat(POSIX);

@@ -53,8 +53,8 @@
 
 #include "diagnostic.cpp"
 #include "lexer.cpp"
-#include "parser.cpp"
 #include "builtin.cpp"
+#include "parser.cpp"
 #include "c_abi.cpp"
 #include "code_generator.cpp"
 #include "json.cpp"

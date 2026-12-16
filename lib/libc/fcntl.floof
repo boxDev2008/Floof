@@ -1,4 +1,4 @@
-module libc @feat(LINUX);
+@feat(LINUX);
 
 pub const i32 F_GETFL = 3;
 pub const i32 F_SETFL = 4;

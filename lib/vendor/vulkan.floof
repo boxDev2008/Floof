@@ -1,5 +1,3 @@
-module vulkan;
-
 require "vulkan" @feat(POSIX);
 require "vulkan-1" @feat(WIN32);
 

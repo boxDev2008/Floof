@@ -1,5 +1,3 @@
-module stb_tilemap_editor;
-
 require "stb";
 require "m" @feat(POSIX);
 

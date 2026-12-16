@@ -8,7 +8,7 @@ syn keyword floofStatement return break continue
 syn keyword floofKeyword new free cast sizeof typeof typeinfo
 syn keyword floofStructure struct enum
 syn keyword floofStorage pub extern const typename attrdef
-syn keyword floofInclude module using as require
+syn keyword floofInclude using as require
 syn keyword floofBoolean true false
 syn keyword floofNull null
 syn keyword floofIntrinsic atomic_load atomic_store atomic_exchange atomic_compare_exchange

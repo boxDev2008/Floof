@@ -1,5 +1,3 @@
-module imgui;
-
 require "cimgui";
 require "stdc++" @feat(POSIX);
 require "m" @feat(POSIX);

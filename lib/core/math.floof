@@ -1,6 +1,6 @@
-module math;
-
-using libc;
+using libc.math;
+using libc.sys.random;
+using libc.windows;
 
 require "bcrypt" @feat(WIN32);
 
@@ -53,98 +53,98 @@ pub struct Rect
 
 pub f32 sqrt(f32 x)
 {
-    return libc.sqrtf(x);
+    return libc.math.sqrtf(x);
 }
 
 pub f32 sin(f32 x)
 {
-    return libc.sinf(x);
+    return libc.math.sinf(x);
 }
 
 pub f32 cos(f32 x)
 {
-    return libc.cosf(x);
+    return libc.math.cosf(x);
 }
 
 pub f32 tan(f32 x)
 {
-    return libc.tanf(x);
+    return libc.math.tanf(x);
 }
 
 pub f32 asin(f32 x)
 {
-    return libc.asinf(x);
+    return libc.math.asinf(x);
 }
 
 pub f32 acos(f32 x)
 {
-    return libc.acosf(x);
+    return libc.math.acosf(x);
 }
 
 pub f32 atan(f32 x)
 {
-    return libc.atanf(x);
+    return libc.math.atanf(x);
 }
 
 pub f32 exp(f32 x)
 {
-    return libc.expf(x);
+    return libc.math.expf(x);
 }
 
 pub f32 log(f32 x)
 {
-    return libc.logf(x);
+    return libc.math.logf(x);
 }
 
 pub f32 log2(f32 x)
 {
-    return libc.log2f(x);
+    return libc.math.log2f(x);
 }
 
 pub f32 log10(f32 x)
 {
-    return libc.log10f(x);
+    return libc.math.log10f(x);
 }
 
 pub f32 floor(f32 x)
 {
-    return libc.floorf(x);
+    return libc.math.floorf(x);
 }
 
 pub f32 ceil(f32 x)
 {
-    return libc.ceilf(x);
+    return libc.math.ceilf(x);
 }
 
 pub f32 round(f32 x)
 {
-    return libc.roundf(x);
+    return libc.math.roundf(x);
 }
 
 pub f32 trunc(f32 x)
 {
-    return libc.truncf(x);
+    return libc.math.truncf(x);
 }
 
 pub f32 atan2(f32 y, f32 x)
 {
-    return libc.atan2f(y, x);
+    return libc.math.atan2f(y, x);
 }
 
 pub f32 pow(f32 x, f32 y)
 {
-    return libc.powf(x, y);
+    return libc.math.powf(x, y);
 }
 
 // Remainder of x / y with the sign of x.
 pub f32 mod(f32 x, f32 y)
 {
-    return libc.fmodf(x, y);
+    return libc.math.fmodf(x, y);
 }
 
 pub f32 abs(f32 x)
 {
-    return libc.fabsf(x);
+    return libc.math.fabsf(x);
 }
 
 pub i32 abs(i32 x)
@@ -239,7 +239,7 @@ pub f32 smootherstep(f32 edge0, f32 edge1, f32 x)
 // The fractional part, always in [0, 1).
 pub f32 fract(f32 x)
 {
-    return x - libc.floorf(x);
+    return x - libc.math.floorf(x);
 }
 
 // Wraps x into [lo, hi).
@@ -247,7 +247,7 @@ pub f32 wrap(f32 x, f32 lo, f32 hi)
 {
     f32 span = hi - lo;
     if span == 0.0f { return lo; }
-    return x - span * libc.floorf((x - lo) / span);
+    return x - span * libc.math.floorf((x - lo) / span);
 }
 
 // Wraps x into [lo, hi).
@@ -264,14 +264,14 @@ pub i32 wrap(i32 x, i32 lo, i32 hi)
 pub f32 ping_pong(f32 t, f32 len)
 {
     f32 u = wrap(t, 0.0f, len * 2.0f);
-    return len - libc.fabsf(u - len);
+    return len - libc.math.fabsf(u - len);
 }
 
 // Rounds x to the nearest multiple of grid.
 pub f32 snap(f32 x, f32 grid)
 {
     if grid == 0.0f { return x; }
-    return libc.roundf(x / grid) * grid;
+    return libc.math.roundf(x / grid) * grid;
 }
 
 pub f32 to_radians(f32 degrees)
@@ -287,13 +287,13 @@ pub f32 to_degrees(f32 radians)
 // Equality with a tolerance relative to the size of the values.
 pub bool approx_eq(f32 a, f32 b)
 {
-    return libc.fabsf(a - b) <= EPSILON * max(1.0f, max(libc.fabsf(a), libc.fabsf(b)));
+    return libc.math.fabsf(a - b) <= EPSILON * max(1.0f, max(libc.math.fabsf(a), libc.math.fabsf(b)));
 }
 
 // Moves current towards target by at most max_delta.
 pub f32 move_towards(f32 current, f32 target, f32 max_delta)
 {
-    if libc.fabsf(target - current) <= max_delta { return target; }
+    if libc.math.fabsf(target - current) <= max_delta { return target; }
     return current + sign(target - current) * max_delta;
 }
 
@@ -318,7 +318,7 @@ pub f32 lerp_angle(f32 a, f32 b, f32 t)
 // Frame-rate independent smoothing towards target; higher rate is faster.
 pub f32 damp(f32 current, f32 target, f32 rate, f32 dt)
 {
-    return lerp(current, target, 1.0f - libc.expf(-rate * dt));
+    return lerp(current, target, 1.0f - libc.math.expf(-rate * dt));
 }
 
 pub Vec2 add(Vec2 a, Vec2 b)
@@ -363,7 +363,7 @@ pub f32 length_squared(Vec2 v)
 
 pub f32 length(Vec2 v)
 {
-    return libc.sqrtf(dot(v, v));
+    return libc.math.sqrtf(dot(v, v));
 }
 
 pub f32 distance(Vec2 a, Vec2 b)
@@ -466,27 +466,27 @@ pub Vec2 perpendicular(Vec2 v)
 
 pub Vec2 rotate(Vec2 v, f32 radians)
 {
-    f32 c = libc.cosf(radians);
-    f32 s = libc.sinf(radians);
+    f32 c = libc.math.cosf(radians);
+    f32 s = libc.math.sinf(radians);
     return Vec2{v.x * c - v.y * s, v.x * s + v.y * c};
 }
 
 // Angle of v from the +x axis, in [-PI, PI].
 pub f32 angle(Vec2 v)
 {
-    return libc.atan2f(v.y, v.x);
+    return libc.math.atan2f(v.y, v.x);
 }
 
 // Signed angle from a to b.
 pub f32 angle_between(Vec2 a, Vec2 b)
 {
-    return libc.atan2f(cross(a, b), dot(a, b));
+    return libc.math.atan2f(cross(a, b), dot(a, b));
 }
 
 // Unit vector at the given angle from the +x axis.
 pub Vec2 from_angle(f32 radians)
 {
-    return Vec2{libc.cosf(radians), libc.sinf(radians)};
+    return Vec2{libc.math.cosf(radians), libc.math.sinf(radians)};
 }
 
 pub Vec3 add(Vec3 a, Vec3 b)
@@ -531,7 +531,7 @@ pub f32 length_squared(Vec3 v)
 
 pub f32 length(Vec3 v)
 {
-    return libc.sqrtf(dot(v, v));
+    return libc.math.sqrtf(dot(v, v));
 }
 
 pub f32 distance(Vec3 a, Vec3 b)
@@ -625,7 +625,7 @@ pub Vec3 cross(Vec3 a, Vec3 b)
 // Unsigned angle between a and b.
 pub f32 angle_between(Vec3 a, Vec3 b)
 {
-    return libc.atan2f(length(cross(a, b)), dot(a, b));
+    return libc.math.atan2f(length(cross(a, b)), dot(a, b));
 }
 
 pub Vec4 add(Vec4 a, Vec4 b)
@@ -670,7 +670,7 @@ pub f32 length_squared(Vec4 v)
 
 pub f32 length(Vec4 v)
 {
-    return libc.sqrtf(dot(v, v));
+    return libc.math.sqrtf(dot(v, v));
 }
 
 pub f32 distance(Vec4 a, Vec4 b)
@@ -752,19 +752,19 @@ pub Quat quat_identity()
 pub Quat quat_from_axis_angle(Vec3 axis, f32 radians)
 {
     Vec3 n = normalize(axis);
-    f32 s = libc.sinf(radians * 0.5f);
-    return Vec4{n.x * s, n.y * s, n.z * s, libc.cosf(radians * 0.5f)};
+    f32 s = libc.math.sinf(radians * 0.5f);
+    return Vec4{n.x * s, n.y * s, n.z * s, libc.math.cosf(radians * 0.5f)};
 }
 
 // Rotation from Euler angles in radians: pitch about x, yaw about y, roll about z.
 pub Quat quat_from_euler(f32 pitch, f32 yaw, f32 roll)
 {
-    f32 cx = libc.cosf(pitch * 0.5f);
-    f32 sx = libc.sinf(pitch * 0.5f);
-    f32 cy = libc.cosf(yaw * 0.5f);
-    f32 sy = libc.sinf(yaw * 0.5f);
-    f32 cz = libc.cosf(roll * 0.5f);
-    f32 sz = libc.sinf(roll * 0.5f);
+    f32 cx = libc.math.cosf(pitch * 0.5f);
+    f32 sx = libc.math.sinf(pitch * 0.5f);
+    f32 cy = libc.math.cosf(yaw * 0.5f);
+    f32 sy = libc.math.sinf(yaw * 0.5f);
+    f32 cz = libc.math.cosf(roll * 0.5f);
+    f32 sz = libc.math.sinf(roll * 0.5f);
     return Vec4{
         sx * cy * cz - cx * sy * sz,
         cx * sy * cz + sx * cy * sz,
@@ -814,10 +814,10 @@ pub Quat quat_slerp(Quat a, Quat b, f32 t)
         d = -d;
     }
     if d > 0.9995f { return normalize(lerp(a, b, t)); }
-    f32 theta0 = libc.acosf(d);
+    f32 theta0 = libc.math.acosf(d);
     f32 theta = theta0 * t;
-    f32 s0 = libc.cosf(theta) - d * libc.sinf(theta) / libc.sinf(theta0);
-    f32 s1 = libc.sinf(theta) / libc.sinf(theta0);
+    f32 s0 = libc.math.cosf(theta) - d * libc.math.sinf(theta) / libc.math.sinf(theta0);
+    f32 s1 = libc.math.sinf(theta) / libc.math.sinf(theta0);
     return add(scale(a, s0), scale(b, s1));
 }
 
@@ -968,8 +968,8 @@ pub Mat4 mat4_rotate(Vec3 axis, f32 radians)
 
 pub Mat4 mat4_rotate_x(f32 radians)
 {
-    f32 c = libc.cosf(radians);
-    f32 s = libc.sinf(radians);
+    f32 c = libc.math.cosf(radians);
+    f32 s = libc.math.sinf(radians);
     Mat4 r = mat4_identity();
     r.m[5] = c;
     r.m[6] = s;
@@ -980,8 +980,8 @@ pub Mat4 mat4_rotate_x(f32 radians)
 
 pub Mat4 mat4_rotate_y(f32 radians)
 {
-    f32 c = libc.cosf(radians);
-    f32 s = libc.sinf(radians);
+    f32 c = libc.math.cosf(radians);
+    f32 s = libc.math.sinf(radians);
     Mat4 r = mat4_identity();
     r.m[0] = c;
     r.m[2] = -s;
@@ -992,8 +992,8 @@ pub Mat4 mat4_rotate_y(f32 radians)
 
 pub Mat4 mat4_rotate_z(f32 radians)
 {
-    f32 c = libc.cosf(radians);
-    f32 s = libc.sinf(radians);
+    f32 c = libc.math.cosf(radians);
+    f32 s = libc.math.sinf(radians);
     Mat4 r = mat4_identity();
     r.m[0] = c;
     r.m[1] = s;
@@ -1045,7 +1045,7 @@ pub Mat4 mat4_from_trs(Vec3 position, Quat rotation, Vec3 size)
 // OpenGL-style right-handed projection, clip z in [-1, 1]. fovy is vertical, in radians.
 pub Mat4 mat4_perspective(f32 fovy, f32 aspect, f32 near, f32 far)
 {
-    f32 f = 1.0f / libc.tanf(fovy * 0.5f);
+    f32 f = 1.0f / libc.math.tanf(fovy * 0.5f);
     Mat4 r = mat4_zero();
     r.m[0] = f / aspect;
     r.m[5] = f;
@@ -1166,29 +1166,29 @@ pub f32 ease_in_out_cubic(f32 t)
 
 pub f32 ease_in_sine(f32 t)
 {
-    return 1.0f - libc.cosf(t * HALF_PI);
+    return 1.0f - libc.math.cosf(t * HALF_PI);
 }
 
 pub f32 ease_out_sine(f32 t)
 {
-    return libc.sinf(t * HALF_PI);
+    return libc.math.sinf(t * HALF_PI);
 }
 
 pub f32 ease_in_out_sine(f32 t)
 {
-    return -(libc.cosf(PI * t) - 1.0f) * 0.5f;
+    return -(libc.math.cosf(PI * t) - 1.0f) * 0.5f;
 }
 
 pub f32 ease_in_expo(f32 t)
 {
     if t <= 0.0f { return 0.0f; }
-    return libc.powf(2.0f, 10.0f * t - 10.0f);
+    return libc.math.powf(2.0f, 10.0f * t - 10.0f);
 }
 
 pub f32 ease_out_expo(f32 t)
 {
     if t >= 1.0f { return 1.0f; }
-    return 1.0f - libc.powf(2.0f, -10.0f * t);
+    return 1.0f - libc.math.powf(2.0f, -10.0f * t);
 }
 
 pub f32 ease_in_back(f32 t)
@@ -1208,7 +1208,7 @@ pub f32 ease_out_elastic(f32 t)
 {
     if t <= 0.0f { return 0.0f; }
     if t >= 1.0f { return 1.0f; }
-    return libc.powf(2.0f, -10.0f * t) * libc.sinf((t * 10.0f - 0.75f) * (TAU / 3.0f)) + 1.0f;
+    return libc.math.powf(2.0f, -10.0f * t) * libc.math.sinf((t * 10.0f - 0.75f) * (TAU / 3.0f)) + 1.0f;
 }
 
 pub f32 ease_out_bounce(f32 t)
@@ -1241,28 +1241,28 @@ u64 random_inc @thread_local = 0;
 u64 os_seed() @feat(LINUX)
 {
     u64 seed = 0;
-    libc.getrandom(cast(void*) &seed, sizeof(u64), 0);
+    libc.sys.random.getrandom(cast(void*) &seed, sizeof(u64), 0);
     return seed;
 }
 
 u64 os_seed() @feat(WIN32)
 {
     u64 seed = 0;
-    libc.BCryptGenRandom(null, cast(u8*) &seed, sizeof(u64), libc.BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+    libc.windows.BCryptGenRandom(null, cast(u8*) &seed, sizeof(u64), libc.windows.BCRYPT_USE_SYSTEM_PREFERRED_RNG);
     return seed;
 }
 
 u64 os_seed() @feat(DARWIN)
 {
     u64 seed = 0;
-    libc.arc4random_buf(cast(void*) &seed, sizeof(u64));
+    libc.sys.random.arc4random_buf(cast(void*) &seed, sizeof(u64));
     return seed;
 }
 
 u64 os_seed() @feat(BSD_FAMILY)
 {
     u64 seed = 0;
-    libc.arc4random_buf(cast(void*) &seed, sizeof(u64));
+    libc.sys.random.arc4random_buf(cast(void*) &seed, sizeof(u64));
     return seed;
 }
 
@@ -1338,14 +1338,14 @@ pub Vec3 random_unit_vec3()
 {
     f32 z = random_range(-1.0f, 1.0f);
     f32 a = random_f32() * TAU;
-    f32 s = libc.sqrtf(1.0f - z * z);
-    return Vec3{s * libc.cosf(a), s * libc.sinf(a), z};
+    f32 s = libc.math.sqrtf(1.0f - z * z);
+    return Vec3{s * libc.math.cosf(a), s * libc.math.sinf(a), z};
 }
 
 // Uniformly distributed point inside a circle around the origin.
 pub Vec2 random_in_circle(f32 radius)
 {
-    return scale(random_unit_vec2(), radius * libc.sqrtf(random_f32()));
+    return scale(random_unit_vec2(), radius * libc.math.sqrtf(random_f32()));
 }
 
 u32 noise_hash(i32 x, i32 y)
@@ -1371,8 +1371,8 @@ f32 noise_grad(u32 h, f32 x, f32 y)
 // 2D gradient noise, roughly in [-1, 1].
 pub f32 perlin(f32 x, f32 y)
 {
-    f32 fx = libc.floorf(x);
-    f32 fy = libc.floorf(y);
+    f32 fx = libc.math.floorf(x);
+    f32 fy = libc.math.floorf(y);
     i32 ix = cast(i32) fx;
     i32 iy = cast(i32) fy;
     f32 dx = x - fx;
