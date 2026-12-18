@@ -2224,9 +2224,7 @@ private:
             default_values.push_back(param.default_value.get());
         }
 
-        TypeInfo return_type = proc->return_type
-            ? resolve_type(proc->return_type.get())
-            : TypeInfo(Type::getVoidTy(m_context), false);
+        TypeInfo return_type = resolve_return_type(proc->return_type.get());
 
         auto& overloads = m_functions.overloads[qualified_name];
 
@@ -2503,10 +2501,26 @@ private:
         }
     }
 
+    TypeInfo adjust_param_type(TypeInfo type)
+    {
+        return type.llvm_type->isArrayTy() ? decayed_array_type(type) : type;
+    }
+
     TypeInfo resolve_param_type(const Parameter& param)
     {
         TypeInfo type = resolve_type(param.type.get());
-        return param.is_variadic ? get_pack_type(type) : type;
+        return param.is_variadic ? get_pack_type(type) : adjust_param_type(type);
+    }
+
+    TypeInfo resolve_return_type(TypeNode* node)
+    {
+        if (!node)
+            return TypeInfo(Type::getVoidTy(m_context), false);
+        TypeInfo type = resolve_type(node);
+        if (type.llvm_type->isArrayTy())
+            throw make_error("Functions cannot return arrays", *node)
+                .with_help("return a struct that holds the array, or write into a pointer parameter");
+        return type;
     }
 
     void set_pack_info(FunctionInfo& info, const ProcDecl* proc)
@@ -3277,9 +3291,7 @@ private:
             info.param_types.push_back(resolve_param_type(param));
             info.default_values.push_back(param.default_value.get());
         }
-        info.return_type = proc->return_type
-            ? resolve_type(proc->return_type.get())
-            : TypeInfo(Type::getVoidTy(m_context), false);
+        info.return_type = resolve_return_type(proc->return_type.get());
         set_pack_info(info, proc);
 
         m_generics.type_bindings = std::move(saved_bindings);
@@ -3455,9 +3467,7 @@ private:
 
         if (node->is_function_type)
         {
-            TypeInfo return_type = node->return_type ?
-                resolve_type(node->return_type.get()) :
-                TypeInfo(Type::getVoidTy(m_context), false);
+            TypeInfo return_type = resolve_return_type(node->return_type.get());
 
             FunctionInfo func_info;
             func_info.is_var_arg = false;
@@ -3467,7 +3477,7 @@ private:
             std::vector<Type*> param_llvm_types;
             for (const auto& param_type : node->param_types)
             {
-                TypeInfo param_info = resolve_type(param_type.get());
+                TypeInfo param_info = adjust_param_type(resolve_type(param_type.get()));
                 func_info.param_types.push_back(param_info);
                 param_llvm_types.push_back(param_info.llvm_type);
             }
@@ -4492,6 +4502,38 @@ private:
         error("Expression is not an lvalue", *node);
     }
 
+    TypeInfo decayed_array_type(const TypeInfo& array)
+    {
+        auto* array_type = cast<ArrayType>(array.llvm_type);
+        bool pointer_elements = array_type->getElementType()->isPointerTy() && array.pointee_type &&
+            !array.function_info && !array.pointer_const.empty();
+        std::vector<bool> levels = pointer_elements ? array.pointer_const : std::vector<bool>{};
+        levels.push_back(false);
+        TypeInfo ptr_type(
+            m_builder.getPtrTy(), array.is_unsigned, false,
+            pointer_elements ? array.pointee_type : array_type->getElementType(), nullptr, levels
+        );
+        ptr_type.base_const = pointer_elements ? array.base_const : array.is_const;
+        apply_address_volatility(ptr_type, array);
+        return ptr_type;
+    }
+
+    TypedValue decay_array(TypedValue place)
+    {
+        Value* first = m_builder.CreateInBoundsGEP(
+            place.type.llvm_type, place.value,
+            {m_builder.getInt64(0), m_builder.getInt64(0)}
+        );
+        return TypedValue(first, decayed_array_type(place.type));
+    }
+
+    TypedValue load_place(TypedValue place)
+    {
+        if (place.type.llvm_type->isArrayTy())
+            return decay_array(place);
+        return TypedValue(m_builder.CreateLoad(place.type.llvm_type, place.value, place.type.is_volatile), place.type);
+    }
+
     TypedValue evaluate_r_value(ExprNode* node, const TypeInfo* expected_type = nullptr)
     {
         if (auto* id = dynamic_cast<Identifier*>(node))
@@ -4509,27 +4551,8 @@ private:
             
             Variable var = lookup_variable(id->name, *id);
 
-            // A fixed array decays to a pointer to its first element, unless an array of the same type is expected:
-            // then it is copied whole, so arrays can be passed to and returned from functions by value.
-            if (var.type.llvm_type->isArrayTy() && !(expected_type && expected_type->llvm_type == var.type.llvm_type))
-            {
-                auto* array_type = cast<ArrayType>(var.type.llvm_type);
-                Value* decayed = m_builder.CreateInBoundsGEP(
-                    array_type, var.storage,
-                    {m_builder.getInt64(0), m_builder.getInt64(0)}
-                );
-                bool pointer_elements = array_type->getElementType()->isPointerTy() && var.type.pointee_type &&
-                    !var.type.function_info && !var.type.pointer_const.empty();
-                std::vector<bool> levels = pointer_elements ? var.type.pointer_const : std::vector<bool>{};
-                levels.push_back(false);
-                TypeInfo ptr_type(
-                    m_builder.getPtrTy(), var.type.is_unsigned, false,
-                    pointer_elements ? var.type.pointee_type : array_type->getElementType(), nullptr, levels
-                );
-                ptr_type.base_const = pointer_elements ? var.type.base_const : var.type.is_const;
-                apply_address_volatility(ptr_type, var.type);
-                return TypedValue(decayed, ptr_type);
-            }
+            if (var.type.llvm_type->isArrayTy())
+                return decay_array(TypedValue(var.storage, var.type));
 
             return TypedValue(m_builder.CreateLoad(var.type.llvm_type, var.storage, var.type.is_volatile), var.type);
         }
@@ -4560,17 +4583,13 @@ private:
             return null_value();
 
         if (auto* arr = dynamic_cast<ArrayAccess*>(node))
-        {
-            TypedValue ptr = evaluate_l_value(arr);
-            return TypedValue(m_builder.CreateLoad(ptr.type.llvm_type, ptr.value, ptr.type.is_volatile), ptr.type);
-        }
+            return load_place(evaluate_l_value(arr));
         
         if (auto* member = dynamic_cast<MemberAccess*>(node))
         {
             if (auto enum_value = try_enum_value(member, expected_type))
                 return *enum_value;
-            TypedValue ptr = evaluate_l_value(member);
-            return TypedValue(m_builder.CreateLoad(ptr.type.llvm_type, ptr.value, ptr.type.is_volatile), ptr.type);
+            return load_place(evaluate_l_value(member));
         }
 
         if (auto* sizeof_expr = dynamic_cast<SizeofExpr*>(node))
@@ -5563,8 +5582,7 @@ private:
 
             TypeInfo pointee(ptr.type.pointee_type, ptr.type.is_unsigned, ptr.type.base_const);
             apply_deref_volatility(pointee, ptr.type);
-            auto* loaded = m_builder.CreateLoad(ptr.type.pointee_type, ptr.value, pointee.is_volatile);
-            return TypedValue(loaded, pointee);
+            return load_place(TypedValue(ptr.value, pointee));
         }
         
         if (unary->op == '-')
@@ -5640,6 +5658,9 @@ private:
                 else
                     error("Cannot assign to constant expression", *binary);
             }
+            if (lhs.type.llvm_type->isArrayTy() && !dynamic_cast<StructInit*>(binary->right.get()))
+                throw make_error("Arrays cannot be assigned", *binary)
+                    .with_help("copy the elements one by one or with memcpy, or wrap the array in a struct");
             if (lhs.type.llvm_type->isArrayTy() || lhs.type.llvm_type->isStructTy())
             {
                 bool rhs_is_aggregate_r_value = dynamic_cast<StructInit*>(binary->right.get()) != nullptr ||
@@ -5993,9 +6014,7 @@ private:
         resolve_array_dims(node);
         if (node->is_function_type)
         {
-            TypeInfo return_type = node->return_type ?
-                resolve_type(node->return_type.get()) :
-                TypeInfo(Type::getVoidTy(m_context), false);
+            TypeInfo return_type = resolve_return_type(node->return_type.get());
             
             FunctionInfo func_info;
             func_info.is_var_arg = false;
@@ -6004,7 +6023,7 @@ private:
             std::vector<Type*> param_llvm_types;
             for (const auto& param_type : node->param_types)
             {
-                TypeInfo param_info = resolve_type(param_type.get());
+                TypeInfo param_info = adjust_param_type(resolve_type(param_type.get()));
                 func_info.param_types.push_back(param_info);
                 param_llvm_types.push_back(param_info.llvm_type);
             }
@@ -6351,8 +6370,8 @@ private:
             e.with_help("take its address with '&'");
         else if (f->isPointerTy() && t->isStructTy() && found.pointee_type == t)
             e.with_help("dereference it with '*'");
-        else if (f->isArrayTy() && t->isPointerTy())
-            e.with_help("pass a pointer to the first element, e.g. '&arr[0]'");
+        else if (f->isPointerTy() && t->isArrayTy() && found.pointee_type == t->getArrayElementType())
+            e.with_help("arrays are not copied; copy the elements, or wrap the array in a struct");
         return e;
     }
     
