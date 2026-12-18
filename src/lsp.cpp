@@ -149,6 +149,8 @@ inline std::string type_to_string(const TypeNode* t)
             s += dimension_text(t, i);
         return s;
     }
+    if (t->name.empty() && t->value)
+        return expr_to_string(t->value.get(), 0);
     s += t->name;
     if (!t->generic_args.empty())
     {
@@ -287,14 +289,21 @@ inline std::string attributes_to_string(const ::AttributeList& attrs)
     return s;
 }
 
-inline std::string generic_params_to_string(const std::vector<std::string>& params, const std::vector<GenericConstraint>& constraints)
+template <typename GenericDecl>
+inline std::string generic_params_to_string(const GenericDecl& decl)
 {
+    const auto& params = decl.generic_params;
+    const auto& constraints = decl.generic_constraints;
+    const auto& value_types = decl.generic_value_types;
     if (params.empty())
         return "";
     std::string s = "<";
     for (size_t i = 0; i < params.size(); i++)
     {
-        s += (i ? ", " : "") + params[i];
+        s += i ? ", " : "";
+        if (i < value_types.size() && value_types[i])
+            s += type_to_string(value_types[i].get()) + " ";
+        s += params[i];
         if (i < constraints.size() && !constraints[i].empty())
         {
             s += ": ";
@@ -325,7 +334,7 @@ inline std::string proc_signature(const ProcDecl* p, std::vector<std::pair<int, 
     }
     if (p->return_type)
         s += type_to_string(p->return_type.get()) + " ";
-    s += qualify_name(p->ns, p->name) + generic_params_to_string(p->generic_params, p->generic_constraints) + "(";
+    s += qualify_name(p->ns, p->name) + generic_params_to_string(*p) + "(";
     for (size_t i = 0; i < p->params.size(); i++)
     {
         if (i)
@@ -576,7 +585,7 @@ using Bindings = std::map<std::string, TypeRef>;
 inline TypeRef from_node(const TypeNode* n, const Bindings& b = {})
 {
     TypeRef t;
-    if (!n)
+    if (!n || n->name.empty())
         return t;
     if (n->is_function_type)
     {
@@ -2328,7 +2337,7 @@ private:
         case Decl::Struct:
         {
             std::string s = pub + "struct " + d.qualified +
-                generic_params_to_string(d.st->generic_params, d.st->generic_constraints) + attributes_to_string(d.st->attributes) + "\n{\n";
+                generic_params_to_string(*d.st) + attributes_to_string(d.st->attributes) + "\n{\n";
             for (size_t i = 0; i < d.st->fields.size(); i++)
             {
                 const auto& fld = d.st->fields[i];
@@ -2341,7 +2350,7 @@ private:
         }
         case Decl::Enum:
         {
-            std::string s = pub + "enum " + d.qualified + generic_params_to_string(d.en->generic_params, d.en->generic_constraints);
+            std::string s = pub + "enum " + d.qualified + generic_params_to_string(*d.en);
             if (d.en->base_type)
                 s += " : " + type_to_string(d.en->base_type.get());
             s += attributes_to_string(d.en->attributes) + "\n{\n";
@@ -2863,8 +2872,14 @@ private:
                     add(completion_for(d, "0"));
             }
             const Decl& owner = f.decls[scope->decl_index];
-            for (const auto& g : owner.proc->generic_params)
-                add(Json::object().set("label", g).set("kind", 25).set("detail", "type parameter").set("sortText", "0" + g));
+            for (size_t i = 0; i < owner.proc->generic_params.size(); i++)
+            {
+                const std::string& g = owner.proc->generic_params[i];
+                const TypeNode* value_type = owner.proc->generic_value_types[i].get();
+                add(Json::object().set("label", g).set("kind", value_type ? 21 : 25)
+                    .set("detail", value_type ? type_to_string(value_type) + " value parameter" : "type parameter")
+                    .set("sortText", "0" + g));
+            }
         }
 
         for (SourceFile* sf : c.files)

@@ -84,6 +84,7 @@ struct TypeNode : ASTNode {
     std::unique_ptr<TypeNode> return_type;
     std::vector<std::unique_ptr<TypeNode>> param_types;
     std::vector<std::unique_ptr<TypeNode>> generic_args;
+    std::unique_ptr<ExprNode> value;
     std::vector<bool> pointer_const;
     std::vector<bool> pointer_volatile;
     int pointer_depth = 0;
@@ -292,6 +293,7 @@ struct StructDecl : ASTNode {
     std::string name;
     std::vector<std::string> generic_params;
     std::vector<GenericConstraint> generic_constraints;
+    std::vector<std::unique_ptr<TypeNode>> generic_value_types;
     std::vector<std::unique_ptr<StructField>> fields;
     AttributeList attributes;
     const ModuleScope* ns = nullptr;
@@ -312,6 +314,7 @@ struct EnumDecl : ASTNode
     std::string name;
     std::vector<std::string> generic_params;
     std::vector<GenericConstraint> generic_constraints;
+    std::vector<std::unique_ptr<TypeNode>> generic_value_types;
     std::vector<EnumValue> values;
     std::unique_ptr<TypeNode> base_type;
     AttributeList attributes;
@@ -387,6 +390,7 @@ struct ProcDecl : ASTNode {
     std::string name;
     std::vector<std::string> generic_params;
     std::vector<GenericConstraint> generic_constraints;
+    std::vector<std::unique_ptr<TypeNode>> generic_value_types;
     std::vector<Parameter> params;
     std::unique_ptr<TypeNode> return_type;
     std::unique_ptr<BlockStmt> body;
@@ -1483,9 +1487,9 @@ public:
         if (match('<'))
         {
             do {
-                type->generic_args.push_back(parse_type());
+                type->generic_args.push_back(parse_generic_arg());
             } while (match(','));
-            expect_close_angle("Expected '>' after type arguments");
+            expect_close_angle("Expected '>' after generic arguments");
         }
         
         while (match('*'))
@@ -1559,7 +1563,11 @@ public:
 
     std::unique_ptr<ExprNode> parse_expr(void)
     {
-        return parse_assignment();
+        const bool in_generic_arg = m_in_generic_arg;
+        m_in_generic_arg = false;
+        auto expr = parse_assignment();
+        m_in_generic_arg = in_generic_arg;
+        return expr;
     }
 
     std::unique_ptr<ExprNode> parse_assignment(void)
@@ -1723,6 +1731,8 @@ public:
         
         while (true)
         {
+            if (m_in_generic_arg && (check('>') || check(TokenType_GreaterEqual)))
+                break;
             if (!match(TokenType_EqualEqual) && !match(TokenType_NotEqual) &&
                 !match('<') && !match(TokenType_LessEqual) &&
                 !match('>') && !match(TokenType_GreaterEqual) && !match("is"))
@@ -1759,6 +1769,8 @@ public:
         
         while (true)
         {
+            if (m_in_generic_arg && check(TokenType_RightShift))
+                break;
             if (!match(TokenType_LeftShift) && !match(TokenType_RightShift))
                 break;
 
@@ -2392,7 +2404,7 @@ public:
         expect(TokenType_Identifier, "Expected enum name");
         enum_decl->name = m_last.value;
         mark(*enum_decl, m_last);
-        enum_decl->generic_params = parse_generic_params(enum_decl->generic_constraints);
+        enum_decl->generic_params = parse_generic_params(enum_decl->generic_constraints, enum_decl->generic_value_types);
 
         if (match(':'))
             enum_decl->base_type = parse_type();
@@ -2535,7 +2547,7 @@ public:
         expect(TokenType_Identifier, "Expected struct name");
         struct_decl->name = m_last.value;
         mark(*struct_decl, m_last);
-        struct_decl->generic_params = parse_generic_params(struct_decl->generic_constraints);
+        struct_decl->generic_params = parse_generic_params(struct_decl->generic_constraints, struct_decl->generic_value_types);
         struct_decl->attributes = parse_attribute_list();
             
         expect('{', "Expected '{'");
@@ -2574,7 +2586,7 @@ public:
         proc->return_type = std::move(return_type);
         mark(*proc, m_last);
         proc->is_extern = is_extern;
-        proc->generic_params = parse_generic_params(proc->generic_constraints);
+        proc->generic_params = parse_generic_params(proc->generic_constraints, proc->generic_value_types);
 
         if (is_extern && !proc->generic_params.empty())
             fail("Extern proc '" + proc->name + "' cannot be generic", *proc);
@@ -2754,30 +2766,105 @@ private:
         return nullptr;
     }
 
-    std::vector<std::string> parse_generic_params(std::vector<GenericConstraint>& out_constraints)
+    std::vector<std::string> parse_generic_params(
+        std::vector<GenericConstraint>& out_constraints,
+        std::vector<std::unique_ptr<TypeNode>>& out_value_types
+    )
     {
         std::vector<std::string> params;
         if (!match('<'))
             return params;
 
         do {
-            expect(TokenType_Identifier, "Expected type parameter name");
+            std::unique_ptr<TypeNode> value_type;
+            if (check(TokenType_Identifier) && (peek_is(TokenType_Identifier) || peek_is('.')))
+                value_type = parse_type(false);
+
+            expect(TokenType_Identifier, value_type ? "Expected a name for the value parameter"
+                                                    : "Expected type parameter name");
             if (std::find(params.begin(), params.end(), m_last.value) != params.end())
-                fail("Duplicate type parameter '" + m_last.value + "'", m_last);
+                fail("Duplicate generic parameter '" + m_last.value + "'", m_last);
             params.push_back(m_last.value);
 
             GenericConstraint constraint;
             if (match(':'))
             {
+                if (value_type)
+                    fail("A value parameter cannot have a constraint", m_last);
                 do {
                     constraint.push_back(parse_type());
                 } while (match('|'));
             }
             out_constraints.push_back(std::move(constraint));
+            out_value_types.push_back(std::move(value_type));
         } while (match(','));
 
-        expect_close_angle("Expected '>' after type parameters");
+        expect_close_angle("Expected '>' after generic parameters");
         return params;
+    }
+
+    bool at_generic_arg_end(void)
+    {
+        return check(',') || check('>') || check(TokenType_RightShift) || check(TokenType_GreaterEqual);
+    }
+
+    std::unique_ptr<TypeNode> parse_generic_arg(void)
+    {
+        State start = save_state();
+        if (check(TokenType_Identifier) && !is_reserved_word(m_current.value))
+        {
+            try
+            {
+                auto type = parse_type();
+                if (at_generic_arg_end())
+                {
+                    const bool plain_name = !type->is_const && !type->is_volatile && !type->is_function_type &&
+                        type->pointer_depth == 0 && type->generic_args.empty() && type->array_dimensions.empty();
+                    if (plain_name)
+                    {
+                        State end = save_state();
+                        restore_state(start);
+                        try
+                        {
+                            type->value = parse_generic_value();
+                        }
+                        catch (const std::runtime_error&) {}
+                        if (m_current.offset != end.current.offset)
+                            type->value = nullptr;
+                        restore_state(end);
+                    }
+                    return type;
+                }
+            }
+            catch (const std::runtime_error&) {}
+            restore_state(start);
+        }
+
+        auto arg = std::make_unique<TypeNode>();
+        mark(*arg, m_current);
+        arg->value = parse_generic_value();
+        if (!at_generic_arg_end())
+            fail_here("Expected ',' or '>' after a generic argument",
+                "put a value argument that uses '>' or '>>' in parentheses");
+        return arg;
+    }
+
+    std::unique_ptr<ExprNode> parse_generic_value(void)
+    {
+        const bool in_generic_arg = m_in_generic_arg;
+        m_in_generic_arg = true;
+        std::unique_ptr<ExprNode> value;
+        try
+        {
+            value = parse_ternary();
+        }
+        catch (...)
+        {
+            m_in_generic_arg = in_generic_arg;
+            throw;
+        }
+        m_in_generic_arg = in_generic_arg;
+        return value;
     }
 
     void expect_close_angle(const std::string& msg)
@@ -2807,7 +2894,8 @@ private:
 
     bool try_parse_generic_args(std::vector<std::unique_ptr<TypeNode>>& out)
     {
-        if (!check('<') || !peek_is(TokenType_Identifier))
+        if (!check('<') || !(peek_is(TokenType_Identifier) || peek_is(TokenType_Number) || peek_is(TokenType_Char) ||
+                             peek_is('(') || peek_is('-')))
             return false;
 
         State state = save_state();
@@ -2817,9 +2905,9 @@ private:
             advance();
             std::vector<std::unique_ptr<TypeNode>> args;
             do {
-                args.push_back(parse_type());
+                args.push_back(parse_generic_arg());
             } while (match(','));
-            expect_close_angle("Expected '>' after type arguments");
+            expect_close_angle("Expected '>' after generic arguments");
 
             if (check('(') || check(')') || check(',') || check(';') || check('.') || (check('{') && !m_parsing_statement))
             {
@@ -2998,6 +3086,7 @@ private:
     Token m_prev{TokenType_EOF, "", 0};
     bool m_has_next = false;
     bool m_parsing_statement = false;
+    bool m_in_generic_arg = false;
     ModuleScope* m_ns = nullptr;
 
 };

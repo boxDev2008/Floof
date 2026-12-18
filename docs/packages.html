@@ -49,7 +49,7 @@ tailwind.config = {
     <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a><a href="#net" class="toc-link">net</a></div>
     <article class="prose-floof">
 <p>The core packages live in <code>lib/core</code>. Use one with <code>import</code>, for example <code>import core.containers as *;</code>. Functions that return memory say so: release it with <code>free</code>.</p>
-<h2 id="containers"><span><code class="pkg">containers</code></span> <a class="anchor" href="#containers">#</a></h2><p>Growable lists, hash maps and sorted maps.</p>
+<h2 id="containers"><span><code class="pkg">containers</code></span> <a class="anchor" href="#containers">#</a></h2><p>Growable lists, hash maps and sorted maps, plus a list and a ring buffer that live inline with a fixed capacity and never allocate.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.containers;</code></pre></div>
 <h3 id="containers-type">Types <a class="anchor" href="#containers-type">#</a></h3>
 <div class="ref" id="containers.List"><a class="ref-name" href="#containers.List">List</a><pre><code class="lang-floof">struct List&lt;T&gt;
@@ -58,6 +58,17 @@ tailwind.config = {
     usize size;
     usize cap;
 }</code></pre><p class="ref-doc">A growable array. Elements are read and written through <code>data[i]</code>.</p></div>
+<div class="ref" id="containers.FixedList"><a class="ref-name" href="#containers.FixedList">FixedList</a><pre><code class="lang-floof">struct FixedList&lt;T, usize N&gt;
+{
+    T[N] data;
+    usize size;
+}</code></pre><p class="ref-doc">A list with room for <code>N</code> elements stored inline, so it never allocates and needs no freeing.</p></div>
+<div class="ref" id="containers.Ring"><a class="ref-name" href="#containers.Ring">Ring</a><pre><code class="lang-floof">struct Ring&lt;T, usize N&gt;
+{
+    T[N] data;
+    usize start;
+    usize size;
+}</code></pre><p class="ref-doc">A queue of up to <code>N</code> elements stored inline. Element 0 is the oldest.</p></div>
 <div class="ref" id="containers.HashMap"><a class="ref-name" href="#containers.HashMap">HashMap</a><pre><code class="lang-floof">struct HashMap&lt;K, V&gt;
 {
     K* keys;
@@ -86,6 +97,20 @@ tailwind.config = {
 <div class="ref" id="containers.list_swap_remove"><a class="ref-name" href="#containers.list_swap_remove">list_swap_remove</a><pre><code class="lang-floof">T list_swap_remove&lt;T&gt;(List&lt;T&gt;* list, usize index)</code></pre><p class="ref-doc">Removes the element at <code>index</code> by moving the last element into its place.</p></div>
 <div class="ref" id="containers.list_clear"><a class="ref-name" href="#containers.list_clear">list_clear</a><pre><code class="lang-floof">list_clear&lt;T&gt;(List&lt;T&gt;* list)</code></pre></div>
 <div class="ref" id="containers.list_free"><a class="ref-name" href="#containers.list_free">list_free</a><pre><code class="lang-floof">list_free&lt;T&gt;(List&lt;T&gt;* list)</code></pre></div>
+<div class="ref" id="containers.fixed_list_push"><a class="ref-name" href="#containers.fixed_list_push">fixed_list_push</a><pre><code class="lang-floof">bool fixed_list_push&lt;T, usize N&gt;(FixedList&lt;T, N&gt;* list, T value)</code></pre><p class="ref-doc">Appends <code>value</code>. Returns false and changes nothing when the list is full.</p></div>
+<div class="ref" id="containers.fixed_list_pop"><a class="ref-name" href="#containers.fixed_list_pop">fixed_list_pop</a><pre><code class="lang-floof">T fixed_list_pop&lt;T, usize N&gt;(FixedList&lt;T, N&gt;* list)</code></pre></div>
+<div class="ref" id="containers.fixed_list_insert"><a class="ref-name" href="#containers.fixed_list_insert">fixed_list_insert</a><pre><code class="lang-floof">bool fixed_list_insert&lt;T, usize N&gt;(FixedList&lt;T, N&gt;* list, usize index, T value)</code></pre><p class="ref-doc">Inserts <code>value</code> at <code>index</code>, shifting later elements up. Returns false and changes nothing when the list is full.</p></div>
+<div class="ref" id="containers.fixed_list_remove_at"><a class="ref-name" href="#containers.fixed_list_remove_at">fixed_list_remove_at</a><pre><code class="lang-floof">T fixed_list_remove_at&lt;T, usize N&gt;(FixedList&lt;T, N&gt;* list, usize index)</code></pre><p class="ref-doc">Removes the element at <code>index</code>, keeping the order of the rest.</p></div>
+<div class="ref" id="containers.fixed_list_swap_remove"><a class="ref-name" href="#containers.fixed_list_swap_remove">fixed_list_swap_remove</a><pre><code class="lang-floof">T fixed_list_swap_remove&lt;T, usize N&gt;(FixedList&lt;T, N&gt;* list, usize index)</code></pre><p class="ref-doc">Removes the element at <code>index</code> by moving the last element into its place.</p></div>
+<div class="ref" id="containers.fixed_list_full"><a class="ref-name" href="#containers.fixed_list_full">fixed_list_full</a><pre><code class="lang-floof">bool fixed_list_full&lt;T, usize N&gt;(FixedList&lt;T, N&gt;* list)</code></pre></div>
+<div class="ref" id="containers.fixed_list_clear"><a class="ref-name" href="#containers.fixed_list_clear">fixed_list_clear</a><pre><code class="lang-floof">void fixed_list_clear&lt;T, usize N&gt;(FixedList&lt;T, N&gt;* list)</code></pre></div>
+<div class="ref" id="containers.ring_push"><a class="ref-name" href="#containers.ring_push">ring_push</a><pre><code class="lang-floof">void ring_push&lt;T, usize N&gt;(Ring&lt;T, N&gt;* ring, T value)</code></pre><p class="ref-doc">Appends <code>value</code>. When the ring is full the oldest element is dropped to make room.</p></div>
+<div class="ref" id="containers.ring_try_push"><a class="ref-name" href="#containers.ring_try_push">ring_try_push</a><pre><code class="lang-floof">bool ring_try_push&lt;T, usize N&gt;(Ring&lt;T, N&gt;* ring, T value)</code></pre><p class="ref-doc">Appends <code>value</code>. Returns false and changes nothing when the ring is full.</p></div>
+<div class="ref" id="containers.ring_pop_front"><a class="ref-name" href="#containers.ring_pop_front">ring_pop_front</a><pre><code class="lang-floof">T ring_pop_front&lt;T, usize N&gt;(Ring&lt;T, N&gt;* ring)</code></pre><p class="ref-doc">Removes and returns the oldest element.</p></div>
+<div class="ref" id="containers.ring_pop_back"><a class="ref-name" href="#containers.ring_pop_back">ring_pop_back</a><pre><code class="lang-floof">T ring_pop_back&lt;T, usize N&gt;(Ring&lt;T, N&gt;* ring)</code></pre><p class="ref-doc">Removes and returns the newest element.</p></div>
+<div class="ref" id="containers.ring_at"><a class="ref-name" href="#containers.ring_at">ring_at</a><pre><code class="lang-floof">T* ring_at&lt;T, usize N&gt;(Ring&lt;T, N&gt;* ring, usize index)</code></pre><p class="ref-doc">The element <code>index</code> places after the oldest.</p></div>
+<div class="ref" id="containers.ring_full"><a class="ref-name" href="#containers.ring_full">ring_full</a><pre><code class="lang-floof">bool ring_full&lt;T, usize N&gt;(Ring&lt;T, N&gt;* ring)</code></pre></div>
+<div class="ref" id="containers.ring_clear"><a class="ref-name" href="#containers.ring_clear">ring_clear</a><pre><code class="lang-floof">void ring_clear&lt;T, usize N&gt;(Ring&lt;T, N&gt;* ring)</code></pre></div>
 <div class="ref" id="containers.hash_map_slot"><a class="ref-name" href="#containers.hash_map_slot">hash_map_slot</a><pre><code class="lang-floof">usize hash_map_slot&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, K key, bool* found)</code></pre><p class="ref-doc">Index of the slot holding <code>key</code>, or of the slot where it would be inserted.</p></div>
 <div class="ref" id="containers.hash_map_rehash"><a class="ref-name" href="#containers.hash_map_rehash">hash_map_rehash</a><pre><code class="lang-floof">hash_map_rehash&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, usize cap)</code></pre><p class="ref-doc">Reallocates to <code>cap</code> slots (a power of two) and reinserts every entry.</p></div>
 <div class="ref" id="containers.hash_map_set"><a class="ref-name" href="#containers.hash_map_set">hash_map_set</a><pre><code class="lang-floof">hash_map_set&lt;K, V&gt;(HashMap&lt;K, V&gt;* map, K key, V value)</code></pre><p class="ref-doc">Inserts <code>key</code> or replaces its value.</p></div>
@@ -102,7 +127,7 @@ tailwind.config = {
 <div class="ref" id="containers.map_remove"><a class="ref-name" href="#containers.map_remove">map_remove</a><pre><code class="lang-floof">bool map_remove&lt;K, V&gt;(Map&lt;K, V&gt;* map, K key)</code></pre><p class="ref-doc">Removes <code>key</code>. Returns false if it was not present.</p></div>
 <div class="ref" id="containers.map_clear"><a class="ref-name" href="#containers.map_clear">map_clear</a><pre><code class="lang-floof">map_clear&lt;K, V&gt;(Map&lt;K, V&gt;* map)</code></pre></div>
 <div class="ref" id="containers.map_free"><a class="ref-name" href="#containers.map_free">map_free</a><pre><code class="lang-floof">map_free&lt;K, V&gt;(Map&lt;K, V&gt;* map)</code></pre></div>
-<h2 id="string"><span><code class="pkg">string</code></span> <a class="anchor" href="#string">#</a></h2><p>Helpers for C strings and a string builder. Nothing here allocates on its own: text goes into a <code>Builder</code> or into a buffer you pass with its size.</p>
+<h2 id="string"><span><code class="pkg">string</code></span> <a class="anchor" href="#string">#</a></h2><p>Helpers for C strings and a string builder. Nothing here allocates on its own: text goes into a <code>Builder</code>, a <code>FixedString</code> or a buffer you pass with its size.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.string;</code></pre></div>
 <h3 id="string-type">Types <a class="anchor" href="#string-type">#</a></h3>
 <div class="ref" id="string.Builder"><a class="ref-name" href="#string.Builder">Builder</a><pre><code class="lang-floof">struct Builder
@@ -113,6 +138,11 @@ tailwind.config = {
     usize overflow;
     bool fixed;
 }</code></pre><p class="ref-doc">A byte buffer for building strings. It grows on the heap, or with <code>builder_from</code> writes into a buffer you own and never allocates.</p></div>
+<div class="ref" id="string.FixedString"><a class="ref-name" href="#string.FixedString">FixedString</a><pre><code class="lang-floof">struct FixedString&lt;usize N&gt;
+{
+    char[N] data;
+    usize len;
+}</code></pre><p class="ref-doc">A string of up to <code>N - 1</code> bytes stored inline, always NUL-terminated, so <code>data</code> can be passed as a <code>const char*</code>. A zeroed one is empty. Text that does not fit is cut short at a character boundary.</p></div>
 <h3 id="string-func">Functions <a class="anchor" href="#string-func">#</a></h3>
 <div class="ref" id="string.equal"><a class="ref-name" href="#string.equal">equal</a><pre><code class="lang-floof">bool equal(const char* a, const char* b)</code></pre></div>
 <div class="ref" id="string.has_prefix"><a class="ref-name" href="#string.has_prefix">has_prefix</a><pre><code class="lang-floof">bool has_prefix(const char* s, const char* prefix)</code></pre></div>
@@ -134,6 +164,11 @@ tailwind.config = {
 <div class="ref" id="string.write_float"><a class="ref-name" href="#string.write_float">write_float</a><pre><code class="lang-floof">write_float(Builder* b, f64 v)</code></pre><p class="ref-doc">The shortest text that reads back as the same value.</p></div>
 <div class="ref" id="string.format"><a class="ref-name" href="#string.format">format</a><pre><code class="lang-floof">format(Builder* b, const char* fmt, ..any args)</code></pre><p class="ref-doc">Appends <code>fmt</code> with each <code>{}</code> replaced by the next argument.</p></div>
 <div class="ref" id="string.format-1"><a class="ref-name" href="#string.format-1">format</a><pre><code class="lang-floof">usize format(char* buf, usize size, const char* fmt, ..any args)</code></pre><p class="ref-doc">Writes <code>fmt</code> with each <code>{}</code> replaced by the next argument into <code>buf</code>, cut short to fit. Always NUL-terminated when <code>size</code> &gt; 0. Returns the length the whole text needs: a result of <code>size</code> or more means it was cut short.</p></div>
+<div class="ref" id="string.fixed_string_set"><a class="ref-name" href="#string.fixed_string_set">fixed_string_set</a><pre><code class="lang-floof">bool fixed_string_set&lt;usize N&gt;(FixedString&lt;N&gt;* s, const char* text)</code></pre><p class="ref-doc">Replaces the contents with <code>text</code>. Returns false when it was cut short.</p></div>
+<div class="ref" id="string.fixed_string_append"><a class="ref-name" href="#string.fixed_string_append">fixed_string_append</a><pre><code class="lang-floof">bool fixed_string_append&lt;usize N&gt;(FixedString&lt;N&gt;* s, const char* text)</code></pre><p class="ref-doc">Appends <code>text</code>. Returns false when it was cut short.</p></div>
+<div class="ref" id="string.fixed_string_format"><a class="ref-name" href="#string.fixed_string_format">fixed_string_format</a><pre><code class="lang-floof">bool fixed_string_format&lt;usize N&gt;(FixedString&lt;N&gt;* s, const char* fmt, ..any args)</code></pre><p class="ref-doc">Replaces the contents with <code>fmt</code>, each <code>{}</code> replaced by the next argument. Returns false when it was cut short.</p></div>
+<div class="ref" id="string.fixed_string_append_format"><a class="ref-name" href="#string.fixed_string_append_format">fixed_string_append_format</a><pre><code class="lang-floof">bool fixed_string_append_format&lt;usize N&gt;(FixedString&lt;N&gt;* s, const char* fmt, ..any args)</code></pre><p class="ref-doc">Appends <code>fmt</code> with each <code>{}</code> replaced by the next argument. Returns false when it was cut short.</p></div>
+<div class="ref" id="string.fixed_string_clear"><a class="ref-name" href="#string.fixed_string_clear">fixed_string_clear</a><pre><code class="lang-floof">void fixed_string_clear&lt;usize N&gt;(FixedString&lt;N&gt;* s)</code></pre></div>
 <h2 id="math"><span><code class="pkg">math</code></span> <a class="anchor" href="#math">#</a></h2><p>Vectors, matrices, quaternions, rectangles, random numbers and float helpers.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.math;</code></pre></div>
 <h3 id="math-const">Constants <a class="anchor" href="#math-const">#</a></h3>

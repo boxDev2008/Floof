@@ -296,3 +296,60 @@ pub usize format(char* buf, usize size, const char* fmt, ..any args)
     to_cstring(&b);
     return b.len + b.overflow;
 }
+
+// A string of up to `N - 1` bytes stored inline, always NUL-terminated, so `data` can be passed as a `const char*`.
+// A zeroed one is empty. Text that does not fit is cut short at a character boundary.
+pub struct FixedString<usize N>
+{
+    char[N] data;
+    usize len;
+}
+
+Builder fixed_string_builder<usize N>(FixedString<N>* s)
+{
+    Builder b = { data: s.data, len: s.len, cap: N, fixed: true };
+    return b;
+}
+
+bool fixed_string_finish<usize N>(FixedString<N>* s, Builder* b)
+{
+    to_cstring(b);
+    s.len = b.len;
+    return b.overflow == 0;
+}
+
+// Replaces the contents with `text`. Returns false when it was cut short.
+pub bool fixed_string_set<usize N>(FixedString<N>* s, const char* text)
+{
+    s.len = 0;
+    return fixed_string_append(s, text);
+}
+
+// Appends `text`. Returns false when it was cut short.
+pub bool fixed_string_append<usize N>(FixedString<N>* s, const char* text)
+{
+    Builder b = fixed_string_builder(s);
+    write_string(&b, text);
+    return fixed_string_finish(s, &b);
+}
+
+// Replaces the contents with `fmt`, each `{}` replaced by the next argument. Returns false when it was cut short.
+pub bool fixed_string_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
+{
+    s.len = 0;
+    return fixed_string_append_format(s, fmt, ..args);
+}
+
+// Appends `fmt` with each `{}` replaced by the next argument. Returns false when it was cut short.
+pub bool fixed_string_append_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
+{
+    Builder b = fixed_string_builder(s);
+    format(&b, fmt, ..args);
+    return fixed_string_finish(s, &b);
+}
+
+pub void fixed_string_clear<usize N>(FixedString<N>* s)
+{
+    s.len = 0;
+    s.data[0] = '\0';
+}

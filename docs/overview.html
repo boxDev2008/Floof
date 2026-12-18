@@ -470,6 +470,57 @@ popped world
 9 2.5</pre></div>
 <p>Floof usually works out <code>T</code> from the arguments. If it can't, write it yourself: <code>pop&lt;i32&gt;(&amp;numbers)</code>.</p>
 <p><code>&lt;T: numeric&gt;</code> is a <strong>constraint</strong>: <code>biggest</code> only accepts number types. The built-in groups are <code>integer</code>, <code>signed</code>, <code>unsigned</code>, <code>float</code>, <code>numeric</code> and <code>pointer</code>. You can also list exact types with <code>|</code>, as in <code>&lt;T: i32 | f32&gt;</code>.</p>
+<h3 id="8-generic-values">Values as generic arguments <a class="anchor" href="#8-generic-values">#</a></h3>
+<p>A generic parameter can also be a <strong>value</strong>: write its type before its name, like <code>usize N</code>. It can be an integer, <code>bool</code> or enum type. Inside the generic, <code>N</code> is a constant, so it works as an array size, in <code>static_assert</code> and in ordinary expressions. This gives you fixed-size buffers whose capacity is part of the type, with no heap. The standard library has ready-made ones: <code>FixedList</code> and <code>Ring</code> in <code>core.containers</code>, <code>FixedString</code> in <code>core.string</code>.</p>
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">struct Ring&lt;T, usize N&gt;
+{
+    T[N] items;
+    usize start;
+    usize count;
+}
+
+void ring_push&lt;T, usize N&gt;(Ring&lt;T, N&gt;* r, T value)
+{
+    r.items[(r.start + r.count) % N] = value;
+    if r.count &lt; N
+    {
+        r.count++;
+    }
+    else
+    {
+        r.start = (r.start + 1) % N;
+    }
+}
+
+T ring_get&lt;T, usize N&gt;(Ring&lt;T, N&gt;* r, usize i)
+{
+    return r.items[(r.start + i) % N];
+}
+
+i32 times&lt;i32 K&gt;(i32 x)
+{
+    static_assert(K &gt; 0);
+    return x * K;
+}
+
+const usize HISTORY = 3;
+
+pub i32 main()
+{
+    Ring&lt;i32, HISTORY&gt; last = { start: 0, count: 0 };
+    for i32 i = 1; i &lt;= 5; i++
+    {
+        ring_push(&amp;last, i);
+    }
+    println("{} {} {}", ring_get(&amp;last, 0), ring_get(&amp;last, 1), ring_get(&amp;last, 2));
+    println("{} is {} bytes", typeinfo(Ring&lt;i32, 3&gt;).name, sizeof(Ring&lt;i32, 3&gt;));
+    println("{}", times&lt;4&gt;(10));
+    return 0;
+}</code></pre></div>
+<div class="code-output"><div class="out-head">output</div><pre>3 4 5
+Ring&lt;i32, 3&gt; is 32 bytes
+40</pre></div>
+<p>A value argument is any constant expression: <code>Ring&lt;i32, 3&gt;</code>, <code>Ring&lt;i32, HISTORY&gt;</code> and <code>Ring&lt;i32, 1 + 2&gt;</code> are the same type. Put an argument that uses <code>&gt;</code> or <code>&gt;&gt;</code> in parentheses: <code>Ring&lt;i32, (A &gt; B ? A : B)&gt;</code>. Floof works out <code>N</code> from arguments such as <code>Ring&lt;T, N&gt;*</code>. Arrays decay to pointers, so it cannot work out <code>N</code> from a <code>T[N]</code> parameter: write it yourself, like <code>times&lt;4&gt;(10)</code>.</p>
 <h2 id="9-any-number-of-arguments"><span class="num">9.</span><span>Any number of arguments</span> <a class="anchor" href="#9-any-number-of-arguments">#</a></h2>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">i32 sum(..i32 numbers)
 {
@@ -841,6 +892,7 @@ typename Id = u32;                  typename Callback = void (i32 code);
 i32 add(i32 a, i32 b = 1) { ... }   // the return type comes first
 void log(const char* fmt, ..any args)  // write void when nothing is returned
 T first&lt;T&gt;(T* items) { ... }        // generic
+struct Fixed&lt;T, usize N&gt; { T[N] items; }  // value parameter: Fixed&lt;i32, 16&gt;
 
 // types and data
 struct Vec2 { f32 x; f32 y = 0; }   Vec2 v = { x: 1 };

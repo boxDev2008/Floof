@@ -101,6 +101,129 @@ pub void list_free<T>(List<T>* list)
     list.cap = 0;
 }
 
+// A list with room for `N` elements stored inline, so it never allocates and needs no freeing.
+pub struct FixedList<T, usize N>
+{
+    T[N] data;
+    usize size;
+}
+
+// Appends `value`. Returns false and changes nothing when the list is full.
+pub bool fixed_list_push<T, usize N>(FixedList<T, N>* list, T value)
+{
+    if list.size == N { return false; }
+    list.data[list.size] = value;
+    list.size++;
+    return true;
+}
+
+pub T fixed_list_pop<T, usize N>(FixedList<T, N>* list)
+{
+    list.size--;
+    return list.data[list.size];
+}
+
+// Inserts `value` at `index`, shifting later elements up. Returns false and changes nothing when the list is full.
+pub bool fixed_list_insert<T, usize N>(FixedList<T, N>* list, usize index, T value)
+{
+    if list.size == N { return false; }
+    libc.string.memmove(cast(void*) (list.data + index + 1), cast(const void*) (list.data + index), (list.size - index) * sizeof(T));
+    list.data[index] = value;
+    list.size++;
+    return true;
+}
+
+// Removes the element at `index`, keeping the order of the rest.
+pub T fixed_list_remove_at<T, usize N>(FixedList<T, N>* list, usize index)
+{
+    T value = list.data[index];
+    libc.string.memmove(cast(void*) (list.data + index), cast(const void*) (list.data + index + 1), (list.size - index - 1) * sizeof(T));
+    list.size--;
+    return value;
+}
+
+// Removes the element at `index` by moving the last element into its place.
+pub T fixed_list_swap_remove<T, usize N>(FixedList<T, N>* list, usize index)
+{
+    T value = list.data[index];
+    list.size--;
+    list.data[index] = list.data[list.size];
+    return value;
+}
+
+pub bool fixed_list_full<T, usize N>(FixedList<T, N>* list)
+{
+    return list.size == N;
+}
+
+pub void fixed_list_clear<T, usize N>(FixedList<T, N>* list)
+{
+    list.size = 0;
+}
+
+// A queue of up to `N` elements stored inline. Element 0 is the oldest.
+pub struct Ring<T, usize N>
+{
+    T[N] data;
+    usize start;
+    usize size;
+}
+
+// Appends `value`. When the ring is full the oldest element is dropped to make room.
+pub void ring_push<T, usize N>(Ring<T, N>* ring, T value)
+{
+    ring.data[(ring.start + ring.size) % N] = value;
+    if ring.size < N
+    {
+        ring.size++;
+    }
+    else
+    {
+        ring.start = (ring.start + 1) % N;
+    }
+}
+
+// Appends `value`. Returns false and changes nothing when the ring is full.
+pub bool ring_try_push<T, usize N>(Ring<T, N>* ring, T value)
+{
+    if ring.size == N { return false; }
+    ring_push(ring, value);
+    return true;
+}
+
+// Removes and returns the oldest element.
+pub T ring_pop_front<T, usize N>(Ring<T, N>* ring)
+{
+    T value = ring.data[ring.start];
+    ring.start = (ring.start + 1) % N;
+    ring.size--;
+    return value;
+}
+
+// Removes and returns the newest element.
+pub T ring_pop_back<T, usize N>(Ring<T, N>* ring)
+{
+    ring.size--;
+    return ring.data[(ring.start + ring.size) % N];
+}
+
+// The element `index` places after the oldest.
+pub T* ring_at<T, usize N>(Ring<T, N>* ring, usize index)
+{
+    return &ring.data[(ring.start + index) % N];
+}
+
+pub bool ring_full<T, usize N>(Ring<T, N>* ring)
+{
+    return ring.size == N;
+}
+
+pub void ring_clear<T, usize N>(Ring<T, N>* ring)
+{
+    ring.start = 0;
+    ring.size = 0;
+}
+
 // An unordered hash table with open addressing.
 pub struct HashMap<K, V>
 {

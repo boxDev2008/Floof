@@ -16,6 +16,7 @@ class CodeGenerator
         
         std::shared_ptr<FunctionInfo> function_info;
         std::string enum_name;
+        std::optional<int64_t> generic_value;
 
         TypeInfo() : llvm_type(nullptr), is_unsigned(false), is_const(false), pointee_type(nullptr) {}
         TypeInfo(
@@ -33,7 +34,8 @@ class CodeGenerator
                 is_unsigned == other.is_unsigned &&
                 is_const == other.is_const &&
                 pointee_type == other.pointee_type &&
-                pointer_const == other.pointer_const;
+                pointer_const == other.pointer_const &&
+                generic_value == other.generic_value;
         }
         
         bool operator!=(const TypeInfo& other) const {
@@ -1071,6 +1073,15 @@ private:
             if (!id->generic_args.empty())
                 return make_function_value(instantiate_generic_function_value(id, expected_type), expected_type, *id);
 
+            if (const TypeInfo* bound = generic_value_binding(id->name))
+            {
+                TypedValue result = generic_value_constant(*bound);
+                if (expected_type && result.type != *expected_type)
+                    return TypedValue(constant_cast(llvm::cast<Constant>(result.value), result.type, *expected_type, *id),
+                                      *expected_type);
+                return result;
+            }
+
             if (const FunctionInfo* chosen = pick_function_value_overload(id->name, expected_type, *id))
                 return make_function_value(*chosen, expected_type, *id);
 
@@ -1683,16 +1694,42 @@ private:
         return hash;
     }
 
+    const TypeInfo* generic_value_binding(const std::string& name) const
+    {
+        auto it = m_generics.type_bindings.find(name);
+        return it != m_generics.type_bindings.end() && it->second.generic_value ? &it->second : nullptr;
+    }
+
+    TypedValue generic_value_constant(const TypeInfo& bound)
+    {
+        TypeInfo type = bound;
+        type.generic_value.reset();
+        return TypedValue(ConstantInt::get(type.llvm_type, (uint64_t)*bound.generic_value, !type.is_unsigned), type);
+    }
+
+    std::string generic_value_text(const TypeInfo& type) const
+    {
+        const int64_t value = *type.generic_value;
+        if (type.llvm_type->isIntegerTy(1))
+            return value ? "true" : "false";
+        if (auto it = m_types.enums.find(type.enum_name); it != m_types.enums.end())
+            for (const auto& [variant, number] : it->second.values)
+                if (number == value)
+                    return variant;
+        return type.is_unsigned ? std::to_string((uint64_t)value) : std::to_string(value);
+    }
+
     bool is_value_name(const std::string& name)
     {
-        return is_local_variable(name) ||
+        return is_local_variable(name) || generic_value_binding(name) ||
             has_symbol(m_globals.vars, name) || has_symbol(m_functions.overloads, name) || has_symbol(m_generics.procs, name);
     }
 
     bool is_type_name(const std::string& name)
     {
         bool is_unsigned;
-        return get_builtin_type(name, is_unsigned) || m_generics.type_bindings.count(name) || has_symbol(m_types.structs, name) ||
+        return get_builtin_type(name, is_unsigned) || (m_generics.type_bindings.count(name) && !generic_value_binding(name)) ||
+            has_symbol(m_types.structs, name) ||
             has_symbol(m_types.enums, name) || has_symbol(m_types.aliases, name) || has_symbol(m_generics.structs, name) ||
             has_symbol(m_generics.enums, name);
     }
@@ -1871,6 +1908,8 @@ private:
 
     std::string reflect_name(const TypeInfo& type)
     {
+        if (type.generic_value)
+            return generic_value_text(type);
         Type* t = type.llvm_type;
         if (!type.enum_name.empty())
             if (auto it = m_types.enums.find(type.enum_name); it != m_types.enums.end())
@@ -2148,6 +2187,9 @@ private:
 
     std::string mangle_type_suffix(const TypeInfo& type) const
     {
+        if (type.generic_value)
+            return generic_value_text(type);
+
         std::string base;
         Type* t = type.llvm_type;
 
@@ -2625,7 +2667,8 @@ private:
         {
             out += "<";
             for (size_t i = 0; i < decl->generic_params.size(); i++)
-                out += (i ? ", " : "") + decl->generic_params[i];
+                out += (i ? ", " : "") + (decl->generic_value_types[i] ? type_node_text(decl->generic_value_types[i].get()) + " " : "")
+                    + decl->generic_params[i];
             out += ">";
         }
         out += "(";
@@ -2663,6 +2706,7 @@ private:
             ScopeGuard guard(*this, tmpl->ns);
             std::vector<TypeInfo> type_args;
             if (infer_type_arguments(tmpl, arg_types, spread_index, type_args) &&
+                coerce_generic_args(tmpl->name, tmpl->generic_params, tmpl->generic_value_types, tmpl->ns, type_args).empty() &&
                 check_generic_constraints(tmpl->name, tmpl->generic_params, tmpl->generic_constraints, type_args).empty())
                 return true;
         }
@@ -2753,9 +2797,7 @@ private:
 
         if (!templates.empty())
         {
-            std::vector<TypeInfo> explicit_args;
-            for (const auto& arg : callee->generic_args)
-                explicit_args.push_back(resolve_type(arg.get()));
+            std::vector<TypeInfo> explicit_args = resolve_generic_args(callee->generic_args);
 
             for (const ProcDecl* tmpl : templates)
             {
@@ -2769,6 +2811,13 @@ private:
                 }
                 else if (!infer_type_arguments(tmpl, arg_types, spread_index, type_args))
                     continue;
+
+                if (std::string failure = coerce_generic_args(name, tmpl->generic_params, tmpl->generic_value_types, tmpl->ns, type_args);
+                    !failure.empty())
+                {
+                    constraint_notes.push_back(failure);
+                    continue;
+                }
 
                 std::string failure = check_generic_constraints(name, tmpl->generic_params, tmpl->generic_constraints, type_args);
                 if (!failure.empty())
@@ -2787,7 +2836,7 @@ private:
                 throw no_match("No overload of '" + name + "' accepts these type arguments");
             if (!callee->generic_args.empty())
                 error("No overload of generic function '" + name + "' takes "
-                    + std::to_string(callee->generic_args.size()) + " type argument(s)", line);
+                    + std::to_string(callee->generic_args.size()) + " generic argument(s)", line);
             throw make_error("Cannot infer type arguments for generic function '" + name + "'", line)
                 .with_help("specify them explicitly, e.g. '" + name + "<i32>(...)'");
         }
@@ -2879,6 +2928,115 @@ private:
         return bindings;
     }
 
+    std::vector<TypeInfo> resolve_generic_args(const std::vector<std::unique_ptr<TypeNode>>& arg_nodes)
+    {
+        std::vector<TypeInfo> args;
+        for (const auto& arg : arg_nodes)
+            args.push_back(resolve_generic_arg(arg.get()));
+        return args;
+    }
+
+    bool names_generic_value(const TypeNode* arg)
+    {
+        if (!arg->value)
+            return false;
+        if (arg->name.empty() || generic_value_binding(arg->name))
+            return true;
+        if (is_type_name(arg->name))
+            return false;
+        return is_value_name(arg->name) || arg->name.find('.') != std::string::npos;
+    }
+
+    TypeInfo resolve_generic_arg(TypeNode* arg)
+    {
+        if (!names_generic_value(arg))
+            return resolve_type(arg);
+
+        TypedValue value = evaluate_constant_expr(arg->value.get());
+        auto* constant = dyn_cast<ConstantInt>(value.value);
+        if (!constant || constant->getBitWidth() > 64)
+            error("A generic value must be an integer, bool or enum constant", *arg);
+        TypeInfo out = value.type;
+        out.is_const = false;
+        out.generic_value = value.type.is_unsigned ? (int64_t)constant->getZExtValue() : constant->getSExtValue();
+        return out;
+    }
+
+    static bool generic_value_fits(const TypeInfo& value, const TypeInfo& target)
+    {
+        const __int128 v = value.is_unsigned ? (__int128)(uint64_t)*value.generic_value : (__int128)*value.generic_value;
+        const unsigned bits = target.llvm_type->getIntegerBitWidth();
+        const __int128 max = target.is_unsigned ? ((__int128)1 << bits) - 1 : ((__int128)1 << (bits - 1)) - 1;
+        const __int128 min = target.is_unsigned ? 0 : -((__int128)1 << (bits - 1));
+        return v >= min && v <= max;
+    }
+
+    TypeInfo resolve_value_param_type(const std::string& param, const TypeNode* node, const ModuleScope* ns)
+    {
+        ScopeGuard guard(*this, ns);
+        auto saved_bindings = std::move(m_generics.type_bindings);
+        m_generics.type_bindings.clear();
+        TypeInfo type;
+        try
+        {
+            type = resolve_type(const_cast<TypeNode*>(node));
+        }
+        catch (...)
+        {
+            m_generics.type_bindings = std::move(saved_bindings);
+            throw;
+        }
+        m_generics.type_bindings = std::move(saved_bindings);
+        if (!type.llvm_type->isIntegerTy() || type.function_info || node->pointer_depth > 0)
+            error("Value parameter '" + param + "' must be an integer, bool or enum, not '" + type_display_name(type) + "'", *node);
+        type.is_const = false;
+        return type;
+    }
+
+    std::string coerce_generic_args(
+        const std::string& name,
+        const std::vector<std::string>& params,
+        const std::vector<std::unique_ptr<TypeNode>>& value_types,
+        const ModuleScope* ns,
+        std::vector<TypeInfo>& args
+    )
+    {
+        for (size_t i = 0; i < params.size() && i < args.size(); i++)
+        {
+            TypeInfo& arg = args[i];
+            if (!value_types[i])
+            {
+                if (arg.generic_value)
+                    return "'" + name + "' expects a type for " + params[i] + ", got the value " + generic_value_text(arg);
+                continue;
+            }
+
+            TypeInfo param = resolve_value_param_type(params[i], value_types[i].get(), ns);
+            const std::string param_type = type_node_text(value_types[i].get());
+            const std::string param_text = param_type + " " + params[i];
+            if (!arg.generic_value)
+                return "'" + name + "' expects a value for " + param_text + ", got the type " + type_display_name(arg);
+
+            const bool param_bool = param.llvm_type->isIntegerTy(1);
+            const bool arg_bool = arg.llvm_type->isIntegerTy(1);
+            bool matches = param_bool ? arg_bool : !param.enum_name.empty() ? arg.enum_name == param.enum_name
+                                                                        : !arg_bool && arg.enum_name.empty();
+            if (!matches)
+            {
+                TypeInfo arg_type = arg;
+                arg_type.generic_value.reset();
+                std::string arg_text = arg.enum_name.empty() ? type_display_name(arg_type) : strip_own_module(arg.enum_name);
+                return "'" + name + "' expects " + param_text + ", got " + generic_value_text(arg) + " of type " + arg_text;
+            }
+            if (!param_bool && param.enum_name.empty() && !generic_value_fits(arg, param))
+                return "'" + name + "' expects " + param_text + ", but " + generic_value_text(arg) + " does not fit in " + param_type;
+
+            param.generic_value = arg.generic_value;
+            arg = param;
+        }
+        return "";
+    }
+
     std::string instantiate_generic_struct(
         const std::string& name,
         const std::vector<std::unique_ptr<TypeNode>>& arg_nodes,
@@ -2893,11 +3051,12 @@ private:
         const StructDecl* decl = *found;
         if (arg_nodes.size() != decl->generic_params.size())
             error("Generic struct '" + name + "' expects " + std::to_string(decl->generic_params.size())
-                + " type argument(s), got " + std::to_string(arg_nodes.size()), line);
+                + " generic argument(s), got " + std::to_string(arg_nodes.size()), line);
 
-        std::vector<TypeInfo> type_args;
-        for (const auto& arg : arg_nodes)
-            type_args.push_back(resolve_type(arg.get()));
+        std::vector<TypeInfo> type_args = resolve_generic_args(arg_nodes);
+        if (std::string failure = coerce_generic_args(name, decl->generic_params, decl->generic_value_types, decl->ns, type_args);
+            !failure.empty())
+            error(failure, line);
 
         std::string instance_name = key + "<" + mangle_type_args(type_args) + ">";
         if (m_types.structs.find(instance_name) != m_types.structs.end())
@@ -2937,11 +3096,12 @@ private:
         const EnumDecl* decl = *found;
         if (arg_nodes.size() != decl->generic_params.size())
             error("Generic enum '" + name + "' expects " + std::to_string(decl->generic_params.size())
-                + " type argument(s), got " + std::to_string(arg_nodes.size()), line);
+                + " generic argument(s), got " + std::to_string(arg_nodes.size()), line);
 
-        std::vector<TypeInfo> type_args;
-        for (const auto& arg : arg_nodes)
-            type_args.push_back(resolve_type(arg.get()));
+        std::vector<TypeInfo> type_args = resolve_generic_args(arg_nodes);
+        if (std::string failure = coerce_generic_args(name, decl->generic_params, decl->generic_value_types, decl->ns, type_args);
+            !failure.empty())
+            error(failure, line);
 
         std::string instance_name = key + "<" + mangle_type_args(type_args) + ">";
         if (m_types.enums.find(instance_name) != m_types.enums.end())
@@ -2968,6 +3128,8 @@ private:
 
     std::string raw_type_name(const TypeInfo& type) const
     {
+        if (type.generic_value)
+            return generic_value_text(type);
         Type* t = type.llvm_type;
         if (t->isStructTy())
             return struct_name_for(t);
@@ -3022,6 +3184,8 @@ private:
     {
         if (node->is_function_type)
             return "function type";
+        if (node->name.empty())
+            return "value";
 
         std::string text = (node->is_const ? "const " : "") + node->name;
         if (!node->generic_args.empty())
@@ -3033,7 +3197,7 @@ private:
         }
         text += std::string(node->pointer_depth, '*');
         for (int dim : node->array_dimensions)
-            text += dim < 0 ? "[]" : "[" + std::to_string(dim) + "]";
+            text += dim == -1 ? "[]" : dim == -2 ? "[size]" : "[" + std::to_string(dim) + "]";
         return text;
     }
 
@@ -3216,6 +3380,8 @@ private:
 
         if (it->second == arg)
             return true;
+        if (it->second.generic_value || arg.generic_value)
+            return false;
 
         Type* a = it->second.llvm_type;
         Type* b = arg.llvm_type;
@@ -3334,18 +3500,20 @@ private:
             error("'" + id->name + "' is not a generic function", *id);
         const std::vector<const ProcDecl*> templates = *generic_set;
 
+        const std::vector<TypeInfo> explicit_args = resolve_generic_args(id->generic_args);
         std::vector<TypeInfo> type_args;
-        for (const auto& arg : id->generic_args)
-            type_args.push_back(resolve_type(arg.get()));
 
         const ProcDecl* chosen = nullptr;
         for (const ProcDecl* tmpl : templates)
         {
-            if (tmpl->generic_params.size() != type_args.size())
+            if (tmpl->generic_params.size() != explicit_args.size())
+                continue;
+            std::vector<TypeInfo> coerced = explicit_args;
+            if (!coerce_generic_args(id->name, tmpl->generic_params, tmpl->generic_value_types, tmpl->ns, coerced).empty())
                 continue;
 
             if (expected_type && expected_type->function_info &&
-                !signatures_conflict(resolve_generic_signature(tmpl, type_args).param_types,
+                !signatures_conflict(resolve_generic_signature(tmpl, coerced).param_types,
                                     expected_type->function_info->param_types))
                 continue;
 
@@ -3353,6 +3521,7 @@ private:
                 error("'" + id->name + "' is overloaded; an explicit target type is needed to select "
                     "which overload to use as a value", *id);
             chosen = tmpl;
+            type_args = std::move(coerced);
         }
 
         if (!chosen)
@@ -4440,6 +4609,8 @@ private:
     {
         if (auto* id = dynamic_cast<Identifier*>(node))
         {
+            if (!is_local_variable(id->name) && generic_value_binding(id->name))
+                error("'" + id->name + "' is a generic value: it cannot be assigned or have its address taken", *id);
             Variable var = lookup_variable(id->name, *id);
             TypeInfo type = var.type;
             type.is_const = var.is_const;
@@ -4542,6 +4713,9 @@ private:
                 return make_function_value(instantiate_generic_function_value(id, expected_type), expected_type, *id);
 
             bool is_local = is_local_variable(id->name);
+            if (!is_local)
+                if (const TypeInfo* bound = generic_value_binding(id->name))
+                    return generic_value_constant(*bound);
             if (!is_local)
                 if (const FunctionInfo* chosen = pick_function_value_overload(id->name, expected_type, *id))
                     return make_function_value(*chosen, expected_type, *id);
@@ -4923,12 +5097,13 @@ private:
                             }
                         if (matches == 1)
                         {
-                            std::vector<TypeInfo> type_args;
-                            for (const auto& arg : ident->generic_args)
-                                type_args.push_back(resolve_type(arg.get()));
+                            std::vector<TypeInfo> type_args = resolve_generic_args(ident->generic_args);
                             ScopeGuard guard(*this, only->ns);
-                            explicit_params = resolve_generic_signature(only, type_args).param_types;
-                            params = &explicit_params;
+                            if (coerce_generic_args(ident->name, only->generic_params, only->generic_value_types, only->ns, type_args).empty())
+                            {
+                                explicit_params = resolve_generic_signature(only, type_args).param_types;
+                                params = &explicit_params;
+                            }
                         }
                     }
                 }
@@ -5937,21 +6112,16 @@ private:
         return std::nullopt;
     }
 
-    void resolve_array_dims(TypeNode* node)
+    uint64_t evaluate_array_size(ExprNode* expr, const TypeNode& node)
     {
-        for (size_t i = 0; i < node->array_dimensions.size(); i++)
-        {
-            if (node->array_dimensions[i] != -2)
-                continue;
-            TypedValue size = evaluate_constant_expr(node->dimension_exprs[i].get());
-            auto* constant = llvm::dyn_cast<ConstantInt>(size.value);
-            if (!constant)
-                error("Array size must be a constant integer", *node);
-            int64_t value = size.type.is_unsigned ? (int64_t)constant->getZExtValue() : constant->getSExtValue();
-            if (value < 0 || value > INT32_MAX)
-                error("Array size must be between 0 and " + std::to_string(INT32_MAX) + ", got " + std::to_string(value), *node);
-            node->array_dimensions[i] = (int)value;
-        }
+        TypedValue size = evaluate_constant_expr(expr);
+        auto* constant = llvm::dyn_cast<ConstantInt>(size.value);
+        if (!constant)
+            error("Array size must be a constant integer", node);
+        int64_t value = size.type.is_unsigned ? (int64_t)constant->getZExtValue() : constant->getSExtValue();
+        if (value < 0 || value > INT32_MAX)
+            error("Array size must be between 0 and " + std::to_string(INT32_MAX) + ", got " + std::to_string(value), node);
+        return (uint64_t)value;
     }
 
     TypeInfo resolve_type(TypeNode* node)
@@ -5991,12 +6161,17 @@ private:
         pointer.pointee_volatile.insert(pointer.pointee_volatile.end(), target.pointee_volatile.begin(), target.pointee_volatile.end());
     }
 
-    std::vector<uint64_t> array_dims(const TypeNode* node)
+    std::vector<uint64_t> array_dims(TypeNode* node)
     {
         std::vector<uint64_t> dims;
         for (size_t i = 0; i < node->array_dimensions.size(); i++)
         {
             int dim = node->array_dimensions[i];
+            if (dim == -2)
+            {
+                dims.push_back(evaluate_array_size(node->dimension_exprs[i].get(), *node));
+                continue;
+            }
             if (dim == -1)
             {
                 if (node != m_flexible_field || i + 1 != node->array_dimensions.size())
@@ -6011,7 +6186,6 @@ private:
 
     TypeInfo resolve_type_base(TypeNode* node)
     {
-        resolve_array_dims(node);
         if (node->is_function_type)
         {
             TypeInfo return_type = resolve_return_type(node->return_type.get());
@@ -6133,6 +6307,8 @@ private:
             auto binding_it = m_generics.type_bindings.find(node->name);
             if (binding_it != m_generics.type_bindings.end())
             {
+                if (binding_it->second.generic_value)
+                    error("'" + node->name + "' is a value parameter, not a type", *node);
                 TypeInfo bound = apply_pointer_depth(binding_it->second, node);
                 if (node->is_const)
                     bound.is_const = true;
