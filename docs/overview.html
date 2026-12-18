@@ -520,7 +520,7 @@ something else</pre></div>
 <ul><li><code>..i32 numbers</code> takes any number of <code>i32</code>s. Inside the function, <code>numbers.len</code> is the count and <code>numbers[i]</code> is each value.</li><li><code>..any args</code> accepts values of any type. This is how <code>println</code> itself works.</li><li><code>..args</code> passes them all on to another function, as <code>log</code> does with <code>println</code>.</li><li>An <code>any</code> remembers its type: <code>typeof(value)</code> tells you which one, and <code>cast(T) value</code> gets the value back.</li></ul>
 <h3 id="looking-inside-types">Looking inside types <a class="anchor" href="#looking-inside-types">#</a></h3>
 <p><code>typeinfo(T)</code> describes a type while the program runs: its name, size and what it is made of. It takes a type, a <code>typeid</code> or an <code>any</code>. For the type of any other value, write <code>typeinfo(typeof(x))</code>. This is also how <code>println</code> prints structs and enums.</p>
-<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using core.reflect as reflect;
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.reflect as reflect;
 
 struct Player
 {
@@ -561,8 +561,8 @@ Player is 16 bytes</pre></div>
 <ul><li><code>typeinfo</code> gives a <code>TypeInfo*</code> with <code>id</code>, <code>name</code>, <code>size</code>, <code>align</code> and <code>kind</code>. <code>kind</code> is an enum that holds data, so <code>match</code> or <code>is</code> takes it apart: <code>Void</code>, <code>Bool</code>, <code>Integer(signed)</code>, <code>Float</code>, <code>Pointer(elem)</code>, <code>Array(elem, count)</code>, <code>Pack(elem)</code>, <code>Struct(fields, count, packed)</code>, <code>Enum(base, values, count, tag_offset)</code>, <code>Function(ret, params, count)</code> and <code>Any</code>.</li><li>A <code>StructField</code> has a <code>name</code>, a <code>type</code>, its byte <code>offset</code> and the text of its <code>@tag</code> (or <code>null</code>). An <code>EnumValue</code> has a <code>name</code>, its <code>tag</code> number, and <code>fields</code> and <code>count</code> for the data it holds. Their offsets count from the start of the enum.</li><li>The <code>core.reflect</code> module has helpers: <code>field_value</code> gives a field of a value as an <code>any</code>, <code>find_field</code> looks a field up by name, and <code>enum_tag</code> and <code>enum_value</code> tell you which value an enum holds.</li><li>Enums have their own <code>typeid</code>, so <code>typeof(Color.Red)</code> is <code>Color</code>, not <code>i32</code>, and they print by name. Write <code>cast(i32) color</code> to get the number.</li></ul>
 <h2 id="10-lists-maps-and-strings"><span class="num">10.</span><span>Lists, maps and strings</span> <a class="anchor" href="#10-lists-maps-and-strings">#</a></h2>
 <p>The <code>core</code> library has the basics you'll want in every program.</p>
-<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using core.containers as *;
-using core.string as string;
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.containers as *;
+import core.string as string;
 
 pub i32 main()
 {
@@ -610,11 +610,11 @@ evens: 0 2 4 6 8
 <p>Nothing in <code>string</code> allocates behind your back. Functions that produce text either append to a <code>Builder</code>, which grows on the heap until you call <code>builder_destroy</code>, or write into a buffer you pass with its size. <code>format</code> has both overloads: <code>format(&amp;b, fmt, ...)</code> appends, and <code>format(buf, size, fmt, ...)</code> fills the buffer, cuts the text short if it doesn't fit and returns the length the whole text needs, like <code>snprintf</code>. <code>string.builder_from(buf, size)</code> makes a builder over your own buffer, so every <code>write_</code> function works without allocating.</p>
 <p>A <code>HashMap</code> has no fixed order, so the words may print in a different order. If you need sorted keys, use <code>Map</code> instead.</p>
 <p>To use your own struct as a key, declare <code>pub u64 hash(Key k)</code> and <code>pub bool equal(Key a, Key b)</code> in the same file as the struct. For a <code>Map</code>, declare <code>pub i32 compare(Key a, Key b)</code> there. If the struct comes from a library, declare them in the file that uses the map.</p>
-<table><thead><tr><th>You want</th><th>Use</th></tr></thead><tbody><tr><td>A growable array</td><td><code>List&lt;T&gt;</code>: <code>list_push</code>, <code>list_pop</code>, <code>list_insert</code>, <code>list_remove_at</code>, and <code>list.data[i]</code> to read or write</td></tr><tr><td>Key → value lookup</td><td><code>HashMap&lt;K, V&gt;</code>: <code>hash_map_set</code>, <code>hash_map_get</code>, <code>hash_map_remove</code>, <code>hash_map_next</code></td></tr><tr><td>Key → value, sorted</td><td><code>Map&lt;K, V&gt;</code>: the same functions with a <code>map_</code> prefix</td></tr><tr><td>Text helpers</td><td><code>string.equal</code>, <code>has_prefix</code>, <code>contains</code>, <code>index</code>, <code>copy</code>, <code>format</code> into a buffer</td></tr><tr><td>Build up a string</td><td><code>string.Builder</code> with <code>write_string</code>, <code>write_int</code>, <code>format</code>, ...</td></tr><tr><td>Files and folders</td><td><code>filesystem.read_file</code>, <code>write_file</code>, <code>exists</code>, <code>dir_open</code>, <code>path_join</code>, ... (<code>using filesystem;</code>)</td></tr><tr><td>Vectors, matrices, random numbers</td><td><code>math.Vec2</code>, <code>Vec3</code>, <code>Mat4</code>, <code>random_range</code>, <code>random_seed</code>, <code>lerp</code>, <code>clamp</code>, ... (<code>using math;</code>)</td></tr><tr><td>Threads and locks</td><td><code>threading.spawn</code>, <code>join</code>, <code>Mutex</code>, <code>Cond</code>, <code>Pool</code>, <code>WaitGroup</code>, ... (<code>using threading;</code>)</td></tr><tr><td>TCP, UDP and name lookup</td><td><code>net.tcp_connect</code>, <code>tcp_listen</code>, <code>accept</code>, <code>send_all</code>, <code>recv</code>, <code>udp_open</code>, <code>resolve</code>, <code>poll</code>, ... (<code>using net;</code>)</td></tr></tbody></table>
+<table><thead><tr><th>You want</th><th>Use</th></tr></thead><tbody><tr><td>A growable array</td><td><code>List&lt;T&gt;</code>: <code>list_push</code>, <code>list_pop</code>, <code>list_insert</code>, <code>list_remove_at</code>, and <code>list.data[i]</code> to read or write</td></tr><tr><td>Key → value lookup</td><td><code>HashMap&lt;K, V&gt;</code>: <code>hash_map_set</code>, <code>hash_map_get</code>, <code>hash_map_remove</code>, <code>hash_map_next</code></td></tr><tr><td>Key → value, sorted</td><td><code>Map&lt;K, V&gt;</code>: the same functions with a <code>map_</code> prefix</td></tr><tr><td>Text helpers</td><td><code>string.equal</code>, <code>has_prefix</code>, <code>contains</code>, <code>index</code>, <code>copy</code>, <code>format</code> into a buffer</td></tr><tr><td>Build up a string</td><td><code>string.Builder</code> with <code>write_string</code>, <code>write_int</code>, <code>format</code>, ...</td></tr><tr><td>Files and folders</td><td><code>filesystem.read_file</code>, <code>write_file</code>, <code>exists</code>, <code>dir_open</code>, <code>path_join</code>, ... (<code>import filesystem;</code>)</td></tr><tr><td>Vectors, matrices, random numbers</td><td><code>math.Vec2</code>, <code>Vec3</code>, <code>Mat4</code>, <code>random_range</code>, <code>random_seed</code>, <code>lerp</code>, <code>clamp</code>, ... (<code>import math;</code>)</td></tr><tr><td>Threads and locks</td><td><code>threading.spawn</code>, <code>join</code>, <code>Mutex</code>, <code>Cond</code>, <code>Pool</code>, <code>WaitGroup</code>, ... (<code>import threading;</code>)</td></tr><tr><td>TCP, UDP and name lookup</td><td><code>net.tcp_connect</code>, <code>tcp_listen</code>, <code>accept</code>, <code>send_all</code>, <code>recv</code>, <code>udp_open</code>, <code>resolve</code>, <code>poll</code>, ... (<code>import net;</code>)</td></tr></tbody></table>
 <h2 id="11-modules-and-files"><span class="num">11.</span><span>Modules and files</span> <a class="anchor" href="#11-modules-and-files">#</a></h2>
 <p>Every file is its own <strong>module</strong>, named by where it is in the folder you compile. With <code>floof src -o zoo</code>, the file <code>src/zoo/cat.floof</code> is the module <code>zoo.cat</code>, and <code>src/util.floof</code> is <code>util</code>. There is nothing to declare.</p>
 <div class="file-label">src/zoo/cat.floof</div>
-<div class="code-block"><div class="code-head"><span class="label">src/zoo/cat.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using zoo.visits;
+<div class="code-block"><div class="code-head"><span class="label">src/zoo/cat.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import zoo.visits;
 
 pub struct Cat
 {
@@ -639,9 +639,9 @@ pub i32 total() { return visits; }</code></pre></div>
     println("=== {} ===", title);
 }</code></pre></div>
 <div class="file-label">src/main.floof</div>
-<div class="code-block"><div class="code-head"><span class="label">src/main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using zoo.cat;
-using zoo.visits as visits;
-using util as *;
+<div class="code-block"><div class="code-head"><span class="label">src/main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import zoo.cat;
+import zoo.visits as visits;
+import util as *;
 
 pub i32 main()
 {
@@ -656,7 +656,7 @@ pub i32 main()
 Tom says meow (9 lives left)
 1 visit</pre></div>
 <p>How it fits together:</p>
-<ul><li>A folder becomes a dot: <code>game/shop.floof</code> is <code>game.shop</code>. A file passed on its own (<code>floof shop.floof</code>) is just <code>shop</code>.</li><li>Other files only see what a file marks <code>pub</code>.</li><li><code>using zoo.cat;</code> lets you use the module by its full name: <code>zoo.cat.Cat</code>, <code>zoo.cat.speak</code>.</li><li><code>using zoo.visits as visits;</code> gives it a shorter name to write: <code>visits.total()</code>.</li><li><code>using util as *;</code> drops the prefix, so you can write <code>banner(...)</code> directly. If two of these modules have the same name, you have to write it with the prefix.</li><li>A file's <code>using</code> lines are its own. If its functions and structs use types from another module, you can use those values without importing that module; you only need its <code>using</code> to write its names yourself.</li><li><code>pub using engine.gfx as *;</code> passes an import on: files that use this one get it too, written the same way. It is handy for a file that bundles several modules. Your own <code>using</code> lines and names come first if there is a clash.</li><li>Two files can use each other.</li><li><code>using</code> lines go at the top of the file.</li><li>The standard library works the same way: <code>using core.string;</code>, <code>using libc.stdio;</code>, <code>using vendor.raylib;</code>.</li></ul>
+<ul><li>A folder becomes a dot: <code>game/shop.floof</code> is <code>game.shop</code>. A file passed on its own (<code>floof shop.floof</code>) is just <code>shop</code>.</li><li>Other files only see what a file marks <code>pub</code>.</li><li><code>import zoo.cat;</code> lets you use the module by its full name: <code>zoo.cat.Cat</code>, <code>zoo.cat.speak</code>.</li><li><code>import zoo.visits as visits;</code> gives it a shorter name to write: <code>visits.total()</code>.</li><li><code>import util as *;</code> drops the prefix, so you can write <code>banner(...)</code> directly. If two of these modules have the same name, you have to write it with the prefix.</li><li>A file's <code>import</code> lines are its own. If its functions and structs use types from another module, you can use those values without importing that module; you only need its <code>import</code> to write its names yourself.</li><li><code>pub import engine.gfx as *;</code> passes an import on: files that use this one get it too, written the same way. It is handy for a file that bundles several modules. Your own <code>import</code> lines and names come first if there is a clash.</li><li>Two files can use each other.</li><li><code>import</code> lines go at the top of the file.</li><li>The standard library works the same way: <code>import core.string;</code>, <code>import libc.stdio;</code>, <code>import vendor.raylib;</code>.</li></ul>
 <h2 id="12-calling-c"><span class="num">12.</span><span>Calling C</span> <a class="anchor" href="#12-calling-c">#</a></h2>
 <p>You can declare any C function with <code>extern</code> and call it:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">extern i32 puts(const char* s);
@@ -676,7 +676,7 @@ abs(-7) = 7</pre></div>
 <ul><li>C global variables are declared the same way, without a value: <code>extern void* stdout;</code>.</li><li>If the C function passes or returns <strong>structs by value</strong>, write <code>extern "C"</code>. That makes Floof use the C rules for structs.</li><li>To link a C library, add <code>require "name";</code> at the top of the file. Floof passes it to the linker as <code>-lname</code>, but only if that file is actually used.</li></ul>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">require "sqlite3";</code></pre></div>
 <p>The standard library already declares most of libc for you, in modules named after the C headers, like <code>libc.string</code>:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using libc.string;
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import libc.string;
 usize n = libc.string.strlen("hello");</code></pre></div>
 <p>A few things help when you mirror C code. <code>sizeof</code> takes a type or a value: <code>sizeof(Header)</code>, <code>sizeof(headers)</code>, <code>sizeof(headers[0])</code>. It never runs the value, it only looks at its type. <code>static_assert</code> stops the build when a constant condition is false, which is a cheap way to check that a struct matches its C layout. It works at the top of a file and inside functions. A global can start out pointing at another global (<code>Header* first = &amp;headers[0];</code>), and a <code>void*</code> from <code>dlsym</code> or <code>GetProcAddress</code> becomes a function pointer with an explicit cast:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">extern void* dlsym(void* handle, const char* name);
@@ -704,8 +704,8 @@ pub i32 main()
 32 headers, 160 bytes</pre></div>
 <h2 id="13-making-a-game-with-raylib"><span class="num">13.</span><span>Making a game with raylib</span> <a class="anchor" href="#13-making-a-game-with-raylib">#</a></h2>
 <p>The <code>vendor</code> library has ready-made bindings for <strong>raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui</strong>, the <strong>stb</strong> libraries and <strong>Magma</strong> (<code>mgapp</code> for windows and input, <code>mgfx</code> for graphics). Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:</p>
-<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using vendor.raylib as *;
-using core.containers as *;
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import vendor.raylib as *;
+import core.containers as *;
 
 struct Ball
 {
@@ -825,11 +825,11 @@ floof mygame extra.o                  # other files go straight to the linker</c
 <p>For editor support, run <code>floof lsp</code> as a language server. <code>extensions/floof-lang-syntax</code> contains a VS Code extension. The server treats each workspace folder as one program; set <code>floof.defines</code> to the <code>-D</code> flags you build with.</p>
 <h2 id="cheat-sheet"><span>Cheat sheet</span> <a class="anchor" href="#cheat-sheet">#</a></h2>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">// modules
-using game.shop;                    game.shop.open();    // game/shop.floof
-using core.math as math;                         math.Vec2 v;
-using core.math as m;                    m.Vec2 v;
-using core.math as *;                    Vec2 v;
-pub using core.math;                and for files that use this one
+import game.shop;                   game.shop.open();    // game/shop.floof
+import core.math as math;           math.Vec2 v;
+import core.math as m;              m.Vec2 v;
+import core.math as *;              Vec2 v;
+pub import core.math;               and for files that import this one
 
 // declarations
 i32 x = 5;                          const f32 PI = 3.14;

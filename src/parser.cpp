@@ -825,7 +825,7 @@ public:
             }, [&](const UsingDecl& use, const std::string& alias, const std::string& a, const std::string& b) {
                 throw diag::Error("'" + alias + "' could be module '" + a + "' or '" + b + "'", use, name)
                     .with_label("brings in another '" + alias + "'")
-                    .with_help("choose one with 'using " + a + " as " + alias + ";' in this file");
+                    .with_help("choose one with 'import " + a + " as " + alias + ";' in this file");
             });
 
             for (auto& decl : module->globals)
@@ -911,7 +911,7 @@ private:
     [[noreturn]] void fail_not_imported(const std::string& module, const SrcLoc& at) const
     {
         throw diag::Error("Module '" + module + "' is not imported", at, *m_unit_name)
-            .with_help(m_available.count(module) ? "add 'using " + module + ";' at the top of the file"
+            .with_help(m_available.count(module) ? "add 'import " + module + ";' at the top of the file"
                                                  : unknown_module_help(module));
     }
 
@@ -919,10 +919,10 @@ private:
     {
         for (const auto& module : m_available)
             if (module.size() > name.size() && module.compare(module.size() - name.size() - 1, std::string::npos, "." + name) == 0)
-                return "did you mean 'using " + module + ";'?";
+                return "did you mean 'import " + module + ";'?";
         for (const auto& module : m_available)
             if (module.rfind(name + ".", 0) == 0)
-                return "'" + name + "' is a folder; name a module in it, such as 'using " + module + ";'";
+                return "'" + name + "' is a folder; name a module in it, such as 'import " + module + ";'";
         std::string hint = diag::did_you_mean(name, m_available);
         std::string path = name;
         std::replace(path.begin(), path.end(), '.', '/');
@@ -1235,7 +1235,7 @@ public:
 
     std::string parse_module_name(void)
     {
-        expect(TokenType_Identifier, "Expected module name after 'using'");
+        expect(TokenType_Identifier, "Expected module name after 'import'");
         std::string name = m_last.value;
         while (match('.'))
         {
@@ -1265,8 +1265,8 @@ public:
         auto use = std::make_unique<UsingDecl>();
         mark(*use, line);
         if (check(TokenType_Identifier) && m_current.value == "namespace" && peek_is(TokenType_Identifier))
-            fail("Namespaces were replaced by modules: write 'using m;' to use a module as 'm.name', "
-                 "or 'using m as *;' to use its names directly", line);
+            fail("Namespaces were replaced by modules: write 'import m;' to use a module as 'm.name', "
+                 "or 'import m as *;' to use its names directly", line);
         use->name = parse_module_name();
         mark(*use, m_last);
 
@@ -1282,7 +1282,7 @@ public:
         }
         else
             use->alias = use->name;
-        expect(';', "Expected ';' after using declaration");
+        expect(';', "Expected ';' after import declaration");
 
         if (use->alias == "*")
         {
@@ -1293,10 +1293,16 @@ public:
         {
             auto [it, inserted] = m_ns->aliases.emplace(use->alias, use->name);
             if (!inserted && it->second != use->name)
-                fail("'" + use->alias + "' already refers to module '" + it->second + "'; pick another name with 'using " +
+                fail("'" + use->alias + "' already refers to module '" + it->second + "'; pick another name with 'import " +
                      use->name + " as name;'", line);
         }
         module.usings.push_back(std::move(use));
+    }
+
+    void reject_using(void)
+    {
+        if (check(TokenType_Identifier) && m_current.value == "using" && peek_is(TokenType_Identifier))
+            fail_here("'using' was renamed to 'import'", "write 'import' in its place, e.g. 'import core.string;'");
     }
 
     void parse_top_level(ModuleAST& module_ref)
@@ -1323,6 +1329,7 @@ public:
         {
             Token decl_line = m_current;
             const bool is_pub = match("pub");
+            reject_using();
             const bool is_extern = match("extern");
             bool is_c_abi = false;
             if (is_extern && match(TokenType_String))
@@ -1353,7 +1360,7 @@ public:
                 def->is_pub = is_pub;
                 module->attrdefs.push_back(std::move(def));
             }
-            else if (match("using"))
+            else if (match("import"))
             {
                 parse_using(*module, decl_line);
                 module->usings.back()->is_pub = is_pub;
@@ -2189,8 +2196,9 @@ public:
     {
         Token stmt_line = m_current;
 
-        if (check(TokenType_Identifier) && m_current.value == "using" && peek_is(TokenType_Identifier))
-            fail("'using' goes at the top of the file, after the module declaration", stmt_line);
+        if (check(TokenType_Identifier) && m_current.value == "import" && peek_is(TokenType_Identifier))
+            fail("'import' goes at the top of the file", stmt_line);
+        reject_using();
 
         if (check(TokenType_Identifier) && m_current.value == "static_assert" && peek_is('('))
         {
@@ -2718,7 +2726,7 @@ private:
     {
         static const std::set<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "static_assert",
-            "new", "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "struct",
+            "new", "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "import", "struct",
             "enum", "pub", "extern", "typename", "attrdef", "require"
         };
         return words.count(word) > 0;

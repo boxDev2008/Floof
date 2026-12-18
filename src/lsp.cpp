@@ -2437,7 +2437,7 @@ private:
     {
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "new", "free",
-            "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "as", "struct", "enum", "pub",
+            "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "import", "as", "struct", "enum", "pub",
             "extern", "typename", "attrdef", "require", "const", "volatile",
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange", "atomic_add", "atomic_sub",
             "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"
@@ -2516,7 +2516,7 @@ private:
             int k = ti;
             while (k >= 2 && f.tokens[k - 1].type == '.' && f.tokens[k - 2].type == TokenType_Identifier)
                 k -= 2;
-            if (k >= 1 && f.tokens[k - 1].type == TokenType_Identifier && f.tokens[k - 1].value == "using" && c.project)
+            if (k >= 1 && f.tokens[k - 1].type == TokenType_Identifier && f.tokens[k - 1].value == "import" && c.project)
             {
                 std::string mod;
                 for (int i = k; i < (int)f.tokens.size() && f.tokens[i].type != ';' && f.tokens[i].value != "as"; i++)
@@ -2762,7 +2762,7 @@ private:
         int k = end - 1;
         while (k >= 1 && f.tokens[k].type == '.' && f.tokens[k - 1].type == TokenType_Identifier)
             k -= 2;
-        if (k >= 0 && f.tokens[k].type == TokenType_Identifier && f.tokens[k].value == "using")
+        if (k >= 0 && f.tokens[k].type == TokenType_Identifier && f.tokens[k].value == "import")
         {
             std::string typed;
             for (int i = k + 1; i < end; i++)

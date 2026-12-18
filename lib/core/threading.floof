@@ -1,10 +1,10 @@
-using libc.errno;
-using libc.pthread;
-using libc.sched;
-using libc.sys.syscall;
-using libc.time;
-using libc.unistd;
-using libc.windows;
+import libc.errno;
+import libc.pthread;
+import libc.sched;
+import libc.sys.syscall;
+import libc.time;
+import libc.unistd;
+import libc.windows;
 
 // A running thread. `handle` is null if it failed to start.
 pub struct Thread

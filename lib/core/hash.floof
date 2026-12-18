@@ -1,4 +1,4 @@
-using libc.string;
+import libc.string;
 
 // Hash used by HashMap. For your own key types, declare a `pub` overload next to the type.
 pub u64 hash<T: integer>(T x)

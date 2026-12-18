@@ -1,6 +1,6 @@
-using libc.stdio;
-using libc.stdlib;
-using libc.string;
+import libc.stdio;
+import libc.stdlib;
+import libc.string;
 
 pub bool equal(const char* a, const char* b)
 {

@@ -616,20 +616,20 @@ private:
                 if (*entry.module != module)
                     continue;
                 if (!imported)
-                    return "add 'using " + module + ";' at the top of the file";
+                    return "add 'import " + module + ";' at the top of the file";
                 if (!member.empty() && key == module + "." + member && !entry.is_pub)
                     return "'" + member + "' is not pub in module '" + module + "'; mark it 'pub' to use it here";
             }
 
         if (known.empty() && prefix.find('.') != std::string::npos)
-            return "add 'using " + prefix + ";' at the top of the file";
+            return "add 'import " + prefix + ";' at the top of the file";
 
         if (dot == std::string::npos)
             for (const auto& [use, target] : m_ns->all_aliases())
                 if (auto it = m_imports.decl_index.find(target + "." + name); it != m_imports.decl_index.end())
                     for (const auto& entry : it->second)
                         if (entry.is_pub)
-                            return "did you mean '" + use + "." + name + "'? Write 'using " + target +
+                            return "did you mean '" + use + "." + name + "'? Write 'import " + target +
                                    " as *;' to use it without the prefix";
         return "";
     }
@@ -6126,7 +6126,7 @@ private:
         if (size_t dot = node->name.rfind('.'); dot != std::string::npos)
             if (const std::string module = node->name.substr(0, dot); m_ns->module_called(module).empty())
                 throw make_error("Unknown type '" + node->name + "'", *node).with_label("module '" + module + "' is not imported")
-                    .with_help("add 'using " + module + ";' at the top of the file");
+                    .with_help("add 'import " + module + ";' at the top of the file");
 
         if (node->generic_args.empty())
         {

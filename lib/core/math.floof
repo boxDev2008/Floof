@@ -1,6 +1,6 @@
-using libc.math;
-using libc.sys.random;
-using libc.windows;
+import libc.math;
+import libc.sys.random;
+import libc.windows;
 
 require "bcrypt" @feat(WIN32);
 

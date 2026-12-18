@@ -1,10 +1,10 @@
-using libc.errno;
-using libc.fcntl;
-using libc.socket;
-using libc.stdio;
-using libc.stdlib;
-using libc.string;
-using libc.unistd;
+import libc.errno;
+import libc.fcntl;
+import libc.socket;
+import libc.stdio;
+import libc.stdlib;
+import libc.string;
+import libc.unistd;
 
 // Why the last failed call on this thread failed, see `last_error`.
 pub enum Error
