@@ -80,7 +80,7 @@ namespace driver
 
         void build(void)
         {
-            const llvm::Triple triple = target::resolve_triple(m_options.target);
+            const llvm::Triple triple = target::resolve_triple(m_options.target, m_options.arch);
             resolve_output_path(triple);
 
             std::cout << console::BCYAN << "Building " << console::BOLD << m_options.output.string() << console::RESET << "...\n\n";
@@ -88,7 +88,7 @@ namespace driver
 
             if (m_options.debug)
                 m_options.flags.insert("DEBUG");
-            m_machine = target::make_machine(m_options.opt, triple);
+            m_machine = target::make_machine(m_options.opt, triple, m_options.cpu);
             target::add_flags(m_options.flags, m_machine->getTargetTriple());
 
             if (stdlib::root().empty())

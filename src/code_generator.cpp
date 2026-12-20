@@ -2343,7 +2343,9 @@ private:
     CallingConv::ID proc_call_conv(const ProcDecl* proc)
     {
         const AttributeNode* cc = find_attribute(proc->attributes, "callconv");
-        return cc ? resolve_call_conv(cc->args[0].value) : CallingConv::C;
+        if (!cc || !m_module->getTargetTriple().isX86())
+            return CallingConv::C;
+        return resolve_call_conv(cc->args[0].value);
     }
 
     cabi::FunctionAbi lower_extern_signature(

@@ -76,8 +76,9 @@ namespace linker
         for (const auto& p : job.library_paths)
             args.push_back("-L" + p);
         args.push_back("-L" + sysroot.string());
-        for (const auto& d : system_lib_dirs(job.triple))
-            args.push_back("-L" + d.string());
+        if (job.triple.getArch() == llvm::Triple(llvm::sys::getDefaultTargetTriple()).getArch())
+            for (const auto& d : system_lib_dirs(job.triple))
+                args.push_back("-L" + d.string());
 
         for (const auto& i : job.inputs)
             args.push_back(i.string());
@@ -93,11 +94,12 @@ namespace linker
 
     inline std::vector<std::string> mingw_args(const Job& job)
     {
-        if (job.triple.getArch() != llvm::Triple::x86_64)
+        const bool arm64 = job.triple.getArch() == llvm::Triple::aarch64;
+        if (!arm64 && job.triple.getArch() != llvm::Triple::x86_64)
             throw std::runtime_error("Linking is not supported for " + job.triple.str());
         const fs::path runtime = runtime_file(job, "crt2.o").parent_path();
 
-        std::vector<std::string> args = {"ld.lld", "-m", "i386pep", "-o", job.output.string(),
+        std::vector<std::string> args = {"ld.lld", "-m", arm64 ? "arm64pe" : "i386pep", "-o", job.output.string(),
                                          (runtime / "crt2.o").string(), (runtime / "crtbegin.o").string()};
         for (const auto& p : job.library_paths)
             args.push_back("-L" + p);
@@ -108,9 +110,13 @@ namespace linker
         for (const auto& l : job.libraries)
             args.push_back("-l" + l);
 
-        for (const char* lib : {"mingw32", "gcc", "gcc_eh", "moldname", "mingwex", "msvcrt", "kernel32",
-                                "pthread", "advapi32", "shell32", "user32"})
-            args.push_back(std::string("-l") + lib);
+        const std::vector<std::string> runtime_libs = arm64
+            ? std::vector<std::string>{"mingw32", "clang_rt.builtins", "moldname", "mingwex", "msvcrt", "kernel32",
+                                       "pthread", "advapi32", "shell32", "user32", "clang_rt.builtins"}
+            : std::vector<std::string>{"mingw32", "gcc", "gcc_eh", "moldname", "mingwex", "msvcrt", "kernel32",
+                                       "pthread", "advapi32", "shell32", "user32"};
+        for (const auto& lib : runtime_libs)
+            args.push_back("-l" + lib);
         args.push_back((runtime / "crtend.o").string());
         return args;
     }

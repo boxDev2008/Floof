@@ -65,17 +65,85 @@ namespace target
         return host;
     }
 
-    inline llvm::Triple resolve_triple(const std::string& name)
+    inline llvm::Triple::ArchType parse_arch(const std::string& name)
     {
-        if (name.empty())
-            return host_triple();
-        if (name == "linux")
-            return llvm::Triple("x86_64-pc-linux-gnu");
-        if (name == "windows")
-            return llvm::Triple("x86_64-w64-windows-gnu");
-        if (std::count(name.begin(), name.end(), '-') >= 2)
-            return llvm::Triple(llvm::Triple::normalize(name));
-        throw std::runtime_error("Unknown target '" + name + "' (expected linux, windows or an LLVM triple)");
+        if (name == "x64" || name == "x86_64")
+            return llvm::Triple::x86_64;
+        if (name == "arm64" || name == "aarch64")
+            return llvm::Triple::aarch64;
+        if (name == "riscv64")
+            return llvm::Triple::riscv64;
+        throw std::runtime_error("Unknown architecture '" + name + "' (expected x64, arm64 or riscv64)");
+    }
+
+    inline void check_supported(const llvm::Triple& triple)
+    {
+        const llvm::Triple::ArchType arch = triple.getArch();
+        if (arch != llvm::Triple::x86_64 && arch != llvm::Triple::aarch64 && arch != llvm::Triple::riscv64)
+            throw std::runtime_error("Architecture '" + triple.getArchName().str() + "' is not supported (expected x64, arm64 or riscv64)");
+        if (triple.isOSWindows() && arch == llvm::Triple::riscv64)
+            throw std::runtime_error("Windows is only supported on x64 and arm64");
+    }
+
+    inline llvm::Triple resolve_triple(const std::string& os, const std::string& arch)
+    {
+        llvm::Triple triple;
+        if (std::count(os.begin(), os.end(), '-') >= 2)
+        {
+            if (!arch.empty())
+                throw std::runtime_error("--arch cannot be combined with a full LLVM triple in --target");
+            triple = llvm::Triple(llvm::Triple::normalize(os));
+        }
+        else
+        {
+            triple = host_triple();
+            if (os == "linux")
+                triple = llvm::Triple(triple.getArchName().str() + "-pc-linux-gnu");
+            else if (os == "windows")
+                triple = llvm::Triple(triple.getArchName().str() + "-w64-windows-gnu");
+            else if (!os.empty())
+                throw std::runtime_error("Unknown target '" + os + "' (expected linux, windows or an LLVM triple)");
+            if (!arch.empty())
+                triple.setArch(parse_arch(arch));
+        }
+        check_supported(triple);
+        return triple;
+    }
+
+    inline std::string feature_string(const llvm::StringMap<bool>& features)
+    {
+        std::string out;
+        for (const auto& feature : features)
+        {
+            if (!out.empty())
+                out += ",";
+            out += (feature.second ? "+" : "-") + feature.first().str();
+        }
+        return out;
+    }
+
+    struct Cpu
+    {
+        std::string name = "generic";
+        std::string features;
+    };
+
+    inline Cpu resolve_cpu(const std::string& name, const llvm::Triple& triple, const llvm::Target& target)
+    {
+        if ((name.empty() || name == "generic") && triple.getArch() == llvm::Triple::riscv64)
+            return {"generic-rv64", "+m,+a,+f,+d,+c,+zicsr,+zifencei"};
+        if (name.empty() || name == "generic")
+            return {};
+        if (name == "native")
+        {
+            if (triple.getArch() != llvm::Triple(llvm::sys::getDefaultTargetTriple()).getArch())
+                throw std::runtime_error("--cpu native needs --arch to match this machine");
+            return {llvm::sys::getHostCPUName().str(), feature_string(llvm::sys::getHostCPUFeatures())};
+        }
+        std::unique_ptr<llvm::MCSubtargetInfo> info(target.createMCSubtargetInfo(triple, "", ""));
+        if (!info || !info->isCPUStringValid(name))
+            throw std::runtime_error("Unknown CPU '" + name + "' for " + triple.getArchName().str());
+        return {name, triple.getArch() == llvm::Triple::riscv64 ? "+m,+a,+f,+d" : ""};
     }
 
     inline std::string platform_name(const llvm::Triple& triple)
@@ -95,17 +163,24 @@ namespace target
         return os + "-" + arch;
     }
 
-    inline std::unique_ptr<llvm::TargetMachine> make_machine(OptLevel level = OptLevel::None, const llvm::Triple& triple = host_triple())
+    inline std::unique_ptr<llvm::TargetMachine> make_machine(
+        OptLevel level = OptLevel::None,
+        const llvm::Triple& triple = host_triple(),
+        const std::string& cpu_name = ""
+    )
     {
         std::string error;
         const llvm::Target* target = llvm::TargetRegistry::lookupTarget(triple, error);
         if (!target)
             throw std::runtime_error("Target lookup failed: " + error);
 
+        const Cpu cpu = resolve_cpu(cpu_name, triple, *target);
         llvm::TargetOptions opt;
         opt.UseInitArray = triple.isOSBinFormatELF();
+        if (triple.getArch() == llvm::Triple::riscv64)
+            opt.MCOptions.ABIName = "lp64d";
         return std::unique_ptr<llvm::TargetMachine>(target->createTargetMachine(
-            triple, "generic", "", opt,
+            triple, cpu.name, cpu.features, opt,
             llvm::Reloc::PIC_, llvm::CodeModel::Small, code_gen_level(level)));
     }
 

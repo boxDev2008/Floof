@@ -70,7 +70,7 @@ stage() {
     mkdir -p "$OUT/lib/build"
     cp "$ROOT/LICENSE" "$OUT/"
     cp -r "$ROOT/lib/core" "$ROOT/lib/libc" "$ROOT/lib/vendor" "$OUT/lib/"
-    for platform in linux-x64 windows-x64; do
+    for platform in linux-x64 linux-arm64 linux-riscv64 windows-x64 windows-arm64; do
         [ -d "$ROOT/lib/build/$platform/third_party" ] || { echo "missing lib/build/$platform: run tools/thirdparty/build.sh"; exit 1; }
         cp -r "$ROOT/lib/build/$platform" "$OUT/lib/build/"
     done

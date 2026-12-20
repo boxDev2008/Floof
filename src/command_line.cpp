@@ -11,6 +11,8 @@ namespace cli
         std::set<std::string> flags;
         fs::path output;
         std::string target;
+        std::string arch;
+        std::string cpu;
         bool debug = false;
         target::OptLevel opt = target::OptLevel::None;
     };
@@ -24,6 +26,22 @@ namespace cli
         if (name == "aggressive")
             return target::OptLevel::Aggressive;
         throw std::runtime_error("Unknown optimization level '" + name + "' (expected none, minimal or aggressive)");
+    }
+
+    inline bool long_option(int argc, char** argv, int& i, const std::string& name, std::string& out)
+    {
+        const std::string arg = argv[i];
+        if (arg.rfind(name + "=", 0) == 0)
+        {
+            out = arg.substr(name.size() + 1);
+            return true;
+        }
+        if (arg != name)
+            return false;
+        if (i + 1 >= argc)
+            throw std::runtime_error("Missing value after " + name);
+        out = argv[++i];
+        return true;
     }
 
     inline void print_usage(std::ostream& out)
@@ -43,6 +61,8 @@ namespace cli
             << CYAN << "  -g" << RESET        << "              Debug build (also defines DEBUG)\n"
             << CYAN << "  -O <level>" << RESET << "      Optimization: none (default), minimal or aggressive\n"
             << CYAN << "  --target <os>" << RESET << "   Build for linux, windows or an LLVM triple (default: this machine)\n"
+            << CYAN << "  --arch <arch>" << RESET << "   Build for x64, arm64 or riscv64 (default: this machine)\n"
+            << CYAN << "  --cpu <cpu>" << RESET << "     Tune for generic (default), native or a CPU name like znver4\n"
             << CYAN << "  -h, --help" << RESET << "      Show this help\n";
     }
 
@@ -61,15 +81,10 @@ namespace cli
                 return argv[++i];
             };
 
-            if (arg == "--target")
-            {
-                if (i + 1 >= argc)
-                    throw std::runtime_error("Missing value after --target");
-                opt.target = argv[++i];
-            }
-            else if (arg.rfind("--target=", 0) == 0)
-                opt.target = arg.substr(9);
-            else if (arg == "-g")
+            if (long_option(argc, argv, i, "--target", opt.target) || long_option(argc, argv, i, "--arch", opt.arch) ||
+                long_option(argc, argv, i, "--cpu", opt.cpu))
+                continue;
+            if (arg == "-g")
                 opt.debug = true;
             else if (arg.rfind("-O", 0) == 0)
                 opt.opt = parse_opt_level(value("-O"));
