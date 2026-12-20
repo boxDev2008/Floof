@@ -264,6 +264,15 @@ triangle of size 3 has area 3.897</pre></div>
 <p>Enum values are always written with the enum's name: <code>Shape.Circle</code>. You can give them numbers and pick the underlying integer type:</p>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">enum Key : u16 { Space = 32, Escape = 256, Enter }   // Enter is 257</code></pre></div>
 <p><code>match</code> runs exactly one block. Cases don't fall through, and <code>else</code> catches anything left over. It works on enums, integers and characters, and also on types (section 9).</p>
+<p>A case can list several values, separated by commas. It runs when the value is any of them:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">match key
+{
+    'w', 'k' { move(0, -1); }
+    's', 'j' { move(0, 1); }
+    'q', 27  { quit(); }
+    else     { }
+}</code></pre></div>
+<p>A value may appear in only one case. A case with several values can't take data out of an enum (like <code>Shape.Circle(r)</code>); give that value a case of its own.</p>
 <h3 id="enums-that-hold-data">Enums that hold data <a class="anchor" href="#enums-that-hold-data">#</a></h3>
 <p>An enum value can carry values of its own, written like a function's parameters. The names are optional and only document what each value means. <code>match</code> takes them back out: a case like <code>Shape.Circle(r)</code> runs when the value is a circle and puts its radius in a new variable <code>r</code>.</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">struct Vec2

@@ -1618,7 +1618,7 @@ private:
 
     void add_bindings(SourceFile& f, const MatchCase& c, ProcScope& scope, int scope_index)
     {
-        auto* access = dynamic_cast<const MemberAccess*>(c.value.get());
+        auto* access = c.values.empty() ? nullptr : dynamic_cast<const MemberAccess*>(c.values[0].get());
         if (c.has_bindings && access)
             add_bindings(f, access, c.bindings, scope, scope_index);
     }

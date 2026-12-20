@@ -332,7 +332,7 @@ struct EnumDecl : ASTNode
 
 struct MatchCase
 {
-    std::unique_ptr<ExprNode> value;
+    std::vector<std::unique_ptr<ExprNode>> values;
     std::unique_ptr<BlockStmt> body;
     std::vector<std::string> bindings;
     bool has_bindings = false;
@@ -1140,7 +1140,8 @@ private:
             rewrite_expr(s->value);
             for (auto& c : s->cases)
             {
-                rewrite_expr(c->value);
+                for (auto& value : c->values)
+                    rewrite_expr(value);
                 m_locals.emplace_back(c->bindings.begin(), c->bindings.end());
                 rewrite_block(c->body.get());
                 m_locals.pop_back();
@@ -2511,10 +2512,19 @@ public:
             else
             {
                 m_parsing_statement = true;
-                case_stmt->value = parse_expr();
+                do
+                    case_stmt->values.push_back(parse_expr());
+                while (match(','));
                 m_parsing_statement = false;
 
-                auto* call = dynamic_cast<CallExpr*>(case_stmt->value.get());
+                for (const auto& value : case_stmt->values)
+                {
+                    auto* call = dynamic_cast<CallExpr*>(value.get());
+                    if (case_stmt->values.size() > 1 && call && dynamic_cast<MemberAccess*>(call->callee.get()))
+                        fail("A case with several values cannot name what they hold; give it a case of its own", *value);
+                }
+
+                auto* call = dynamic_cast<CallExpr*>(case_stmt->values[0].get());
                 if (call && dynamic_cast<MemberAccess*>(call->callee.get()))
                 {
                     for (const auto& arg : call->args)
@@ -2525,7 +2535,7 @@ public:
                         case_stmt->bindings.push_back(id->name);
                     }
                     case_stmt->has_bindings = true;
-                    case_stmt->value = std::move(call->callee);
+                    case_stmt->values[0] = std::move(call->callee);
                 }
             }
             

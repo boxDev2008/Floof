@@ -4347,6 +4347,7 @@ private:
                 tagged->base_type);
         }
         std::set<std::string> handled;
+        std::set<int64_t> handled_constants;
         
         auto* function = m_builder.GetInsertBlock()->getParent();
         auto* end_bb = BasicBlock::Create(m_context, "match.end", function);
@@ -4398,33 +4399,43 @@ private:
                 : (else_bb ? else_bb : end_bb);
             
             const EnumVariant* variant = nullptr;
-            TypedValue case_value;
-            if (tagged)
+            Value* cond = nullptr;
+            for (const auto& value_node : case_stmt->values)
             {
-                auto* access = dynamic_cast<MemberAccess*>(case_stmt->value.get());
-                TypeInfo tagged_type(tagged->tagged_type, false);
-                if (!access || !names_enum(access) || find_enum_of(access, &tagged_type) != tagged)
-                    error("A case of a match on '" + tagged->short_name + "' must be one of its values, like '" +
-                          tagged->short_name + "." + tagged->order[0] + "'", *case_stmt->value);
-                if (!handled.insert(access->member).second)
-                    error("'" + enum_value_name(access) + "' is handled twice in this match", *case_stmt->value);
-                variant = &tagged->variants.at(access->member);
-                if (case_stmt->has_bindings && case_stmt->bindings.size() != variant->fields.size())
-                    error("'" + enum_value_name(access) + "' holds " + std::to_string(variant->fields.size()) +
-                          " value(s) but the pattern names " + std::to_string(case_stmt->bindings.size()),
-                          *case_stmt->value);
-                case_value = TypedValue(enum_tag(*tagged, access->member), tagged->base_type);
+                TypedValue case_value;
+                if (tagged)
+                {
+                    auto* access = dynamic_cast<MemberAccess*>(value_node.get());
+                    TypeInfo tagged_type(tagged->tagged_type, false);
+                    if (!access || !names_enum(access) || find_enum_of(access, &tagged_type) != tagged)
+                        error("A case of a match on '" + tagged->short_name + "' must be one of its values, like '" +
+                              tagged->short_name + "." + tagged->order[0] + "'", *value_node);
+                    if (!handled.insert(access->member).second)
+                        error("'" + enum_value_name(access) + "' is handled twice in this match", *value_node);
+                    variant = &tagged->variants.at(access->member);
+                    if (case_stmt->has_bindings && case_stmt->bindings.size() != variant->fields.size())
+                        error("'" + enum_value_name(access) + "' holds " + std::to_string(variant->fields.size()) +
+                              " value(s) but the pattern names " + std::to_string(case_stmt->bindings.size()),
+                              *value_node);
+                    case_value = TypedValue(enum_tag(*tagged, access->member), tagged->base_type);
+                }
+                else
+                {
+                    if (case_stmt->has_bindings)
+                        error("Only a value of an enum whose values hold data can be matched with a pattern like "
+                              "'Shape.Circle(radius)'", *value_node);
+                    case_value = evaluate_r_value(value_node.get());
+                    case_value = cast_if_needed(case_value, match_value.type, *value_node);
+                    auto* type_name = dynamic_cast<Identifier*>(value_node.get());
+                    auto* constant = dyn_cast<ConstantInt>(case_value.value);
+                    if (constant && !(type_name && is_type_name(type_name->name)))
+                        if (!handled_constants.insert(constant->getValue().getSExtValue()).second)
+                            error("This value is handled twice in this match", *value_node);
+                }
+
+                auto* same = m_builder.CreateICmpEQ(match_value.value, case_value.value);
+                cond = cond ? m_builder.CreateOr(cond, same) : same;
             }
-            else
-            {
-                if (case_stmt->has_bindings)
-                    error("Only a value of an enum whose values hold data can be matched with a pattern like "
-                          "'Shape.Circle(radius)'", *case_stmt->value);
-                case_value = evaluate_r_value(case_stmt->value.get());
-                case_value = cast_if_needed(case_value, match_value.type, *case_stmt->value);
-            }
-            
-            auto* cond = m_builder.CreateICmpEQ(match_value.value, case_value.value);
             m_builder.CreateCondBr(cond, case_bb, next_case_bb);
             
             m_builder.SetInsertPoint(case_bb);
@@ -4600,7 +4611,7 @@ private:
 
             std::string scoped_name = name + '.' + std::to_string(m_fn.current_scope);
             if (m_fn.locals.count(scoped_name))
-                error("'" + name + "' is declared twice in this match case", *case_stmt->value);
+                error("'" + name + "' is declared twice in this match case", *case_stmt->values[0]);
 
             bind_pattern_name(name, variant.fields[i], m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i),
                             in_place);
