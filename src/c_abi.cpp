@@ -3,7 +3,7 @@ namespace cabi
 
 enum class Flavor { None, SysV, Win64, Aapcs64, Aapcs64Win, RiscV64 };
 
-enum class ArgKind
+enum class ArgumentKind
 {
     Direct,
     Coerce,
@@ -11,37 +11,37 @@ enum class ArgKind
     Ignore,
 };
 
-enum class Ext { None, ZExt, SExt };
+enum class Extension { None, ZExtension, SExtension };
 
-struct ArgInfo
+struct ArgumentInfo
 {
-    ArgKind kind = ArgKind::Direct;
+    ArgumentKind kind = ArgumentKind::Direct;
     llvm::Type* type = nullptr;
     llvm::Type* coerce_type = nullptr;
-    bool byval = false;
+    bool by_value = false;
     uint64_t align = 0;
-    Ext ext = Ext::None;
+    Extension extension = Extension::None;
 };
 
 struct FunctionAbi
 {
-    ArgInfo ret;
-    std::vector<ArgInfo> params;
+    ArgumentInfo return_value;
+    std::vector<ArgumentInfo> parameters;
     llvm::FunctionType* lowered_type = nullptr;
     bool changes_type = false;
 };
 
-struct ParamType
+struct ParameterType
 {
     llvm::Type* type;
     bool is_unsigned;
 };
 
-inline Flavor flavor_for(const llvm::Triple& triple, llvm::CallingConv::ID cc)
+inline Flavor flavor_for(const llvm::Triple& triple, llvm::CallingConv::ID convention)
 {
-    if (cc == llvm::CallingConv::Win64)
+    if (convention == llvm::CallingConv::Win64)
         return Flavor::Win64;
-    if (cc == llvm::CallingConv::X86_64_SysV)
+    if (convention == llvm::CallingConv::X86_64_SysV)
         return Flavor::SysV;
     if (triple.getArch() == llvm::Triple::aarch64)
         return triple.isOSWindows() ? Flavor::Aapcs64Win : Flavor::Aapcs64;
@@ -55,236 +55,293 @@ inline Flavor flavor_for(const llvm::Triple& triple, llvm::CallingConv::ID cc)
 namespace detail
 {
 
+constexpr uint64_t EIGHTBYTE_SIZE = 8;
+constexpr uint64_t MAX_EIGHTBYTES = 2;
+constexpr uint64_t MAX_REGISTER_AGGREGATE_SIZE = EIGHTBYTE_SIZE * MAX_EIGHTBYTES;
+constexpr uint64_t MAX_HOMOGENEOUS_MEMBERS = 4;
+constexpr int SYSV_INTEGER_REGISTERS = 6;
+constexpr int RISCV_INTEGER_REGISTERS = 8;
+constexpr int FLOAT_REGISTERS = 8;
+
 enum Class { NoClass, Integer, SSE, Memory };
 
-inline Class merge(Class a, Class b)
+inline Class merge(Class left, Class right)
 {
-    if (a == b)
-        return a;
-    if (a == NoClass)
-        return b;
-    if (b == NoClass)
-        return a;
-    if (a == Memory || b == Memory)
+    if (left == right)
+        return left;
+    if (left == NoClass)
+        return right;
+    if (right == NoClass)
+        return left;
+    if (left == Memory || right == Memory)
         return Memory;
-    if (a == Integer || b == Integer)
+    if (left == Integer || right == Integer)
         return Integer;
     return SSE;
 }
 
 struct Eightbytes
 {
-    Class cls[2] = { NoClass, NoClass };
-    bool has_double[2] = { false, false };
-    bool upper_half[2] = { false, false };
+    Class classes[MAX_EIGHTBYTES] = { NoClass, NoClass };
+    bool has_double[MAX_EIGHTBYTES] = { false, false };
+    bool upper_half[MAX_EIGHTBYTES] = { false, false };
 };
 
-inline bool classify(llvm::Type* t, uint64_t offset, Eightbytes& eb, const llvm::DataLayout& dl)
+bool classify(llvm::Type* type, uint64_t offset, Eightbytes& eightbytes, const llvm::DataLayout& data_layout);
+
+inline bool classify_struct(
+    llvm::StructType* type,
+    uint64_t offset,
+    Eightbytes& eightbytes,
+    const llvm::DataLayout& data_layout
+)
 {
-    uint64_t size = dl.getTypeAllocSize(t);
-    if (size == 0)
-        return true;
-
-    if (auto* st = llvm::dyn_cast<llvm::StructType>(t))
+    const llvm::StructLayout* layout = data_layout.getStructLayout(type);
+    for (unsigned i = 0; i < type->getNumElements(); i++)
     {
-        const llvm::StructLayout* layout = dl.getStructLayout(st);
-        for (unsigned i = 0; i < st->getNumElements(); i++)
-        {
-            llvm::Type* elem = st->getElementType(i);
-            if (dl.getTypeAllocSize(elem) == 0)
-                continue;
-            uint64_t off = offset + layout->getElementOffset(i);
-            if (off % dl.getABITypeAlign(elem).value() != 0)
-                return false;
-            if (!classify(elem, off, eb, dl))
-                return false;
-        }
-        return true;
-    }
+        llvm::Type* element = type->getElementType(i);
+        if (data_layout.getTypeAllocSize(element) == 0)
+            continue;
 
-    if (auto* at = llvm::dyn_cast<llvm::ArrayType>(t))
-    {
-        if (at->getElementType()->isVectorTy())
-            return true;
-        uint64_t elem_size = dl.getTypeAllocSize(at->getElementType());
-        for (uint64_t i = 0; i < at->getNumElements(); i++)
-            if (!classify(at->getElementType(), offset + i * elem_size, eb, dl))
-                return false;
-        return true;
-    }
-
-    Class c;
-    if (t->isIntegerTy() || t->isPointerTy())
-        c = Integer;
-    else if (t->isFloatTy() || t->isDoubleTy() || t->isHalfTy() || t->isBFloatTy())
-        c = SSE;
-    else
-        return false;
-
-    for (uint64_t b = offset; b < offset + size; b += 8)
-    {
-        unsigned idx = (unsigned)(b / 8);
-        if (idx > 1)
+        const uint64_t element_offset = offset + layout->getElementOffset(i);
+        const bool is_aligned = element_offset % data_layout.getABITypeAlign(element).value() == 0;
+        if (!is_aligned || !classify(element, element_offset, eightbytes, data_layout))
             return false;
-        eb.cls[idx] = merge(eb.cls[idx], c);
     }
-
-    unsigned idx = (unsigned)(offset / 8);
-    if (t->isDoubleTy())
-        eb.has_double[idx] = true;
-    if (offset % 8 + size > 4)
-        eb.upper_half[idx] = true;
     return true;
 }
 
-inline llvm::Type* eightbyte_type(const Eightbytes& eb, unsigned idx, uint64_t bytes, llvm::LLVMContext& ctx)
+inline bool classify_array(
+    llvm::ArrayType* type,
+    uint64_t offset,
+    Eightbytes& eightbytes,
+    const llvm::DataLayout& data_layout
+)
 {
-    if (eb.cls[idx] == Integer)
-        return llvm::IntegerType::get(ctx, (unsigned)(bytes * 8));
+    llvm::Type* element = type->getElementType();
+    if (element->isVectorTy())
+        return true;
 
-    if (eb.has_double[idx])
-        return llvm::Type::getDoubleTy(ctx);
-    if (eb.upper_half[idx])
-        return llvm::FixedVectorType::get(llvm::Type::getFloatTy(ctx), 2);
-    return llvm::Type::getFloatTy(ctx);
+    const uint64_t element_size = data_layout.getTypeAllocSize(element);
+    for (uint64_t i = 0; i < type->getNumElements(); i++)
+        if (!classify(element, offset + i * element_size, eightbytes, data_layout))
+            return false;
+    return true;
 }
 
-inline bool is_aggregate(llvm::Type* t)
+inline Class scalar_class(llvm::Type* type)
 {
-    return t->isStructTy() || t->isArrayTy();
+    if (type->isIntegerTy() || type->isPointerTy())
+        return Integer;
+    if (type->isFloatTy() || type->isDoubleTy() || type->isHalfTy() || type->isBFloatTy())
+        return SSE;
+    return NoClass;
 }
 
-inline Ext ext_for(llvm::Type* t, bool is_unsigned)
+inline bool classify_scalar(llvm::Type* type, uint64_t offset, uint64_t size, Eightbytes& eightbytes)
 {
-    if (!t->isIntegerTy() || t->getIntegerBitWidth() >= 32)
-        return Ext::None;
-    return (is_unsigned || t->isIntegerTy(1)) ? Ext::ZExt : Ext::SExt;
+    const Class type_class = scalar_class(type);
+    if (type_class == NoClass)
+        return false;
+
+    for (uint64_t byte = offset; byte < offset + size; byte += EIGHTBYTE_SIZE)
+    {
+        const uint64_t index = byte / EIGHTBYTE_SIZE;
+        if (index >= MAX_EIGHTBYTES)
+            return false;
+        eightbytes.classes[index] = merge(eightbytes.classes[index], type_class);
+    }
+
+    const uint64_t index = offset / EIGHTBYTE_SIZE;
+    if (type->isDoubleTy())
+        eightbytes.has_double[index] = true;
+    if (offset % EIGHTBYTE_SIZE + size > EIGHTBYTE_SIZE / 2)
+        eightbytes.upper_half[index] = true;
+    return true;
 }
 
-inline Ext ext_for_riscv64(llvm::Type* t, bool is_unsigned)
+inline bool classify(llvm::Type* type, uint64_t offset, Eightbytes& eightbytes, const llvm::DataLayout& data_layout)
 {
-    if (t->isIntegerTy(32))
-        return Ext::SExt;
-    return ext_for(t, is_unsigned);
+    const uint64_t size = data_layout.getTypeAllocSize(type);
+    if (size == 0)
+        return true;
+    if (auto* struct_type = llvm::dyn_cast<llvm::StructType>(type))
+        return classify_struct(struct_type, offset, eightbytes, data_layout);
+    if (auto* array_type = llvm::dyn_cast<llvm::ArrayType>(type))
+        return classify_array(array_type, offset, eightbytes, data_layout);
+    return classify_scalar(type, offset, size, eightbytes);
+}
+
+inline llvm::Type* eightbyte_type(const Eightbytes& eightbytes, unsigned index, uint64_t bytes, llvm::LLVMContext& context)
+{
+    if (eightbytes.classes[index] == Integer)
+        return llvm::IntegerType::get(context, (unsigned)(bytes * 8));
+
+    if (eightbytes.has_double[index])
+        return llvm::Type::getDoubleTy(context);
+    if (eightbytes.upper_half[index])
+        return llvm::FixedVectorType::get(llvm::Type::getFloatTy(context), 2);
+    return llvm::Type::getFloatTy(context);
+}
+
+inline bool is_aggregate(llvm::Type* type)
+{
+    return type->isStructTy() || type->isArrayTy();
+}
+
+inline Extension extension_for(llvm::Type* type, bool is_unsigned)
+{
+    if (!type->isIntegerTy() || type->getIntegerBitWidth() >= 32)
+        return Extension::None;
+    return (is_unsigned || type->isIntegerTy(1)) ? Extension::ZExtension : Extension::SExtension;
+}
+
+inline Extension extension_for_riscv64(llvm::Type* type, bool is_unsigned)
+{
+    if (type->isIntegerTy(32))
+        return Extension::SExtension;
+    return extension_for(type, is_unsigned);
 }
 
 struct RegisterBudget
 {
-    int ints = 6;
-    int sse = 8;
+    int integers = SYSV_INTEGER_REGISTERS;
+    int floats = FLOAT_REGISTERS;
+
+    bool can_fit(const RegisterBudget& needed) const
+    {
+        return needed.integers <= integers && needed.floats <= floats;
+    }
+
+    void take(const RegisterBudget& needed)
+    {
+        integers -= std::min(integers, needed.integers);
+        floats -= std::min(floats, needed.floats);
+    }
 };
 
-inline ArgInfo classify_sys_v(
-    llvm::Type* t,
-    bool is_unsigned,
-    bool is_return,
-    RegisterBudget& regs,
-    const llvm::DataLayout& dl,
-    llvm::LLVMContext& ctx
-)
+inline ArgumentInfo describe_argument(llvm::Type* type, Extension extension, const llvm::DataLayout& data_layout)
 {
-    ArgInfo info;
-    info.type = t;
-
-    if (t->isVoidTy())
+    ArgumentInfo info;
+    info.type = type;
+    if (type->isVoidTy())
         return info;
-
-    if (!is_aggregate(t))
+    if (!is_aggregate(type))
     {
-        info.ext = ext_for(t, is_unsigned);
-        if (!is_return)
-        {
-            if (t->isFloatingPointTy())
-            {
-                if (regs.sse > 0)
-                    regs.sse--;
-            }
-            else if (regs.ints > 0)
-                regs.ints--;
-        }
+        info.extension = extension;
         return info;
     }
 
-    uint64_t size = dl.getTypeAllocSize(t);
-    info.align = dl.getABITypeAlign(t).value();
-
-    if (size == 0)
-    {
-        info.kind = ArgKind::Ignore;
-        return info;
-    }
-
-    Eightbytes eb;
-    bool in_regs = size <= 16 && classify(t, 0, eb, dl) &&
-                  eb.cls[0] != Memory && eb.cls[1] != Memory;
-
-    if (in_regs)
-    {
-        int need_int = 0, need_sse = 0;
-        unsigned count = size > 8 ? 2 : 1;
-        for (unsigned i = 0; i < count; i++)
-        {
-            if (eb.cls[i] == NoClass)
-                eb.cls[i] = SSE;
-            (eb.cls[i] == Integer ? need_int : need_sse)++;
-        }
-
-        if (is_return || (need_int <= regs.ints && need_sse <= regs.sse))
-        {
-            if (!is_return)
-            {
-                regs.ints -= need_int;
-                regs.sse -= need_sse;
-            }
-
-            std::vector<llvm::Type*> parts;
-            for (unsigned i = 0; i < count; i++)
-                parts.push_back(eightbyte_type(eb, i, std::min<uint64_t>(8, size - i * 8), ctx));
-
-            info.kind = ArgKind::Coerce;
-            info.coerce_type = parts.size() == 1 ? parts[0] : llvm::StructType::get(ctx, parts);
-            return info;
-        }
-    }
-
-    info.kind = ArgKind::Indirect;
-    info.byval = !is_return;
-    if (is_return && regs.ints > 0)
-        regs.ints--;
+    info.align = data_layout.getABITypeAlign(type).value();
+    if (data_layout.getTypeAllocSize(type) == 0)
+        info.kind = ArgumentKind::Ignore;
     return info;
 }
 
-inline ArgInfo classify_win64(
-    llvm::Type* t,
-    bool is_unsigned,
-    bool is_return,
-    const llvm::DataLayout& dl,
-    llvm::LLVMContext& ctx
+inline ArgumentInfo coerce_to(ArgumentInfo info, llvm::Type* type)
+{
+    info.kind = ArgumentKind::Coerce;
+    info.coerce_type = type;
+    return info;
+}
+
+inline llvm::Type* integer_coerce_type(uint64_t size, uint64_t align, llvm::LLVMContext& context)
+{
+    llvm::Type* register_type = llvm::Type::getInt64Ty(context);
+    if (align >= MAX_REGISTER_AGGREGATE_SIZE)
+        return llvm::IntegerType::get(context, 128);
+    if (size <= EIGHTBYTE_SIZE)
+        return register_type;
+    return llvm::ArrayType::get(register_type, 2);
+}
+
+inline RegisterBudget count_eightbyte_registers(Eightbytes& eightbytes, unsigned count)
+{
+    RegisterBudget needed{0, 0};
+    for (unsigned i = 0; i < count; i++)
+    {
+        if (eightbytes.classes[i] == NoClass)
+            eightbytes.classes[i] = SSE;
+        if (eightbytes.classes[i] == Integer)
+            needed.integers++;
+        else
+            needed.floats++;
+    }
+    return needed;
+}
+
+inline llvm::Type* eightbytes_type(
+    const Eightbytes& eightbytes,
+    unsigned count,
+    uint64_t size,
+    llvm::LLVMContext& context
 )
 {
-    ArgInfo info;
-    info.type = t;
-
-    if (t->isVoidTy())
-        return info;
-
-    if (!is_aggregate(t))
+    std::vector<llvm::Type*> parts;
+    for (unsigned i = 0; i < count; i++)
     {
-        info.ext = ext_for(t, is_unsigned);
+        const uint64_t part_size = std::min(EIGHTBYTE_SIZE, size - i * EIGHTBYTE_SIZE);
+        parts.push_back(eightbyte_type(eightbytes, i, part_size, context));
+    }
+    return parts.size() == 1 ? parts[0] : llvm::StructType::get(context, parts);
+}
+
+inline ArgumentInfo classify_sys_v(
+    llvm::Type* type,
+    bool is_unsigned,
+    bool is_return,
+    RegisterBudget& registers,
+    const llvm::DataLayout& data_layout,
+    llvm::LLVMContext& context
+)
+{
+    ArgumentInfo info = describe_argument(type, extension_for(type, is_unsigned), data_layout);
+    if (type->isVoidTy() || info.kind == ArgumentKind::Ignore)
+        return info;
+    if (!is_aggregate(type))
+    {
+        if (!is_return)
+            registers.take(type->isFloatingPointTy() ? RegisterBudget{0, 1} : RegisterBudget{1, 0});
         return info;
     }
 
-    uint64_t size = dl.getTypeAllocSize(t);
-    info.align = dl.getABITypeAlign(t).value();
-
-    if (size == 1 || size == 2 || size == 4 || size == 8)
+    const uint64_t size = data_layout.getTypeAllocSize(type);
+    Eightbytes eightbytes;
+    const bool is_small = size <= MAX_REGISTER_AGGREGATE_SIZE && classify(type, 0, eightbytes, data_layout) &&
+        eightbytes.classes[0] != Memory && eightbytes.classes[1] != Memory;
+    if (is_small)
     {
-        info.kind = ArgKind::Coerce;
-        info.coerce_type = llvm::IntegerType::get(ctx, (unsigned)(size * 8));
-        return info;
+        const unsigned count = size > EIGHTBYTE_SIZE ? 2 : 1;
+        const RegisterBudget needed = count_eightbyte_registers(eightbytes, count);
+        const bool fits = is_return || registers.can_fit(needed);
+        if (fits && !is_return)
+            registers.take(needed);
+        if (fits)
+            return coerce_to(info, eightbytes_type(eightbytes, count, size, context));
     }
 
-    info.kind = ArgKind::Indirect;
+    info.kind = ArgumentKind::Indirect;
+    info.by_value = !is_return;
+    if (is_return)
+        registers.take({1, 0});
+    return info;
+}
+
+inline ArgumentInfo classify_win64(
+    llvm::Type* type,
+    bool is_unsigned,
+    const llvm::DataLayout& data_layout,
+    llvm::LLVMContext& context
+)
+{
+    ArgumentInfo info = describe_argument(type, extension_for(type, is_unsigned), data_layout);
+    if (type->isVoidTy() || !is_aggregate(type))
+        return info;
+
+    const uint64_t size = data_layout.getTypeAllocSize(type);
+    if (llvm::isPowerOf2_64(size) && size <= EIGHTBYTE_SIZE)
+        return coerce_to(info, llvm::IntegerType::get(context, (unsigned)(size * 8)));
+    info.kind = ArgumentKind::Indirect;
     return info;
 }
 
@@ -294,111 +351,110 @@ struct Homogeneous
     uint64_t count = 0;
 };
 
-inline bool is_homogeneous_base(llvm::Type* t, const llvm::DataLayout& dl)
+bool find_homogeneous(llvm::Type* type, Homogeneous& homogeneous, const llvm::DataLayout& data_layout);
+
+inline bool is_homogeneous_base(llvm::Type* type, const llvm::DataLayout& data_layout)
 {
-    if (t->isFloatTy() || t->isDoubleTy() || t->isHalfTy() || t->isBFloatTy() || t->isFP128Ty())
+    if (type->isFloatTy() || type->isDoubleTy() || type->isHalfTy() || type->isBFloatTy() || type->isFP128Ty())
         return true;
-    if (auto* vt = llvm::dyn_cast<llvm::FixedVectorType>(t))
+    if (auto* vector_type = llvm::dyn_cast<llvm::FixedVectorType>(type))
     {
-        uint64_t size = dl.getTypeAllocSize(vt);
+        uint64_t size = data_layout.getTypeAllocSize(vector_type);
         return size == 8 || size == 16;
     }
     return false;
 }
 
-inline bool find_homogeneous(llvm::Type* t, Homogeneous& h, const llvm::DataLayout& dl)
+inline bool find_homogeneous_array(
+    llvm::ArrayType* type,
+    Homogeneous& homogeneous,
+    const llvm::DataLayout& data_layout
+)
 {
-    if (auto* st = llvm::dyn_cast<llvm::StructType>(t))
-    {
-        for (llvm::Type* elem : st->elements())
-            if (dl.getTypeAllocSize(elem) != 0 && !find_homogeneous(elem, h, dl))
-                return false;
+    if (type->getNumElements() == 0)
         return true;
-    }
 
-    if (auto* at = llvm::dyn_cast<llvm::ArrayType>(t))
-    {
-        Homogeneous elem;
-        if (at->getNumElements() == 0)
-            return true;
-        if (!find_homogeneous(at->getElementType(), elem, dl) || elem.count == 0)
-            return false;
-        if (h.base && h.base != elem.base)
-            return false;
-        h.base = elem.base;
-        h.count += elem.count * at->getNumElements();
-        return true;
-    }
-
-    if (!is_homogeneous_base(t, dl))
+    Homogeneous element;
+    if (!find_homogeneous(type->getElementType(), element, data_layout) || element.count == 0)
         return false;
-    if (h.base && dl.getTypeAllocSize(h.base) != dl.getTypeAllocSize(t))
+    if (homogeneous.base && homogeneous.base != element.base)
         return false;
-    if (h.base && h.base->isVectorTy() != t->isVectorTy())
-        return false;
-    if (h.base && !t->isVectorTy() && h.base != t)
-        return false;
-    if (!h.base)
-        h.base = t;
-    h.count++;
+    homogeneous.base = element.base;
+    homogeneous.count += element.count * type->getNumElements();
     return true;
 }
 
-inline ArgInfo classify_aapcs64(
-    llvm::Type* t,
+inline bool are_homogeneous(llvm::Type* base, llvm::Type* type, const llvm::DataLayout& data_layout)
+{
+    if (data_layout.getTypeAllocSize(base) != data_layout.getTypeAllocSize(type))
+        return false;
+    if (base->isVectorTy() != type->isVectorTy())
+        return false;
+    return type->isVectorTy() || base == type;
+}
+
+inline bool find_homogeneous(llvm::Type* type, Homogeneous& homogeneous, const llvm::DataLayout& data_layout)
+{
+    if (auto* struct_type = llvm::dyn_cast<llvm::StructType>(type))
+    {
+        for (llvm::Type* element : struct_type->elements())
+            if (data_layout.getTypeAllocSize(element) != 0 && !find_homogeneous(element, homogeneous, data_layout))
+                return false;
+        return true;
+    }
+    if (auto* array_type = llvm::dyn_cast<llvm::ArrayType>(type))
+        return find_homogeneous_array(array_type, homogeneous, data_layout);
+
+    if (!is_homogeneous_base(type, data_layout))
+        return false;
+    if (homogeneous.base && !are_homogeneous(homogeneous.base, type, data_layout))
+        return false;
+    if (!homogeneous.base)
+        homogeneous.base = type;
+    homogeneous.count++;
+    return true;
+}
+
+inline llvm::Type* homogeneous_coerce_type(llvm::Type* type, const llvm::DataLayout& data_layout)
+{
+    Homogeneous homogeneous;
+    if (!find_homogeneous(type, homogeneous, data_layout))
+        return nullptr;
+    if (homogeneous.count == 0 || homogeneous.count > MAX_HOMOGENEOUS_MEMBERS)
+        return nullptr;
+
+    const uint64_t members_size = data_layout.getTypeAllocSize(homogeneous.base) * homogeneous.count;
+    if (members_size != data_layout.getTypeAllocSize(type))
+        return nullptr;
+    return llvm::ArrayType::get(homogeneous.base, homogeneous.count);
+}
+
+inline ArgumentInfo classify_aapcs64(
+    llvm::Type* type,
     bool is_unsigned,
     bool is_return,
     bool allow_homogeneous,
-    const llvm::DataLayout& dl,
-    llvm::LLVMContext& ctx
+    const llvm::DataLayout& data_layout,
+    llvm::LLVMContext& context
 )
 {
-    ArgInfo info;
-    info.type = t;
-
-    if (t->isVoidTy())
+    ArgumentInfo info = describe_argument(type, extension_for(type, is_unsigned), data_layout);
+    if (type->isVoidTy() || !is_aggregate(type) || info.kind == ArgumentKind::Ignore)
         return info;
 
-    if (!is_aggregate(t))
+    if (allow_homogeneous)
+        if (llvm::Type* homogeneous_type = homogeneous_coerce_type(type, data_layout))
+            return coerce_to(info, homogeneous_type);
+
+    const uint64_t size = data_layout.getTypeAllocSize(type);
+    if (size > MAX_REGISTER_AGGREGATE_SIZE)
     {
-        info.ext = ext_for(t, is_unsigned);
+        info.kind = ArgumentKind::Indirect;
         return info;
     }
-
-    uint64_t size = dl.getTypeAllocSize(t);
-    info.align = dl.getABITypeAlign(t).value();
-
-    if (size == 0)
-    {
-        info.kind = ArgKind::Ignore;
-        return info;
-    }
-
-    Homogeneous h;
-    if (allow_homogeneous && find_homogeneous(t, h, dl) && h.count >= 1 && h.count <= 4 &&
-        dl.getTypeAllocSize(h.base) * h.count == size)
-    {
-        info.kind = ArgKind::Coerce;
-        info.coerce_type = llvm::ArrayType::get(h.base, h.count);
-        return info;
-    }
-
-    if (size > 16)
-    {
-        info.kind = ArgKind::Indirect;
-        return info;
-    }
-
-    info.kind = ArgKind::Coerce;
-    if (is_return && size <= 8)
-        info.coerce_type = llvm::IntegerType::get(ctx, (unsigned)(size * 8));
-    else if (info.align >= 16)
-        info.coerce_type = llvm::IntegerType::get(ctx, 128);
-    else if (size <= 8)
-        info.coerce_type = llvm::Type::getInt64Ty(ctx);
-    else
-        info.coerce_type = llvm::ArrayType::get(llvm::Type::getInt64Ty(ctx), 2);
-    return info;
+    if (is_return && size <= EIGHTBYTE_SIZE)
+        return coerce_to(info, llvm::IntegerType::get(context, (unsigned)(size * 8)));
+    return coerce_to(info, integer_coerce_type(size, info.align, context));
 }
 
 struct Field
@@ -407,224 +463,222 @@ struct Field
     uint64_t offset;
 };
 
-inline bool flatten_fields(llvm::Type* t, uint64_t offset, std::vector<Field>& fields, const llvm::DataLayout& dl)
+inline bool flatten_fields(llvm::Type* type, uint64_t offset, std::vector<Field>& fields, const llvm::DataLayout& data_layout)
 {
-    if (dl.getTypeAllocSize(t) == 0)
+    if (data_layout.getTypeAllocSize(type) == 0)
         return true;
 
-    if (auto* st = llvm::dyn_cast<llvm::StructType>(t))
+    if (auto* struct_type = llvm::dyn_cast<llvm::StructType>(type))
     {
-        const llvm::StructLayout* layout = dl.getStructLayout(st);
-        for (unsigned i = 0; i < st->getNumElements(); i++)
-            if (!flatten_fields(st->getElementType(i), offset + layout->getElementOffset(i), fields, dl))
+        const llvm::StructLayout* layout = data_layout.getStructLayout(struct_type);
+        for (unsigned i = 0; i < struct_type->getNumElements(); i++)
+            if (!flatten_fields(struct_type->getElementType(i), offset + layout->getElementOffset(i), fields, data_layout))
                 return false;
         return true;
     }
 
-    if (auto* at = llvm::dyn_cast<llvm::ArrayType>(t))
+    if (auto* array_type = llvm::dyn_cast<llvm::ArrayType>(type))
     {
-        uint64_t elem_size = dl.getTypeAllocSize(at->getElementType());
-        for (uint64_t i = 0; i < at->getNumElements(); i++)
-            if (!flatten_fields(at->getElementType(), offset + i * elem_size, fields, dl))
+        uint64_t element_size = data_layout.getTypeAllocSize(array_type->getElementType());
+        for (uint64_t i = 0; i < array_type->getNumElements(); i++)
+            if (!flatten_fields(array_type->getElementType(), offset + i * element_size, fields, data_layout))
                 return false;
         return true;
     }
 
     if (fields.size() == 2)
         return false;
-    fields.push_back({t, offset});
+    fields.push_back({type, offset});
     return true;
 }
 
-inline bool is_riscv_fp_field(llvm::Type* t)
+inline bool is_riscv_float_field(llvm::Type* type)
 {
-    return t->isFloatTy() || t->isDoubleTy();
+    return type->isFloatTy() || type->isDoubleTy();
 }
 
-inline bool is_riscv_int_field(llvm::Type* t)
+inline bool is_riscv_int_field(llvm::Type* type)
 {
-    return t->isIntegerTy() && t->getIntegerBitWidth() <= 64;
+    return type->isIntegerTy() && type->getIntegerBitWidth() <= 64;
 }
 
-inline llvm::Type* riscv_fp_coerce_type(llvm::Type* t, int& need_int, int& need_fp, const llvm::DataLayout& dl, llvm::LLVMContext& ctx)
+inline llvm::Type* riscv_float_coerce_type(
+    llvm::Type* type,
+    RegisterBudget& needed,
+    const llvm::DataLayout& data_layout,
+    llvm::LLVMContext& context
+)
 {
     std::vector<Field> fields;
-    if (!flatten_fields(t, 0, fields, dl) || fields.empty() || fields[0].offset != 0)
+    if (!flatten_fields(type, 0, fields, data_layout) || fields.empty() || fields[0].offset != 0)
         return nullptr;
 
-    need_int = need_fp = 0;
-    for (const Field& f : fields)
+    needed = {0, 0};
+    for (const Field& field : fields)
     {
-        if (is_riscv_fp_field(f.type))
-            need_fp++;
-        else if (is_riscv_int_field(f.type))
-            need_int++;
+        if (is_riscv_float_field(field.type))
+            needed.floats++;
+        else if (is_riscv_int_field(field.type))
+            needed.integers++;
         else
             return nullptr;
     }
-    if (need_fp == 0)
+    if (needed.floats == 0)
         return nullptr;
-
     if (fields.size() == 1)
         return fields[0].type;
 
-    llvm::StructType* pair = llvm::StructType::get(ctx, {fields[0].type, fields[1].type});
-    if (dl.getStructLayout(pair)->getElementOffset(1) != fields[1].offset)
-        return nullptr;
-    return pair;
+    llvm::StructType* pair = llvm::StructType::get(context, {fields[0].type, fields[1].type});
+    const bool keeps_offset = data_layout.getStructLayout(pair)->getElementOffset(1) == fields[1].offset;
+    return keeps_offset ? pair : nullptr;
 }
 
-inline ArgInfo classify_riscv64(
-    llvm::Type* t,
+inline ArgumentInfo classify_riscv64(
+    llvm::Type* type,
     bool is_unsigned,
     bool is_return,
-    RegisterBudget& regs,
-    const llvm::DataLayout& dl,
-    llvm::LLVMContext& ctx
+    RegisterBudget& registers,
+    const llvm::DataLayout& data_layout,
+    llvm::LLVMContext& context
 )
 {
-    ArgInfo info;
-    info.type = t;
-
-    if (t->isVoidTy())
+    ArgumentInfo info = describe_argument(type, extension_for_riscv64(type, is_unsigned), data_layout);
+    if (type->isVoidTy() || info.kind == ArgumentKind::Ignore)
         return info;
 
-    if (!is_aggregate(t))
+    const uint64_t size = data_layout.getTypeAllocSize(type);
+    const RegisterBudget integers_needed{size > EIGHTBYTE_SIZE ? 2 : 1, 0};
+    if (!is_aggregate(type))
     {
-        info.ext = ext_for_riscv64(t, is_unsigned);
-        if (is_return)
-            return info;
-        if (t->isFloatingPointTy() && regs.sse > 0)
-            regs.sse--;
-        else
-            regs.ints -= std::min<int>(regs.ints, dl.getTypeAllocSize(t) > 8 ? 2 : 1);
-        return info;
-    }
-
-    uint64_t size = dl.getTypeAllocSize(t);
-    info.align = dl.getABITypeAlign(t).value();
-
-    if (size == 0)
-    {
-        info.kind = ArgKind::Ignore;
-        return info;
-    }
-
-    if (size > 16)
-    {
-        info.kind = ArgKind::Indirect;
-        if (regs.ints > 0)
-            regs.ints--;
-        return info;
-    }
-
-    int need_int = 0, need_fp = 0;
-    llvm::Type* fp_type = riscv_fp_coerce_type(t, need_int, need_fp, dl, ctx);
-    if (fp_type && (is_return || (need_int <= regs.ints && need_fp <= regs.sse)))
-    {
+        const bool uses_float_register = type->isFloatingPointTy() && registers.floats > 0;
         if (!is_return)
-        {
-            regs.ints -= need_int;
-            regs.sse -= need_fp;
-        }
-        info.kind = ArgKind::Coerce;
-        info.coerce_type = fp_type;
+            registers.take(uses_float_register ? RegisterBudget{0, 1} : integers_needed);
         return info;
     }
 
-    info.kind = ArgKind::Coerce;
-    if (size <= 8)
-        info.coerce_type = llvm::Type::getInt64Ty(ctx);
-    else if (info.align >= 16)
-        info.coerce_type = llvm::IntegerType::get(ctx, 128);
-    else
-        info.coerce_type = llvm::ArrayType::get(llvm::Type::getInt64Ty(ctx), 2);
+    if (size > MAX_REGISTER_AGGREGATE_SIZE)
+    {
+        info.kind = ArgumentKind::Indirect;
+        registers.take({1, 0});
+        return info;
+    }
+
+    RegisterBudget floats_needed{0, 0};
+    llvm::Type* float_type = riscv_float_coerce_type(type, floats_needed, data_layout, context);
+    const bool uses_floats = float_type && (is_return || registers.can_fit(floats_needed));
     if (!is_return)
-        regs.ints -= std::min<int>(regs.ints, size > 8 ? 2 : 1);
+        registers.take(uses_floats ? floats_needed : integers_needed);
+    if (uses_floats)
+        return coerce_to(info, float_type);
+
+    const uint64_t riscv_align = size > EIGHTBYTE_SIZE ? info.align : 1;
+    return coerce_to(info, integer_coerce_type(size, riscv_align, context));
+}
+
+inline ArgumentInfo classify_argument(
+    Flavor flavor,
+    ParameterType parameter,
+    bool is_return,
+    bool is_variadic,
+    RegisterBudget& registers,
+    const llvm::DataLayout& data_layout,
+    llvm::LLVMContext& context
+)
+{
+    llvm::Type* type = parameter.type;
+    const bool is_unsigned = parameter.is_unsigned;
+    switch (flavor)
+    {
+        case Flavor::SysV:
+            return classify_sys_v(type, is_unsigned, is_return, registers, data_layout, context);
+        case Flavor::Win64:
+            return classify_win64(type, is_unsigned, data_layout, context);
+        case Flavor::Aapcs64:
+            return classify_aapcs64(type, is_unsigned, is_return, true, data_layout, context);
+        case Flavor::Aapcs64Win:
+            return classify_aapcs64(type, is_unsigned, is_return, is_return || !is_variadic, data_layout, context);
+        case Flavor::RiscV64:
+            return classify_riscv64(type, is_unsigned, is_return, registers, data_layout, context);
+        case Flavor::None:
+            break;
+    }
+
+    ArgumentInfo info;
+    info.type = type;
+    info.extension = extension_for(type, is_unsigned);
     return info;
 }
 
-} // namespace detail
+inline void append_lowered_types(
+    const ArgumentInfo& info,
+    std::vector<llvm::Type*>& lowered,
+    llvm::LLVMContext& context
+)
+{
+    switch (info.kind)
+    {
+        case ArgumentKind::Direct:
+            lowered.push_back(info.type);
+            break;
+        case ArgumentKind::Coerce:
+            if (auto* struct_type = llvm::dyn_cast<llvm::StructType>(info.coerce_type))
+                lowered.insert(lowered.end(), struct_type->element_begin(), struct_type->element_end());
+            else
+                lowered.push_back(info.coerce_type);
+            break;
+        case ArgumentKind::Indirect:
+            lowered.push_back(llvm::PointerType::getUnqual(context));
+            break;
+        case ArgumentKind::Ignore:
+            break;
+    }
+}
+
+inline llvm::Type* lowered_return_type(const ArgumentInfo& info, llvm::LLVMContext& context)
+{
+    if (info.kind == ArgumentKind::Direct)
+        return info.type;
+    if (info.kind == ArgumentKind::Coerce)
+        return info.coerce_type;
+    return llvm::Type::getVoidTy(context);
+}
+
+}
 
 inline FunctionAbi lower(
     Flavor flavor,
-    const llvm::DataLayout& dl,
-    llvm::LLVMContext& ctx,
-    ParamType ret,
-    const std::vector<ParamType>& params,
-    bool is_var_arg
+    const llvm::DataLayout& data_layout,
+    llvm::LLVMContext& context,
+    ParameterType return_value,
+    const std::vector<ParameterType>& parameters,
+    bool is_variadic
 )
 {
     using namespace detail;
 
-    FunctionAbi abi;
-    RegisterBudget regs;
+    RegisterBudget registers;
     if (flavor == Flavor::RiscV64)
-        regs.ints = 8;
+        registers.integers = RISCV_INTEGER_REGISTERS;
 
-    auto classify = [&](ParamType p, bool is_return) -> ArgInfo
+    FunctionAbi abi;
+    abi.return_value = classify_argument(flavor, return_value, true, is_variadic, registers, data_layout, context);
+    abi.changes_type = abi.return_value.kind != ArgumentKind::Direct;
+
+    std::vector<llvm::Type*> lowered_parameters;
+    if (abi.return_value.kind == ArgumentKind::Indirect)
+        lowered_parameters.push_back(llvm::PointerType::getUnqual(context));
+
+    for (const auto& parameter : parameters)
     {
-        switch (flavor)
-        {
-            case Flavor::SysV:  return classify_sys_v(p.type, p.is_unsigned, is_return, regs, dl, ctx);
-            case Flavor::Win64: return classify_win64(p.type, p.is_unsigned, is_return, dl, ctx);
-            case Flavor::Aapcs64: return classify_aapcs64(p.type, p.is_unsigned, is_return, true, dl, ctx);
-            case Flavor::Aapcs64Win:
-                return classify_aapcs64(p.type, p.is_unsigned, is_return, is_return || !is_var_arg, dl, ctx);
-            case Flavor::RiscV64: return classify_riscv64(p.type, p.is_unsigned, is_return, regs, dl, ctx);
-            default:
-            {
-                ArgInfo info;
-                info.type = p.type;
-                info.ext = is_aggregate(p.type) || p.type->isVoidTy() ? Ext::None : ext_for(p.type, p.is_unsigned);
-                return info;
-            }
-        }
-    };
-
-    abi.ret = classify(ret, true);
-
-    std::vector<llvm::Type*> lowered_params;
-    if (abi.ret.kind == ArgKind::Indirect)
-        lowered_params.push_back(llvm::PointerType::getUnqual(ctx));
-
-    for (const auto& p : params)
-    {
-        ArgInfo info = classify(p, false);
-        switch (info.kind)
-        {
-            case ArgKind::Direct:
-                lowered_params.push_back(p.type);
-                break;
-            case ArgKind::Coerce:
-                if (auto* st = llvm::dyn_cast<llvm::StructType>(info.coerce_type))
-                    for (llvm::Type* elem : st->elements())
-                        lowered_params.push_back(elem);
-                else
-                    lowered_params.push_back(info.coerce_type);
-                break;
-            case ArgKind::Indirect:
-                lowered_params.push_back(llvm::PointerType::getUnqual(ctx));
-                break;
-            case ArgKind::Ignore:
-                break;
-        }
-        if (info.kind != ArgKind::Direct)
-            abi.changes_type = true;
-        abi.params.push_back(info);
+        ArgumentInfo info = classify_argument(flavor, parameter, false, is_variadic, registers, data_layout, context);
+        append_lowered_types(info, lowered_parameters, context);
+        abi.changes_type = abi.changes_type || info.kind != ArgumentKind::Direct;
+        abi.parameters.push_back(info);
     }
 
-    llvm::Type* lowered_ret = ret.type;
-    if (abi.ret.kind == ArgKind::Coerce)
-        lowered_ret = abi.ret.coerce_type;
-    else if (abi.ret.kind == ArgKind::Indirect || abi.ret.kind == ArgKind::Ignore)
-        lowered_ret = llvm::Type::getVoidTy(ctx);
-
-    if (abi.ret.kind != ArgKind::Direct)
-        abi.changes_type = true;
-
-    abi.lowered_type = llvm::FunctionType::get(lowered_ret, lowered_params, is_var_arg);
+    llvm::Type* return_type = lowered_return_type(abi.return_value, context);
+    abi.lowered_type = llvm::FunctionType::get(return_type, lowered_parameters, is_variadic);
     return abi;
 }
 
-} // namespace cabi
+}

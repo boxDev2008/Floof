@@ -1,15 +1,15 @@
-struct SrcLoc
+struct SourceLocation
 {
     const std::string* unit = nullptr;
     uint32_t line = 0;
-    uint32_t col = 0;
+    uint32_t column = 0;
     uint32_t end_line = 0;
-    uint32_t end_col = 0;
+    uint32_t end_column = 0;
 
-    SrcLoc() = default;
-    SrcLoc(uint32_t l) : line(l) {}
+    SourceLocation() = default;
+    SourceLocation(uint32_t line_number) : line(line_number) {}
 
-    bool has_col() const { return line > 0 && col > 0; }
+    bool has_column() const { return line > 0 && column > 0; }
 };
 
 namespace diag
@@ -18,14 +18,14 @@ namespace diag
 struct Note
 {
     std::string text;
-    SrcLoc at;
+    SourceLocation location;
 };
 
 class Error : public std::runtime_error
 {
 public:
-    Error(const std::string& message, const SrcLoc& at, const std::string& unit = {})
-        : std::runtime_error(message), message(message), at(at), unit(at.unit ? *at.unit : unit)
+    Error(const std::string& message, const SourceLocation& location, const std::string& unit = {})
+        : std::runtime_error(message), message(message), location(location), unit(location.unit ? *location.unit : unit)
     {
     }
 
@@ -35,7 +35,7 @@ public:
         return *this;
     }
 
-    Error& with_note(const std::string& text, const SrcLoc& where = {})
+    Error& with_note(const std::string& text, const SourceLocation& where = {})
     {
         if (!text.empty())
             notes.push_back({text, where});
@@ -52,24 +52,24 @@ public:
     const char* what() const noexcept override
     {
         m_what = unit;
-        if (at.line > 0)
+        if (location.line > 0)
         {
-            m_what += (m_what.empty() ? "line " : ":") + std::to_string(at.line);
-            if (at.col > 0)
-                m_what += ":" + std::to_string(at.col);
+            m_what += (m_what.empty() ? "line " : ":") + std::to_string(location.line);
+            if (location.column > 0)
+                m_what += ":" + std::to_string(location.column);
         }
         if (!m_what.empty())
             m_what += ": ";
         m_what += message;
-        for (const auto& n : notes)
-            m_what += "\n  note: " + n.text;
-        for (const auto& h : help)
-            m_what += "\n  help: " + h;
+        for (const auto& note : notes)
+            m_what += "\n  note: " + note.text;
+        for (const auto& help_line : help)
+            m_what += "\n  help: " + help_line;
         return m_what.c_str();
     }
 
     std::string message;
-    SrcLoc at;
+    SourceLocation location;
     std::string unit;
     std::string label;
     std::vector<Note> notes;
@@ -79,44 +79,51 @@ private:
     mutable std::string m_what;
 };
 
-[[noreturn]] inline void raise(const std::string& message, const SrcLoc& at, const std::string& help = {})
+[[noreturn]] inline void raise(const std::string& message, const SourceLocation& location, const std::string& help = {})
 {
-    throw Error(message, at).with_help(help);
+    throw Error(message, location).with_help(help);
 }
 
-inline size_t edit_distance(const std::string& a, const std::string& b)
+inline bool same_letter(char first, char second)
 {
-    std::vector<size_t> prev(b.size() + 1), cur(b.size() + 1);
-    for (size_t j = 0; j <= b.size(); j++)
-        prev[j] = j;
-    for (size_t i = 1; i <= a.size(); i++)
+    return std::tolower((unsigned char)first) == std::tolower((unsigned char)second);
+}
+
+inline size_t edit_distance(const std::string& first, const std::string& second)
+{
+    std::vector<size_t> previous(second.size() + 1);
+    std::vector<size_t> current(second.size() + 1);
+    std::iota(previous.begin(), previous.end(), 0);
+
+    for (size_t row = 1; row <= first.size(); row++)
     {
-        cur[0] = i;
-        for (size_t j = 1; j <= b.size(); j++)
+        current[0] = row;
+        for (size_t column = 1; column <= second.size(); column++)
         {
-            size_t cost = std::tolower((unsigned char)a[i - 1]) == std::tolower((unsigned char)b[j - 1]) ? 0 : 1;
-            cur[j] = std::min({prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost});
+            const size_t replace_cost = same_letter(first[row - 1], second[column - 1]) ? 0 : 1;
+            const size_t replaced = previous[column - 1] + replace_cost;
+            current[column] = std::min({previous[column] + 1, current[column - 1] + 1, replaced});
         }
-        std::swap(prev, cur);
+        std::swap(previous, current);
     }
-    return prev[b.size()];
+    return previous[second.size()];
 }
 
 template <typename Range>
 std::string closest(const std::string& name, const Range& candidates)
 {
     std::string best;
-    size_t best_dist = std::max<size_t>(1, (name.size() + 2) / 3) + 1;
-    for (const auto& c : candidates)
+    size_t best_distance = std::max<size_t>(1, (name.size() + 2) / 3) + 1;
+    for (const auto& candidate : candidates)
     {
-        const std::string& s = c;
-        if (s == name || s.empty() || s.rfind("__", 0) == 0)
+        const std::string& candidate_name = candidate;
+        if (candidate_name == name || candidate_name.empty() || candidate_name.rfind("__", 0) == 0)
             continue;
-        size_t d = edit_distance(name, s);
-        if (d < best_dist)
+        size_t distance = edit_distance(name, candidate_name);
+        if (distance < best_distance)
         {
-            best_dist = d;
-            best = s;
+            best_distance = distance;
+            best = candidate_name;
         }
     }
     return best;
@@ -145,8 +152,8 @@ public:
 
     const Source* find(const std::string& unit) const
     {
-        auto it = m_sources.find(unit);
-        return it == m_sources.end() ? nullptr : &it->second;
+        auto found = m_sources.find(unit);
+        return found == m_sources.end() ? nullptr : &found->second;
     }
 
 private:
@@ -155,22 +162,24 @@ private:
 
 namespace detail
 {
+    constexpr size_t TAB_WIDTH = 4;
+
     struct Style
     {
         bool color;
-        const char* c(const char* code) const { return color ? code : ""; }
-        const char* reset() const { return c("\033[0m"); }
-        const char* bold() const { return c("\033[1m"); }
-        const char* red() const { return c("\033[1;31m"); }
-        const char* blue() const { return c("\033[1;34m"); }
-        const char* cyan() const { return c("\033[1;36m"); }
-        const char* green() const { return c("\033[1;32m"); }
+        const char* color_code(const char* code) const { return color ? code : ""; }
+        const char* reset() const { return color_code("\033[0m"); }
+        const char* bold() const { return color_code("\033[1m"); }
+        const char* red() const { return color_code("\033[1;31m"); }
+        const char* blue() const { return color_code("\033[1;34m"); }
+        const char* cyan() const { return color_code("\033[1;36m"); }
+        const char* green() const { return color_code("\033[1;32m"); }
     };
 
     inline std::string line_text(const std::string& text, uint32_t line)
     {
         size_t start = 0;
-        for (uint32_t l = 1; l < line; l++)
+        for (uint32_t current_line = 1; current_line < line; current_line++)
         {
             start = text.find('\n', start);
             if (start == std::string::npos)
@@ -178,143 +187,169 @@ namespace detail
             start++;
         }
         size_t end = text.find('\n', start);
-        std::string s = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
-        if (!s.empty() && s.back() == '\r')
-            s.pop_back();
-        return s;
+        std::string source_line = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        if (!source_line.empty() && source_line.back() == '\r')
+            source_line.pop_back();
+        return source_line;
     }
 
-    inline std::string expand_tabs(const std::string& s, std::vector<size_t>& col_map)
+    inline std::string expand_tabs(const std::string& text, std::vector<size_t>& column_map)
     {
         std::string out;
-        col_map.assign(s.size() + 2, 0);
-        for (size_t i = 0; i < s.size(); i++)
+        column_map.assign(text.size() + 2, 0);
+        for (size_t i = 0; i < text.size(); i++)
         {
-            col_map[i] = out.size();
-            if (s[i] == '\t')
-                out.append(4 - out.size() % 4, ' ');
+            column_map[i] = out.size();
+            if (text[i] == '\t')
+                out.append(TAB_WIDTH - out.size() % TAB_WIDTH, ' ');
             else
-                out += s[i];
+                out += text[i];
         }
-        col_map[s.size()] = out.size();
-        col_map[s.size() + 1] = out.size() + 1;
+        column_map[text.size()] = out.size();
+        column_map[text.size() + 1] = out.size() + 1;
         return out;
+    }
+
+    struct Span
+    {
+        size_t begin;
+        size_t end;
+    };
+
+    inline Span marked_span(const std::string& text, const SourceLocation& location)
+    {
+        const size_t first = text.find_first_not_of(" \t");
+        const bool is_blank = first == std::string::npos;
+        const size_t text_begin = is_blank ? 0 : first;
+        const size_t text_end = is_blank ? 1 : text.find_last_not_of(" \t") + 1;
+        if (location.column == 0)
+            return {text_begin, text_end};
+
+        const size_t begin = std::min<size_t>(location.column - 1, text.size());
+        size_t end = begin + 1;
+        if (location.end_line == location.line && location.end_column > location.column)
+            end = std::min<size_t>(location.end_column - 1, text.size());
+        else if (location.end_line > location.line)
+            end = text_end;
+        return {begin, std::max(end, begin + 1)};
+    }
+
+    inline Span visible_span(const Span& span, const std::vector<size_t>& column_map)
+    {
+        const size_t last_column = column_map.size() - 1;
+        const size_t begin = column_map[std::min(span.begin, last_column)];
+        const size_t end = column_map[std::min(span.end, last_column)];
+        return {begin, std::max(end, begin + 1)};
+    }
+
+    inline std::string position_text(const Source* source, const SourceLocation& location)
+    {
+        std::string text = location.unit ? *location.unit : "<unknown>";
+        if (source)
+            text = source->path;
+        if (location.line > 0)
+            text += ":" + std::to_string(location.line);
+        if (location.line > 0 && location.column > 0)
+            text += ":" + std::to_string(location.column);
+        return text;
     }
 
     inline void snippet(
         std::string& out,
-        const Style& st,
-        const Source* src,
-        const SrcLoc& at,
+        const Style& style,
+        const Source* source,
+        const SourceLocation& location,
         const std::string& label,
         const char* mark_color,
         char mark,
         size_t width
     )
     {
-        std::string path = src ? src->path : (at.unit ? *at.unit : std::string("<unknown>"));
-        std::string gutter_num = std::to_string(at.line);
-        gutter_num.insert(0, width > gutter_num.size() ? width - gutter_num.size() : 0, ' ');
-        std::string pad(gutter_num.size(), ' ');
+        std::string line_number = std::to_string(location.line);
+        line_number.insert(0, width - std::min(width, line_number.size()), ' ');
+        const std::string pad(line_number.size(), ' ');
+        const std::string blue = style.blue();
+        const std::string reset = style.reset();
 
-        out += pad + st.blue() + "--> " + st.reset() + path;
-        if (at.line > 0)
-        {
-            out += ":" + std::to_string(at.line);
-            if (at.col > 0)
-                out += ":" + std::to_string(at.col);
-        }
-        out += "\n";
-
-        if (!src || at.line == 0)
+        out += pad + blue + "--> " + reset + position_text(source, location) + "\n";
+        if (!source || location.line == 0)
             return;
-        std::string raw = line_text(src->text, at.line);
-        std::vector<size_t> col_map;
-        std::string shown = expand_tabs(raw, col_map);
 
-        size_t first = raw.find_first_not_of(" \t");
-        size_t last = raw.find_last_not_of(" \t");
-        if (first == std::string::npos)
-        {
-            first = 0;
-            last = 0;
-        }
+        const std::string raw = line_text(source->text, location.line);
+        std::vector<size_t> column_map;
+        const std::string shown = expand_tabs(raw, column_map);
+        const Span span = visible_span(marked_span(raw, location), column_map);
+        const std::string indent(span.begin, ' ');
+        const std::string underline(span.end - span.begin, mark);
 
-        size_t begin, end;
-        if (at.col > 0)
-        {
-            begin = std::min<size_t>(at.col - 1, raw.size());
-            if (at.end_line == at.line && at.end_col > at.col)
-                end = std::min<size_t>(at.end_col - 1, raw.size());
-            else if (at.end_line > at.line)
-                end = std::max(begin, last + 1);
-            else
-                end = begin + 1;
-            if (end <= begin)
-                end = begin + 1;
-        }
-        else
-        {
-            begin = first;
-            end = last + 1;
-        }
-
-        size_t vis_begin = col_map[std::min(begin, raw.size() + 1)];
-        size_t vis_end = col_map[std::min(end, raw.size() + 1)];
-        if (vis_end <= vis_begin)
-            vis_end = vis_begin + 1;
-
-        out += pad + " " + st.blue() + "|" + st.reset() + "\n";
-        out += std::string(st.blue()) + gutter_num + " | " + st.reset() + shown + "\n";
-        out += pad + " " + st.blue() + "| " + st.reset() + std::string(vis_begin, ' ') + mark_color +
-               std::string(vis_end - vis_begin, mark);
+        out += pad + " " + blue + "|" + reset + "\n";
+        out += blue + line_number + " | " + reset + shown + "\n";
+        out += pad + " " + blue + "| " + reset + indent + mark_color + underline;
         if (!label.empty())
             out += " " + label;
-        out += std::string(st.reset()) + "\n";
+        out += reset + "\n";
+    }
+
+    inline void append_snippet(
+        std::string& out,
+        const Style& style,
+        const SourceMap& sources,
+        SourceLocation location,
+        const std::string& unit,
+        const std::string& label,
+        const char* mark_color,
+        char mark,
+        size_t width
+    )
+    {
+        const std::string& source_unit = location.unit ? *location.unit : unit;
+        const Source* source = source_unit.empty() ? nullptr : sources.find(source_unit);
+        if (!location.unit && !source && !unit.empty())
+            location.unit = &unit;
+        snippet(out, style, source, location, label, mark_color, mark, width);
+    }
+
+    inline size_t line_number_width(const Error& error)
+    {
+        size_t width = std::to_string(error.location.line).size();
+        for (const auto& note : error.notes)
+            width = std::max(width, std::to_string(note.location.line).size());
+        return width;
+    }
+
+    inline std::string headline(const Style& style, const char* color, const std::string& kind, const std::string& text)
+    {
+        return color + kind + style.reset() + style.bold() + ": " + text + style.reset() + "\n";
+    }
+
+    inline std::string remark(const Style& style, const char* color, const std::string& kind, const std::string& text)
+    {
+        return std::string(style.blue()) + "= " + style.reset() + color + kind + style.reset() + ": " + text + "\n";
     }
 }
 
-inline std::string render(const Error& e, const SourceMap& sources, bool color)
+inline std::string render(const Error& error, const SourceMap& sources, bool color)
 {
-    detail::Style st{color};
-    std::string out;
-    out += std::string(st.red()) + "error" + st.reset() + st.bold() + ": " + e.message + st.reset() + "\n";
+    const detail::Style style{color};
+    const size_t width = detail::line_number_width(error);
+    const std::string pad(width + 1, ' ');
 
-    auto find = [&](const SrcLoc& at, const std::string& fallback) -> const Source* {
-        std::string unit = at.unit ? *at.unit : fallback;
-        return unit.empty() ? nullptr : sources.find(unit);
-    };
+    std::string out = detail::headline(style, style.red(), "error", error.message);
+    if (error.location.line > 0 || !error.unit.empty())
+        detail::append_snippet(out, style, sources, error.location, error.unit, error.label, style.red(), '^', width);
 
-    size_t width = std::to_string(e.at.line).size();
-    for (const auto& n : e.notes)
-        width = std::max(width, std::to_string(n.at.line).size());
-    std::string pad(width + 1, ' ');
+    for (const auto& note : error.notes)
+        if (note.location.line == 0)
+            out += pad + detail::remark(style, style.bold(), "note", note.text);
+    for (const auto& help_line : error.help)
+        out += pad + detail::remark(style, style.cyan(), "help", help_line);
 
-    if (e.at.line > 0 || !e.unit.empty())
+    for (const auto& note : error.notes)
     {
-        SrcLoc at = e.at;
-        const Source* src = find(at, e.unit);
-        if (!at.unit && !src && !e.unit.empty())
-            at.unit = &e.unit;
-        detail::snippet(out, st, src, at, e.label, st.red(), '^', width);
-    }
-
-    for (const auto& n : e.notes)
-        if (n.at.line == 0)
-            out += pad + st.blue() + "= " + st.reset() + st.bold() + "note" + st.reset() + ": " + n.text + "\n";
-    for (const auto& h : e.help)
-        out += pad + st.blue() + "= " + st.reset() + st.cyan() + "help" + st.reset() + ": " + h + "\n";
-
-    for (const auto& n : e.notes)
-    {
-        if (n.at.line == 0)
+        if (note.location.line == 0)
             continue;
-        SrcLoc at = n.at;
-        const Source* src = find(at, e.unit);
-        if (!at.unit && !src && !e.unit.empty())
-            at.unit = &e.unit;
-        out += std::string(st.green()) + "note" + st.reset() + st.bold() + ": " + n.text + st.reset() + "\n";
-        detail::snippet(out, st, src, at, "", st.green(), '-', width);
+        out += detail::headline(style, style.green(), "note", note.text);
+        detail::append_snippet(out, style, sources, note.location, error.unit, "", style.green(), '-', width);
     }
     return out;
 }

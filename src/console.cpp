@@ -34,20 +34,20 @@ namespace console
 #endif
     }
 
-    inline std::string seconds(double s)
+    inline std::string seconds(double duration)
     {
-        std::ostringstream o;
-        o << std::fixed << std::setprecision(6) << s << "s";
-        return o.str();
+        std::ostringstream stream;
+        stream << std::fixed << std::setprecision(6) << duration << "s";
+        return stream.str();
     }
 
-    inline void step(const std::string& msg)
+    inline void step(const std::string& message)
     {
-        std::cout << DIM << "  └─ " << RESET << msg << "\n";
+        std::cout << DIM << "  └─ " << RESET << message << "\n";
     }
 
-    inline void error(const std::string& msg)
+    inline void error(const std::string& message)
     {
-        std::cerr << RED << "✗ Error: " << RESET << msg << "\n";
+        std::cerr << RED << "✗ Error: " << RESET << message << "\n";
     }
 }

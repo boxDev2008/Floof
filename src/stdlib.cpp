@@ -9,74 +9,83 @@ namespace stdlib
 
     inline const std::vector<Library>& libraries(void)
     {
-        static const std::vector<Library> libs = {{"libc"}, {"core"}, {"vendor"}};
-        return libs;
+        static const std::vector<Library> libraries = {{"libc"}, {"core"}, {"vendor"}};
+        return libraries;
     }
 
     inline fs::path executable_path(void)
     {
-        std::error_code ec;
+        std::error_code error_code;
 #ifdef _WIN32
-        std::wstring buf(MAX_PATH, L'\0');
+        std::wstring buffer(MAX_PATH, L'\0');
         while (true)
         {
-            DWORD n = GetModuleFileNameW(nullptr, buf.data(), (DWORD)buf.size());
-            if (n == 0)
+            DWORD length = GetModuleFileNameW(nullptr, buffer.data(), (DWORD)buffer.size());
+            if (length == 0)
                 return {};
-            if (n < buf.size())
+            if (length < buffer.size())
             {
-                buf.resize(n);
+                buffer.resize(length);
                 break;
             }
-            buf.resize(buf.size() * 2);
+            buffer.resize(buffer.size() * 2);
         }
-        return fs::path(buf);
+        return fs::path(buffer);
 #else
-        fs::path p = fs::read_symlink("/proc/self/exe", ec);
-        return ec ? fs::path() : p;
+        fs::path path = fs::read_symlink("/proc/self/exe", error_code);
+        return error_code ? fs::path() : path;
 #endif
     }
 
-    static bool looks_like_root(const fs::path& dir)
+    static bool looks_like_root(const fs::path& directory)
     {
-        std::error_code ec;
-        for (const auto& lib : libraries())
-            if (fs::is_directory(dir / lib.name, ec))
+        std::error_code error_code;
+        for (const auto& library : libraries())
+            if (fs::is_directory(directory / library.name, error_code))
                 return true;
         return false;
     }
 
+    inline fs::path environment_root(void)
+    {
+        const char* home = std::getenv("FLOOF_HOME");
+        if (!home || !*home)
+            return {};
+        const fs::path directory = fs::path(home) / "lib";
+        return looks_like_root(directory) ? fs::weakly_canonical(directory) : fs::path();
+    }
+
+    inline fs::path executable_root(void)
+    {
+        fs::path directory = executable_path().parent_path();
+        while (!directory.empty())
+        {
+            if (looks_like_root(directory / "lib"))
+                return fs::weakly_canonical(directory / "lib");
+            if (directory == directory.parent_path())
+                break;
+            directory = directory.parent_path();
+        }
+        return {};
+    }
+
+    inline fs::path find_root(void)
+    {
+        const fs::path from_environment = environment_root();
+        return from_environment.empty() ? executable_root() : from_environment;
+    }
+
     inline fs::path root(void)
     {
-        static const fs::path root = []() -> fs::path
-        {
-            if (const char* home = std::getenv("FLOOF_HOME"); home && *home)
-            {
-                fs::path p = fs::path(home) / "lib";
-                if (looks_like_root(p))
-                    return fs::weakly_canonical(p);
-            }
-
-            fs::path exe = executable_path();
-            if (exe.empty())
-                return {};
-            for (fs::path dir = exe.parent_path(); !dir.empty(); dir = dir.parent_path())
-            {
-                if (looks_like_root(dir / "lib"))
-                    return fs::weakly_canonical(dir / "lib");
-                if (dir == dir.parent_path())
-                    break;
-            }
-            return {};
-        }();
+        static const fs::path root = find_root();
         return root;
     }
 
-    inline bool contains(const fs::path& dir, const fs::path& file)
+    inline bool contains(const fs::path& directory, const fs::path& file)
     {
-        if (dir.empty())
+        if (directory.empty())
             return false;
-        auto rel = fs::relative(file, dir).generic_string();
-        return !rel.empty() && rel.rfind("..", 0) != 0;
+        const std::string relative_path = fs::relative(file, directory).generic_string();
+        return !relative_path.empty() && relative_path.rfind("..", 0) != 0;
     }
 }

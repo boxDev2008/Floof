@@ -2,6 +2,8 @@ namespace cli
 {
     namespace fs = std::filesystem;
 
+    constexpr size_t SHORT_OPTION_LENGTH = 2;
+
     struct Options
     {
         std::vector<fs::path> inputs;
@@ -14,29 +16,29 @@ namespace cli
         std::string arch;
         std::string cpu;
         bool debug = false;
-        target::OptLevel opt = target::OptLevel::None;
+        target::OptimizationLevel optimization = target::OptimizationLevel::None;
     };
 
-    inline target::OptLevel parse_opt_level(const std::string& name)
+    inline target::OptimizationLevel parse_optimization_level(const std::string& name)
     {
         if (name == "none")
-            return target::OptLevel::None;
+            return target::OptimizationLevel::None;
         if (name == "minimal")
-            return target::OptLevel::Minimal;
+            return target::OptimizationLevel::Minimal;
         if (name == "aggressive")
-            return target::OptLevel::Aggressive;
+            return target::OptimizationLevel::Aggressive;
         throw std::runtime_error("Unknown optimization level '" + name + "' (expected none, minimal or aggressive)");
     }
 
     inline bool long_option(int argc, char** argv, int& i, const std::string& name, std::string& out)
     {
-        const std::string arg = argv[i];
-        if (arg.rfind(name + "=", 0) == 0)
+        const std::string argument = argv[i];
+        if (argument.rfind(name + "=", 0) == 0)
         {
-            out = arg.substr(name.size() + 1);
+            out = argument.substr(name.size() + 1);
             return true;
         }
-        if (arg != name)
+        if (argument != name)
             return false;
         if (i + 1 >= argc)
             throw std::runtime_error("Missing value after " + name);
@@ -66,47 +68,69 @@ namespace cli
             << CYAN << "  -h, --help" << RESET << "      Show this help\n";
     }
 
+    inline std::string short_option_value(int argc, char** argv, int& i)
+    {
+        const std::string argument = argv[i];
+        if (argument.size() > SHORT_OPTION_LENGTH)
+            return argument.substr(SHORT_OPTION_LENGTH);
+        if (i + 1 >= argc)
+            throw std::runtime_error("Missing value after " + argument);
+        return argv[++i];
+    }
+
+    inline bool parse_long_option(int argc, char** argv, int& i, Options& options)
+    {
+        return long_option(argc, argv, i, "--target", options.target) ||
+            long_option(argc, argv, i, "--arch", options.arch) ||
+            long_option(argc, argv, i, "--cpu", options.cpu);
+    }
+
+    inline bool parse_short_option(int argc, char** argv, int& i, Options& options)
+    {
+        const std::string argument = argv[i];
+        const std::string flag = argument.substr(0, SHORT_OPTION_LENGTH);
+        if (argument == "-g")
+            options.debug = true;
+        else if (flag == "-O")
+            options.optimization = parse_optimization_level(short_option_value(argc, argv, i));
+        else if (flag == "-o")
+            options.output = short_option_value(argc, argv, i);
+        else if (flag == "-D")
+            options.flags.insert(short_option_value(argc, argv, i));
+        else if (flag == "-L")
+            options.library_paths.push_back(short_option_value(argc, argv, i));
+        else if (flag == "-l")
+            options.libraries.push_back(short_option_value(argc, argv, i));
+        else
+            return false;
+        return true;
+    }
+
+    inline void add_input(const std::string& argument, Options& options)
+    {
+        if (argument.size() > 1 && argument[0] == '-')
+            throw std::runtime_error("Unknown option '" + argument + "'");
+
+        const bool is_source = fs::is_directory(argument) || fs::path(argument).extension() == ".floof";
+        if (is_source)
+            options.inputs.push_back(argument);
+        else if (fs::exists(argument))
+            options.link_inputs.push_back(argument);
+        else
+            throw std::runtime_error("No such file or directory: " + argument);
+    }
+
     inline Options parse(int argc, char** argv)
     {
-        Options opt;
-        for (int i = 1; i < argc; ++i)
+        Options options;
+        for (int i = 1; i < argc; i++)
         {
-            std::string arg = argv[i];
-            auto value = [&](const char* flag) -> std::string
-            {
-                if (arg.size() > 2)
-                    return arg.substr(2);
-                if (i + 1 >= argc)
-                    throw std::runtime_error(std::string("Missing value after ") + flag);
-                return argv[++i];
-            };
-
-            if (long_option(argc, argv, i, "--target", opt.target) || long_option(argc, argv, i, "--arch", opt.arch) ||
-                long_option(argc, argv, i, "--cpu", opt.cpu))
+            if (parse_long_option(argc, argv, i, options) || parse_short_option(argc, argv, i, options))
                 continue;
-            if (arg == "-g")
-                opt.debug = true;
-            else if (arg.rfind("-O", 0) == 0)
-                opt.opt = parse_opt_level(value("-O"));
-            else if (arg.rfind("-o", 0) == 0)
-                opt.output = value("-o");
-            else if (arg.rfind("-D", 0) == 0)
-                opt.flags.insert(value("-D"));
-            else if (arg.rfind("-L", 0) == 0)
-                opt.library_paths.push_back(value("-L"));
-            else if (arg.rfind("-l", 0) == 0)
-                opt.libraries.push_back(value("-l"));
-            else if (arg.size() > 1 && arg[0] == '-')
-                throw std::runtime_error("Unknown option '" + arg + "'");
-            else if (fs::is_directory(arg) || fs::path(arg).extension() == ".floof")
-                opt.inputs.push_back(arg);
-            else if (!fs::exists(arg))
-                throw std::runtime_error("No such file or directory: " + arg);
-            else
-                opt.link_inputs.push_back(arg);
+            add_input(argv[i], options);
         }
-        if (opt.inputs.empty())
+        if (options.inputs.empty())
             throw std::runtime_error("No input files (try 'floof --help')");
-        return opt;
+        return options;
     }
 }

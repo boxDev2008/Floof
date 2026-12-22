@@ -2,30 +2,32 @@ namespace driver
 {
     namespace fs = std::filesystem;
 
-    class TempDir
+    class TemporaryDirectory
     {
     public:
-        TempDir(void) : m_path(create()) {}
-        ~TempDir()
+        TemporaryDirectory(void) : m_path(create()) {}
+        ~TemporaryDirectory()
         {
-            std::error_code ec;
-            fs::remove_all(m_path, ec);
+            std::error_code error_code;
+            fs::remove_all(m_path, error_code);
         }
 
-        TempDir(const TempDir&) = delete;
-        TempDir& operator=(const TempDir&) = delete;
+        TemporaryDirectory(const TemporaryDirectory&) = delete;
+        TemporaryDirectory& operator=(const TemporaryDirectory&) = delete;
 
         const fs::path& path(void) const { return m_path; }
 
     private:
+        static constexpr int MAX_CREATE_ATTEMPTS = 16;
+
         static fs::path create(void)
         {
-            std::random_device rd;
-            for (int attempt = 0; attempt < 16; ++attempt)
+            std::random_device random_device;
+            for (int attempt = 0; attempt < MAX_CREATE_ATTEMPTS; attempt++)
             {
-                fs::path dir = fs::temp_directory_path() / ("floof-" + std::to_string(rd()));
-                if (fs::create_directory(dir))
-                    return dir;
+                fs::path directory = fs::temp_directory_path() / ("floof-" + std::to_string(random_device()));
+                if (fs::create_directory(directory))
+                    return directory;
             }
             throw std::runtime_error("Could not create a temporary directory");
         }
@@ -45,10 +47,10 @@ namespace driver
                 build();
                 return 0;
             }
-            catch (const diag::Error& e)
+            catch (const diag::Error& error)
             {
                 std::cout.flush();
-                std::cerr << diag::render(e, m_sources, console::stderr_has_color()) << "\n";
+                std::cerr << diag::render(error, m_sources, console::stderr_has_color()) << "\n";
                 return 1;
             }
         }
@@ -69,7 +71,7 @@ namespace driver
         struct CompileTask
         {
             std::string name;
-            fs::path obj;
+            fs::path object;
         };
 
         struct ModuleOutput
@@ -83,55 +85,68 @@ namespace driver
             const llvm::Triple triple = target::resolve_triple(m_options.target, m_options.arch);
             resolve_output_path(triple);
 
-            std::cout << console::BCYAN << "Building " << console::BOLD << m_options.output.string() << console::RESET << "...\n\n";
-            auto t0 = Clock::now();
+            std::cout << console::BCYAN << "Building " << console::BOLD << m_options.output.string() << console::RESET
+                      << "...\n\n";
+            const auto start_time = Clock::now();
 
-            if (m_options.debug)
-                m_options.flags.insert("DEBUG");
-            m_machine = target::make_machine(m_options.opt, triple, m_options.cpu);
-            target::add_flags(m_options.flags, m_machine->getTargetTriple());
-
+            prepare_target(triple);
             if (stdlib::root().empty())
-                throw std::runtime_error("Could not find the standard library: put lib/ next to the floof executable or set FLOOF_HOME");
+                throw std::runtime_error(
+                    "Could not find the standard library: put lib/ next to the floof executable or set FLOOF_HOME"
+                );
 
-            SourceList files = collect_inputs(m_options.inputs);
-            const size_t user_count = files.size();
-            if (user_count == 0)
+            const SourceList inputs = collect_inputs(m_options.inputs);
+            if (inputs.empty())
                 throw std::runtime_error("No .floof source files found");
-            SourceList library;
-            for (const auto& lib : stdlib::libraries())
-                collect_dir(stdlib::root() / lib.name, stdlib::root(), library);
+            const SourceList files = parse_sources(inputs, collect_library());
 
-            std::set<fs::path> user_paths;
-            for (size_t i = 0; i < user_count; ++i)
-                user_paths.insert(fs::weakly_canonical(files[i].second));
-
-            parse_sources(files, library);
-
-            std::vector<std::string> entry = {BUILTIN_MODULE_NAME};
-            for (const auto& [name, path] : files)
-                if (user_paths.count(fs::weakly_canonical(path)))
-                    entry.push_back(name);
-
-            TempDir obj_dir;
-            auto tasks = compile_reachable(entry, obj_dir.path());
-
+            TemporaryDirectory object_directory;
+            const auto tasks = compile_reachable(entry_modules(files, inputs), object_directory.path());
             std::vector<fs::path> objects;
-            std::vector<std::string> used;
-            for (const auto& t : tasks)
-            {
-                objects.push_back(t.obj);
-                used.push_back(t.name);
-            }
-            objects.push_back(emit_type_registry(obj_dir.path()));
+            for (const auto& task : tasks)
+                objects.push_back(task.object);
+            objects.push_back(emit_type_registry(object_directory.path()));
 
             if (!m_options.output.parent_path().empty())
                 fs::create_directories(m_options.output.parent_path());
-            link(objects, required_libraries(used));
+            link(objects, required_libraries(tasks));
 
-            double total = Seconds(Clock::now() - t0).count();
             std::cout << "\n" << console::BGREEN << "✓ " << console::BOLD << "Build completed successfully! "
-                      << console::DIM << '(' << console::seconds(total) << ")\n\n" << console::RESET;
+                      << console::DIM << '(' << console::seconds(seconds_since(start_time)) << ")\n\n" << console::RESET;
+        }
+
+        static double seconds_since(Clock::time_point start_time)
+        {
+            return Seconds(Clock::now() - start_time).count();
+        }
+
+        void prepare_target(const llvm::Triple& triple)
+        {
+            if (m_options.debug)
+                m_options.flags.insert("DEBUG");
+            m_machine = target::make_machine(m_options.optimization, triple, m_options.cpu);
+            target::add_flags(m_options.flags, m_machine->getTargetTriple());
+        }
+
+        static SourceList collect_library(void)
+        {
+            SourceList library;
+            for (const auto& name : stdlib::libraries())
+                collect_directory(stdlib::root() / name.name, stdlib::root(), library);
+            return library;
+        }
+
+        static std::vector<std::string> entry_modules(const SourceList& files, const SourceList& inputs)
+        {
+            std::set<fs::path> input_paths;
+            for (const auto& [name, path] : inputs)
+                input_paths.insert(fs::weakly_canonical(path));
+
+            std::vector<std::string> entry = {BUILTIN_MODULE_NAME};
+            for (const auto& [name, path] : files)
+                if (input_paths.count(fs::weakly_canonical(path)))
+                    entry.push_back(name);
+            return entry;
         }
 
         void resolve_output_path(const llvm::Triple& triple)
@@ -149,15 +164,15 @@ namespace driver
 
         static std::string unit_key(const fs::path& file, const fs::path& base)
         {
-            auto rel = fs::relative(file, base).replace_extension("").generic_string();
-            std::replace(rel.begin(), rel.end(), '/', '.');
-            return rel;
+            auto relative_path = fs::relative(file, base).replace_extension("").generic_string();
+            std::replace(relative_path.begin(), relative_path.end(), '/', '.');
+            return relative_path;
         }
 
-        static void collect_dir(const fs::path& dir, const fs::path& base, SourceList& out)
+        static void collect_directory(const fs::path& directory, const fs::path& base, SourceList& out)
         {
             std::vector<fs::path> found;
-            for (const auto& entry : fs::recursive_directory_iterator(dir))
+            for (const auto& entry : fs::recursive_directory_iterator(directory))
                 if (entry.is_regular_file() && entry.path().extension() == ".floof")
                     found.push_back(entry.path());
             std::sort(found.begin(), found.end());
@@ -171,7 +186,7 @@ namespace driver
             for (const auto& input : inputs)
             {
                 if (fs::is_directory(input))
-                    collect_dir(input, input, out);
+                    collect_directory(input, input, out);
                 else if (fs::is_regular_file(input))
                     out.emplace_back(input.stem().string(), input);
                 else
@@ -183,17 +198,17 @@ namespace driver
         static std::string read_file(const fs::path& path)
         {
             std::ifstream file(path, std::ios::binary);
-            std::stringstream buf;
-            buf << file.rdbuf();
-            return buf.str();
+            std::stringstream buffer;
+            buffer << file.rdbuf();
+            return buffer.str();
         }
 
         static std::string display_path(const fs::path& path)
         {
-            std::error_code ec;
-            fs::path rel = fs::relative(path, fs::current_path(ec), ec);
-            if (!ec && !rel.empty() && rel.native()[0] != '.')
-                return rel.generic_string();
+            std::error_code error_code;
+            fs::path relative_path = fs::relative(path, fs::current_path(error_code), error_code);
+            if (!error_code && !relative_path.empty() && relative_path.native()[0] != '.')
+                return relative_path.generic_string();
             return path.generic_string();
         }
 
@@ -206,53 +221,49 @@ namespace driver
             slot->second = parser.parse_module();
         }
 
-        void parse_sources(SourceList& files, const SourceList& library)
+        struct ParseQueue
         {
-            parse_unit(BUILTIN_MODULE_NAME, "<builtin>", BUILTIN_MODULE_SOURCE);
-
-            std::set<fs::path> seen;
             SourceList parsed;
             std::vector<std::string> wanted;
+        };
 
-            auto parse = [&](const std::string& name, const fs::path& path)
+        void request_imports(const std::string& name, ParseQueue& queue)
+        {
+            for (const auto& use : m_modules.at(name)->usings)
+                queue.wanted.push_back(use->name);
+        }
+
+        void parse_file(const std::string& name, const fs::path& path, ParseQueue& queue)
+        {
+            if (m_modules.count(name))
             {
-                if (m_modules.count(name))
-                {
-                    auto same = std::find_if(parsed.begin(), parsed.end(), [&](const auto& file) { return file.first == name; });
-                    throw std::runtime_error("Two files are the module '" + name + "': " + display_path(path) +
-                        (same != parsed.end() ? " and " + display_path(same->second) : ""));
-                }
-                parse_unit(name, display_path(path), read_file(path));
-                parsed.emplace_back(name, path);
-                for (const auto& use : m_modules.at(name)->usings)
-                    wanted.push_back(use->name);
-            };
-
-            for (const auto& use : m_modules.at(BUILTIN_MODULE_NAME)->usings)
-                wanted.push_back(use->name);
-
-            for (auto& [key, path] : files)
-                if (seen.insert(fs::weakly_canonical(path)).second)
-                    parse(key, path);
-
-            std::map<std::string, fs::path> available;
-            for (const auto& [key, path] : library)
-                if (seen.insert(fs::weakly_canonical(path)).second)
-                    available.emplace(key, path);
-
-            std::set<std::string> loaded;
-            while (!wanted.empty())
-            {
-                std::string module = std::move(wanted.back());
-                wanted.pop_back();
-                if (!loaded.insert(module).second || m_modules.count(module))
-                    continue;
-                if (auto it = available.find(module); it != available.end())
-                    parse(it->first, it->second);
+                auto same = std::find_if(queue.parsed.begin(), queue.parsed.end(),
+                    [&](const auto& file) { return file.first == name; });
+                const std::string other = same != queue.parsed.end() ? " and " + display_path(same->second) : "";
+                throw std::runtime_error("Two files are the module '" + name + "': " + display_path(path) + other);
             }
 
-            files = std::move(parsed);
+            parse_unit(name, display_path(path), read_file(path));
+            queue.parsed.emplace_back(name, path);
+            request_imports(name, queue);
+        }
 
+        void parse_wanted_modules(const std::map<std::string, fs::path>& available, ParseQueue& queue)
+        {
+            std::set<std::string> loaded;
+            while (!queue.wanted.empty())
+            {
+                const std::string module = std::move(queue.wanted.back());
+                queue.wanted.pop_back();
+                if (!loaded.insert(module).second || m_modules.count(module))
+                    continue;
+                if (auto found = available.find(module); found != available.end())
+                    parse_file(found->first, found->second, queue);
+            }
+        }
+
+        void resolve_modules(const std::map<std::string, fs::path>& available)
+        {
             std::set<std::string> names;
             for (const auto& [module, path] : available)
                 names.insert(module);
@@ -265,92 +276,123 @@ namespace driver
             ModuleResolver::check_duplicates(m_modules);
         }
 
-        std::set<std::string> required_libraries(const std::vector<std::string>& used) const
+        SourceList parse_sources(const SourceList& inputs, const SourceList& library)
         {
-            std::set<std::string> libs;
-            for (const auto& name : used)
-                for (const auto& req : m_modules.at(name)->requires_)
-                    libs.insert(req->library);
-            return libs;
+            ParseQueue queue;
+            parse_unit(BUILTIN_MODULE_NAME, "<builtin>", BUILTIN_MODULE_SOURCE);
+            request_imports(BUILTIN_MODULE_NAME, queue);
+
+            std::set<fs::path> seen;
+            for (const auto& [name, path] : inputs)
+                if (seen.insert(fs::weakly_canonical(path)).second)
+                    parse_file(name, path, queue);
+
+            std::map<std::string, fs::path> available;
+            for (const auto& [name, path] : library)
+                if (seen.insert(fs::weakly_canonical(path)).second)
+                    available.emplace(name, path);
+
+            parse_wanted_modules(available, queue);
+            resolve_modules(available);
+            return std::move(queue.parsed);
         }
 
-        ModuleOutput compile_module(const std::string& name, const fs::path& obj) const
+        std::set<std::string> required_libraries(const std::vector<CompileTask>& tasks) const
         {
-            llvm::LLVMContext ctx;
+            std::set<std::string> libraries;
+            for (const auto& task : tasks)
+                for (const auto& request : m_modules.at(task.name)->requirements)
+                    libraries.insert(request->library);
+            return libraries;
+        }
+
+        ModuleOutput compile_module(const std::string& name, const fs::path& object) const
+        {
+            llvm::LLVMContext context;
             auto machine = target::clone_machine(*m_machine);
 
-            CodeGenerator cg(
-                ctx,
+            CodeGenerator generator(
+                context,
                 *m_modules.at(name), name,
                 const_cast<ModuleMap&>(m_modules),
                 machine->getTargetTriple(), machine->createDataLayout());
 
-            ModuleOutput out{cg.used_modules(), cg.reflected_types()};
-            auto mod = cg.get_module();
-            target::optimize(*mod, *machine, m_options.opt);
-            target::emit_object(*mod, *machine, obj);
+            ModuleOutput out{generator.used_modules(), generator.reflected_types()};
+            auto module = generator.get_module();
+            target::optimize(*module, *machine, m_options.optimization);
+            target::emit_object(*module, *machine, object);
             return out;
+        }
+
+        struct CompileBatch
+        {
+            const std::vector<CompileTask>& tasks;
+            std::atomic<size_t> next{0};
+            std::mutex print_mutex;
+            std::mutex result_mutex;
+            std::set<std::string> used;
+            std::exception_ptr first_error;
+        };
+
+        void run_task(const CompileTask& task, CompileBatch& batch)
+        {
+            try
+            {
+                const ModuleOutput output = compile_module(task.name, task.object);
+                std::lock_guard lock(batch.result_mutex);
+                batch.used.insert(output.used.begin(), output.used.end());
+                m_reflected.insert(output.reflected.begin(), output.reflected.end());
+            }
+            catch (...)
+            {
+                std::lock_guard lock(batch.result_mutex);
+                if (!batch.first_error)
+                    batch.first_error = std::current_exception();
+            }
+        }
+
+        void run_batch_worker(CompileBatch& batch)
+        {
+            while (true)
+            {
+                const size_t index = batch.next.fetch_add(1, std::memory_order_relaxed);
+                if (index >= batch.tasks.size())
+                    return;
+
+                const CompileTask& task = batch.tasks[index];
+                const auto start_time = Clock::now();
+                run_task(task, batch);
+                const std::string elapsed = console::seconds(seconds_since(start_time));
+                if (task.name == BUILTIN_MODULE_NAME)
+                    continue;
+
+                std::lock_guard lock(batch.print_mutex);
+                console::step("Compiled " + std::string(console::CYAN) + task.name + ".floof" + console::RESET +
+                              console::DIM + " (" + elapsed + ")" + console::RESET);
+            }
         }
 
         std::set<std::string> compile_all(const std::vector<CompileTask>& tasks)
         {
-            std::set<std::string> used;
+            CompileBatch batch{tasks};
             if (tasks.empty())
-                return used;
-            const size_t thread_count = std::max<size_t>(1, std::min<size_t>(std::thread::hardware_concurrency(), tasks.size()));
+                return {};
 
-            std::atomic<size_t> next{0};
-            std::mutex print_mx, result_mx;
-            std::exception_ptr first_err;
-
-            auto worker = [&]()
-            {
-                while (true)
-                {
-                    size_t i = next.fetch_add(1, std::memory_order_relaxed);
-                    if (i >= tasks.size())
-                        break;
-
-                    const auto& task = tasks[i];
-                    auto t0 = Clock::now();
-                    try
-                    {
-                        auto out = compile_module(task.name, task.obj);
-                        std::lock_guard lk(result_mx);
-                        used.insert(out.used.begin(), out.used.end());
-                        m_reflected.insert(out.reflected.begin(), out.reflected.end());
-                    }
-                    catch (...)
-                    {
-                        std::lock_guard lk(result_mx);
-                        if (!first_err)
-                            first_err = std::current_exception();
-                    }
-                    double elapsed = Seconds(Clock::now() - t0).count();
-
-                    if (task.name == BUILTIN_MODULE_NAME)
-                        continue;
-
-                    std::lock_guard lk(print_mx);
-                    console::step("Compiled " + std::string(console::CYAN) + task.name + ".floof" +
-                                  console::RESET + console::DIM + " (" + console::seconds(elapsed) + ")" + console::RESET);
-                }
-            };
-
+            const size_t core_count = std::max<size_t>(1, std::thread::hardware_concurrency());
             std::vector<std::thread> threads;
-            for (size_t i = 0; i < thread_count; ++i)
-                threads.emplace_back(worker);
-            for (auto& t : threads)
-                t.join();
+            for (size_t i = 0; i < std::min(core_count, tasks.size()); i++)
+                threads.emplace_back([&] { run_batch_worker(batch); });
+            for (auto& thread : threads)
+                thread.join();
 
-            if (first_err)
-                std::rethrow_exception(first_err);
-            return used;
+            if (batch.first_error)
+                std::rethrow_exception(batch.first_error);
+            return std::move(batch.used);
         }
 
-        std::vector<CompileTask> compile_reachable(const std::vector<std::string>& roots, const fs::path& obj_dir)
+        std::vector<CompileTask> compile_reachable(const std::vector<std::string>& roots, const fs::path& object_directory)
         {
-            auto t0 = Clock::now();
+            auto start_time = Clock::now();
             std::vector<CompileTask> all;
             std::set<std::string> scheduled;
             std::vector<std::string> wave = roots;
@@ -360,7 +402,7 @@ namespace driver
                 std::vector<CompileTask> tasks;
                 for (const auto& name : wave)
                     if (scheduled.insert(name).second)
-                        tasks.push_back({name, obj_dir / (name + ".o")});
+                        tasks.push_back({name, object_directory / (name + ".o")});
 
                 auto used = compile_all(tasks);
                 all.insert(all.end(), tasks.begin(), tasks.end());
@@ -372,40 +414,47 @@ namespace driver
             }
 
             const size_t user_module_count = std::count_if(all.begin(), all.end(),
-                [](const CompileTask& t) { return t.name != BUILTIN_MODULE_NAME; });
-            console::step(std::string("Compiled ") + console::BGREEN + std::to_string(user_module_count) + console::RESET +
-                          " module(s)" + console::DIM + " (" + console::seconds(Seconds(Clock::now() - t0).count()) + ")" +
-                          console::RESET);
+                [](const CompileTask& task) { return task.name != BUILTIN_MODULE_NAME; });
+            console::step(
+                std::string("Compiled ") + console::BGREEN + std::to_string(user_module_count) + console::RESET + " module(s)" +
+                console::DIM + " (" + console::seconds(Seconds(Clock::now() - start_time).count()) + ")" + console::RESET
+            );
             return all;
         }
 
-        fs::path emit_type_registry(const fs::path& obj_dir)
+        fs::path emit_type_registry(const fs::path& object_directory)
         {
-            llvm::LLVMContext ctx;
+            llvm::LLVMContext context;
             auto registry = CodeGenerator::build_type_registry(
-                ctx, m_reflected, m_machine->getTargetTriple(), m_machine->createDataLayout());
-            fs::path obj = obj_dir / "__floof_types.o";
-            target::emit_object(*registry, *m_machine, obj);
-            return obj;
+                context, m_reflected, m_machine->getTargetTriple(), m_machine->createDataLayout());
+            fs::path object = object_directory / "__floof_types.o";
+            target::emit_object(*registry, *m_machine, object);
+            return object;
         }
 
-        void link(const std::vector<fs::path>& objects, const std::set<std::string>& required)
+        linker::Job make_link_job(const std::vector<fs::path>& objects, const std::set<std::string>& required) const
         {
             linker::Job job;
             job.triple = m_machine->getTargetTriple();
             job.output = m_options.output;
             job.debug = m_options.debug;
-            job.platform_dir = stdlib::root() / "build" / target::platform_name(job.triple);
+            job.platform_directory = stdlib::root() / "build" / target::platform_name(job.triple);
+
             job.inputs = objects;
             job.inputs.insert(job.inputs.end(), m_options.link_inputs.begin(), m_options.link_inputs.end());
             job.library_paths = m_options.library_paths;
-            if (fs::path third_party = job.platform_dir / "third_party"; fs::is_directory(third_party))
+            if (fs::path third_party = job.platform_directory / "third_party"; fs::is_directory(third_party))
                 job.library_paths.push_back(third_party.string());
             job.libraries.assign(required.begin(), required.end());
             job.libraries.insert(job.libraries.end(), m_options.libraries.begin(), m_options.libraries.end());
+            return job;
+        }
 
+        void link(const std::vector<fs::path>& objects, const std::set<std::string>& required)
+        {
+            const linker::Job job = make_link_job(objects, required);
             std::cout << console::DIM << "  └─ " << console::RESET << "Linking..." << std::flush;
-            auto t0 = Clock::now();
+            const auto start_time = Clock::now();
             std::string warnings;
             try
             {
@@ -416,9 +465,8 @@ namespace driver
                 std::cout << "\n";
                 throw;
             }
-            double elapsed = Seconds(Clock::now() - t0).count();
 
-            std::cout << console::DIM << " (" << console::seconds(elapsed) << ")" << console::RESET << "\n";
+            std::cout << console::DIM << " (" << console::seconds(seconds_since(start_time)) << ")" << console::RESET << "\n";
             if (!warnings.empty())
                 std::cout << console::BYELLOW << warnings << console::RESET << "\n";
         }
