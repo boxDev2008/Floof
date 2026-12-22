@@ -491,7 +491,7 @@ public:
     static bool is_builtin(const std::string& name)
     {
         return name == "align" || name == "callconv" || name == "feat" ||
-               name == "noreturn" || name == "inline" || name == "thread_local" || name == "packed" || name == "tag";
+               name == "noreturn" || name == "inline" || name == "thread_local" || name == "packed";
     }
 
     static bool is_known_call_conv(const std::string& name)
@@ -609,12 +609,6 @@ private:
 
         if (attr.name == "noreturn" || attr.name == "inline" || attr.name == "thread_local" || attr.name == "packed")
             expect_args(0);
-        else if (attr.name == "tag")
-        {
-            expect_args(1);
-            if (attr.args[0].type != TokenType_String)
-                fail("'@tag' expects a string, got '" + attr.args[0].value + "'", attr, module);
-        }
         else if (attr.name == "align")
         {
             expect_args(1);
@@ -662,7 +656,7 @@ private:
         auto it = scope.find(attr.name);
         if (it == scope.end())
         {
-            std::vector<std::string> known = {"align", "callconv", "feat", "noreturn", "inline", "thread_local", "packed", "tag"};
+            std::vector<std::string> known = {"align", "callconv", "feat", "noreturn", "inline", "thread_local", "packed"};
             for (const auto& [name, d] : scope)
                 known.push_back(name);
             std::string best = diag::closest(attr.name, known);
@@ -716,7 +710,6 @@ private:
                 (attr.name == "align" && (kind == Decl_Proc || kind == Decl_Struct || kind == Decl_Global || kind == Decl_Field)) ||
                 (attr.name == "thread_local" && kind == Decl_Global) ||
                 (attr.name == "packed" && kind == Decl_Struct) ||
-                (attr.name == "tag" && kind == Decl_Field) ||
                 (kind == Decl_Proc && (attr.name == "callconv" || attr.name == "noreturn" || attr.name == "inline"));
             if (!allowed)
                 fail("Attribute '@" + attr.name + "' cannot be applied to " + kind_names[kind], attr, module);

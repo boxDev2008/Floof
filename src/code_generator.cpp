@@ -2083,12 +2083,10 @@ private:
                 packed = has_attribute(info->decl->attributes, "packed");
                 for (const auto& field : info->decl->fields)
                 {
-                    const AttributeNode* tag = find_attribute(field->attributes, "tag");
                     fields.push_back(struct_constant(field_struct, {
                         {"name", reflect_string(field->name)},
                         {"type", type_info_global(info->field_types.at(field->name))},
                         {"offset", count(layout->getElementOffset(info->field_indices.at(field->name)))},
-                        {"tag", tag ? reflect_string(tag->args[0].value) : null},
                     }));
                 }
             }

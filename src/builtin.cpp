@@ -35,7 +35,6 @@ pub struct StructField
     const char* name;
     TypeInfo* type;
     usize offset;
-    const char* tag;
 }
 
 pub struct EnumValue
