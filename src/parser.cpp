@@ -3,15 +3,27 @@ struct ASTNode : SourceLocation
     virtual ~ASTNode() = default;
 };
 
+struct StringHash
+{
+    using is_transparent = void;
+
+    size_t operator()(std::string_view text) const { return std::hash<std::string_view>{}(text); }
+};
+
+template <typename Value>
+using NameMap = std::unordered_map<std::string, Value, StringHash, std::equal_to<>>;
+using NameSet = std::unordered_set<std::string, StringHash, std::equal_to<>>;
+using AliasMap = std::map<std::string, std::string, std::less<>>;
+
 struct ModuleScope
 {
     std::string path;
     std::vector<std::string> usings;
-    std::map<std::string, std::string> aliases;
+    AliasMap aliases;
     std::vector<std::string> inherited_usings;
-    std::map<std::string, std::string> inherited_aliases;
+    AliasMap inherited_aliases;
 
-    bool imports(const std::string& module) const
+    bool imports(std::string_view module) const
     {
         if (module == path || opens(module))
             return true;
@@ -24,7 +36,7 @@ struct ModuleScope
         return false;
     }
 
-    bool opens(const std::string& module) const
+    bool opens(std::string_view module) const
     {
         return std::find(usings.begin(), usings.end(), module) != usings.end() ||
             std::find(inherited_usings.begin(), inherited_usings.end(), module) != inherited_usings.end();
@@ -38,21 +50,21 @@ struct ModuleScope
         return all;
     }
 
-    std::map<std::string, std::string> all_aliases(void) const
+    AliasMap all_aliases(void) const
     {
-        std::map<std::string, std::string> all = aliases;
+        AliasMap all = aliases;
         all.insert(inherited_aliases.begin(), inherited_aliases.end());
 
         return all;
     }
 
-    std::string module_called(const std::string& name) const
+    std::string_view module_called(std::string_view name) const
     {
         for (const auto* names : {&aliases, &inherited_aliases})
             if (auto alias = names->find(name); alias != names->end())
                 return alias->second;
 
-        return !name.empty() && imports(name) ? name : std::string();
+        return !name.empty() && imports(name) ? name : std::string_view();
     }
 };
 
@@ -61,15 +73,21 @@ inline std::string qualify_name(const ModuleScope* module_scope, const std::stri
     return (!module_scope || module_scope->path.empty()) ? name : module_scope->path + "." + name;
 }
 
+struct AttributeArgument
+{
+    TokenType type;
+    std::string value;
+};
+
 struct AttributeNode : SourceLocation
 {
     std::string name;
-    std::vector<Token> arguments;
+    std::vector<AttributeArgument> arguments;
 };
 
 typedef std::vector<AttributeNode> AttributeList;
 
-inline const AttributeNode* find_attribute(const AttributeList& list, const std::string& name)
+inline const AttributeNode* find_attribute(const AttributeList& list, std::string_view name)
 {
     for (const auto& attribute : list)
         if (attribute.name == name)
@@ -78,12 +96,14 @@ inline const AttributeNode* find_attribute(const AttributeList& list, const std:
     return nullptr;
 }
 
-inline bool has_attribute(const AttributeList& list, const std::string& name)
+inline bool has_attribute(const AttributeList& list, std::string_view name)
 {
     return find_attribute(list, name) != nullptr;
 }
 
 struct ExpressionNode;
+
+using PointerLevels = llvm::SmallVector<bool, 4>;
 
 constexpr int INFERRED_DIMENSION = -1;
 constexpr int EXPRESSION_DIMENSION = -2;
@@ -98,8 +118,8 @@ struct TypeNode : ASTNode
     std::vector<std::unique_ptr<TypeNode>> parameter_types;
     std::vector<std::unique_ptr<TypeNode>> generic_arguments;
     std::unique_ptr<ExpressionNode> value;
-    std::vector<bool> pointer_const;
-    std::vector<bool> pointer_volatile;
+    PointerLevels pointer_const;
+    PointerLevels pointer_volatile;
     int pointer_depth = 0;
     bool is_const = false;
     bool is_volatile = false;
@@ -752,7 +772,7 @@ private:
         {
             expect_arguments(1);
 
-            const Token& argument = attribute.arguments[0];
+            const AttributeArgument& argument = attribute.arguments[0];
             if ((argument.type != TokenType_String && argument.type != TokenType_Identifier) ||
                 !is_known_call_convention(argument.value))
                 fail(
@@ -1106,9 +1126,10 @@ private:
         if (declares(m_scope->path, false))
             return true;
 
-        for (const auto& module : m_scope->all_usings())
-            if (declares(module, true))
-                return true;
+        for (const auto* modules : {&m_scope->usings, &m_scope->inherited_usings})
+            for (const auto& module : *modules)
+                if (declares(module, true))
+                    return true;
 
         return false;
     }
@@ -1470,9 +1491,9 @@ public:
         advance();
     }
 
-    std::vector<Token> parse_attribute_arguments(const std::string& attribute_name)
+    std::vector<AttributeArgument> parse_attribute_arguments(const std::string& attribute_name)
     {
-        std::vector<Token> arguments;
+        std::vector<AttributeArgument> arguments;
 
         if (!match('('))
             return arguments;
@@ -1484,7 +1505,7 @@ public:
                 if (!match(TokenType_Identifier) && !match(TokenType_Number) && !match(TokenType_String))
                     fail_unexpected("Expected identifier, number or string as argument of '@" + attribute_name + "'");
 
-                arguments.push_back(m_last);
+                arguments.push_back({m_last.type, std::string(m_last.value)});
             } while (match(','));
         }
 
@@ -1531,9 +1552,9 @@ public:
                 expect(TokenType_Identifier, "Expected parameter name in attrdef");
 
                 if (std::find(parameters.begin(), parameters.end(), m_last.value) != parameters.end())
-                    fail("Duplicate attrdef parameter '" + m_last.value + "'", m_last);
+                    fail("Duplicate attrdef parameter '" + std::string(m_last.value) + "'", m_last);
 
-                parameters.push_back(m_last.value);
+                parameters.emplace_back(m_last.value);
             } while (match(','));
         }
 
@@ -1580,12 +1601,13 @@ public:
     std::string parse_module_name(void)
     {
         expect(TokenType_Identifier, "Expected module name after 'import'");
-        std::string name = m_last.value;
+        std::string name(m_last.value);
 
         while (match('.'))
         {
             expect(TokenType_Identifier, "Expected a name after '" + name + ".'");
-            name += "." + m_last.value;
+            name += '.';
+            name += m_last.value;
         }
 
         return name;
@@ -1617,7 +1639,7 @@ public:
 
         expect(TokenType_Identifier, "Expected a name or '*' after 'as'");
 
-        return m_last.value;
+        return std::string(m_last.value);
     }
 
     void bring_into_scope(const UsingDeclaration& use, const Token& line)
@@ -1686,7 +1708,7 @@ public:
             return false;
 
         if (m_last.value != "C")
-            throw diag::Error("Unknown extern ABI \"" + m_last.value + "\"", location_of(m_last), m_module_name)
+            throw diag::Error("Unknown extern ABI \"" + std::string(m_last.value) + "\"", location_of(m_last), m_module_name)
                 .with_help("only \"C\" is supported: write 'extern \"C\"'");
 
         return true;
@@ -1777,9 +1799,9 @@ public:
         {
             if (!type)
                 throw diag::Error(
-                    "Proc '" + m_current.value + "' is missing a return type", location_of(m_current), m_module_name
+                    "Proc '" + std::string(m_current.value) + "' is missing a return type", location_of(m_current), m_module_name
                 )
-                    .with_help("write the return type before the name, e.g. 'void " + m_current.value + "()'");
+                    .with_help("write the return type before the name, e.g. 'void " + std::string(m_current.value) + "()'");
 
             auto procedure = parse_procedure_declaration(is_extern, std::move(type));
             procedure->is_c_abi = is_c_abi;
@@ -1869,13 +1891,14 @@ public:
     std::string parse_type_name(void)
     {
         expect(TokenType_Identifier, "Expected type name");
-        std::string name = m_last.value;
+        std::string name(m_last.value);
 
         while (check('.') && peek_is(TokenType_Identifier))
         {
             advance();
             expect(TokenType_Identifier, "Expected type name after '.'");
-            name += '.' + m_last.value;
+            name += '.';
+            name += m_last.value;
         }
 
         return name;
@@ -2336,7 +2359,7 @@ public:
         expect('}', "Expected '}'");
     }
 
-    static NumberType classify_float_literal(const std::string& value, std::string& out_numeric_part)
+    static NumberType classify_float_literal(std::string_view value, std::string& out_numeric_part)
     {
         const bool is_f32 = std::tolower((unsigned char)value.back()) == 'f';
         out_numeric_part = value.substr(0, is_f32 ? value.size() - 1 : value.size());
@@ -2344,7 +2367,7 @@ public:
         return is_f32 ? NumberType::F32 : NumberType::F64;
     }
 
-    static NumberType classify_integer_literal(const std::string& value, std::string& out_numeric_part)
+    static NumberType classify_integer_literal(std::string_view value, std::string& out_numeric_part)
     {
         bool is_unsigned = false;
         bool is_long = false;
@@ -2370,7 +2393,7 @@ public:
         return is_unsigned ? NumberType::U32 : NumberType::I32;
     }
 
-    static NumberType classify_number_literal(const std::string& value, std::string& out_numeric_part)
+    static NumberType classify_number_literal(std::string_view value, std::string& out_numeric_part)
     {
         const bool is_hexadecimal = value.size() >= 2 && value[0] == '0' && (value[1] == 'x' || value[1] == 'X');
         const bool is_floating_point = !is_hexadecimal && value.find_first_of(".eE") != std::string::npos;
@@ -2393,7 +2416,7 @@ public:
 
     std::string parse_adjacent_strings(void)
     {
-        std::string text = m_last.value;
+        std::string text(m_last.value);
 
         while (match(TokenType_String))
             text += m_last.value;
@@ -2483,17 +2506,17 @@ public:
 
     std::unique_ptr<ExpressionNode> parse_typeof(const Token& start)
     {
-        const std::string& name = start.value;
+        const std::string_view name = start.value;
         auto typeof_expression = parse_typeof_operand(name == "typeinfo");
         mark(*typeof_expression, start);
-        expect(')', "Expected ')' after " + name + " operand");
+        expect(')', "Expected ')' after " + std::string(name) + " operand");
 
         return typeof_expression;
     }
 
     std::unique_ptr<ExpressionNode> parse_keyword_expression(const Token& start)
     {
-        const std::string& name = start.value;
+        const std::string_view name = start.value;
 
         if (name == "true" || name == "false")
         {
@@ -2533,7 +2556,7 @@ public:
         try_parse_generic_arguments(generic_arguments);
 
         if (!m_parsing_statement && match('{'))
-            return parse_struct_initializer(start, start.value, std::move(generic_arguments));
+            return parse_struct_initializer(start, std::string(start.value), std::move(generic_arguments));
 
         auto identifier = std::make_unique<Identifier>();
         mark(*identifier, start);
@@ -2713,7 +2736,7 @@ public:
     {
         auto statement = std::make_unique<Statement>();
         mark(*statement, start);
-        expect(';', "Expected ';' after '" + start.value + "'");
+        expect(';', "Expected ';' after '" + std::string(start.value) + "'");
 
         return statement;
     }
@@ -2809,7 +2832,7 @@ public:
         if (check(TokenType_Identifier) && peek_is(':'))
             throw diag::Error("Variables are declared C-style with an explicit type", location_of(m_current), m_module_name)
                 .with_label("'name: type' and 'name := value' are not supported")
-                .with_help("write the type first, e.g. 'i32 " + m_current.value + " = 0;'");
+                .with_help("write the type first, e.g. 'i32 " + std::string(m_current.value) + " = 0;'");
 
         if (check(TokenType_Identifier))
             return parse_name_statement(start);
@@ -2845,7 +2868,7 @@ public:
         while (!check(')'))
         {
             value.payload.push_back(parse_type());
-            value.payload_names.push_back(match(TokenType_Identifier) ? m_last.value : "");
+            value.payload_names.emplace_back(match(TokenType_Identifier) ? m_last.value : "");
 
             if (!check(')'))
                 expect(',', "Expected ',' or ')'");
@@ -3218,10 +3241,10 @@ private:
         switch (token.type)
         {
         case TokenType_EOF: return "end of file";
-        case TokenType_String: return "string \"" + token.value + "\"";
-        case TokenType_Char: return "character '" + token.value + "'";
-        case TokenType_Number: return "number '" + token.value + "'";
-        default: return "'" + token.value + "'";
+        case TokenType_String: return "string \"" + std::string(token.value) + "\"";
+        case TokenType_Char: return "character '" + std::string(token.value) + "'";
+        case TokenType_Number: return "number '" + std::string(token.value) + "'";
+        default: return "'" + std::string(token.value) + "'";
         }
     }
 
@@ -3249,9 +3272,9 @@ private:
         throw diag::Error(message, location_of(m_current), m_module_name).with_label("found " + describe(m_current));
     }
 
-    static bool is_reserved_word(const std::string& word)
+    static bool is_reserved_word(std::string_view word)
     {
-        static const std::set<std::string> words = {
+        static const std::unordered_set<std::string_view> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "static_assert",
             "new", "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "import", "struct",
             "enum", "pub", "extern", "typename", "attrdef", "require"
@@ -3322,9 +3345,9 @@ private:
             expect(TokenType_Identifier, value_type ? "Expected a name for the value parameter" : "Expected type parameter name");
 
             if (std::find(parameters.begin(), parameters.end(), m_last.value) != parameters.end())
-                fail("Duplicate generic parameter '" + m_last.value + "'", m_last);
+                fail("Duplicate generic parameter '" + std::string(m_last.value) + "'", m_last);
 
-            parameters.push_back(m_last.value);
+            parameters.emplace_back(m_last.value);
 
             out_constraints.push_back(parse_generic_constraint(value_type != nullptr));
             out_value_types.push_back(std::move(value_type));
@@ -3425,7 +3448,7 @@ private:
         return value;
     }
 
-    void expect_close_angle(const std::string& message)
+    void expect_close_angle(std::string_view message)
     {
         if (match('>'))
             return;
@@ -3489,7 +3512,7 @@ private:
 
     static bool is_certainly_type(const TypeNode& type)
     {
-        static const std::set<std::string> builtins = {
+        static const std::unordered_set<std::string_view> builtins = {
             "void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "ssize", "f32", "f64",
             "any", "typeid"
         };
@@ -3671,10 +3694,10 @@ private:
         return false;
     }
 
-    void expect(int type, const std::string& message)
+    void expect(int type, std::string_view message)
     {
         if (!match(type))
-            fail_unexpected(message);
+            fail_unexpected(std::string(message));
     }
 
     const std::string &m_module_name;

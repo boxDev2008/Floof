@@ -341,7 +341,11 @@ namespace driver
             return libraries;
         }
 
-        ModuleOutput compile_module(const std::string& name, const fs::path& object) const
+        ModuleOutput compile_module(
+            const std::string& name,
+            const fs::path& object,
+            const DeclarationIndex& index
+        ) const
         {
             llvm::LLVMContext context;
             auto machine = target::clone_machine(*m_machine);
@@ -349,7 +353,7 @@ namespace driver
             CodeGenerator generator(
                 context,
                 *m_modules.at(name), name,
-                const_cast<ModuleMap&>(m_modules),
+                index,
                 machine->getTargetTriple(), machine->createDataLayout());
 
             ModuleOutput out{generator.used_modules(), generator.reflected_types()};
@@ -363,6 +367,7 @@ namespace driver
         struct CompileBatch
         {
             const std::vector<CompileTask>& tasks;
+            const DeclarationIndex& index;
             std::atomic<size_t> next{0};
             std::mutex print_mutex;
             std::mutex result_mutex;
@@ -374,7 +379,7 @@ namespace driver
         {
             try
             {
-                const ModuleOutput output = compile_module(task.name, task.object);
+                const ModuleOutput output = compile_module(task.name, task.object, batch.index);
                 std::lock_guard lock(batch.result_mutex);
                 batch.used.insert(output.used.begin(), output.used.end());
                 m_reflected.insert(output.reflected.begin(), output.reflected.end());
@@ -412,9 +417,9 @@ namespace driver
             }
         }
 
-        std::set<std::string> compile_all(const std::vector<CompileTask>& tasks)
+        std::set<std::string> compile_all(const std::vector<CompileTask>& tasks, const DeclarationIndex& index)
         {
-            CompileBatch batch{tasks};
+            CompileBatch batch{tasks, index};
 
             if (tasks.empty())
                 return {};
@@ -437,6 +442,7 @@ namespace driver
         std::vector<CompileTask> compile_reachable(const std::vector<std::string>& roots, const fs::path& object_directory)
         {
             auto start_time = Clock::now();
+            const DeclarationIndex index(m_modules);
             std::vector<CompileTask> all;
             std::set<std::string> scheduled;
             std::vector<std::string> wave = roots;
@@ -449,7 +455,7 @@ namespace driver
                     if (scheduled.insert(name).second)
                         tasks.push_back({name, object_directory / (name + ".o")});
 
-                auto used = compile_all(tasks);
+                auto used = compile_all(tasks, index);
                 all.insert(all.end(), tasks.begin(), tasks.end());
 
                 wave.clear();

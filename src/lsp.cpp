@@ -181,7 +181,7 @@ inline std::string token_text(const Token& token)
     if (token.type < FIRST_NAMED_TOKEN)
         return std::string(1, (char)token.type);
 
-    return token.value;
+    return std::string(token.value);
 }
 
 inline std::string operator_to_string(uint16_t token_type)
@@ -464,7 +464,7 @@ inline std::string expression_to_string(const ExpressionNode* expression, int de
 
 inline std::string attributes_to_string(const ::AttributeList& attributes)
 {
-    auto argument_text = [](const Token& argument)
+    auto argument_text = [](const AttributeArgument& argument)
     {
         return argument.type == TokenType_String ? "\"" + argument.value + "\"" : argument.value;
     };
@@ -613,6 +613,14 @@ struct ProcedureScope
     std::vector<Declaration> locals;
 };
 
+struct TokenizedText
+{
+    std::string text;
+    Lexer lexer;
+
+    explicit TokenizedText(std::string source) : text(std::move(source)), lexer(text) {}
+};
+
 struct SourceFile
 {
     std::string path;
@@ -624,6 +632,7 @@ struct SourceFile
     uint64_t generation = 1;
 
     uint64_t indexed_generation = 0;
+    std::unique_ptr<TokenizedText> tokenized;
     std::vector<Token> tokens;
     std::vector<size_t> line_starts;
     std::unique_ptr<ModuleAST> ast;
@@ -1680,15 +1689,15 @@ private:
         ensure_lines(file);
 
         file.tokens.clear();
-        Lexer lexer(file.text);
+        file.tokenized = std::make_unique<TokenizedText>(file.text);
 
         while (true)
         {
-            Token token = lexer.next();
+            Token token = file.tokenized->lexer.next();
             if (token.type == TokenType_EOF)
                 break;
 
-            file.tokens.push_back(std::move(token));
+            file.tokens.push_back(token);
         }
 
         bool clean = false;
@@ -2609,7 +2618,7 @@ private:
             if (token.type != TokenType_Identifier)
                 break;
 
-            segments.push_back({Segment::Name, token.value, cursor});
+            segments.push_back({Segment::Name, std::string(token.value), cursor});
 
             cursor--;
             if (!skip_dot_back(file, cursor))
@@ -2773,7 +2782,7 @@ private:
         for (size_t i = 0; i < segments.size() && segments[i].kind == Segment::Name; i++)
         {
             path += (i ? "." : "") + segments[i].name;
-            const std::string module = context.scope->module_called(path);
+            const std::string module(context.scope->module_called(path));
             if (!context.scope->aliases.count(path) && (is_hidden || module.empty()))
                 continue;
 
@@ -2873,7 +2882,7 @@ private:
 
         const Declaration* owner = resolve_type_declaration(context, type);
 
-        return owner ? find_member(*owner, file.tokens[token_index].value) : nullptr;
+        return owner ? find_member(*owner, std::string(file.tokens[token_index].value)) : nullptr;
     }
 
     std::vector<const Declaration*> resolve_token(const Context& context, SourceFile& file, int token_index)
@@ -2889,7 +2898,7 @@ private:
             return {field};
 
         if (token_type(file, token_index - 1) == '@')
-            return find_top_level(context, token.value,
+            return find_top_level(context, std::string(token.value),
                 [](const Declaration& declaration) { return declaration.kind == Declaration::AttributeDefinition; });
 
         std::vector<const Declaration*> declarations;
@@ -3147,7 +3156,7 @@ private:
 
     std::string slice_member_hover(const Context& context, const SourceFile& file, int token_index)
     {
-        const std::string& name = file.tokens[token_index].value;
+        const std::string name(file.tokens[token_index].value);
         if (token_type(file, token_index - 1) != '.' || (name != "len" && name != "data"))
             return "";
 
@@ -3163,7 +3172,7 @@ private:
 
     std::string token_hover(const Context& context, SourceFile& file, int token_index)
     {
-        const std::string& name = file.tokens[token_index].value;
+        const std::string name(file.tokens[token_index].value);
 
         const auto declarations = resolve_token(context, file, token_index);
         if (!declarations.empty())
@@ -3409,7 +3418,7 @@ private:
 
         const Token& token = file.tokens[token_index];
         Json result;
-        result.set("range", make_token_range(file, token)).set("placeholder", token.value);
+        result.set("range", make_token_range(file, token)).set("placeholder", std::string(token.value));
 
         return result;
     }
@@ -3888,7 +3897,7 @@ private:
             return std::nullopt;
 
         const int before = site.segments.front().token - 1;
-        const std::string word = token_type(file, before) == TokenType_Identifier ? file.tokens[before].value : "";
+        const std::string word(token_type(file, before) == TokenType_Identifier ? file.tokens[before].value : "");
         const bool is_declaration = word == "struct" || word == "enum" || word == "attrdef";
 
         return is_declaration ? std::nullopt : std::optional(site);
@@ -4360,6 +4369,8 @@ private:
 
     void generate_project(Analysis& analysis) const
     {
+        const DeclarationIndex index(analysis.modules);
+
         for (auto& [name, ast] : analysis.modules)
         {
             if (name == BUILTIN_MODULE_NAME || analysis.broken_modules.count(name))
@@ -4369,7 +4380,7 @@ private:
             {
                 llvm::LLVMContext context;
                 CodeGenerator generator(
-                    context, *ast, name, analysis.modules, m_target_machine->getTargetTriple(),
+                    context, *ast, name, index, m_target_machine->getTargetTriple(),
                     m_target_machine->createDataLayout()
                 );
             }

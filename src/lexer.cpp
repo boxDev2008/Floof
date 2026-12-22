@@ -31,9 +31,9 @@ enum TokenType
 
 struct Token
 {
-    TokenType type;
-    std::string value;
-    int line;
+    TokenType type = TokenType_EOF;
+    std::string_view value;
+    int line = 0;
     bool space_before = false;
     int column = 0;
     size_t offset = 0;
@@ -44,18 +44,20 @@ class Lexer
 {
 private:
     static constexpr int BASE_PREFIX_LENGTH = 2;
+    static constexpr int SHIFT_ASSIGNMENT_LENGTH = 3;
     static constexpr int BYTE_ESCAPE_DIGITS = 2;
     static constexpr int UNICODE_ESCAPE_DIGITS = 4;
     static constexpr size_t FLOAT_TEXT_SIZE = 64;
 
-    std::string code;
+    std::string_view code;
+    std::deque<std::string> decoded_texts;
     size_t position;
     char current;
     int line;
     size_t line_start = 0;
     size_t token_start = 0;
 
-    static const std::unordered_map<std::string, TokenType> two_character_operators;
+    static const std::unordered_map<std::string_view, TokenType> two_character_operators;
 
     void advance()
     {
@@ -73,6 +75,16 @@ private:
     {
         size_t peek_position = position + offset;
         return (peek_position < code.length()) ? code[peek_position] : '\0';
+    }
+
+    std::string_view text_since(size_t start) const
+    {
+        return code.substr(start, position - start);
+    }
+
+    std::string_view keep_text(std::string text)
+    {
+        return decoded_texts.emplace_back(std::move(text));
     }
 
     void skip_whitespace()
@@ -111,12 +123,12 @@ private:
     Token read_identifier()
     {
         const int token_line = line;
-        std::string value;
+        const size_t start = position;
 
         while (current && (std::isalnum(current) || current == '_'))
-            take(value);
+            advance();
 
-        return {TokenType_Identifier, value, token_line};
+        return {TokenType_Identifier, text_since(start), token_line};
     }
 
     template <typename Predicate>
@@ -284,12 +296,16 @@ private:
     Token read_number()
     {
         const int token_line = line;
+        const size_t start = position;
         std::string value = read_number_value();
 
         while (at_number_suffix())
             take(value);
 
-        return {TokenType_Number, value, token_line};
+        const std::string_view source_text = text_since(start);
+        const std::string_view text = value == source_text ? source_text : keep_text(std::move(value));
+
+        return {TokenType_Number, text, token_line};
     }
 
     static int hex_value(char character)
@@ -376,12 +392,17 @@ private:
         }
     }
 
-    Token read_string()
+    std::string_view read_string_text(char quote)
     {
-        const int token_line = line;
-        const char quote = current;
-        std::string value;
-        advance();
+        const size_t start = position;
+
+        while (current && current != quote && current != '\\')
+            advance();
+
+        if (current != '\\')
+            return text_since(start);
+
+        std::string value(text_since(start));
 
         while (current && current != quote)
         {
@@ -396,6 +417,16 @@ private:
             advance();
         }
 
+        return keep_text(std::move(value));
+    }
+
+    Token read_string()
+    {
+        const int token_line = line;
+        const char quote = current;
+        advance();
+        const std::string_view value = read_string_text(quote);
+
         if (current == quote)
             advance();
 
@@ -405,17 +436,23 @@ private:
     Token read_char()
     {
         const int token_line = line;
-        std::string value;
+        std::string_view value;
         advance();
 
         if (current == '\\' && peek())
         {
+            std::string escaped;
             advance();
-            read_escape(value);
+            read_escape(escaped);
             advance();
+            value = keep_text(std::move(escaped));
         }
         else if (current && current != '\'')
-            take(value);
+        {
+            const size_t start = position;
+            advance();
+            value = text_since(start);
+        }
 
         if (current == '\'')
             advance();
@@ -437,32 +474,52 @@ private:
         return true;
     }
 
+    static bool ends_two_character_operator(char character)
+    {
+        switch (character)
+        {
+            case '=':
+            case '<':
+            case '>':
+            case '&':
+            case '|':
+            case '+':
+            case '-':
+                return true;
+            default:
+                return false;
+        }
+    }
+
     Token read_operator()
     {
         const int token_line = line;
+        const size_t start = position;
         const bool is_shift_assignment =
             (current == '<' || current == '>') && peek() == current && peek(2) == '=';
 
         if (is_shift_assignment)
         {
             const TokenType type = current == '<' ? TokenType_LeftShiftEqual : TokenType_RightShiftEqual;
-            const std::string text = current == '<' ? "<<=" : ">>=";
-            skip((int)text.size());
+            skip(SHIFT_ASSIGNMENT_LENGTH);
 
-            return {type, text, token_line};
+            return {type, text_since(start), token_line};
         }
 
-        const std::string two_characters = {current, peek()};
-        if (auto found = two_character_operators.find(two_characters); found != two_character_operators.end())
+        if (ends_two_character_operator(peek()))
         {
-            skip((int)two_characters.size());
-            return {found->second, two_characters, token_line};
+            const std::string_view two_characters = code.substr(position, 2);
+            if (auto found = two_character_operators.find(two_characters); found != two_character_operators.end())
+            {
+                skip((int)two_characters.size());
+                return {found->second, two_characters, token_line};
+            }
         }
 
         const char character = current;
         advance();
 
-        return {(TokenType)character, std::string(1, character), token_line};
+        return {(TokenType)character, text_since(start), token_line};
     }
 
     Token next_token(bool& skipped)
@@ -491,7 +548,7 @@ private:
     }
 
 public:
-    Lexer(const std::string &code) : code(code), position(0), line(1)
+    explicit Lexer(std::string_view code) : code(code), position(0), line(1)
     {
         current = code.empty() ? '\0' : code[0];
     }
@@ -529,7 +586,7 @@ public:
     }
 };
 
-const std::unordered_map<std::string, TokenType> Lexer::two_character_operators = {
+const std::unordered_map<std::string_view, TokenType> Lexer::two_character_operators = {
     {"->", TokenType_Arrow},
     {"==", TokenType_EqualEqual},
     {"!=", TokenType_NotEqual},

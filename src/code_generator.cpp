@@ -1,5 +1,59 @@
 using namespace llvm;
 
+class DeclarationIndex
+{
+public:
+    using ModuleMap = std::map<std::string, std::unique_ptr<ModuleAST>>;
+
+    enum class Kind { Struct, Enum, Alias, Global, Procedure };
+
+    struct Entry
+    {
+        const std::string* key;
+        const std::string* unit;
+        const ASTNode* declaration;
+        Kind kind;
+        const std::string* module;
+        bool is_pub;
+    };
+
+    explicit DeclarationIndex(const ModuleMap& modules)
+    {
+        for (const auto& [name, module] : modules)
+        {
+            add_all(name, module->structs, Kind::Struct);
+            add_all(name, module->enums, Kind::Enum);
+            add_all(name, module->aliases, Kind::Alias);
+            add_all(name, module->globals, Kind::Global);
+            add_all(name, module->procedures, Kind::Procedure);
+        }
+    }
+
+    const std::vector<Entry>& find(std::string_view key) const
+    {
+        static const std::vector<Entry> no_entries;
+
+        auto found = m_entries.find(key);
+        return found == m_entries.end() ? no_entries : found->second;
+    }
+
+    const NameMap<std::vector<Entry>>& entries(void) const { return m_entries; }
+
+private:
+    template <typename Declarations>
+    void add_all(const std::string& unit, const Declarations& declarations, Kind kind)
+    {
+        for (const auto& declaration : declarations)
+        {
+            const ModuleScope* scope = declaration->module_scope;
+            auto slot = m_entries.try_emplace(qualify_name(scope, declaration->name)).first;
+            slot->second.push_back({&slot->first, &unit, declaration.get(), kind, &scope->path, declaration->is_pub});
+        }
+    }
+
+    NameMap<std::vector<Entry>> m_entries;
+};
+
 class CodeGenerator
 {
     static constexpr AtomicOrdering ATOMIC_ORDERING = AtomicOrdering::SequentiallyConsistent;
@@ -12,10 +66,10 @@ class CodeGenerator
         Type* pointee_type;
         bool is_unsigned;
         bool is_const;
-        std::vector<bool> pointer_const;
+        PointerLevels pointer_const;
         bool base_const = false;
         bool is_volatile = false;
-        std::vector<bool> pointee_volatile;
+        PointerLevels pointee_volatile;
 
         std::shared_ptr<FunctionInfo> function_info;
         std::string enum_name;
@@ -28,7 +82,7 @@ class CodeGenerator
             bool const_type = false,
             Type* pointee = nullptr,
             std::shared_ptr<FunctionInfo> function = nullptr,
-            std::vector<bool> pointer_const = {}
+            PointerLevels pointer_const = {}
         )
             : llvm_type(type),
                 is_unsigned(unsigned_type),
@@ -93,10 +147,10 @@ class CodeGenerator
     struct StructInfo
     {
         StructType* type;
-        std::unordered_map<std::string, unsigned> field_indices;
+        NameMap<unsigned> field_indices;
         std::vector<unsigned> field_order;
-        std::unordered_map<std::string, TypeInfo> field_types;
-        std::unordered_map<std::string, ExpressionNode*> field_defaults;
+        NameMap<TypeInfo> field_types;
+        NameMap<ExpressionNode*> field_defaults;
         const ModuleScope* module_scope = nullptr;
 
         const StructDeclaration* declaration = nullptr;
@@ -118,13 +172,13 @@ class CodeGenerator
         std::string name;
         std::string short_name;
         TypeInfo base_type;
-        std::unordered_map<std::string, int> values;
+        NameMap<int> values;
 
         StructType* tagged_type = nullptr;
         unsigned tag_index = 1;
         unsigned payload_index = 0;
         std::vector<std::string> order;
-        std::unordered_map<std::string, EnumVariant> variants;
+        NameMap<EnumVariant> variants;
         const EnumDeclaration* declaration = nullptr;
         const EnumDeclaration* generic_declaration = nullptr;
         std::vector<TypeInfo> generic_arguments;
@@ -189,11 +243,11 @@ public:
         LLVMContext& context,
         const ModuleAST& ast,
         const std::string& module_name,
-        std::map<std::string, std::unique_ptr<ModuleAST>>& module_table,
+        const DeclarationIndex& declaration_index,
         const Triple& triple,
         const DataLayout& data_layout
     )
-        : m_context(context), m_builder(context)
+        : m_context(context), m_builder(context), m_declaration_index(declaration_index)
     {
         m_module = std::make_unique<Module>(module_name, context);
         m_module->setTargetTriple(triple);
@@ -202,7 +256,6 @@ public:
         m_unit_scope = m_module_scope;
 
         register_builtin_types();
-        index_declarations(module_name, module_table);
         index_own_constants(ast);
         register_aliases(ast);
         register_enums(ast);
@@ -268,54 +321,23 @@ public:
     }
 
 private:
+    using SymbolKey = llvm::SmallString<128>;
+
     struct Scope
     {
         int32_t parent;
         uint32_t id;
     };
 
-    enum class DeclarationKind { Struct, Enum, Alias, Global, Procedure };
+    using ImportableDeclaration = DeclarationIndex::Entry;
+    using DeclarationKind = DeclarationIndex::Kind;
 
-    struct ImportableDeclaration
+    bool is_from_other_module(const ImportableDeclaration& entry) const
     {
-        const std::string* unit;
-        const ASTNode* declaration;
-        DeclarationKind kind;
-        const std::string* module;
-        bool is_pub;
-    };
-
-    void index_declarations(const std::string& self_name, const std::map<std::string, std::unique_ptr<ModuleAST>>& module_table)
-    {
-        for (const auto& [name, module] : module_table)
-        {
-            if (name == self_name)
-                continue;
-
-            auto add = [&](const auto& declaration, DeclarationKind kind)
-            {
-                m_imports.declaration_index[qualify_name(declaration->module_scope, declaration->name)].push_back(
-                    {&name, declaration.get(), kind, &declaration->module_scope->path, declaration->is_pub});
-            };
-
-            for (const auto& declaration : module->structs)
-                add(declaration, DeclarationKind::Struct);
-
-            for (const auto& declaration : module->enums)
-                add(declaration, DeclarationKind::Enum);
-
-            for (const auto& declaration : module->aliases)
-                add(declaration, DeclarationKind::Alias);
-
-            for (const auto& declaration : module->globals)
-                add(declaration, DeclarationKind::Global);
-
-            for (const auto& declaration : module->procedures)
-                add(declaration, DeclarationKind::Procedure);
-        }
+        return entry.module != &m_unit_scope->path;
     }
 
-    bool is_visible(const std::string& module, bool is_pub) const
+    bool is_visible(std::string_view module, bool is_pub) const
     {
         if (!module.empty() && module == m_module_scope->path)
             return true;
@@ -323,15 +345,16 @@ private:
         return is_pub && (module.empty() || m_module_scope->imports(module));
     }
 
-    void import_indexed(const std::string& key, DeclarationKind kind)
+    void import_indexed(std::string_view key, DeclarationKind kind)
     {
-        auto found = m_imports.declaration_index.find(key);
-        if (found == m_imports.declaration_index.end())
-            return;
+        for (const auto& entry : m_declaration_index.find(key))
+        {
+            const bool is_pending = entry.kind == kind && is_from_other_module(entry) &&
+                !m_imports.declarations.contains(entry.declaration);
 
-        for (const auto& entry : found->second)
-            if (entry.kind == kind && is_visible(*entry.module, entry.is_pub))
+            if (is_pending && is_visible(*entry.module, entry.is_pub))
                 import_declaration(entry);
+        }
     }
 
     template <typename Table, typename GenericTable, typename Declaration, typename Register>
@@ -343,21 +366,19 @@ private:
         const Register& register_type
     )
     {
-        reject_duplicate(table, declaration->module_scope, declaration->name, entry);
-        reject_duplicate(generic_table, declaration->module_scope, declaration->name, entry);
-        const std::string name = qualify_name(declaration->module_scope, declaration->name);
+        reject_duplicate(table, entry);
+        reject_duplicate(generic_table, entry);
 
         if (declaration->generic_parameters.empty())
-            register_type(name);
+            register_type(*entry.key);
         else
-            generic_table[name] = declaration;
+            generic_table[*entry.key] = declaration;
     }
 
     void import_alias(const AliasDeclaration* declaration, const ImportableDeclaration& entry)
     {
-        reject_duplicate(m_types.aliases, declaration->module_scope, declaration->name, entry);
-        const std::string name = qualify_name(declaration->module_scope, declaration->name);
-        m_types.aliases[name] = const_cast<AliasDeclaration*>(declaration);
+        reject_duplicate(m_types.aliases, entry);
+        m_types.aliases[*entry.key] = const_cast<AliasDeclaration*>(declaration);
     }
 
     void import_enum(const EnumDeclaration* declaration, const ImportableDeclaration& entry)
@@ -381,7 +402,7 @@ private:
 
     void import_global_variable(const GlobalVariableDeclaration* declaration, const ImportableDeclaration& entry)
     {
-        reject_duplicate(m_globals.variables, declaration->module_scope, declaration->name, entry);
+        reject_duplicate(m_globals.variables, entry);
         m_imports.owners[import_global(declaration)].insert(*entry.unit);
     }
 
@@ -389,7 +410,7 @@ private:
     {
         if (!procedure->generic_parameters.empty())
         {
-            m_generics.procedures[qualify_name(procedure->module_scope, procedure->name)].push_back(procedure);
+            m_generics.procedures[*entry.key].push_back(procedure);
             return;
         }
 
@@ -399,7 +420,7 @@ private:
 
     void record_imported_key(const ImportableDeclaration& entry)
     {
-        const std::string key = key_of(entry);
+        const std::string& key = *entry.key;
 
         if (entry.is_pub)
             m_imports.private_keys.erase(key);
@@ -431,51 +452,14 @@ private:
         }
     }
 
-    static std::string key_of(const ImportableDeclaration& entry)
-    {
-        switch (entry.kind)
-        {
-            case DeclarationKind::Alias:
-            {
-                auto* declaration = static_cast<const AliasDeclaration*>(entry.declaration);
-                return qualify_name(declaration->module_scope, declaration->name);
-            }
-            case DeclarationKind::Enum:
-            {
-                auto* declaration = static_cast<const EnumDeclaration*>(entry.declaration);
-                return qualify_name(declaration->module_scope, declaration->name);
-            }
-            case DeclarationKind::Struct:
-            {
-                auto* declaration = static_cast<const StructDeclaration*>(entry.declaration);
-                return qualify_name(declaration->module_scope, declaration->name);
-            }
-            case DeclarationKind::Global:
-            {
-                auto* declaration = static_cast<const GlobalVariableDeclaration*>(entry.declaration);
-                return qualify_name(declaration->module_scope, declaration->name);
-            }
-            case DeclarationKind::Procedure:
-            {
-                auto* declaration = static_cast<const ProcedureDeclaration*>(entry.declaration);
-                return qualify_name(declaration->module_scope, declaration->name);
-            }
-        }
-
-        return "";
-    }
-
     template <typename Table>
     void reject_duplicate(
         const Table& table,
-        const ModuleScope* module_scope,
-        const std::string& name,
         const ImportableDeclaration& entry
     )
     {
-        std::string key = qualify_name(module_scope, name);
-        if (table.count(key))
-            error("'" + key + "' is declared more than once (also in module '" + *entry.unit + "')", *entry.declaration);
+        if (table.contains(*entry.key))
+            error("'" + *entry.key + "' is declared more than once (also in module '" + *entry.unit + "')", *entry.declaration);
     }
 
     GlobalValue* import_global(const GlobalVariableDeclaration* declaration)
@@ -523,12 +507,13 @@ private:
                 m_globals.pending_constants[qualify_name(declaration->module_scope, declaration->name)] = declaration.get();
     }
 
-    void declare_pending_constant(const std::string& key)
+    void declare_pending_constant(std::string_view name)
     {
-        auto found = m_globals.pending_constants.find(key);
+        auto found = m_globals.pending_constants.find(name);
         if (found == m_globals.pending_constants.end())
             return;
 
+        const std::string key = found->first;
         const GlobalVariableDeclaration* declaration = found->second;
         m_globals.pending_constants.erase(found);
         m_globals.declaring.insert(key);
@@ -566,8 +551,17 @@ private:
         return DeclarationKind::Procedure;
     }
 
+    static SymbolKey join_name(std::string_view module, std::string_view name)
+    {
+        SymbolKey key(module);
+        key += '.';
+        key += name;
+
+        return key;
+    }
+
     template <typename Table>
-    typename Table::mapped_type* find_exact_symbol(Table& table, const std::string& key, std::string* out_key)
+    typename Table::mapped_type* find_exact_symbol(Table& table, std::string_view key, std::string* out_key)
     {
         const DeclarationKind kind = kind_of_table(&table);
         import_indexed(key, kind);
@@ -593,14 +587,14 @@ private:
     template <typename Table>
     typename Table::mapped_type* find_qualified_symbol(
         Table& table,
-        const std::string& name,
+        std::string_view name,
         size_t dot,
         std::string* out_key
     )
     {
-        const std::string module = m_module_scope->module_called(name.substr(0, dot));
+        const std::string_view module = m_module_scope->module_called(name.substr(0, dot));
         if (!module.empty())
-            if (auto* entry = find_exact_symbol(table, module + name.substr(dot), out_key))
+            if (auto* entry = find_exact_symbol(table, join_name(module, name.substr(dot + 1)).str(), out_key))
                 return entry;
 
         return find_exact_symbol(table, name, out_key);
@@ -609,43 +603,46 @@ private:
     template <typename Table>
     typename Table::mapped_type* find_opened_symbol(
         Table& table,
-        const std::string& name,
+        std::string_view name,
         const std::vector<std::string>& opened_modules,
         std::string* out_key
     )
     {
         typename Table::mapped_type* found = nullptr;
-        std::string found_key;
+        SymbolKey found_key;
 
         for (const auto& module : opened_modules)
         {
-            const std::string key = module + "." + name;
-            auto* entry = find_exact_symbol(table, key, out_key);
+            const SymbolKey key = join_name(module, name);
+            auto* entry = find_exact_symbol(table, key.str(), out_key);
             if (!entry)
                 continue;
 
             if (found && entry != found)
-                error("'" + name + "' is ambiguous between '" + found_key + "' and '" + key + "'");
+                error(
+                    "'" + std::string(name) + "' is ambiguous between '" + std::string(found_key) + "' and '" +
+                    std::string(key) + "'"
+                );
 
             found = entry;
             found_key = key;
         }
 
         if (found && out_key)
-            *out_key = found_key;
+            *out_key = std::string(found_key);
 
         return found;
     }
 
     template <typename Table>
-    typename Table::mapped_type* find_symbol(Table& table, const std::string& name, std::string* out_key = nullptr)
+    typename Table::mapped_type* find_symbol(Table& table, std::string_view name, std::string* out_key = nullptr)
     {
         const size_t dot = name.substr(0, name.find('<')).rfind('.');
         if (dot != std::string::npos)
             return find_qualified_symbol(table, name, dot, out_key);
 
         if (!m_module_scope->path.empty())
-            if (auto* entry = find_exact_symbol(table, m_module_scope->path + "." + name, out_key))
+            if (auto* entry = find_exact_symbol(table, join_name(m_module_scope->path, name).str(), out_key))
                 return entry;
 
         for (const auto* opened_modules : {&m_module_scope->usings, &m_module_scope->inherited_usings})
@@ -734,10 +731,12 @@ private:
             const bool is_type = entry.kind == DeclarationKind::Struct || entry.kind == DeclarationKind::Enum ||
                 entry.kind == DeclarationKind::Alias;
 
-            return is_type == want_types && (entry.is_pub || *entry.module == m_module_scope->path);
+            const bool is_accessible = entry.is_pub || *entry.module == m_module_scope->path;
+
+            return is_from_other_module(entry) && is_type == want_types && is_accessible;
         };
 
-        for (const auto& [key, entries] : m_imports.declaration_index)
+        for (const auto& [key, entries] : m_declaration_index.entries())
             if (std::any_of(entries.begin(), entries.end(), is_candidate))
                 add_spellings(key, out);
     }
@@ -775,15 +774,15 @@ private:
         size_t dot = name.rfind('.');
         std::string prefix = dot == std::string::npos ? name : name.substr(0, dot);
         std::string member = dot == std::string::npos ? "" : name.substr(dot + 1);
-        const std::string known = m_module_scope->module_called(prefix);
+        const std::string known(m_module_scope->module_called(prefix));
         const std::string module = known.empty() ? prefix : known;
 
         const bool imported = m_module_scope->imports(module);
 
-        for (const auto& [key, entries] : m_imports.declaration_index)
+        for (const auto& [key, entries] : m_declaration_index.entries())
             for (const auto& entry : entries)
             {
-                if (*entry.module != module)
+                if (!is_from_other_module(entry) || *entry.module != module)
                     continue;
 
                 if (!imported)
@@ -798,18 +797,16 @@ private:
 
         if (dot == std::string::npos)
             for (const auto& [use, target] : m_module_scope->all_aliases())
-                if (auto found = m_imports.declaration_index.find(target + "." + name);
-                    found != m_imports.declaration_index.end())
-                    for (const auto& entry : found->second)
-                        if (entry.is_pub)
-                            return "did you mean '" + use + "." + name + "'? Write 'import " + target +
-                                " as *;' to use it without the prefix";
+                for (const auto& entry : m_declaration_index.find(join_name(target, name).str()))
+                    if (is_from_other_module(entry) && entry.is_pub)
+                        return "did you mean '" + use + "." + name + "'? Write 'import " + target +
+                            " as *;' to use it without the prefix";
 
         return "";
     }
 
     template <typename Table>
-    bool has_symbol(Table& table, const std::string& name) { return find_symbol(table, name) != nullptr; }
+    bool has_symbol(Table& table, std::string_view name) { return find_symbol(table, name) != nullptr; }
 
     void declare_user_functions(const ModuleAST& ast)
     {
@@ -3557,10 +3554,10 @@ private:
         for (const auto& module : modules)
         {
             const std::string key = module.empty() ? plain : module + "." + plain;
-            if (auto found = m_imports.declaration_index.find(key); found != m_imports.declaration_index.end())
-                for (const auto& entry : found->second)
-                    if (entry.kind == DeclarationKind::Procedure && entry.is_pub)
-                        import_declaration(entry);
+
+            for (const auto& entry : m_declaration_index.find(key))
+                if (is_from_other_module(entry) && entry.kind == DeclarationKind::Procedure && entry.is_pub)
+                    import_declaration(entry);
 
             if (auto found = m_functions.overloads.find(key); found != m_functions.overloads.end())
                 for (const auto& function : found->second)
@@ -3802,12 +3799,12 @@ private:
         return mangled;
     }
 
-    std::unordered_map<std::string, TypeInfo> bind_type_parameters(
+    NameMap<TypeInfo> bind_type_parameters(
         const std::vector<std::string>& parameters,
         const std::vector<TypeInfo>& type_arguments
     ) const
     {
-        std::unordered_map<std::string, TypeInfo> bindings;
+        NameMap<TypeInfo> bindings;
 
         for (size_t i = 0; i < parameters.size(); i++)
         {
@@ -4330,7 +4327,7 @@ private:
         const TypeNode& parameter,
         const TypeInfo& argument,
         const std::vector<std::string>& type_parameters,
-        std::unordered_map<std::string, TypeInfo>& inferred
+        NameMap<TypeInfo>& inferred
     )
     {
         const std::vector<TypeInfo>* arguments = matching_instance_arguments(parameter, argument);
@@ -4377,7 +4374,7 @@ private:
         const TypeNode* parameter,
         TypeInfo argument,
         const std::vector<std::string>& type_parameters,
-        std::unordered_map<std::string, TypeInfo>& inferred
+        NameMap<TypeInfo>& inferred
     )
     {
         if (parameter->is_function_type || !parameter->array_dimensions.empty() || parameter->pointer_depth > 1)
@@ -4410,7 +4407,7 @@ private:
         std::vector<TypeInfo>& out_type_arguments
     )
     {
-        std::unordered_map<std::string, TypeInfo> inferred;
+        NameMap<TypeInfo> inferred;
         const bool has_pack = procedure->has_variadic_parameter();
         size_t fixed_count = procedure->parameters.size() - (has_pack ? 1 : 0);
         size_t positional = spread_index >= 0 ? (size_t)spread_index : argument_types.size();
@@ -5962,7 +5959,7 @@ private:
         if (is_multi_level_pointer(pointer.type))
             return TypedValue(pointer.value, peel_pointer_level(pointer.type));
 
-        const std::vector<bool>& levels = pointer.type.pointer_const;
+        const PointerLevels& levels = pointer.type.pointer_const;
         TypeInfo pointee(pointer.type.pointee_type, pointer.type.is_unsigned, pointer.type.base_const);
 
         if (levels.size() > 1)
@@ -6010,7 +6007,7 @@ private:
         bool pointer_elements = array_type->getElementType()->isPointerTy() && array.pointee_type &&
             !array.function_info && !array.pointer_const.empty();
 
-        std::vector<bool> levels = pointer_elements ? array.pointer_const : std::vector<bool>{};
+        PointerLevels levels = pointer_elements ? array.pointer_const : PointerLevels{};
         levels.push_back(false);
         TypeInfo pointer_type(
             m_builder.getPtrTy(), array.is_unsigned, false,
@@ -6737,7 +6734,7 @@ private:
 
     static AtomicRMWInst::BinOp atomic_operation(const std::string& name)
     {
-        static const std::unordered_map<std::string, AtomicRMWInst::BinOp> operations = {
+        static const NameMap<AtomicRMWInst::BinOp> operations = {
             {"atomic_add", AtomicRMWInst::Add},
             {"atomic_sub", AtomicRMWInst::Sub},
             {"atomic_and", AtomicRMWInst::And},
@@ -6790,7 +6787,7 @@ private:
 
     TypeInfo peel_pointer_level(const TypeInfo& type)
     {
-        std::vector<bool> rest(type.pointer_const.begin(), type.pointer_const.end() - 1);
+        PointerLevels rest(type.pointer_const.begin(), type.pointer_const.end() - 1);
         TypeInfo inner(m_builder.getPtrTy(), type.is_unsigned, rest.back(), type.pointee_type, nullptr, rest);
         inner.base_const = type.base_const;
         apply_dereference_volatility(inner, type);
@@ -7319,7 +7316,7 @@ private:
     {
         const bool adds_level = tracks_pointer_levels(type);
         Type* pointee_type = adds_level ? type.pointee_type : type.llvm_type;
-        std::vector<bool> levels = adds_level ? type.pointer_const : std::vector<bool>{};
+        PointerLevels levels = adds_level ? type.pointer_const : PointerLevels{};
 
         if (adds_level)
             levels.back() = type.is_const;
@@ -7782,7 +7779,7 @@ private:
         if (!mentions_volatile || node->is_function_type)
             return type;
 
-        std::vector<bool> levels;
+        PointerLevels levels;
         levels.push_back(node->is_volatile);
 
         for (int i = 0; i < node->pointer_depth; i++)
@@ -7920,7 +7917,7 @@ private:
             return base;
 
         const bool adds_level = tracks_pointer_levels(base);
-        std::vector<bool> pointer_const = adds_level ? base.pointer_const : std::vector<bool>{};
+        PointerLevels pointer_const = adds_level ? base.pointer_const : PointerLevels{};
         pointer_const.insert(pointer_const.end(), node->pointer_const.begin(), node->pointer_const.end());
         const bool is_const = !pointer_const.empty() && pointer_const.back();
 
@@ -8315,9 +8312,9 @@ private:
         if (!from.llvm_type->isPointerTy() || !to.llvm_type->isPointerTy() || from.function_info || to.function_info)
             return;
 
-        std::vector<bool> from_levels = pointee_const_levels(from);
+        PointerLevels from_levels = pointee_const_levels(from);
 
-        std::vector<bool> to_levels = pointee_const_levels(to);
+        PointerLevels to_levels = pointee_const_levels(to);
         if (from_levels.back() && !to_levels.back())
             throw make_error("A pointer to const cannot become a pointer to non-const", line)
                 .with_label("this is '" + type_display_name(from) + "'")
@@ -8332,9 +8329,9 @@ private:
                         .with_help("use an explicit cast");
     }
 
-    static std::vector<bool> pointee_const_levels(const TypeInfo& pointer)
+    static PointerLevels pointee_const_levels(const TypeInfo& pointer)
     {
-        std::vector<bool> levels{pointer.base_const};
+        PointerLevels levels{pointer.base_const};
 
         if (!pointer.pointer_const.empty())
             levels.insert(levels.end(), pointer.pointer_const.begin(), pointer.pointer_const.end() - 1);
@@ -8550,23 +8547,22 @@ private:
 
     struct Imports
     {
-        std::unordered_map<std::string, std::vector<ImportableDeclaration>> declaration_index;
         std::unordered_set<const ASTNode*> declarations;
-        std::unordered_set<std::string> keys;
-        std::unordered_map<std::string, std::string> private_keys;
+        NameSet keys;
+        NameMap<std::string> private_keys;
         std::map<GlobalValue*, std::set<std::string>> owners;
     };
 
     struct TypeTables
     {
-        std::unordered_map<std::string, StructInfo> structs;
+        NameMap<StructInfo> structs;
         std::map<std::string, const StructDeclaration*> pending_struct_bodies;
         bool defer_struct_bodies = false;
         bool structs_registered = false;
-        std::unordered_map<std::string, EnumInfo> enums;
+        NameMap<EnumInfo> enums;
         std::map<std::string, const EnumDeclaration*> pending_enum_bodies;
         std::unordered_map<Type*, std::string> tagged_enums;
-        std::unordered_map<std::string, AliasDeclaration*> aliases;
+        NameMap<AliasDeclaration*> aliases;
         std::vector<std::string> alias_resolution_stack;
         StructType* any_type = nullptr;
     };
@@ -8574,38 +8570,38 @@ private:
     struct Reflection
     {
         std::unordered_map<uint64_t, GlobalVariable*> globals;
-        std::unordered_map<std::string, GlobalVariable*> strings;
+        NameMap<GlobalVariable*> strings;
         std::set<uint64_t> defined;
     };
 
     struct Generics
     {
-        std::unordered_map<std::string, const StructDeclaration*> structs;
-        std::unordered_map<std::string, const EnumDeclaration*> enums;
-        std::unordered_map<std::string, std::vector<const ProcedureDeclaration*>> procedures;
+        NameMap<const StructDeclaration*> structs;
+        NameMap<const EnumDeclaration*> enums;
+        NameMap<std::vector<const ProcedureDeclaration*>> procedures;
         std::map<std::pair<const ProcedureDeclaration*, std::string>, FunctionInfo> instances;
         std::vector<PendingInstance> pending_instances;
-        std::unordered_map<std::string, TypeInfo> type_bindings;
+        NameMap<TypeInfo> type_bindings;
     };
 
     struct Functions
     {
-        std::unordered_map<std::string, std::vector<FunctionInfo>> overloads;
+        NameMap<std::vector<FunctionInfo>> overloads;
         std::unordered_map<const ProcedureDeclaration*, FunctionInfo> by_declaration;
     };
 
     struct Globals
     {
-        std::unordered_map<std::string, Variable> variables;
+        NameMap<Variable> variables;
         std::vector<RuntimeGlobalInitializer> runtime_initializers;
-        std::unordered_map<std::string, const GlobalVariableDeclaration*> pending_constants;
+        NameMap<const GlobalVariableDeclaration*> pending_constants;
         std::set<std::string> declaring;
         bool allow_runtime_initializer = false;
     };
 
     struct FunctionState
     {
-        std::unordered_map<std::string, Variable> locals;
+        NameMap<Variable> locals;
         std::vector<Scope> scopes;
         uint32_t current_scope = 0;
         uint32_t scope_count = 0;
@@ -8620,6 +8616,7 @@ private:
     const ModuleScope* m_module_scope = nullptr;
     const ModuleScope* m_unit_scope = nullptr;
 
+    const DeclarationIndex& m_declaration_index;
     Imports m_imports;
     TypeTables m_types;
     Reflection m_reflect;
