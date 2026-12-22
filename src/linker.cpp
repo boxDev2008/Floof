@@ -27,9 +27,12 @@ namespace linker
     inline std::vector<fs::path> system_library_directories(const llvm::Triple& triple)
     {
         const std::string multiarch = triple.getArchName().str() + "-linux-gnu";
+        const std::vector<fs::path> candidates = {
+            "/usr/lib/" + multiarch, "/lib/" + multiarch, "/usr/lib64", "/lib64", "/usr/lib", "/lib"
+        };
+
         std::vector<fs::path> directories;
-        for (const fs::path& directory : {fs::path("/usr/lib") / multiarch, fs::path("/lib") / multiarch,
-                                    fs::path("/usr/lib64"), fs::path("/lib64"), fs::path("/usr/lib"), fs::path("/lib")})
+        for (const fs::path& directory : candidates)
             if (fs::is_directory(directory))
                 directories.push_back(directory);
         return directories;
@@ -112,10 +115,14 @@ namespace linker
     inline std::vector<std::string> mingw_runtime_libraries(bool is_arm64)
     {
         if (is_arm64)
-            return {"mingw32", "clang_rt.builtins", "moldname", "mingwex", "msvcrt", "kernel32",
-                    "pthread", "advapi32", "shell32", "user32", "clang_rt.builtins"};
-        return {"mingw32", "gcc", "gcc_eh", "moldname", "mingwex", "msvcrt", "kernel32",
-                "pthread", "advapi32", "shell32", "user32"};
+            return {
+                "mingw32", "clang_rt.builtins", "moldname", "mingwex", "msvcrt", "kernel32",
+                "pthread", "advapi32", "shell32", "user32", "clang_rt.builtins"
+            };
+        return {
+            "mingw32", "gcc", "gcc_eh", "moldname", "mingwex", "msvcrt", "kernel32",
+            "pthread", "advapi32", "shell32", "user32"
+        };
     }
 
     inline std::vector<std::string> mingw_arguments(const Job& job)

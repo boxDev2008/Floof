@@ -50,6 +50,15 @@ Pull meaningful numbers into named constants, for example `MAX_PARSE_ATTEMPTS`, 
 - Put a blank line between the logical steps of a function. Don't write long unbroken blocks.
 - Group struct fields by purpose, with a blank line between groups.
 - Keep lines within 130 columns.
+- Indent a continued line by one level (4 spaces) from the line it continues. Never align it with a bracket or operator above. When a call or list doesn't fit, put its contents on their own lines and the closing bracket alone:
+
+  ```cpp
+  error(
+      "'" + name + "' holds " + std::to_string(field_count) + " value(s) but " +
+      std::to_string(argument_count) + " were given",
+      *call
+  );
+  ```
 
 ## Compiler (`src/`, C++)
 

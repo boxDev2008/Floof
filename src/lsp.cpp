@@ -1519,7 +1519,7 @@ private:
         return -1;
     }
 
-    int token_type(const SourceFile& file, int i) const
+    static int token_type(const SourceFile& file, int i)
     {
         return i >= 0 && i < (int)file.tokens.size() ? (int)file.tokens[i].type : -1;
     }
@@ -2636,8 +2636,10 @@ private:
         const StructDeclaration& node = *declaration.struct_declaration;
         std::vector<std::string> fields;
         for (const auto& field : node.fields)
-            fields.push_back(type_to_string(field->type.get()) + " " + field->name + attributes_to_string(field->attributes) +
-                             default_to_string(field->default_value));
+        {
+            const std::string name = type_to_string(field->type.get()) + " " + field->name;
+            fields.push_back(name + attributes_to_string(field->attributes) + default_to_string(field->default_value));
+        }
         return "struct " + declaration.qualified + generic_parameters_to_string(node) + attributes_to_string(node.attributes) +
             body_to_string(fields);
     }
@@ -2825,9 +2827,13 @@ private:
 
     static std::string imported_module_at(const SourceFile& file, int token_index)
     {
+        auto follows_name_and_dot = [&](int token)
+        {
+            return token_type(file, token - 1) == '.' && token_type(file, token - 2) == TokenType_Identifier;
+        };
+
         int path_start = token_index;
-        while (path_start >= 2 && file.tokens[path_start - 1].type == '.' &&
-               file.tokens[path_start - 2].type == TokenType_Identifier)
+        while (follows_name_and_dot(path_start))
             path_start -= 2;
 
         const bool is_import = path_start >= 1 && file.tokens[path_start - 1].type == TokenType_Identifier &&

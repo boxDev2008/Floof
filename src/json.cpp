@@ -204,9 +204,7 @@ private:
 
     static void skip_whitespace(const std::string& text, size_t& position)
     {
-        while (position < text.size() &&
-               (text[position] == ' ' || text[position] == '\t' || text[position] == '\n' || text[position] == '\r'))
-            position++;
+        position = std::min(text.find_first_not_of(" \t\n\r", position), text.size());
     }
 
     static void append_utf8(std::string& out, uint32_t code_point)

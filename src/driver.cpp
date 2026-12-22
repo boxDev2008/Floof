@@ -85,8 +85,7 @@ namespace driver
             const llvm::Triple triple = target::resolve_triple(m_options.target, m_options.arch);
             resolve_output_path(triple);
 
-            std::cout << console::BCYAN << "Building " << console::BOLD << m_options.output.string() << console::RESET
-                      << "...\n\n";
+            std::cout << console::BCYAN << "Building " << console::BOLD << m_options.output.string() << console::RESET << "...\n\n";
             const auto start_time = Clock::now();
 
             prepare_target(triple);
@@ -112,7 +111,7 @@ namespace driver
             link(objects, required_libraries(tasks));
 
             std::cout << "\n" << console::BGREEN << "✓ " << console::BOLD << "Build completed successfully! "
-                      << console::DIM << '(' << console::seconds(seconds_since(start_time)) << ")\n\n" << console::RESET;
+                << console::DIM << '(' << console::seconds(seconds_since(start_time)) << ")\n\n" << console::RESET;
         }
 
         static double seconds_since(Clock::time_point start_time)
@@ -367,8 +366,10 @@ namespace driver
                     continue;
 
                 std::lock_guard lock(batch.print_mutex);
-                console::step("Compiled " + std::string(console::CYAN) + task.name + ".floof" + console::RESET +
-                              console::DIM + " (" + elapsed + ")" + console::RESET);
+                console::step(
+                    "Compiled " + std::string(console::CYAN) + task.name + ".floof" + console::RESET +
+                    console::DIM + " (" + elapsed + ")" + console::RESET
+                );
             }
         }
 

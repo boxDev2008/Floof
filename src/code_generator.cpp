@@ -30,11 +30,11 @@ class CodeGenerator
             std::vector<bool> pointer_const = {}
         )
             : llvm_type(type),
-              is_unsigned(unsigned_type),
-              is_const(const_type),
-              pointee_type(pointee),
-              function_info(function),
-              pointer_const(pointer_const)
+                is_unsigned(unsigned_type),
+                is_const(const_type),
+                pointee_type(pointee),
+                function_info(function),
+                pointer_const(pointer_const)
         {
         }
 
@@ -647,8 +647,10 @@ private:
 
     void add_type_names(std::vector<std::string>& out) const
     {
-        out.insert(out.end(), {"void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
-                               "usize", "ssize", "f32", "f64", "any", "typeid"});
+        out.insert(out.end(), {
+            "void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
+            "usize", "ssize", "f32", "f64", "any", "typeid"
+        });
         add_table_names(m_types.structs, out);
         add_table_names(m_types.enums, out);
         add_table_names(m_types.aliases, out);
@@ -738,7 +740,7 @@ private:
                     for (const auto& entry : found->second)
                         if (entry.is_pub)
                             return "did you mean '" + use + "." + name + "'? Write 'import " + target +
-                                   " as *;' to use it without the prefix";
+                                " as *;' to use it without the prefix";
         return "";
     }
 
@@ -2590,8 +2592,11 @@ private:
     {
         for (const auto& existing : overloads)
             if (signatures_conflict(existing.parameter_types, parameter_types))
-                error("Function '" + procedure->name + "' is already declared with this exact "
-                      "parameter list; overloads must differ in parameter types", *procedure);
+                error(
+                    "Function '" + procedure->name + "' is already declared with this exact "
+                    "parameter list; overloads must differ in parameter types",
+                    *procedure
+                );
         for (const auto& existing : overloads)
             if (existing.is_extern || procedure->is_extern)
                 error("Extern function '" + procedure->name + "' cannot be overloaded", *procedure);
@@ -2709,8 +2714,14 @@ private:
         for (const auto& parameter : parameter_types)
             parameters.push_back({parameter.llvm_type, parameter.is_unsigned});
 
-        return cabi::lower(flavor, m_module->getDataLayout(), m_context,
-                           {return_type.llvm_type, return_type.is_unsigned}, parameters, procedure->is_variadic_call);
+        return cabi::lower(
+            flavor,
+            m_module->getDataLayout(),
+            m_context,
+            {return_type.llvm_type, return_type.is_unsigned},
+            parameters,
+            procedure->is_variadic_call
+        );
     }
 
     static void add_extension_attribute(AttrBuilder& builder, cabi::Extension extension)
@@ -3261,8 +3272,11 @@ private:
         if (!search.constraint_notes.empty())
             throw no_overload_error(search, "No overload of '" + name + "' accepts these type arguments");
         if (explicit_count > 0)
-            error("No overload of generic function '" + name + "' takes " + std::to_string(explicit_count) +
-                  " generic argument(s)", search.line);
+            error(
+                "No overload of generic function '" + name + "' takes " + std::to_string(explicit_count) +
+                " generic argument(s)",
+                search.line
+            );
         throw make_error("Cannot infer type arguments for generic function '" + name + "'", search.line)
             .with_help("specify them explicitly, e.g. '" + name + "<i32>(...)'");
     }
@@ -3465,9 +3479,11 @@ private:
 
             const bool parameter_bool = parameter.llvm_type->isIntegerTy(1);
             const bool argument_bool = argument.llvm_type->isIntegerTy(1);
-            bool matches = parameter_bool      ? argument_bool
-                : !parameter.enum_name.empty() ? argument.enum_name == parameter.enum_name
-                                               : !argument_bool && argument.enum_name.empty();
+            bool matches = !argument_bool && argument.enum_name.empty();
+            if (parameter_bool)
+                matches = argument_bool;
+            else if (!parameter.enum_name.empty())
+                matches = argument.enum_name == parameter.enum_name;
             if (!matches)
             {
                 TypeInfo argument_type = argument;
@@ -3504,11 +3520,11 @@ private:
                 + " generic argument(s), got " + std::to_string(argument_nodes.size()), line);
 
         std::vector<TypeInfo> type_arguments = resolve_generic_arguments(argument_nodes);
-        if (std::string failure = coerce_generic_arguments(
-                name, declaration->generic_parameters, declaration->generic_value_types, declaration->module_scope, type_arguments
-            );
-            !failure.empty())
-            error(failure, line);
+        const std::string mismatch = coerce_generic_arguments(
+            name, declaration->generic_parameters, declaration->generic_value_types, declaration->module_scope, type_arguments
+        );
+        if (!mismatch.empty())
+            error(mismatch, line);
 
         std::string instance_name = key + "<" + mangle_type_arguments(type_arguments) + ">";
         if (m_types.structs.find(instance_name) != m_types.structs.end())
@@ -3553,11 +3569,11 @@ private:
                 + " generic argument(s), got " + std::to_string(argument_nodes.size()), line);
 
         std::vector<TypeInfo> type_arguments = resolve_generic_arguments(argument_nodes);
-        if (std::string failure = coerce_generic_arguments(
-                name, declaration->generic_parameters, declaration->generic_value_types, declaration->module_scope, type_arguments
-            );
-            !failure.empty())
-            error(failure, line);
+        const std::string mismatch = coerce_generic_arguments(
+            name, declaration->generic_parameters, declaration->generic_value_types, declaration->module_scope, type_arguments
+        );
+        if (!mismatch.empty())
+            error(mismatch, line);
 
         std::string instance_name = key + "<" + mangle_type_arguments(type_arguments) + ">";
         if (m_types.enums.find(instance_name) != m_types.enums.end())
@@ -3890,10 +3906,11 @@ private:
         size_t positional = spread_index >= 0 ? (size_t)spread_index : argument_types.size();
 
         for (size_t i = 0; i < fixed_count && i < positional; i++)
-            if (!unify_type_parameter(
-                    procedure->parameters[i].type.get(), argument_types[i], procedure->generic_parameters, inferred
-                ))
+        {
+            const TypeNode* parameter_type = procedure->parameters[i].type.get();
+            if (!unify_type_parameter(parameter_type, argument_types[i], procedure->generic_parameters, inferred))
                 return false;
+        }
 
         if (has_pack)
         {
@@ -4024,8 +4041,11 @@ private:
                 continue;
 
             if (chosen)
-                error("'" + id->name + "' is overloaded; an explicit target type is needed to select "
-                      "which overload to use as a value", *id);
+                error(
+                    "'" + id->name + "' is overloaded; an explicit target type is needed to select "
+                    "which overload to use as a value",
+                    *id
+                );
             chosen = procedure;
             type_arguments = std::move(coerced);
         }
@@ -4233,7 +4253,7 @@ private:
     [[noreturn]] void fail_redeclared(const VariableDeclaration* declaration)
     {
         auto error = make_error("'" + declaration->name + "' is already declared in this scope", *declaration)
-                         .with_label("redeclared here");
+            .with_label("redeclared here");
         auto previous = m_function_state.locals.find(scoped_name_of(declaration));
         if (previous != m_function_state.locals.end() && previous->second.declaration.line > 0)
             error.with_note("previous declaration is here", previous->second.declaration);
@@ -4540,8 +4560,11 @@ private:
         auto inferred = infer_struct_initializer_type(initializer, &struct_type);
         const StructInfo& info = initialized_struct(initializer);
         if (info.type != struct_type.llvm_type)
-            error("Cannot initialize variable of type '" + struct_name_for(struct_type.llvm_type) +
-                  "' with an initializer of type '" + resolve_struct_initializer_name(initializer) + "'", *initializer);
+            error(
+                "Cannot initialize variable of type '" + struct_name_for(struct_type.llvm_type) +
+                "' with an initializer of type '" + resolve_struct_initializer_name(initializer) + "'",
+                *initializer
+            );
         if (initializer->fields.size() > info.field_indices.size())
             error("Too many fields in struct initializer", *initializer);
 
@@ -4673,12 +4696,12 @@ private:
             }
             catch (diag::Error& error)
             {
-                if (m_function_state.declaration)
-                    error.with_note(
-                        "'" + m_function_state.declaration->name + "' returns '" + type_display_name(return_type) + "'",
-                        m_function_state.declaration->return_type ? SourceLocation(*m_function_state.declaration->return_type)
-                                                                  : SourceLocation(*m_function_state.declaration)
-                    );
+                if (const ProcedureDeclaration* procedure = m_function_state.declaration)
+                {
+                    const TypeNode* type = procedure->return_type.get();
+                    const SourceLocation location = type ? SourceLocation(*type) : SourceLocation(*procedure);
+                    error.with_note("'" + procedure->name + "' returns '" + type_display_name(return_type) + "'", location);
+                }
                 throw;
             }
             m_builder.CreateRet(return_value.value);
@@ -4909,23 +4932,32 @@ private:
         auto* access = dynamic_cast<MemberAccess*>(node);
         TypeInfo tagged_type(info.tagged_type, false);
         if (!access || !names_enum(access) || find_enum_of(access, &tagged_type) != &info)
-            error("A case of a match on '" + info.short_name + "' must be one of its values, like '" +
-                  info.short_name + "." + info.order[0] + "'", *node);
+            error(
+                "A case of a match on '" + info.short_name + "' must be one of its values, like '" +
+                info.short_name + "." + info.order[0] + "'",
+                *node
+            );
         if (!context.handled_names.insert(access->member).second)
             error("'" + enum_value_name(access) + "' is handled twice in this match", *node);
 
         const EnumVariant& variant = info.variants.at(access->member);
         if (match_case.has_bindings && match_case.bindings.size() != variant.fields.size())
-            error("'" + enum_value_name(access) + "' holds " + std::to_string(variant.fields.size()) +
-                  " value(s) but the pattern names " + std::to_string(match_case.bindings.size()), *node);
+            error(
+                "'" + enum_value_name(access) + "' holds " + std::to_string(variant.fields.size()) +
+                " value(s) but the pattern names " + std::to_string(match_case.bindings.size()),
+                *node
+            );
         return variant;
     }
 
     Value* evaluate_match_value(MatchContext& context, const MatchCase& match_case, ExpressionNode* node)
     {
         if (match_case.has_bindings)
-            error("Only a value of an enum whose values hold data can be matched with a pattern like "
-                  "'Shape.Circle(radius)'", *node);
+            error(
+                "Only a value of an enum whose values hold data can be matched with a pattern like "
+                "'Shape.Circle(radius)'",
+                *node
+            );
 
         TypedValue value = cast_if_needed(evaluate_r_value(node), context.value.type, *node);
         auto* id = dynamic_cast<Identifier*>(node);
@@ -5014,8 +5046,11 @@ private:
             if (!context.handled_names.count(value))
                 missing += (missing.empty() ? "" : ", ") + context.tagged->short_name + "." + value;
         if (!missing.empty())
-            error("match on '" + context.tagged->short_name + "' does not handle " + missing +
-                  "; add the case or an 'else'", *context.statement);
+            error(
+                "match on '" + context.tagged->short_name + "' does not handle " + missing +
+                "; add the case or an 'else'",
+                *context.statement
+            );
     }
 
     void generate_match(MatchStatement* statement, const TypeInfo& return_type)
@@ -5119,14 +5154,20 @@ private:
         if (!test.is_pattern())
         {
             if (plain && id && names_nothing(id->name))
-                error("'" + id->name + "' does not exist; '==' compares values, use 'is' to fill in names, "
-                      "like 'value is " + enum_name + "(" + id->name + ")'", *id);
+                error(
+                    "'" + id->name + "' does not exist; '==' compares values, use 'is' to fill in names, "
+                    "like 'value is " + enum_name + "(" + id->name + ")'",
+                    *id
+                );
             return PatternArgument::Compare;
         }
 
         if (id && by_reference)
-            error("Write '&' before the tested value instead, like '&value is " + enum_name + "(" + id->name +
-                  ")'; then every name refers to the data in place", *id);
+            error(
+                "Write '&' before the tested value instead, like '&value is " + enum_name + "(" + id->name +
+                ")'; then every name refers to the data in place",
+                *id
+            );
         if (!id)
             error("'is' fills in names, like '" + enum_name + "(value)'; use '==' to compare against values", *argument);
         if (is_variable_accessible_in_current_scope(id->name))
@@ -5144,9 +5185,12 @@ private:
         if (variant.fields.empty())
             error("'" + name + "' holds no values, so it is written without '()'", *test.call);
         if (test.call->arguments.size() != variant.fields.size())
-            error("'" + name + "' holds " + std::to_string(variant.fields.size()) + " value(s) but " +
-                  std::to_string(test.call->arguments.size()) + " were given; write '" + name +
-                  "' without '()' to accept any values", *test.call);
+            error(
+                "'" + name + "' holds " + std::to_string(variant.fields.size()) + " value(s) but " +
+                std::to_string(test.call->arguments.size()) + " were given; write '" + name +
+                "' without '()' to accept any values",
+                *test.call
+            );
 
         for (const auto& argument : test.call->arguments)
             test.arguments.push_back(classify_pattern_argument(test, argument.get()));
@@ -5154,16 +5198,22 @@ private:
         const bool has_binding =
             std::find(test.arguments.begin(), test.arguments.end(), PatternArgument::Bind) != test.arguments.end();
         if (has_binding && !m_function_state.condition_patterns.count(test.binary))
-            error("A test that fills in names like '" + name + "(...)' can only be an if, while or for "
-                  "condition, or part of one joined by '&&'", *test.binary);
+            error(
+                "A test that fills in names like '" + name + "(...)' can only be an if, while or for "
+                "condition, or part of one joined by '&&'",
+                *test.binary
+            );
     }
 
     Value* compare_pattern_field(const EnumTest& test, size_t index, const TypeInfo& field, Value* address)
     {
         ExpressionNode* argument = test.call->arguments[index].get();
         if (field.llvm_type->isStructTy() || field.llvm_type->isArrayTy())
-            error("'" + enum_value_name(test.access) + "' holds a " + type_display_name(field) + " here, which cannot be "
-                  "compared; write '_' to accept any value", *argument);
+            error(
+                "'" + enum_value_name(test.access) + "' holds a " + type_display_name(field) + " here, which cannot be "
+                "compared; write '_' to accept any value",
+                *argument
+            );
 
         TypedValue expected = evaluate_r_value(argument, &field);
         expected = cast_if_needed(expected, field, *argument);
@@ -5204,8 +5254,10 @@ private:
         const bool is_enum = value.type.llvm_type == info->tagged_type;
         const bool in_place = !is_enum && tagged_enum_behind(value.type) == info;
         if (!is_enum && !in_place)
-            error(std::string(test->is_pattern() ? "Cannot test '" : "Cannot compare '") + type_display_name(value.type) +
-                  "' with '" + enum_value_name(test->access) + "'", *binary);
+        {
+            const std::string action = test->is_pattern() ? "Cannot test '" : "Cannot compare '";
+            error(action + type_display_name(value.type) + "' with '" + enum_value_name(test->access) + "'", *binary);
+        }
 
         Value* slot = in_place ? value.value : spill_to_temporary(value.value, info->tagged_type);
         Value* tag_address = m_builder.CreateStructGEP(info->tagged_type, slot, info->tag_index);
@@ -5232,8 +5284,12 @@ private:
             if (m_function_state.locals.count(scoped_name))
                 error("'" + name + "' is declared twice in this match case", *case_statement->values[0]);
 
-            bind_pattern_name(name, variant.fields[i], m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i),
-                            in_place);
+            bind_pattern_name(
+                name,
+                variant.fields[i],
+                m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i),
+                in_place
+            );
         }
     }
 
@@ -5670,8 +5726,11 @@ private:
 
         const TypedValue& spread = call.values[call.spread_index];
         if (spread.type != function.parameter_types.back())
-            error("Cannot spread a pack of '" + mangle_type_suffix(find_pack_info(spread.type)->pack_element) +
-                  "' into a parameter of '.." + mangle_type_suffix(function.pack_element) + "'", call.line);
+            error(
+                "Cannot spread a pack of '" + mangle_type_suffix(find_pack_info(spread.type)->pack_element) +
+                "' into a parameter of '.." + mangle_type_suffix(function.pack_element) + "'",
+                call.line
+            );
         return spread.value;
     }
 
@@ -5712,8 +5771,11 @@ private:
         if (expected && find_pack_info(*expected))
             expected = nullptr;
         if (!expected && is_anonymous_struct_initializer(node) && !as_array_literal(node, nullptr))
-            error("Cannot tell which struct '{ ... }' is here because the function is overloaded, generic "
-                  "or variadic; write its type, e.g. 'Foo{ ... }'", *node);
+            error(
+                "Cannot tell which struct '{ ... }' is here because the function is overloaded, generic "
+                "or variadic; write its type, e.g. 'Foo{ ... }'",
+                *node
+            );
         return evaluate_r_value(node, expected);
     }
 
@@ -6072,12 +6134,16 @@ private:
             {
                 info = hint ? tagged_enum_of(hint->llvm_type) : nullptr;
                 if (info && info->generic_declaration != *generic)
-                    error("'" + id->name + "." + access->member + "' is not a '" + type_display_name(*hint) + "'",
-                          *access);
+                    error(
+                        "'" + id->name + "." + access->member + "' is not a '" + type_display_name(*hint) + "'",
+                        *access
+                    );
                 if (!info)
-                    error("Cannot tell which '" + id->name + "' is meant by '" + id->name + "." + access->member +
-                          "'; use it where its type is known, or write '" + id->name + "<...>." + access->member + "'",
-                          *access);
+                    error(
+                        "Cannot tell which '" + id->name + "' is meant by '" + id->name + "." + access->member +
+                        "'; use it where its type is known, or write '" + id->name + "<...>." + access->member + "'",
+                        *access
+                    );
             }
         }
         else if (id->generic_arguments.empty())
@@ -6161,13 +6227,18 @@ private:
 
         const EnumVariant& variant = info->variants.at(access->member);
         if (!variant.fields.empty())
-            error("'" + enum_value_name(access) + "' holds " + std::to_string(variant.fields.size()) +
-                  " value(s); write '" + enum_value_name(access) + "(...)'", *access);
+            error(
+                "'" + enum_value_name(access) + "' holds " + std::to_string(variant.fields.size()) +
+                " value(s); write '" + enum_value_name(access) + "(...)'",
+                *access
+            );
 
         std::vector<Constant*> elements;
         for (unsigned i = 0; i < info->tagged_type->getNumElements(); i++)
-            elements.push_back(i == info->tag_index ? enum_tag(*info, access->member)
-                                      : Constant::getNullValue(info->tagged_type->getElementType(i)));
+        {
+            Constant* zero = Constant::getNullValue(info->tagged_type->getElementType(i));
+            elements.push_back(i == info->tag_index ? enum_tag(*info, access->member) : zero);
+        }
         return TypedValue(ConstantStruct::get(info->tagged_type, elements), TypeInfo(info->tagged_type, false));
     }
 
@@ -6184,8 +6255,11 @@ private:
         if (!variant || variant->fields.empty())
             error("'" + enum_value_name(access) + "' holds no values, so it is written without '()'", *call);
         if (call->arguments.size() != variant->fields.size())
-            error("'" + enum_value_name(access) + "' holds " + std::to_string(variant->fields.size()) +
-                  " value(s) but " + std::to_string(call->arguments.size()) + " were given", *call);
+            error(
+                "'" + enum_value_name(access) + "' holds " + std::to_string(variant->fields.size()) +
+                " value(s) but " + std::to_string(call->arguments.size()) + " were given",
+                *call
+            );
 
         StructType* type = info->tagged_type;
         Value* slot = spill_to_temporary(Constant::getNullValue(type), type);
@@ -6251,13 +6325,13 @@ private:
         if (auto* unary = dynamic_cast<UnaryExpression*>(node))
             return unary->operation == '*';
         return dynamic_cast<Identifier*>(node) || dynamic_cast<ArrayAccess*>(node) ||
-               dynamic_cast<MemberAccess*>(node) || dynamic_cast<CastExpression*>(node);
+            dynamic_cast<MemberAccess*>(node) || dynamic_cast<CastExpression*>(node);
     }
 
     bool is_struct_pointer(const TypeInfo& type) const
     {
         return type.llvm_type->isPointerTy() && type.pointee_type && type.pointee_type->isStructTy() &&
-               type.pointer_const.size() <= 1 && !type.function_info;
+            type.pointer_const.size() <= 1 && !type.function_info;
     }
 
     TypedValue struct_field_pointer(
@@ -6518,16 +6592,17 @@ private:
         SourceLocation declaration = find_local_declaration(id->name);
         if (declaration.line > 0)
             error.with_note("'" + id->name + "' is declared const here", declaration)
-             .with_help("remove 'const' from its declaration to make it mutable");
+                .with_help("remove 'const' from its declaration to make it mutable");
         return error;
     }
 
     SourceLocation find_local_declaration(const std::string& name) const
     {
-        for (int32_t index = m_function_state.scopes.empty() ? -1 : (int32_t)m_function_state.current_scope; index >= 0;
-             index = m_function_state.scopes[index].parent)
+        const auto& scopes = m_function_state.scopes;
+        int32_t index = scopes.empty() ? -1 : (int32_t)m_function_state.current_scope;
+        for (; index >= 0; index = scopes[index].parent)
         {
-            auto found = m_function_state.locals.find(name + '.' + std::to_string(m_function_state.scopes[index].id));
+            auto found = m_function_state.locals.find(name + '.' + std::to_string(scopes[index].id));
             if (found != m_function_state.locals.end())
                 return found->second.declaration;
         }

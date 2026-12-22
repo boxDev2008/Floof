@@ -716,8 +716,12 @@ private:
             const Token& argument = attribute.arguments[0];
             if ((argument.type != TokenType_String && argument.type != TokenType_Identifier) ||
                 !is_known_call_convention(argument.value))
-                fail("Unknown calling convention '" + argument.value + "'", attribute, module,
-                     "expected one of: c, cdecl, stdcall, fastcall, vectorcall, thiscall, win64, sysv");
+                fail(
+                    "Unknown calling convention '" + argument.value + "'",
+                    attribute,
+                    module,
+                    "expected one of: c, cdecl, stdcall, fastcall, vectorcall, thiscall, win64, sysv"
+                );
         }
         else if (attribute.name == "feat")
         {
@@ -789,8 +793,12 @@ private:
         if (std::find(stack.begin(), stack.end(), definition) != stack.end())
             fail("Attribute '@" + attribute.name + "' is defined in terms of itself", attribute, module);
         if (attribute.arguments.size() != expected_count)
-            fail("Attribute '@" + attribute.name + "' expects " + std::to_string(expected_count) +
-                 " argument(s), got " + std::to_string(attribute.arguments.size()), attribute, module);
+            fail(
+                "Attribute '@" + attribute.name + "' expects " + std::to_string(expected_count) +
+                " argument(s), got " + std::to_string(attribute.arguments.size()),
+                attribute,
+                module
+            );
 
         stack.push_back(definition);
         const DefinitionMap& definition_scope = m_scopes.at(m_definition_module.at(definition));
@@ -943,11 +951,14 @@ public:
                 SourceLocation previous = found->second.location;
                 if (!previous.unit)
                     previous.unit = found->second.unit;
+
+                const std::string help = is_procedure
+                    ? "functions can share a name only when their parameter types differ"
+                    : "rename one of them";
                 throw diag::Error("'" + declaration->name + "' is already declared", *declaration, name)
                     .with_label("redeclared here")
                     .with_note("'" + declaration->name + "' was first declared here", previous)
-                    .with_help(is_procedure ? "functions can share a name only when their parameter types differ"
-                                       : "rename one of them");
+                    .with_help(help);
             };
             for (const auto& declaration : module->structs)
                 add(declaration, false);
@@ -986,9 +997,10 @@ private:
 
     [[noreturn]] void fail_not_imported(const std::string& module, const SourceLocation& location) const
     {
-        throw diag::Error("Module '" + module + "' is not imported", location, *m_unit_name)
-            .with_help(m_available.count(module) ? "add 'import " + module + ";' at the top of the file"
-                                                 : unknown_module_help(module));
+        const std::string help = m_available.count(module)
+            ? "add 'import " + module + ";' at the top of the file"
+            : unknown_module_help(module);
+        throw diag::Error("Module '" + module + "' is not imported", location, *m_unit_name).with_help(help);
     }
 
     std::string unknown_module_help(const std::string& name) const
@@ -1489,16 +1501,22 @@ public:
 
         auto [found, inserted] = m_module_scope->aliases.emplace(use.alias, use.name);
         if (!inserted && found->second != use.name)
-            fail("'" + use.alias + "' already refers to module '" + found->second + "'; pick another name with 'import " +
-                 use.name + " as name;'", line);
+            fail(
+                "'" + use.alias + "' already refers to module '" + found->second + "'; pick another name with 'import " +
+                use.name + " as name;'",
+                line
+            );
     }
 
     std::unique_ptr<UsingDeclaration> parse_using(const Token& line)
     {
         auto use = std::make_unique<UsingDeclaration>();
         if (at_word("namespace") && peek_is(TokenType_Identifier))
-            fail("Namespaces were replaced by modules: write 'import m;' to use a module as 'm.name', "
-                 "or 'import m as *;' to use its names directly", line);
+            fail(
+                "Namespaces were replaced by modules: write 'import m;' to use a module as 'm.name', "
+                "or 'import m as *;' to use its names directly",
+                line
+            );
 
         use->name = parse_module_name();
         mark(*use, m_last);
