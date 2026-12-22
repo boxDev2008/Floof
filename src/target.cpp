@@ -19,14 +19,19 @@ namespace target
     {
         if (triple.isOSWindows())
             flags.insert("WIN32");
+
         if (triple.isOSDarwin())
             flags.insert("DARWIN");
+
         if (triple.isOSLinux())
             flags.insert("LINUX");
+
         if (triple.isAndroid())
             flags.insert("ANDROID");
+
         if (triple.isOSFreeBSD() || triple.isOSNetBSD() || triple.isOSOpenBSD() || triple.isOSDragonFly())
             flags.insert("BSD_FAMILY");
+
         if (!triple.isOSWindows())
             flags.insert("POSIX");
 
@@ -58,14 +63,17 @@ namespace target
             case OptimizationLevel::Minimal:    return llvm::CodeGenOptLevel::Default;
             case OptimizationLevel::Aggressive: return llvm::CodeGenOptLevel::Aggressive;
         }
+
         return llvm::CodeGenOptLevel::None;
     }
 
     inline llvm::Triple host_triple(void)
     {
         llvm::Triple host(llvm::sys::getDefaultTargetTriple());
+
         if (host.isOSWindows())
             return llvm::Triple(host.getArchName().str() + "-w64-windows-gnu");
+
         return host;
     }
 
@@ -73,10 +81,13 @@ namespace target
     {
         if (name == "x64" || name == "x86_64")
             return llvm::Triple::x86_64;
+
         if (name == "arm64" || name == "aarch64")
             return llvm::Triple::aarch64;
+
         if (name == "riscv64")
             return llvm::Triple::riscv64;
+
         throw std::runtime_error("Unknown architecture '" + name + "' (expected x64, arm64 or riscv64)");
     }
 
@@ -87,6 +98,7 @@ namespace target
             throw std::runtime_error(
                 "Architecture '" + triple.getArchName().str() + "' is not supported (expected x64, arm64 or riscv64)"
             );
+
         if (triple.isOSWindows() && arch == llvm::Triple::riscv64)
             throw std::runtime_error("Windows is only supported on x64 and arm64");
     }
@@ -95,6 +107,7 @@ namespace target
     {
         if (!arch.empty())
             throw std::runtime_error("--arch cannot be combined with a full LLVM triple in --target");
+
         return llvm::Triple(llvm::Triple::normalize(name));
     }
 
@@ -102,6 +115,7 @@ namespace target
     {
         llvm::Triple triple = host_triple();
         const std::string host_arch = triple.getArchName().str();
+
         if (system == "linux")
             triple = llvm::Triple(host_arch + "-pc-linux-gnu");
         else if (system == "windows")
@@ -111,6 +125,7 @@ namespace target
 
         if (!arch.empty())
             triple.setArch(parse_arch(arch));
+
         return triple;
     }
 
@@ -119,18 +134,22 @@ namespace target
         const bool is_full_triple = std::count(system.begin(), system.end(), '-') >= 2;
         const llvm::Triple triple = is_full_triple ? parse_full_triple(system, arch) : make_triple(system, arch);
         check_supported(triple);
+
         return triple;
     }
 
     inline std::string feature_string(const llvm::StringMap<bool>& features)
     {
         std::string out;
+
         for (const auto& feature : features)
         {
             if (!out.empty())
                 out += ",";
+
             out += (feature.second ? "+" : "-") + feature.first().str();
         }
+
         return out;
     }
 
@@ -144,21 +163,26 @@ namespace target
     {
         if (triple.getArch() != llvm::Triple(llvm::sys::getDefaultTargetTriple()).getArch())
             throw std::runtime_error("--cpu native needs --arch to match this machine");
+
         return {llvm::sys::getHostCPUName().str(), feature_string(llvm::sys::getHostCPUFeatures())};
     }
 
     inline Cpu resolve_cpu(const std::string& name, const llvm::Triple& triple, const llvm::Target& target)
     {
         const bool is_riscv = triple.getArch() == llvm::Triple::riscv64;
+
         const bool is_generic = name.empty() || name == "generic";
         if (is_generic)
             return is_riscv ? Cpu{"generic-rv64", RISCV_GENERIC_FEATURES} : Cpu{};
+
         if (name == "native")
             return native_cpu(triple);
 
         std::unique_ptr<llvm::MCSubtargetInfo> info(target.createMCSubtargetInfo(triple, "", ""));
+
         if (!info || !info->isCPUStringValid(name))
             throw std::runtime_error("Unknown CPU '" + name + "' for " + triple.getArchName().str());
+
         return {name, is_riscv ? RISCV_BASE_FEATURES : ""};
     }
 
@@ -166,10 +190,13 @@ namespace target
     {
         if (triple.isOSWindows())
             return "windows";
+
         if (triple.isOSLinux())
             return "linux";
+
         if (triple.isOSDarwin())
             return "macos";
+
         return triple.getOSName().str();
     }
 
@@ -177,8 +204,10 @@ namespace target
     {
         if (triple.getArch() == llvm::Triple::x86_64)
             return "x64";
+
         if (triple.getArch() == llvm::Triple::aarch64)
             return "arm64";
+
         return triple.getArchName().str();
     }
 
@@ -201,8 +230,10 @@ namespace target
         const Cpu cpu = resolve_cpu(cpu_name, triple, *target);
         llvm::TargetOptions options;
         options.UseInitArray = triple.isOSBinFormatELF();
+
         if (triple.getArch() == llvm::Triple::riscv64)
             options.MCOptions.ABIName = RISCV_ABI;
+
         return std::unique_ptr<llvm::TargetMachine>(target->createTargetMachine(
             triple, cpu.name, cpu.features, options,
             llvm::Reloc::PIC_, llvm::CodeModel::Small, code_generator_level(level)));
@@ -235,6 +266,7 @@ namespace target
 
         auto optimization_level =
             level == OptimizationLevel::Aggressive ? llvm::OptimizationLevel::O3 : llvm::OptimizationLevel::O2;
+
         pass_builder.buildPerModuleDefaultPipeline(optimization_level).run(module, module_analyses);
     }
 
@@ -242,12 +274,14 @@ namespace target
     {
         std::error_code error_code;
         llvm::raw_fd_ostream destination(object.string(), error_code, llvm::sys::fs::OF_None);
+
         if (error_code)
             throw std::runtime_error("Could not open file: " + error_code.message());
 
         llvm::legacy::PassManager pass_manager;
         if (machine.addPassesToEmitFile(pass_manager, destination, nullptr, llvm::CodeGenFileType::ObjectFile))
             throw std::runtime_error("TargetMachine can't emit object file");
+
         pass_manager.run(module);
         destination.flush();
     }

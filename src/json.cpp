@@ -52,9 +52,12 @@ public:
     const Json& operator[](const std::string& key) const
     {
         static const Json null;
+
         if (m_kind != Object)
             return null;
+
         auto found = m_object->find(key);
+
         return found == m_object->end() ? null : found->second;
     }
 
@@ -67,7 +70,9 @@ public:
             m_kind = Object;
             m_object = std::make_shared<ObjectType>();
         }
+
         (*m_object)[key] = std::move(value);
+
         return *this;
     }
 
@@ -78,7 +83,9 @@ public:
             m_kind = Array;
             m_array = std::make_shared<ArrayType>();
         }
+
         m_array->push_back(std::move(value));
+
         return *this;
     }
 
@@ -86,8 +93,10 @@ public:
     {
         if (m_kind == Array)
             return m_array->size();
+
         if (m_kind == Object)
             return m_object->size();
+
         return 0;
     }
 
@@ -95,6 +104,7 @@ public:
     {
         std::string out;
         dump_to(out);
+
         return out;
     }
 
@@ -103,8 +113,10 @@ public:
         size_t position = 0;
         Json value = parse_value(text, position);
         skip_whitespace(text, position);
+
         if (position != text.size())
             throw std::runtime_error("Trailing characters in JSON");
+
         return value;
     }
 
@@ -135,19 +147,23 @@ private:
             case '\b': return "\\b";
             case '\f': return "\\f";
         }
+
         if (character >= FIRST_PRINTABLE)
             return std::string(1, (char)character);
 
         char buffer[ESCAPE_TEXT_SIZE];
         std::snprintf(buffer, sizeof(buffer), "\\u%04x", character);
+
         return buffer;
     }
 
     static void escape_to(std::string& out, const std::string& text)
     {
         out += '"';
+
         for (unsigned char character : text)
             out += escape_character(character);
+
         out += '"';
     }
 
@@ -158,6 +174,7 @@ private:
 
         char buffer[NUMBER_TEXT_SIZE];
         std::snprintf(buffer, sizeof(buffer), "%.17g", number);
+
         return buffer;
     }
 
@@ -165,12 +182,14 @@ private:
     {
         const char* separator = "";
         out += '[';
+
         for (const auto& value : *m_array)
         {
             out += separator;
             separator = ",";
             value.dump_to(out);
         }
+
         out += ']';
     }
 
@@ -178,6 +197,7 @@ private:
     {
         const char* separator = "";
         out += '{';
+
         for (const auto& [key, value] : *m_object)
         {
             out += separator;
@@ -186,6 +206,7 @@ private:
             out += ':';
             value.dump_to(out);
         }
+
         out += '}';
     }
 
@@ -235,8 +256,10 @@ private:
     {
         if (position + 4 > text.size())
             throw std::runtime_error("Bad \\u escape in JSON");
+
         uint32_t value = (uint32_t)std::stoul(text.substr(position, 4), nullptr, 16);
         position += 4;
+
         return value;
     }
 
@@ -249,6 +272,7 @@ private:
 
         position += 2;
         const uint32_t low_surrogate = parse_hex4(text, position);
+
         return SUPPLEMENTARY_START + ((code_point - HIGH_SURROGATE_START) << 10) + (low_surrogate - LOW_SURROGATE_START);
     }
 
@@ -271,6 +295,7 @@ private:
     {
         std::string out;
         position++;
+
         while (position < text.size() && text[position] != '"')
         {
             const char character = text[position++];
@@ -282,7 +307,9 @@ private:
 
         if (position >= text.size())
             throw std::runtime_error("Unterminated JSON string");
+
         position++;
+
         return out;
     }
 
@@ -290,20 +317,26 @@ private:
     {
         if (text.compare(position, expected.size(), expected) != 0)
             return false;
+
         position += expected.size();
+
         return true;
     }
 
     static void parse_member(Json& object, const std::string& text, size_t& position)
     {
         skip_whitespace(text, position);
+
         if (position >= text.size() || text[position] != '"')
             throw std::runtime_error("Expected key in JSON object");
+
         const std::string key = parse_string(text, position);
 
         skip_whitespace(text, position);
+
         if (!match(text, position, ":"))
             throw std::runtime_error("Expected ':' in JSON object");
+
         object.set(key, parse_value(text, position));
     }
 
@@ -311,6 +344,7 @@ private:
     {
         Json object = Json::object();
         skip_whitespace(text, position);
+
         if (match(text, position, "}"))
             return object;
 
@@ -318,8 +352,10 @@ private:
         {
             parse_member(object, text, position);
             skip_whitespace(text, position);
+
             if (match(text, position, "}"))
                 return object;
+
             if (!match(text, position, ","))
                 throw std::runtime_error("Expected ',' or '}' in JSON object");
         }
@@ -329,6 +365,7 @@ private:
     {
         Json array = Json::array();
         skip_whitespace(text, position);
+
         if (match(text, position, "]"))
             return array;
 
@@ -336,8 +373,10 @@ private:
         {
             array.push(parse_value(text, position));
             skip_whitespace(text, position);
+
             if (match(text, position, "]"))
                 return array;
+
             if (!match(text, position, ","))
                 throw std::runtime_error("Expected ',' or ']' in JSON array");
         }
@@ -351,27 +390,35 @@ private:
 
         const std::string digits = text.substr(position, end - position);
         position = end;
+
         return Json(std::stod(digits));
     }
 
     static Json parse_value(const std::string& text, size_t& position)
     {
         skip_whitespace(text, position);
+
         if (position >= text.size())
             throw std::runtime_error("Unexpected end of JSON");
 
         if (text[position] == '"')
             return Json(parse_string(text, position));
+
         if (match(text, position, "{"))
             return parse_object(text, position);
+
         if (match(text, position, "["))
             return parse_array(text, position);
+
         if (match(text, position, "true"))
             return Json(true);
+
         if (match(text, position, "false"))
             return Json(false);
+
         if (match(text, position, "null"))
             return Json();
+
         return parse_number(text, position);
     }
 };

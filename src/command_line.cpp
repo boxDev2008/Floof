@@ -23,10 +23,13 @@ namespace cli
     {
         if (name == "none")
             return target::OptimizationLevel::None;
+
         if (name == "minimal")
             return target::OptimizationLevel::Minimal;
+
         if (name == "aggressive")
             return target::OptimizationLevel::Aggressive;
+
         throw std::runtime_error("Unknown optimization level '" + name + "' (expected none, minimal or aggressive)");
     }
 
@@ -38,11 +41,15 @@ namespace cli
             out = argument.substr(name.size() + 1);
             return true;
         }
+
         if (argument != name)
             return false;
+
         if (i + 1 >= argc)
             throw std::runtime_error("Missing value after " + name);
+
         out = argv[++i];
+
         return true;
     }
 
@@ -73,8 +80,10 @@ namespace cli
         const std::string argument = argv[i];
         if (argument.size() > SHORT_OPTION_LENGTH)
             return argument.substr(SHORT_OPTION_LENGTH);
+
         if (i + 1 >= argc)
             throw std::runtime_error("Missing value after " + argument);
+
         return argv[++i];
     }
 
@@ -89,6 +98,7 @@ namespace cli
     {
         const std::string argument = argv[i];
         const std::string flag = argument.substr(0, SHORT_OPTION_LENGTH);
+
         if (argument == "-g")
             options.debug = true;
         else if (flag == "-O")
@@ -103,6 +113,7 @@ namespace cli
             options.libraries.push_back(short_option_value(argc, argv, i));
         else
             return false;
+
         return true;
     }
 
@@ -123,14 +134,18 @@ namespace cli
     inline Options parse(int argc, char** argv)
     {
         Options options;
+
         for (int i = 1; i < argc; i++)
         {
             if (parse_long_option(argc, argv, i, options) || parse_short_option(argc, argv, i, options))
                 continue;
+
             add_input(argv[i], options);
         }
+
         if (options.inputs.empty())
             throw std::runtime_error("No input files (try 'floof --help')");
+
         return options;
     }
 }

@@ -19,6 +19,7 @@ namespace console
             GetConsoleMode(handle, &mode);
             SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
         }
+
         SetConsoleOutputCP(CP_UTF8);
 #endif
     }
@@ -28,8 +29,10 @@ namespace console
         if (std::getenv("NO_COLOR"))
             return false;
 #ifdef _WIN32
+
         return _isatty(_fileno(stderr));
 #else
+
         return isatty(fileno(stderr));
 #endif
     }
@@ -38,6 +41,7 @@ namespace console
     {
         std::ostringstream stream;
         stream << std::fixed << std::setprecision(6) << duration << "s";
+
         return stream.str();
     }
 

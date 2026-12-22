@@ -21,20 +21,24 @@ namespace linker
         fs::path file = job.platform_directory / "runtime" / name;
         if (!fs::exists(file))
             throw std::runtime_error("Missing " + file.string() + ": rebuild floof or reinstall its lib/ folder");
+
         return file;
     }
 
     inline std::vector<fs::path> system_library_directories(const llvm::Triple& triple)
     {
         const std::string multiarch = triple.getArchName().str() + "-linux-gnu";
+
         const std::vector<fs::path> candidates = {
             "/usr/lib/" + multiarch, "/lib/" + multiarch, "/usr/lib64", "/lib64", "/usr/lib", "/lib"
         };
 
         std::vector<fs::path> directories;
+
         for (const fs::path& directory : candidates)
             if (fs::is_directory(directory))
                 directories.push_back(directory);
+
         return directories;
     }
 
@@ -72,6 +76,7 @@ namespace linker
     {
         for (const auto& input : job.inputs)
             arguments.push_back(input.string());
+
         for (const auto& library : job.libraries)
             arguments.push_back("-l" + library);
     }
@@ -86,6 +91,7 @@ namespace linker
         const fs::path sysroot = job.platform_directory / "sysroot";
         if (!fs::exists(sysroot / "Scrt1.o"))
             throw std::runtime_error("Missing " + (sysroot / "Scrt1.o").string() + ": reinstall floof's lib/ folder");
+
         const std::string builtins = runtime_file(job, "libclang_rt.builtins.a").string();
         const std::string crt_begin = runtime_file(job, "clang_rt.crtbegin.o").string();
         const std::string crt_end = runtime_file(job, "clang_rt.crtend.o").string();
@@ -99,9 +105,11 @@ namespace linker
 
         add_library_paths(arguments, job);
         arguments.push_back("-L" + sysroot.string());
+
         if (is_host_architecture(job.triple))
             for (const auto& directory : system_library_directories(job.triple))
                 arguments.push_back("-L" + directory.string());
+
         add_inputs(arguments, job);
 
         arguments.insert(arguments.end(), {
@@ -109,6 +117,7 @@ namespace linker
             "--as-needed", (sysroot / "libgcc_s.so.1").string(), "-lpthread", "-ldl", "-lrt", "-lm", "--no-as-needed",
             "-lc", builtins, crt_end, (sysroot / "crtn.o").string()
         });
+
         return arguments;
     }
 
@@ -119,6 +128,7 @@ namespace linker
                 "mingw32", "clang_rt.builtins", "moldname", "mingwex", "msvcrt", "kernel32",
                 "pthread", "advapi32", "shell32", "user32", "clang_rt.builtins"
             };
+
         return {
             "mingw32", "gcc", "gcc_eh", "moldname", "mingwex", "msvcrt", "kernel32",
             "pthread", "advapi32", "shell32", "user32"
@@ -130,6 +140,7 @@ namespace linker
         const bool is_arm64 = job.triple.getArch() == llvm::Triple::aarch64;
         if (!is_arm64 && job.triple.getArch() != llvm::Triple::x86_64)
             throw std::runtime_error("Linking is not supported for " + job.triple.str());
+
         const fs::path runtime = runtime_file(job, "crt2.o").parent_path();
 
         std::vector<std::string> arguments = {
@@ -143,13 +154,16 @@ namespace linker
 
         for (const auto& library : mingw_runtime_libraries(is_arm64))
             arguments.push_back("-l" + library);
+
         arguments.push_back((runtime / "crtend.o").string());
+
         return arguments;
     }
 
     inline std::string run_linker(const std::vector<std::string>& arguments, const lld::DriverDef& driver)
     {
         std::vector<const char*> argv;
+
         for (const auto& argument : arguments)
             argv.push_back(argument.c_str());
 
@@ -157,11 +171,13 @@ namespace linker
         llvm::raw_string_ostream stream(output);
         const lld::Result result = lld::lldMain(argv, stream, stream, {driver});
         stream.flush();
+
         while (!output.empty() && output.back() == '\n')
             output.pop_back();
 
         if (result.retCode != 0)
             throw std::runtime_error("Linking failed:\n" + output);
+
         return output;
     }
 
@@ -169,8 +185,10 @@ namespace linker
     {
         if (job.triple.isWindowsGNUEnvironment())
             return run_linker(mingw_arguments(job), {lld::MinGW, &lld::mingw::link});
+
         if (job.triple.isOSBinFormatELF() && job.triple.isOSLinux())
             return run_linker(elf_arguments(job), {lld::Gnu, &lld::elf::link});
+
         throw std::runtime_error("Linking is not supported for " + job.triple.str());
     }
 }

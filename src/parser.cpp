@@ -15,10 +15,12 @@ struct ModuleScope
     {
         if (module == path || opens(module))
             return true;
+
         for (const auto* names : {&aliases, &inherited_aliases})
             for (const auto& [alias, target] : *names)
                 if (target == module)
                     return true;
+
         return false;
     }
 
@@ -32,6 +34,7 @@ struct ModuleScope
     {
         std::vector<std::string> all = usings;
         all.insert(all.end(), inherited_usings.begin(), inherited_usings.end());
+
         return all;
     }
 
@@ -39,6 +42,7 @@ struct ModuleScope
     {
         std::map<std::string, std::string> all = aliases;
         all.insert(inherited_aliases.begin(), inherited_aliases.end());
+
         return all;
     }
 
@@ -47,6 +51,7 @@ struct ModuleScope
         for (const auto* names : {&aliases, &inherited_aliases})
             if (auto alias = names->find(name); alias != names->end())
                 return alias->second;
+
         return !name.empty() && imports(name) ? name : std::string();
     }
 };
@@ -69,6 +74,7 @@ inline const AttributeNode* find_attribute(const AttributeList& list, const std:
     for (const auto& attribute : list)
         if (attribute.name == name)
             return &attribute;
+
     return nullptr;
 }
 
@@ -368,6 +374,7 @@ struct EnumDeclaration : ASTNode
         for (const auto& value : values)
             if (!value.payload.empty())
                 return true;
+
         return false;
     }
 };
@@ -392,14 +399,18 @@ inline void find_condition_patterns(const ExpressionNode* condition, std::vector
     auto* binary_expression = dynamic_cast<const BinaryExpression*>(condition);
     if (!binary_expression)
         return;
+
     if (binary_expression->operation == TokenType_AndAnd)
     {
         find_condition_patterns(binary_expression->left.get(), out);
         find_condition_patterns(binary_expression->right.get(), out);
+
         return;
     }
+
     if (binary_expression->operation != TokenType_Is)
         return;
+
     auto* call = dynamic_cast<const CallExpression*>(binary_expression->right.get());
     if (call && dynamic_cast<const MemberAccess*>(call->callee.get()))
         out.push_back(call);
@@ -408,17 +419,21 @@ inline void find_condition_patterns(const ExpressionNode* condition, std::vector
 inline const Identifier* pattern_binding(const ExpressionNode* argument, bool* by_ref = nullptr)
 {
     bool ref = false;
+
     if (auto* unary_expression = dynamic_cast<const UnaryExpression*>(argument);
         unary_expression && unary_expression->operation == '&' && unary_expression->is_prefix)
     {
         ref = true;
         argument = unary_expression->operand.get();
     }
+
     auto* id = dynamic_cast<const Identifier*>(argument);
     if (!id || id->parenthesized || !id->generic_arguments.empty() || id->name.find('.') != std::string::npos)
         return nullptr;
+
     if (by_ref)
         *by_ref = ref;
+
     return id;
 }
 
@@ -503,6 +518,7 @@ void inherit_usings(ModuleAST& module, const Lookup& find_module, const Conflict
     scope.inherited_aliases.clear();
 
     std::set<std::string> visited = {scope.path};
+
     for (const auto& own : module.usings)
     {
         std::vector<std::string> pending = {own->name};
@@ -510,14 +526,18 @@ void inherit_usings(ModuleAST& module, const Lookup& find_module, const Conflict
         {
             const std::string path = std::move(pending.back());
             pending.pop_back();
+
             const ModuleAST* from = visited.insert(path).second ? find_module(path) : nullptr;
             if (!from)
                 continue;
+
             for (const auto& use : from->usings)
             {
                 if (!use->is_pub)
                     continue;
+
                 pending.push_back(use->name);
+
                 if (use->alias == "*")
                 {
                     if (use->name != scope.path && !scope.opens(use->name))
@@ -553,6 +573,7 @@ public:
         static const std::vector<std::string> names = {
             "align", "callconv", "feat", "noreturn", "inline", "thread_local", "packed"
         };
+
         return names;
     }
 
@@ -566,6 +587,7 @@ public:
         static const std::set<std::string> names = {
             "c", "cdecl", "stdcall", "fastcall", "vectorcall", "thiscall", "win64", "sysv"
         };
+
         return names.count(name) > 0;
     }
 
@@ -581,8 +603,10 @@ public:
     {
         for (auto& [name, module] : m_modules)
             register_definitions(*module, name);
+
         for (auto& [name, module] : m_modules)
             m_scopes[name] = collect_visible(name);
+
         for (auto& [name, module] : m_modules)
         {
             resolve_module(*module, name);
@@ -604,6 +628,7 @@ private:
         {
             if (is_builtin(definition->name))
                 fail("Cannot redefine builtin attribute '@" + definition->name + "'", *definition, name);
+
             m_definition_module[definition.get()] = name;
         }
     }
@@ -611,20 +636,27 @@ private:
     void resolve_module(ModuleAST& module, const std::string& name)
     {
         resolve(module.attributes, Declaration_Module, name);
+
         for (auto& declaration : module.procedures)
             resolve(declaration->attributes, Declaration_Procedure, name);
+
         for (auto& declaration : module.structs)
         {
             resolve(declaration->attributes, Declaration_Struct, name);
+
             for (auto& field : declaration->fields)
                 resolve(field->attributes, Declaration_Field, name);
         }
+
         for (auto& declaration : module.enums)
             resolve(declaration->attributes, Declaration_Enum, name);
+
         for (auto& declaration : module.globals)
             resolve(declaration->attributes, Declaration_Global, name);
+
         for (auto& declaration : module.requirements)
             resolve(declaration->attributes, Declaration_Require, name);
+
         for (auto& static_assert_statement : module.static_asserts)
             resolve(static_assert_statement->attributes, Declaration_Require, name);
     }
@@ -635,6 +667,7 @@ private:
         {
             if (!definition->parameters.empty())
                 continue;
+
             AttributeNode use;
             static_cast<SourceLocation&>(use) = *definition;
             use.name = definition->name;
@@ -675,16 +708,19 @@ private:
     {
         DefinitionMap map;
         const ModuleScope& self = *m_modules.at(unit_name)->scope;
+
         for (const auto& [name, unit] : m_modules)
         {
             const std::string& module = unit->scope->path;
             const bool same_module = name == unit_name || (!module.empty() && module == self.path);
             if (!same_module && name != m_builtin_module && !self.imports(module))
                 continue;
+
             for (const auto& definition : unit->attribute_definitions)
                 if (same_module || definition->is_pub)
                     add_definition(map, definition.get(), *definition, unit_name);
         }
+
         return map;
     }
 
@@ -703,16 +739,19 @@ private:
         {
             expect_arguments(1);
             uint64_t value = 0;
+
             if (attribute.arguments[0].type == TokenType_Number)
             {
                 try { value = align_value(attribute); } catch (...) { value = 0; }
             }
+
             if (value == 0 || (value & (value - 1)) != 0)
                 fail("'@align' expects a power-of-two integer, got '" + attribute.arguments[0].value + "'", attribute, module);
         }
         else if (attribute.name == "callconv")
         {
             expect_arguments(1);
+
             const Token& argument = attribute.arguments[0];
             if ((argument.type != TokenType_String && argument.type != TokenType_Identifier) ||
                 !is_known_call_convention(argument.value))
@@ -727,6 +766,7 @@ private:
         {
             if (attribute.arguments.empty())
                 fail("'@feat' expects at least one feature name", attribute, module);
+
             for (const auto& argument : attribute.arguments)
                 if (argument.type != TokenType_Identifier && argument.type != TokenType_String)
                     fail("'@feat' arguments must be feature names, got '" + argument.value + "'", attribute, module);
@@ -740,6 +780,7 @@ private:
     )
     {
         std::vector<std::string> known = builtin_names();
+
         for (const auto& [name, definition] : scope)
             known.push_back(name);
 
@@ -747,6 +788,7 @@ private:
         const std::string hint = best.empty()
             ? "define it with 'attrdef @" + attribute.name + " = ...;'"
             : "did you mean '@" + best + "'?";
+
         fail("Unknown attribute '@" + attribute.name + "'", attribute, module, hint);
     }
 
@@ -758,14 +800,17 @@ private:
     {
         AttributeNode copy = inner;
         static_cast<SourceLocation&>(copy) = use;
+
         for (auto& argument : copy.arguments)
         {
             if (argument.type != TokenType_Identifier)
                 continue;
+
             auto parameter = std::find(parameters.begin(), parameters.end(), argument.value);
             if (parameter != parameters.end())
                 argument = use.arguments[parameter - parameters.begin()];
         }
+
         return copy;
     }
 
@@ -781,6 +826,7 @@ private:
         {
             validate_builtin(attribute, module);
             out.push_back(attribute);
+
             return;
         }
 
@@ -790,8 +836,10 @@ private:
 
         const AttributeDefinition* definition = found->second;
         const size_t expected_count = definition->parameters.size();
+
         if (std::find(stack.begin(), stack.end(), definition) != stack.end())
             fail("Attribute '@" + attribute.name + "' is defined in terms of itself", attribute, module);
+
         if (attribute.arguments.size() != expected_count)
             fail(
                 "Attribute '@" + attribute.name + "' expects " + std::to_string(expected_count) +
@@ -802,22 +850,29 @@ private:
 
         stack.push_back(definition);
         const DefinitionMap& definition_scope = m_scopes.at(m_definition_module.at(definition));
+
         for (const auto& inner : definition->attributes)
             expand(substitute_arguments(inner, attribute, definition->parameters), definition_scope, stack, module, out);
+
         stack.pop_back();
     }
 
     static bool can_apply(const std::string& name, DeclarationKind kind)
     {
         const bool is_procedure = kind == Declaration_Procedure;
+
         if (name == "feat")
             return kind != Declaration_Field;
+
         if (name == "align")
             return is_procedure || kind == Declaration_Struct || kind == Declaration_Global || kind == Declaration_Field;
+
         if (name == "thread_local")
             return kind == Declaration_Global;
+
         if (name == "packed")
             return kind == Declaration_Struct;
+
         return is_procedure && (name == "callconv" || name == "noreturn" || name == "inline");
     }
 
@@ -827,6 +882,7 @@ private:
             return;
 
         AttributeList out;
+
         for (const auto& attribute : attributes)
         {
             std::vector<const AttributeDefinition*> stack;
@@ -836,6 +892,7 @@ private:
         static const char* kind_names[] = {
             "functions", "structs", "enums", "global variables", "require declarations", "struct fields", "module declarations"
         };
+
         for (size_t i = 0; i < out.size(); i++)
         {
             const AttributeNode& attribute = out[i];
@@ -869,8 +926,10 @@ public:
             module.static_asserts.clear();
             module.globals.clear();
             module.aliases.clear();
+
             return;
         }
+
         filter_items(module.structs);
         filter_items(module.enums);
         filter_items(module.procedures);
@@ -889,6 +948,7 @@ private:
         {
             if (attribute.name != "feat")
                 continue;
+
             for (const auto& flag : attribute.arguments)
                 if (m_flags.find(flag.value) == m_flags.end())
                     return false;
@@ -948,6 +1008,7 @@ public:
                 auto [found, inserted] = seen.emplace(key, Seen{&name, *declaration, is_procedure});
                 if (inserted || (is_procedure && found->second.is_procedure))
                     return;
+
                 SourceLocation previous = found->second.location;
                 if (!previous.unit)
                     previous.unit = found->second.unit;
@@ -955,19 +1016,25 @@ public:
                 const std::string help = is_procedure
                     ? "functions can share a name only when their parameter types differ"
                     : "rename one of them";
+
                 throw diag::Error("'" + declaration->name + "' is already declared", *declaration, name)
                     .with_label("redeclared here")
                     .with_note("'" + declaration->name + "' was first declared here", previous)
                     .with_help(help);
             };
+
             for (const auto& declaration : module->structs)
                 add(declaration, false);
+
             for (const auto& declaration : module->enums)
                 add(declaration, false);
+
             for (const auto& declaration : module->aliases)
                 add(declaration, false);
+
             for (const auto& declaration : module->globals)
                 add(declaration, false);
+
             for (const auto& declaration : module->procedures)
                 add(declaration, true);
         }
@@ -992,6 +1059,7 @@ private:
         for (const auto& scope : m_locals)
             if (scope.count(name))
                 return true;
+
         return false;
     }
 
@@ -1000,6 +1068,7 @@ private:
         const std::string help = m_available.count(module)
             ? "add 'import " + module + ";' at the top of the file"
             : unknown_module_help(module);
+
         throw diag::Error("Module '" + module + "' is not imported", location, *m_unit_name).with_help(help);
     }
 
@@ -1009,12 +1078,15 @@ private:
             if (module.size() > name.size() &&
                 module.compare(module.size() - name.size() - 1, std::string::npos, "." + name) == 0)
                 return "did you mean 'import " + module + ";'?";
+
         for (const auto& module : m_available)
             if (module.rfind(name + ".", 0) == 0)
                 return "'" + name + "' is a folder; name a module in it, such as 'import " + module + ";'";
+
         std::string hint = diag::did_you_mean(name, m_available);
         std::string path = name;
         std::replace(path.begin(), path.end(), '.', '/');
+
         return hint.empty() ? "a module is named by its file: no '" + path + ".floof' was given to the compiler" : hint;
     }
 
@@ -1025,28 +1097,36 @@ private:
             auto globals = m_globals.find(module);
             if (globals == m_globals.end())
                 return false;
+
             auto global = globals->second.find(name);
+
             return global != globals->second.end() && (global->second || !only_pub);
         };
+
         if (declares(m_scope->path, false))
             return true;
+
         for (const auto& module : m_scope->all_usings())
             if (declares(module, true))
                 return true;
+
         return false;
     }
 
     std::set<std::string> collect_known_modules(void)
     {
         std::set<std::string> known;
+
         for (auto& [name, module] : m_modules)
         {
             m_unit_name = &name;
             const std::string& path = module->scope->path;
             known.insert(path);
+
             for (const auto& declaration : module->globals)
                 m_globals[path][declaration->name] |= declaration->is_pub;
         }
+
         return known;
     }
 
@@ -1066,6 +1146,7 @@ private:
             auto found = m_modules.find(path);
             return found == m_modules.end() ? nullptr : found->second.get();
         };
+
         auto fail_conflict = [&](
             const UsingDeclaration& use,
             const std::string& alias,
@@ -1075,10 +1156,12 @@ private:
         {
             const std::string message =
                 "'" + alias + "' could be module '" + first_module + "' or '" + second_module + "'";
+
             throw diag::Error(message, use, *m_unit_name)
                 .with_label("brings in another '" + alias + "'")
                 .with_help("choose one with 'import " + first_module + " as " + alias + ";' in this file");
         };
+
         inherit_usings(module, find_module, fail_conflict);
     }
 
@@ -1086,12 +1169,15 @@ private:
     {
         for (auto& declaration : module.globals)
             rewrite_expression(declaration->initializer);
+
         for (auto& declaration : module.structs)
             for (auto& field : declaration->fields)
                 rewrite_expression(field->default_value);
+
         for (auto& declaration : module.enums)
             for (auto& value : declaration->values)
                 rewrite_expression(value.expression);
+
         for (auto& procedure : module.procedures)
             rewrite_procedure(*procedure);
     }
@@ -1100,12 +1186,15 @@ private:
     {
         for (auto& parameter : procedure.parameters)
             rewrite_expression(parameter.default_value);
+
         if (!procedure.body)
             return;
 
         std::set<std::string> names;
+
         for (const auto& parameter : procedure.parameters)
             names.insert(parameter.name);
+
         rewrite_block_with(std::move(names), procedure.body.get());
     }
 
@@ -1117,6 +1206,7 @@ private:
             if (m_scope->aliases.count(prefix) || (!is_hidden && !m_scope->module_called(prefix).empty()))
                 return length;
         }
+
         return 0;
     }
 
@@ -1130,12 +1220,14 @@ private:
     void collapse_qualified_name(std::unique_ptr<ExpressionNode>& expression)
     {
         std::vector<MemberAccess*> chain;
+
         ExpressionNode* node = expression.get();
         while (auto* member = dynamic_cast<MemberAccess*>(node))
         {
             chain.push_back(member);
             node = member->object.get();
         }
+
         std::reverse(chain.begin(), chain.end());
 
         auto* root = dynamic_cast<Identifier*>(node);
@@ -1143,6 +1235,7 @@ private:
             return;
 
         std::vector<std::string> prefixes = {root->name};
+
         for (size_t i = 0; i + 1 < chain.size() && chain[i]->generic_arguments.empty(); i++)
             prefixes.push_back(prefixes.back() + "." + chain[i]->member);
 
@@ -1152,6 +1245,7 @@ private:
         {
             if (!is_hidden)
                 check_prefix_imported(prefixes, chain);
+
             return;
         }
 
@@ -1171,6 +1265,7 @@ private:
     {
         if (!access->generic_arguments.empty())
             fail("Type arguments can only be given to a function, but '" + access->member + "' is a member", *access);
+
         rewrite_expression(access->object);
     }
 
@@ -1180,6 +1275,7 @@ private:
         const std::string module = dot == std::string::npos ? "" : initializer->type_name.substr(0, dot);
         if (dot != std::string::npos && m_scope->module_called(module).empty())
             fail_not_imported(module, *initializer);
+
         for (auto& field : initializer->fields)
             rewrite_expression(field.value);
     }
@@ -1211,6 +1307,7 @@ private:
             rewrite_expression(spread->operand);
         else
             return false;
+
         return true;
     }
 
@@ -1218,17 +1315,20 @@ private:
     {
         if (!expression)
             return;
+
         if (dynamic_cast<MemberAccess*>(expression.get()))
             collapse_qualified_name(expression);
 
         ExpressionNode* node = expression.get();
         if (rewrite_operator(node))
             return;
+
         if (auto* access = dynamic_cast<MemberAccess*>(node))
             rewrite_member_access(access);
         else if (auto* call = dynamic_cast<CallExpression*>(node))
         {
             rewrite_expression(call->callee);
+
             for (auto& argument : call->arguments)
                 rewrite_expression(argument);
         }
@@ -1248,10 +1348,12 @@ private:
         std::vector<const CallExpression*> patterns;
         find_condition_patterns(condition, patterns);
         std::set<std::string> names;
+
         for (const auto* call : patterns)
             for (const auto& argument : call->arguments)
                 if (auto* id = pattern_binding(argument.get()))
                     names.insert(id->name);
+
         return names;
     }
 
@@ -1259,9 +1361,12 @@ private:
     {
         if (!block)
             return;
+
         m_locals.emplace_back();
+
         for (auto& statement : block->statements)
             rewrite_statement(statement.get());
+
         m_locals.pop_back();
     }
 
@@ -1281,12 +1386,16 @@ private:
     void rewrite_for(ForStatement* statement)
     {
         m_locals.emplace_back();
+
         if (statement->initializer_declaration)
             rewrite_variable_declaration(statement->initializer_declaration.get());
+
         rewrite_expression(statement->initializer_expression);
         rewrite_expression(statement->condition);
+
         for (const auto& name : condition_names(statement->condition.get()))
             m_locals.back().insert(name);
+
         rewrite_expression(statement->increment);
         rewrite_block(statement->body.get());
         m_locals.pop_back();
@@ -1295,10 +1404,12 @@ private:
     void rewrite_match(MatchStatement* statement)
     {
         rewrite_expression(statement->value);
+
         for (auto& match_case : statement->cases)
         {
             for (auto& value : match_case->values)
                 rewrite_expression(value);
+
             rewrite_block_with({match_case->bindings.begin(), match_case->bindings.end()}, match_case->body.get());
         }
     }
@@ -1327,6 +1438,7 @@ private:
             rewrite_match(match_statement);
         else
             return false;
+
         return true;
     }
 
@@ -1334,6 +1446,7 @@ private:
     {
         if (rewrite_control_flow(statement))
             return;
+
         if (auto* variable_declaration = dynamic_cast<VariableDeclaration*>(statement))
             rewrite_variable_declaration(variable_declaration);
         else if (auto* expression_statement = dynamic_cast<ExpressionStatement*>(statement))
@@ -1360,6 +1473,7 @@ public:
     std::vector<Token> parse_attribute_arguments(const std::string& attribute_name)
     {
         std::vector<Token> arguments;
+
         if (!match('('))
             return arguments;
 
@@ -1369,10 +1483,13 @@ public:
             {
                 if (!match(TokenType_Identifier) && !match(TokenType_Number) && !match(TokenType_String))
                     fail_unexpected("Expected identifier, number or string as argument of '@" + attribute_name + "'");
+
                 arguments.push_back(m_last);
             } while (match(','));
         }
+
         expect(')', "Expected ')' after attribute arguments");
+
         return arguments;
     }
 
@@ -1403,6 +1520,7 @@ public:
     std::vector<std::string> parse_attribute_parameters(void)
     {
         std::vector<std::string> parameters;
+
         if (!match('('))
             return parameters;
 
@@ -1411,12 +1529,16 @@ public:
             do
             {
                 expect(TokenType_Identifier, "Expected parameter name in attrdef");
+
                 if (std::find(parameters.begin(), parameters.end(), m_last.value) != parameters.end())
                     fail("Duplicate attrdef parameter '" + m_last.value + "'", m_last);
+
                 parameters.push_back(m_last.value);
             } while (match(','));
         }
+
         expect(')', "Expected ')' after attrdef parameters");
+
         return parameters;
     }
 
@@ -1430,10 +1552,13 @@ public:
         definition->parameters = parse_attribute_parameters();
 
         expect('=', "Expected '=' after attrdef name");
+
         definition->attributes = parse_attribute_list();
         if (definition->attributes.empty())
             fail("attrdef '@" + definition->name + "' must contain at least one attribute", *definition);
+
         expect(';', "Expected ';' after attrdef");
+
         return definition;
     }
 
@@ -1442,6 +1567,7 @@ public:
         std::unique_ptr<ModuleAST> module = std::make_unique<ModuleAST>();
         module->scope = std::make_unique<ModuleScope>();
         m_module_scope = module->scope.get();
+
         if (m_module_name != BUILTIN_MODULE_NAME)
             m_module_scope->path = m_module_name;
 
@@ -1455,11 +1581,13 @@ public:
     {
         expect(TokenType_Identifier, "Expected module name after 'import'");
         std::string name = m_last.value;
+
         while (match('.'))
         {
             expect(TokenType_Identifier, "Expected a name after '" + name + ".'");
             name += "." + m_last.value;
         }
+
         return name;
     }
 
@@ -1474,6 +1602,7 @@ public:
     {
         if (!is_empty(module))
             fail_here("Attributes for the whole file go on its first line", "move this to the top of the file");
+
         module.attributes = parse_attribute_list();
         expect(';', "Expected ';' after the attributes of the file");
     }
@@ -1482,10 +1611,12 @@ public:
     {
         if (!match("as"))
             return module_name;
+
         if (match('*'))
             return "*";
 
         expect(TokenType_Identifier, "Expected a name or '*' after 'as'");
+
         return m_last.value;
     }
 
@@ -1496,6 +1627,7 @@ public:
             auto& usings = m_module_scope->usings;
             if (std::find(usings.begin(), usings.end(), use.name) == usings.end())
                 usings.push_back(use.name);
+
             return;
         }
 
@@ -1511,6 +1643,7 @@ public:
     std::unique_ptr<UsingDeclaration> parse_using(const Token& line)
     {
         auto use = std::make_unique<UsingDeclaration>();
+
         if (at_word("namespace") && peek_is(TokenType_Identifier))
             fail(
                 "Namespaces were replaced by modules: write 'import m;' to use a module as 'm.name', "
@@ -1524,6 +1657,7 @@ public:
         expect(';', "Expected ';' after import declaration");
 
         bring_into_scope(*use, line);
+
         return use;
     }
 
@@ -1550,9 +1684,11 @@ public:
     {
         if (!match(TokenType_String))
             return false;
+
         if (m_last.value != "C")
             throw diag::Error("Unknown extern ABI \"" + m_last.value + "\"", location_of(m_last), m_module_name)
                 .with_help("only \"C\" is supported: write 'extern \"C\"'");
+
         return true;
     }
 
@@ -1560,11 +1696,13 @@ public:
     {
         if (is_pub)
             fail("'static_assert' cannot be 'pub'", start);
+
         advance();
         auto check = parse_static_assert(start);
         check->attributes = parse_attribute_list();
         check->module_scope = m_module_scope;
         expect(';', "Expected ';' after static_assert");
+
         return check;
     }
 
@@ -1576,6 +1714,7 @@ public:
         require_declaration->library = m_last.value;
         require_declaration->attributes = parse_attribute_list();
         expect(';', "Expected ';' after require declaration");
+
         return require_declaration;
     }
 
@@ -1589,6 +1728,7 @@ public:
         expect('=', "Expected '=' after type in alias declaration");
         alias->target = parse_type();
         expect(';', "Expected ';' after type alias declaration");
+
         return alias;
     }
 
@@ -1607,10 +1747,12 @@ public:
             if (is_extern)
                 throw diag::Error("An 'extern' variable is defined in C and cannot have an initializer",
                     location_of(m_last), m_module_name).with_help("remove the '= ...' initializer");
+
             variable->initializer = parse_expression();
         }
 
         expect(';', "Expected ';' after global variable declaration");
+
         return variable;
     }
 
@@ -1638,15 +1780,18 @@ public:
                     "Proc '" + m_current.value + "' is missing a return type", location_of(m_current), m_module_name
                 )
                     .with_help("write the return type before the name, e.g. 'void " + m_current.value + "()'");
+
             auto procedure = parse_procedure_declaration(is_extern, std::move(type));
             procedure->is_c_abi = is_c_abi;
             add_declaration(module.procedures, std::move(procedure), is_pub);
+
             return;
         }
 
         if (!type)
             throw diag::Error("Unexpected " + describe(m_current) + " at top level", location_of(m_current), m_module_name)
                 .with_help("declarations are written 'type name', e.g. 'i32 count = 0;' or 'i32 main()'");
+
         add_declaration(module.globals, parse_global_variable(is_extern, std::move(type)), is_pub);
     }
 
@@ -1685,15 +1830,18 @@ public:
     void parse_top_level(ModuleAST& module)
     {
         reject_old_module_syntax();
+
         if (check('@'))
         {
             parse_file_attributes(module);
             return;
         }
+
         reject_namespace();
 
         if (!check(TokenType_Identifier) && !check('('))
             fail_here("Unexpected " + describe(m_current) + " at module level");
+
         parse_declaration(module);
     }
 
@@ -1706,6 +1854,7 @@ public:
     Qualifiers parse_qualifiers(void)
     {
         Qualifiers qualifiers;
+
         while (true)
         {
             if (match("const"))
@@ -1728,12 +1877,14 @@ public:
             expect(TokenType_Identifier, "Expected type name after '.'");
             name += '.' + m_last.value;
         }
+
         return name;
     }
 
     std::vector<std::unique_ptr<TypeNode>> parse_generic_argument_list(void)
     {
         std::vector<std::unique_ptr<TypeNode>> arguments;
+
         do
         {
             arguments.push_back(parse_generic_argument());
@@ -1756,12 +1907,15 @@ public:
                 match(TokenType_Identifier);
             } while (match(','));
         }
+
         expect(')', "Expected ')' after function type parameters");
 
         const bool returns_void = return_type->name == "void" && return_type->pointer_depth == 0 && !return_type->is_const &&
             return_type->generic_arguments.empty() && !return_type->is_function_type;
+
         if (!returns_void)
             function->return_type = std::move(return_type);
+
         return function;
     }
 
@@ -1771,8 +1925,10 @@ public:
         std::string numeric;
         const bool is_size = classify_number_literal(m_last.value, numeric) == NumberType::I32 &&
             std::stoll(numeric, nullptr, 0) >= 0;
+
         if (!is_size)
             fail("Array size must be a non-negative integer", m_last);
+
         return (int)std::stoll(numeric, nullptr, 0);
     }
 
@@ -1790,6 +1946,7 @@ public:
                 dimension = EXPRESSION_DIMENSION;
                 expression = parse_ternary();
             }
+
             expect(']', "Expected ']'");
         }
 
@@ -1811,6 +1968,7 @@ public:
                 "write e.g. 'void (i32, i32)' or 'i32 (i32 a, i32 b)'");
 
         type->name = parse_type_name();
+
         if (match('<'))
             type->generic_arguments = parse_generic_argument_list();
 
@@ -1824,8 +1982,10 @@ public:
 
         while (match('('))
             type = parse_function_type(std::move(type));
+
         while (allow_array_dimensions && match('['))
             parse_array_dimension(*type);
+
         return type;
     }
 
@@ -1835,6 +1995,7 @@ public:
         m_in_generic_argument = false;
         auto expression = parse_assignment();
         m_in_generic_argument = in_generic_argument;
+
         return expression;
     }
 
@@ -1850,6 +2011,7 @@ public:
         binary->operation = operation;
         binary->right = std::move(right);
         finish(*binary);
+
         return binary;
     }
 
@@ -1859,6 +2021,7 @@ public:
             return target;
 
         const uint16_t operation = m_last.type;
+
         return make_binary(std::move(target), operation, parse_assignment());
     }
 
@@ -1870,6 +2033,7 @@ public:
     std::unique_ptr<ExpressionNode> parse_ternary(void)
     {
         auto expression = parse_logical_or();
+
         if (!match('?'))
             return expression;
 
@@ -1880,46 +2044,57 @@ public:
         expect(':', "Expected ':' in ternary expression");
         ternary->else_expression = parse_ternary();
         finish(*ternary);
+
         return ternary;
     }
 
     std::unique_ptr<ExpressionNode> parse_logical_or(void)
     {
         auto expression = parse_logical_and();
+
         while (match(TokenType_OrOr))
             expression = make_binary(std::move(expression), TokenType_OrOr, parse_logical_and());
+
         return expression;
     }
 
     std::unique_ptr<ExpressionNode> parse_logical_and(void)
     {
         auto expression = parse_comparison();
+
         while (match(TokenType_AndAnd))
             expression = make_binary(std::move(expression), TokenType_AndAnd, parse_comparison());
+
         return expression;
     }
 
     std::unique_ptr<ExpressionNode> parse_bitwise_or(void)
     {
         auto expression = parse_bitwise_xor();
+
         while (match('|'))
             expression = make_binary(std::move(expression), '|', parse_bitwise_xor());
+
         return expression;
     }
 
     std::unique_ptr<ExpressionNode> parse_bitwise_xor(void)
     {
         auto expression = parse_bitwise_and();
+
         while (match('^'))
             expression = make_binary(std::move(expression), '^', parse_bitwise_and());
+
         return expression;
     }
 
     std::unique_ptr<ExpressionNode> parse_bitwise_and(void)
     {
         auto expression = parse_shift();
+
         while (match('&'))
             expression = make_binary(std::move(expression), '&', parse_shift());
+
         return expression;
     }
 
@@ -1995,6 +2170,7 @@ public:
             increment_decrement->is_prefix = true;
             increment_decrement->operand = parse_unary();
             finish(*increment_decrement);
+
             return increment_decrement;
         }
 
@@ -2006,6 +2182,7 @@ public:
             unary->is_prefix = true;
             unary->operand = parse_unary();
             finish(*unary);
+
             return unary;
         }
 
@@ -2015,11 +2192,14 @@ public:
     std::unique_ptr<ExpressionNode> parse_postfix(void)
     {
         Token start = m_current;
+
         auto expression = parse_primary();
         if (expression && !expression->unit)
             mark(*expression, start);
+
         if (expression)
             finish(*expression);
+
         return parse_postfix_operators(std::move(expression));
     }
 
@@ -2031,6 +2211,7 @@ public:
         access->index = parse_expression();
         expect(']', "Expected ']'");
         finish(*access);
+
         return access;
     }
 
@@ -2056,6 +2237,7 @@ public:
         advance();
         parse_struct_initializer_fields(*initializer);
         finish(*initializer);
+
         return initializer;
     }
 
@@ -2066,6 +2248,7 @@ public:
         call->callee = std::move(callee);
         parse_call_arguments(call->arguments);
         finish(*call);
+
         return call;
     }
 
@@ -2077,6 +2260,7 @@ public:
         increment_decrement->is_prefix = false;
         increment_decrement->operand = std::move(operand);
         finish(*increment_decrement);
+
         return increment_decrement;
     }
 
@@ -2103,22 +2287,29 @@ public:
         {
             if (!id->generic_arguments.empty())
                 return false;
+
             out = id->name;
+
             return true;
         }
+
         if (auto* member = dynamic_cast<const MemberAccess*>(expression))
         {
             if (!member->generic_arguments.empty() || !dotted_path(member->object.get(), out))
                 return false;
+
             out += "." + member->member;
+
             return true;
         }
+
         return false;
     }
 
     FieldInitializer parse_field_initializer(void)
     {
         FieldInitializer field_initializer;
+
         if (check(TokenType_Identifier) && peek_is(':'))
         {
             field_initializer.location = location_of(m_current);
@@ -2126,7 +2317,9 @@ public:
             advance();
             advance();
         }
+
         field_initializer.value = parse_expression();
+
         return field_initializer;
     }
 
@@ -2135,6 +2328,7 @@ public:
         while (!check('}'))
         {
             initializer.fields.push_back(parse_field_initializer());
+
             if (!match(','))
                 break;
         }
@@ -2146,6 +2340,7 @@ public:
     {
         const bool is_f32 = std::tolower((unsigned char)value.back()) == 'f';
         out_numeric_part = value.substr(0, is_f32 ? value.size() - 1 : value.size());
+
         return is_f32 ? NumberType::F32 : NumberType::F64;
     }
 
@@ -2171,6 +2366,7 @@ public:
 
         if (is_long || int_value > INT32_MAX || int_value < INT32_MIN)
             return is_unsigned ? NumberType::U64 : NumberType::I64;
+
         return is_unsigned ? NumberType::U32 : NumberType::I32;
     }
 
@@ -2181,6 +2377,7 @@ public:
 
         if (is_floating_point)
             return classify_float_literal(value, out_numeric_part);
+
         return classify_integer_literal(value, out_numeric_part);
     }
 
@@ -2190,14 +2387,17 @@ public:
         mark(*number, start);
         number->value = m_last.value;
         number->type = classify_number_literal(m_last.value, number->numeric_part);
+
         return number;
     }
 
     std::string parse_adjacent_strings(void)
     {
         std::string text = m_last.value;
+
         while (match(TokenType_String))
             text += m_last.value;
+
         return text;
     }
 
@@ -2206,6 +2406,7 @@ public:
         auto string = std::make_unique<::StringLiteral>();
         mark(*string, start);
         string->value = parse_adjacent_strings();
+
         return string;
     }
 
@@ -2214,6 +2415,7 @@ public:
         auto character = std::make_unique<CharLiteral>();
         mark(*character, start);
         character->value = m_last.value;
+
         return character;
     }
 
@@ -2222,6 +2424,7 @@ public:
         auto expression = parse_expression();
         expect(')', "Expected ')'");
         expression->parenthesized = true;
+
         return expression;
     }
 
@@ -2236,6 +2439,7 @@ public:
         initializer->type_name = type_name;
         initializer->type_arguments = std::move(type_arguments);
         parse_struct_initializer_fields(*initializer);
+
         return initializer;
     }
 
@@ -2247,6 +2451,7 @@ public:
         sizeof_expression->type = std::move(operand->type);
         sizeof_expression->operand = std::move(operand->operand);
         expect(')', "Expected ')' after sizeof operand");
+
         return sizeof_expression;
     }
 
@@ -2257,6 +2462,7 @@ public:
         cast->target_type = parse_type();
         expect(')', "Expected ')' after cast type");
         cast->operand = parse_unary();
+
         return cast;
     }
 
@@ -2265,11 +2471,13 @@ public:
         auto new_expression = std::make_unique<NewExpression>();
         mark(*new_expression, start);
         new_expression->type = parse_type(false);
+
         if (match('['))
         {
             new_expression->count = parse_expression();
             expect(']', "Expected ']' after 'new' array size");
         }
+
         return new_expression;
     }
 
@@ -2279,6 +2487,7 @@ public:
         auto typeof_expression = parse_typeof_operand(name == "typeinfo");
         mark(*typeof_expression, start);
         expect(')', "Expected ')' after " + name + " operand");
+
         return typeof_expression;
     }
 
@@ -2291,23 +2500,30 @@ public:
             auto bool_literal = std::make_unique<BoolLiteral>();
             mark(*bool_literal, start);
             bool_literal->value = name == "true";
+
             return bool_literal;
         }
+
         if (name == "null")
         {
             auto null_literal = std::make_unique<NullLiteral>();
             mark(*null_literal, start);
+
             return null_literal;
         }
 
         if (name == "sizeof" && match('('))
             return parse_sizeof(start);
+
         if (name == "cast" && match('('))
             return parse_cast(start);
+
         if (name == "new" && check(TokenType_Identifier))
             return parse_new(start);
+
         if ((name == "typeof" || name == "typeinfo") && match('('))
             return parse_typeof(start);
+
         return nullptr;
     }
 
@@ -2323,6 +2539,7 @@ public:
         mark(*identifier, start);
         identifier->name = start.value;
         identifier->generic_arguments = std::move(generic_arguments);
+
         return identifier;
     }
 
@@ -2332,21 +2549,28 @@ public:
 
         if (match(TokenType_Number))
             return parse_number_literal(start);
+
         if (match(TokenType_String))
             return parse_string_literal(start);
+
         if (match(TokenType_Char))
             return parse_char_literal(start);
+
         if (match('('))
             return parse_parenthesized();
+
         if (match('{'))
             return parse_struct_initializer(start);
+
         if (check('['))
             fail_here("Array literals are written with braces", "write e.g. '{ 1, 2, 3 }'");
+
         if (!match(TokenType_Identifier))
             fail_unexpected("Expected expression");
 
         if (auto expression = parse_keyword_expression(start))
             return expression;
+
         return parse_name(start);
     }
 
@@ -2363,6 +2587,7 @@ public:
             variable->initializer = parse_expression();
 
         expect(';', "Expected ';' after variable declaration");
+
         return variable;
     }
 
@@ -2372,13 +2597,16 @@ public:
         mark(*check, line);
         expect('(', "Expected '(' after static_assert");
         check->condition = parse_expression();
+
         if (match(','))
         {
             expect(TokenType_String, "Expected a message string in static_assert");
             check->message = parse_adjacent_strings();
         }
+
         expect(')', "Expected ')' after static_assert");
         finish(*check);
+
         return check;
     }
 
@@ -2388,6 +2616,7 @@ public:
         if (statement && statement->unit && statement->end_line <= statement->line &&
             !dynamic_cast<VariableDeclaration*>(statement.get()))
             finish(*statement);
+
         return statement;
     }
 
@@ -2401,6 +2630,7 @@ public:
         m_parsing_statement = true;
         auto expression = parse_expression();
         m_parsing_statement = false;
+
         return expression;
     }
 
@@ -2408,11 +2638,13 @@ public:
     {
         auto statement = std::make_unique<ReturnStatement>();
         mark(*statement, start);
+
         if (match(';'))
             return statement;
 
         statement->value = parse_expression();
         expect(';', "Expected ';'");
+
         return statement;
     }
 
@@ -2424,6 +2656,7 @@ public:
         auto block = std::make_unique<BlockStatement>();
         mark(*block, m_current);
         block->statements.push_back(parse_statement());
+
         return block;
     }
 
@@ -2433,8 +2666,10 @@ public:
         mark(*statement, start);
         statement->condition = parse_header_expression();
         statement->then_branch = parse_block();
+
         if (match("else"))
             statement->else_branch = parse_else_branch();
+
         return statement;
     }
 
@@ -2444,6 +2679,7 @@ public:
         mark(*statement, start);
         statement->condition = parse_header_expression();
         statement->then_branch = parse_block();
+
         return statement;
     }
 
@@ -2452,10 +2688,13 @@ public:
         auto statement = std::make_unique<DoWhileStatement>();
         mark(*statement, start);
         statement->then_branch = parse_block();
+
         if (!match("while"))
             fail_unexpected("Expected 'while' after 'do' block");
+
         statement->condition = parse_header_expression();
         expect(';', "Expected ';' after do-while condition");
+
         return statement;
     }
 
@@ -2465,6 +2704,7 @@ public:
         mark(*statement, start);
         statement->value = parse_expression();
         expect(';', "Expected ';' after 'free'");
+
         return statement;
     }
 
@@ -2474,6 +2714,7 @@ public:
         auto statement = std::make_unique<Statement>();
         mark(*statement, start);
         expect(';', "Expected ';' after '" + start.value + "'");
+
         return statement;
     }
 
@@ -2481,22 +2722,31 @@ public:
     {
         if (match("return"))
             return parse_return_statement(start);
+
         if (match("break"))
             return parse_jump_statement<BreakStatement>(start);
+
         if (match("continue"))
             return parse_jump_statement<ContinueStatement>(start);
+
         if (match("if"))
             return parse_if_statement(start);
+
         if (match("while"))
             return parse_while_statement(start);
+
         if (match("do"))
             return parse_do_while_statement(start);
+
         if (match("for"))
             return parse_for_statement(start);
+
         if (at_word("free") && !peek_is('=') && match("free"))
             return parse_free_statement(start);
+
         if (match("match"))
             return parse_match_statement(start);
+
         return nullptr;
     }
 
@@ -2506,6 +2756,7 @@ public:
         mark(*statement, start);
         statement->expression = parse_expression();
         expect(';', "Expected ';' after expression");
+
         return statement;
     }
 
@@ -2524,6 +2775,7 @@ public:
         mark(*statement, start);
         statement->expression = std::move(expression);
         expect(';', "Expected ';'");
+
         return statement;
     }
 
@@ -2533,6 +2785,7 @@ public:
 
         if (at_word("import") && peek_is(TokenType_Identifier))
             fail("'import' goes at the top of the file", start);
+
         reject_using();
 
         if (at_word("static_assert") && peek_is('('))
@@ -2540,13 +2793,16 @@ public:
             advance();
             auto check = parse_static_assert(start);
             expect(';', "Expected ';' after static_assert");
+
             return check;
         }
 
         if (auto statement = parse_keyword_statement(start))
             return statement;
+
         if (check('{'))
             return parse_block();
+
         if (auto type = try_parse_declaration_type(false))
             return parse_variable_declaration(std::move(type));
 
@@ -2557,6 +2813,7 @@ public:
 
         if (check(TokenType_Identifier))
             return parse_name_statement(start);
+
         return parse_expression_statement(start);
     }
 
@@ -2577,7 +2834,9 @@ public:
             throw diag::Error("Unexpected end of file: this '{' is never closed", location_of(block_line), m_module_name)
                 .with_label("unclosed '{'")
                 .with_help("add the missing '}'");
+
         expect('}', "Expected '}'");
+
         return block;
     }
 
@@ -2587,9 +2846,11 @@ public:
         {
             value.payload.push_back(parse_type());
             value.payload_names.push_back(match(TokenType_Identifier) ? m_last.value : "");
+
             if (!check(')'))
                 expect(',', "Expected ',' or ')'");
         }
+
         expect(')', "Expected ')'");
 
         if (value.payload.empty())
@@ -2606,8 +2867,10 @@ public:
 
         if (match('('))
             parse_enum_payload(value);
+
         if (match('='))
             value.expression = parse_expression();
+
         return value;
     }
 
@@ -2620,20 +2883,25 @@ public:
         mark(*enum_declaration, m_last);
         enum_declaration->generic_parameters =
             parse_generic_parameters(enum_declaration->generic_constraints, enum_declaration->generic_value_types);
+
         if (match(':'))
             enum_declaration->base_type = parse_type();
+
         enum_declaration->attributes = parse_attribute_list();
 
         expect('{', "Expected '{'");
+
         while (!check('}'))
         {
             enum_declaration->values.push_back(parse_enum_value());
             match(',');
         }
+
         expect('}', "Expected '}'");
 
         if (!enum_declaration->generic_parameters.empty() && !enum_declaration->is_tagged())
             fail("Generic enum '" + enum_declaration->name + "' must have a value that holds data", *enum_declaration);
+
         return enum_declaration;
     }
 
@@ -2647,6 +2915,7 @@ public:
             statement.initializer_declaration = parse_variable_declaration(std::move(type));
             return;
         }
+
         statement.initializer_expression = parse_header_expression();
         expect(';', "Expected ';' after for-init expression");
     }
@@ -2657,13 +2926,17 @@ public:
         mark(*statement, start);
 
         parse_for_initializer(*statement);
+
         if (!check(';'))
             statement->condition = parse_header_expression();
+
         expect(';', "Expected ';' after for-condition");
+
         if (!check('{'))
             statement->increment = parse_header_expression();
 
         statement->body = parse_block();
+
         return statement;
     }
 
@@ -2677,6 +2950,7 @@ public:
     {
         if (match_case.values.size() <= 1)
             return;
+
         for (const auto& value : match_case.values)
             if (as_pattern_call(value.get()))
                 fail("A case with several values cannot name what they hold; give it a case of its own", *value);
@@ -2693,8 +2967,10 @@ public:
             auto* id = dynamic_cast<Identifier*>(argument.get());
             if (!id || !id->generic_arguments.empty() || id->name.find('.') != std::string::npos)
                 fail("A match pattern binds plain names, like 'Shape.Circle(radius)'", *argument);
+
             match_case.bindings.push_back(id->name);
         }
+
         match_case.has_bindings = true;
         match_case.values[0] = std::move(call->callee);
     }
@@ -2717,6 +2993,7 @@ public:
         }
 
         match_case->body = parse_block();
+
         return match_case;
     }
 
@@ -2727,12 +3004,15 @@ public:
         match_statement->value = parse_header_expression();
 
         expect('{', "Expected '{'");
+
         while (!check('}'))
         {
             match_statement->cases.push_back(parse_match_case());
             match(',');
         }
+
         expect('}', "Expected '}'");
+
         return match_statement;
     }
 
@@ -2745,13 +3025,16 @@ public:
         field->location = location_of(m_last);
         field->name = m_last.value;
         field->attributes = parse_attribute_list();
+
         if (match('='))
             field->default_value = parse_expression();
 
         if (check(','))
             throw diag::Error("Struct fields end with ';', not ','", location_of(m_current), m_module_name)
                 .with_help("replace this ',' with ';'");
+
         expect(';', "Expected ';' after struct field");
+
         return field;
     }
 
@@ -2764,12 +3047,16 @@ public:
         mark(*struct_declaration, m_last);
         struct_declaration->generic_parameters =
             parse_generic_parameters(struct_declaration->generic_constraints, struct_declaration->generic_value_types);
+
         struct_declaration->attributes = parse_attribute_list();
 
         expect('{', "Expected '{'");
+
         while (!check('}'))
             struct_declaration->fields.push_back(parse_struct_field());
+
         expect('}', "Expected '}'");
+
         return struct_declaration;
     }
 
@@ -2777,8 +3064,10 @@ public:
     {
         if (!check('.') || !peek_is('.'))
             return false;
+
         advance();
         advance();
+
         return true;
     }
 
@@ -2787,6 +3076,7 @@ public:
         if (!is_extern)
             throw diag::Error("C-style '...' is only allowed on extern procs", location_of(m_last), m_module_name)
                 .with_help("use a typed variadic parameter instead, like '..any args'");
+
         expect(')', "Expected ')' after '...'");
     }
 
@@ -2810,12 +3100,14 @@ public:
             throw diag::Error("Required parameter '" + parameter.name + "' cannot follow a parameter with a default value",
                 parameter.location, m_module_name)
                 .with_help("give '" + parameter.name + "' a default value or move it before the defaulted ones");
+
         return parameter;
     }
 
     void parse_parameters(ProcedureDeclaration& procedure)
     {
         bool has_default = false;
+
         while (!match(')'))
         {
             const bool is_variadic = match_ellipsis();
@@ -2823,11 +3115,13 @@ public:
             {
                 parse_c_variadic(procedure.is_extern);
                 procedure.is_variadic_call = true;
+
                 return;
             }
 
             procedure.parameters.push_back(parse_parameter(is_variadic, has_default));
             has_default = has_default || procedure.parameters.back().default_value;
+
             if (!check(')'))
                 expect(',', "Expected ',' or ')' after parameter");
         }
@@ -2847,16 +3141,19 @@ public:
 
         expect('(', "Expected '(' after proc name");
         parse_parameters(*procedure);
+
         if (check(TokenType_Arrow))
             throw diag::Error("The return type of '" + procedure->name + "' goes before its name", location_of(m_current),
                 m_module_name)
                 .with_help("write it C-style, e.g. 'i32 " + procedure->name + "(...)'");
+
         procedure->attributes = parse_attribute_list();
 
         if (is_extern)
             expect(';', "Expected ';' after extern proc declaration");
         else
             procedure->body = parse_block();
+
         return procedure;
     }
 
@@ -2878,6 +3175,7 @@ private:
         location.column = (uint32_t)token.column + 1;
         location.end_line = location.line;
         location.end_column = location.column + (uint32_t)std::max(1, token.length);
+
         return location;
     }
 
@@ -2886,6 +3184,7 @@ private:
         SourceLocation location = location_of(token);
         location.column = location.end_column;
         location.end_column = location.column + 1;
+
         return location;
     }
 
@@ -2905,9 +3204,11 @@ private:
     {
         if (m_previous.line <= 0)
             return;
+
         SourceLocation end = location_of(m_previous);
         if (end.line < node.line || (end.line == node.line && end.end_column <= node.column))
             return;
+
         node.end_line = end.end_line;
         node.end_column = end.end_column;
     }
@@ -2944,6 +3245,7 @@ private:
         bool gap = m_previous.line > 0 && (m_current.type == TokenType_EOF || m_current.line > m_previous.line);
         if (gap)
             throw diag::Error(message, after(m_previous), m_module_name).with_label("expected here");
+
         throw diag::Error(message, location_of(m_current), m_module_name).with_label("found " + describe(m_current));
     }
 
@@ -2954,6 +3256,7 @@ private:
             "new", "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "import", "struct",
             "enum", "pub", "extern", "typename", "attrdef", "require"
         };
+
         return words.count(word) > 0;
     }
 
@@ -2963,9 +3266,11 @@ private:
             return nullptr;
 
         State state = save_state();
+
         try
         {
             auto type = parse_type();
+
             if (check(TokenType_Identifier) && !is_reserved_word(m_current.value))
             {
                 int next = peek_next().type;
@@ -2976,17 +3281,20 @@ private:
         catch (const std::runtime_error&) {}
 
         restore_state(state);
+
         return nullptr;
     }
 
     GenericConstraint parse_generic_constraint(bool is_value)
     {
         GenericConstraint constraint;
+
         if (!match(':'))
             return constraint;
 
         if (is_value)
             fail("A value parameter cannot have a constraint", m_last);
+
         do
         {
             constraint.push_back(parse_type());
@@ -3000,18 +3308,22 @@ private:
     )
     {
         std::vector<std::string> parameters;
+
         if (!match('<'))
             return parameters;
 
         do
         {
             std::unique_ptr<TypeNode> value_type;
+
             if (check(TokenType_Identifier) && (peek_is(TokenType_Identifier) || peek_is('.')))
                 value_type = parse_type(false);
 
             expect(TokenType_Identifier, value_type ? "Expected a name for the value parameter" : "Expected type parameter name");
+
             if (std::find(parameters.begin(), parameters.end(), m_last.value) != parameters.end())
                 fail("Duplicate generic parameter '" + m_last.value + "'", m_last);
+
             parameters.push_back(m_last.value);
 
             out_constraints.push_back(parse_generic_constraint(value_type != nullptr));
@@ -3037,6 +3349,7 @@ private:
     {
         const State end = save_state();
         restore_state(start);
+
         try
         {
             type.value = parse_generic_value();
@@ -3045,6 +3358,7 @@ private:
 
         if (m_current.offset != end.current.offset)
             type.value = nullptr;
+
         restore_state(end);
     }
 
@@ -3054,19 +3368,23 @@ private:
             return nullptr;
 
         const State start = save_state();
+
         try
         {
             auto type = parse_type();
+
             if (at_generic_argument_end())
             {
                 if (is_plain_name(*type))
                     parse_name_as_value(*type, start);
+
                 return type;
             }
         }
         catch (const std::runtime_error&) {}
 
         restore_state(start);
+
         return nullptr;
     }
 
@@ -3078,9 +3396,11 @@ private:
         auto argument = std::make_unique<TypeNode>();
         mark(*argument, m_current);
         argument->value = parse_generic_value();
+
         if (!at_generic_argument_end())
             fail_here("Expected ',' or '>' after a generic argument",
                 "put a value argument that uses '>' or '>>' in parentheses");
+
         return argument;
     }
 
@@ -3089,6 +3409,7 @@ private:
         const bool in_generic_argument = m_in_generic_argument;
         m_in_generic_argument = true;
         std::unique_ptr<ExpressionNode> value;
+
         try
         {
             value = parse_ternary();
@@ -3098,7 +3419,9 @@ private:
             m_in_generic_argument = in_generic_argument;
             throw;
         }
+
         m_in_generic_argument = in_generic_argument;
+
         return value;
     }
 
@@ -3121,6 +3444,7 @@ private:
             rest.type = m_current.type == TokenType_RightShift ? (TokenType)'>' : (TokenType)'=';
             rest.value = m_current.type == TokenType_RightShift ? ">" : "=";
             m_current = rest;
+
             return;
         }
 
@@ -3144,10 +3468,12 @@ private:
             return false;
 
         const State state = save_state();
+
         try
         {
             advance();
             auto arguments = parse_generic_argument_list();
+
             if (can_follow_generic_arguments())
             {
                 out = std::move(arguments);
@@ -3157,6 +3483,7 @@ private:
         catch (const std::runtime_error&) {}
 
         restore_state(state);
+
         return false;
     }
 
@@ -3166,6 +3493,7 @@ private:
             "void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "ssize", "f32", "f64",
             "any", "typeid"
         };
+
         return type.pointer_depth > 0 || type.is_const || !type.generic_arguments.empty() || builtins.count(type.name) > 0;
     }
 
@@ -3173,6 +3501,7 @@ private:
     {
         if (type.is_function_type)
             return !type.return_type || is_certainly_type(*type.return_type);
+
         return type.pointer_depth > 0 || type.is_const || !type.generic_arguments.empty();
     }
 
@@ -3181,10 +3510,12 @@ private:
         try
         {
             auto type = parse_type();
+
             if (check(')'))
                 return type;
         }
         catch (const std::runtime_error&) {}
+
         return nullptr;
     }
 
@@ -3193,10 +3524,12 @@ private:
         try
         {
             auto operand = parse_expression();
+
             if (check(')'))
                 return operand;
         }
         catch (const std::runtime_error&) {}
+
         return nullptr;
     }
 
@@ -3204,6 +3537,7 @@ private:
     {
         std::unique_ptr<TypeofExpression> typeof_expression =
             info ? std::make_unique<TypeinfoExpression>() : std::make_unique<TypeofExpression>();
+
         const State start = save_state();
 
         typeof_expression->type = try_parse_operand_type();
@@ -3211,22 +3545,27 @@ private:
         {
             restore_state(start);
             typeof_expression->operand = parse_expression();
+
             return typeof_expression;
         }
+
         if (can_only_be_type(*typeof_expression->type))
             return typeof_expression;
 
         const State after_type = save_state();
         restore_state(start);
+
         typeof_expression->operand = try_parse_operand_expression();
         if (!typeof_expression->operand)
             restore_state(after_type);
+
         return typeof_expression;
     }
 
     std::unique_ptr<ExpressionNode> parse_call_argument(void)
     {
         const Token start = m_current;
+
         if (!match_ellipsis())
             return parse_expression();
 
@@ -3234,6 +3573,7 @@ private:
         mark(*spread, start);
         spread->operand = parse_expression();
         finish(*spread);
+
         return spread;
     }
 
@@ -3246,6 +3586,7 @@ private:
                 arguments.push_back(parse_call_argument());
             } while (match(','));
         }
+
         expect(')', "Expected ')'");
     }
 
@@ -3265,6 +3606,7 @@ private:
     {
         if (m_current.type != TokenType_EOF || m_current.line > 0)
             m_previous = m_current;
+
         if (m_has_next)
         {
             m_current = m_next;
@@ -3281,6 +3623,7 @@ private:
             m_next = m_lexer.next();
             m_has_next = true;
         }
+
         return m_next;
     }
 
@@ -3300,8 +3643,10 @@ private:
         {
             m_last = m_current;
             advance();
+
             return true;
         }
+
         return false;
     }
 
@@ -3319,8 +3664,10 @@ private:
         {
             m_last = m_current;
             advance();
+
             return true;
         }
+
         return false;
     }
 

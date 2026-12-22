@@ -59,12 +59,14 @@ std::string join(const Range& items, const std::string& separator, Text text_of)
 {
     std::string text;
     bool is_first = true;
+
     for (const auto& item : items)
     {
         text += is_first ? "" : separator;
         text += text_of(item);
         is_first = false;
     }
+
     return text;
 }
 
@@ -74,10 +76,13 @@ inline int utf8_length(unsigned char lead)
 {
     if ((lead >> 5) == 0x6)
         return 2;
+
     if ((lead >> 4) == 0xE)
         return 3;
+
     if ((lead >> 3) == 0x1E)
         return 4;
+
     return 1;
 }
 
@@ -90,18 +95,21 @@ inline int byte_to_utf16(const std::string& line, int byte_column)
 {
     const int end = std::min(byte_column, (int)line.size());
     int units = 0;
+
     for (int i = 0; i < end;)
     {
         const int length = utf8_length(line[i]);
         units += utf16_length(length);
         i += length;
     }
+
     return units;
 }
 
 inline int utf16_to_byte(const std::string& line, int units)
 {
     int byte_column = 0;
+
     int seen = 0;
     while (byte_column < (int)line.size() && seen < units)
     {
@@ -109,6 +117,7 @@ inline int utf16_to_byte(const std::string& line, int units)
         seen += utf16_length(length);
         byte_column += length;
     }
+
     return std::min(byte_column, (int)line.size());
 }
 
@@ -117,7 +126,9 @@ inline std::string uri_to_path(const std::string& uri)
     std::string text = uri;
     if (text.rfind("file://", 0) == 0)
         text = text.substr(7);
+
     std::string out;
+
     for (size_t i = 0; i < text.size(); i++)
     {
         if (text[i] == '%' && i + 2 < text.size())
@@ -129,9 +140,11 @@ inline std::string uri_to_path(const std::string& uri)
             out += text[i];
     }
 #ifdef _WIN32
+
     if (out.size() > 2 && out[0] == '/' && out[2] == ':')
         out = out.substr(1);
 #endif
+
     return fs::path(out).lexically_normal().string();
 }
 
@@ -140,8 +153,10 @@ inline std::string path_to_uri(const std::string& path)
     std::string text = fs::path(path).generic_string();
     std::string out = "file://";
 #ifdef _WIN32
+
     out += "/";
 #endif
+
     for (unsigned char character : text)
     {
         const bool is_drive_colon = character == ':' && out.size() < DRIVE_COLON_LIMIT;
@@ -154,6 +169,7 @@ inline std::string path_to_uri(const std::string& path)
             out += HEX_DIGITS[character & 15];
         }
     }
+
     return out;
 }
 
@@ -161,8 +177,10 @@ inline std::string token_text(const Token& token)
 {
     if (token.type == TokenType_EOF)
         return "";
+
     if (token.type < FIRST_NAMED_TOKEN)
         return std::string(1, (char)token.type);
+
     return token.value;
 }
 
@@ -180,7 +198,9 @@ inline std::string operator_to_string(uint16_t token_type)
 
     if (token_type < FIRST_NAMED_TOKEN)
         return std::string(1, (char)token_type);
+
     auto found = names.find(token_type);
+
     return found == names.end() ? "?" : found->second;
 }
 
@@ -192,12 +212,15 @@ inline std::string payload_to_string(const EnumValue& value)
         return "";
 
     std::string text;
+
     for (size_t i = 0; i < value.payload.size(); i++)
     {
         text += (i ? ", " : "") + type_to_string(value.payload[i].get());
+
         if (!value.payload_names[i].empty())
             text += " " + value.payload_names[i];
     }
+
     return "(" + text + ")";
 }
 
@@ -208,6 +231,7 @@ inline std::string dimension_text(const TypeNode* type, size_t i)
     int dimension = type->array_dimensions[i];
     if (dimension == EXPRESSION_DIMENSION && i < type->dimension_expressions.size() && type->dimension_expressions[i])
         return "[" + expression_to_string(type->dimension_expressions[i].get(), 0) + "]";
+
     return dimension < 0 ? "[]" : "[" + std::to_string(dimension) + "]";
 }
 
@@ -224,22 +248,28 @@ inline std::string type_arguments_to_string(const std::vector<std::unique_ptr<Ty
 inline std::string dimensions_to_string(const TypeNode* type)
 {
     std::string text;
+
     for (size_t i = 0; i < type->array_dimensions.size(); i++)
         text += dimension_text(type, i);
+
     return text;
 }
 
 inline std::string pointers_to_string(const TypeNode* type)
 {
     std::string text;
+
     for (size_t i = 0; i < (size_t)type->pointer_depth; i++)
     {
         text += "*";
+
         if (i < type->pointer_const.size() && type->pointer_const[i])
             text += " const";
+
         if (i < type->pointer_volatile.size() && type->pointer_volatile[i])
             text += " volatile";
     }
+
     return text;
 }
 
@@ -247,17 +277,22 @@ inline std::string type_to_string(const TypeNode* type)
 {
     if (!type)
         return "void";
+
     if (!type->is_function_type && type->name.empty() && type->value)
         return expression_to_string(type->value.get(), 0);
 
     std::string text;
+
     if (type->is_const)
         text += "const ";
+
     if (type->is_volatile)
         text += "volatile ";
+
     if (type->is_function_type)
         return text + type_to_string(type->return_type.get()) + " (" + types_to_string(type->parameter_types) + ")" +
             dimensions_to_string(type);
+
     return text + type->name + type_arguments_to_string(type->generic_arguments) + pointers_to_string(type) +
         dimensions_to_string(type);
 }
@@ -265,6 +300,7 @@ inline std::string type_to_string(const TypeNode* type)
 inline std::string string_literal_to_string(const std::string& value)
 {
     std::string text = "\"";
+
     for (char character : value)
     {
         switch (character)
@@ -276,6 +312,7 @@ inline std::string string_literal_to_string(const std::string& value)
             default: text += character; break;
         }
     }
+
     return text + "\"";
 }
 
@@ -283,10 +320,13 @@ inline std::string char_literal_to_string(const std::string& value)
 {
     if (value == "\n")
         return "'\\n'";
+
     if (value == "\t")
         return "'\\t'";
+
     if (value == std::string(1, '\0'))
         return "'\\0'";
+
     return "'" + value + "'";
 }
 
@@ -294,12 +334,16 @@ inline std::string literal_to_string(const ExpressionNode* expression)
 {
     if (auto* string = dynamic_cast<const ::StringLiteral*>(expression))
         return string_literal_to_string(string->value);
+
     if (auto* character = dynamic_cast<const CharLiteral*>(expression))
         return char_literal_to_string(character->value);
+
     if (auto* boolean = dynamic_cast<const BoolLiteral*>(expression))
         return boolean->value ? "true" : "false";
+
     if (dynamic_cast<const NullLiteral*>(expression))
         return "null";
+
     return "";
 }
 
@@ -320,6 +364,7 @@ inline std::string struct_initializer_to_string(const StructInitializer* initial
         const std::string label = field.name.empty() ? "" : field.name + ": ";
         return label + expression_to_string(field.value.get(), depth);
     });
+
     return initializer->type_name + type_arguments_to_string(initializer->type_arguments) + "{" + fields + "}";
 }
 
@@ -329,15 +374,20 @@ inline std::string operation_to_string(const ExpressionNode* expression, int dep
 
     if (auto* unary = dynamic_cast<const UnaryExpression*>(expression))
         return affix_to_string(std::string(1, unary->operation), unary->is_prefix, text_of(unary->operand));
+
     if (auto* increment = dynamic_cast<const IncrementDecrementExpression*>(expression))
         return affix_to_string(increment->is_increment ? "++" : "--", increment->is_prefix, text_of(increment->operand));
+
     if (auto* binary = dynamic_cast<const BinaryExpression*>(expression))
         return text_of(binary->left) + " " + operator_to_string(binary->operation) + " " + text_of(binary->right);
+
     if (auto* ternary = dynamic_cast<const TernaryExpression*>(expression))
         return text_of(ternary->condition) + " ? " + text_of(ternary->then_expression) + " : " +
             text_of(ternary->else_expression);
+
     if (auto* spread = dynamic_cast<const SpreadExpression*>(expression))
         return ".." + text_of(spread->operand);
+
     return "";
 }
 
@@ -346,18 +396,24 @@ inline std::string type_expression_to_string(const ExpressionNode* expression, i
     if (auto* cast_expression = dynamic_cast<const CastExpression*>(expression))
         return "cast(" + type_to_string(cast_expression->target_type.get()) + ") " +
             expression_to_string(cast_expression->operand.get(), depth);
+
     if (auto* sizeof_expression = dynamic_cast<const SizeofExpression*>(expression))
         return "sizeof" + operand_to_string(sizeof_expression->type.get(), sizeof_expression->operand.get(), depth);
+
     if (auto* typeinfo_expression = dynamic_cast<const TypeinfoExpression*>(expression))
         return "typeinfo" + operand_to_string(typeinfo_expression->type.get(), typeinfo_expression->operand.get(), depth);
+
     if (auto* typeof_expression = dynamic_cast<const TypeofExpression*>(expression))
         return "typeof" + operand_to_string(typeof_expression->type.get(), typeof_expression->operand.get(), depth);
+
     if (auto* new_expression = dynamic_cast<const NewExpression*>(expression))
     {
         const ExpressionNode* count = new_expression->count.get();
         const std::string count_text = count ? "[" + expression_to_string(count, depth) + "]" : "";
+
         return "new " + type_to_string(new_expression->type.get()) + count_text;
     }
+
     return "";
 }
 
@@ -365,9 +421,12 @@ inline std::string expression_to_string(const ExpressionNode* expression, int de
 {
     if (!expression)
         return "";
+
     if (depth > MAX_EXPRESSION_DEPTH)
         return "…";
+
     const int nested_depth = depth + 1;
+
     auto text_of = [&](const std::unique_ptr<ExpressionNode>& nested)
     {
         return expression_to_string(nested.get(), nested_depth);
@@ -375,23 +434,31 @@ inline std::string expression_to_string(const ExpressionNode* expression, int de
 
     if (auto* number = dynamic_cast<const NumberLiteral*>(expression))
         return number->value;
+
     if (std::string literal = literal_to_string(expression); !literal.empty())
         return literal;
+
     if (auto* id = dynamic_cast<const Identifier*>(expression))
         return id->name + type_arguments_to_string(id->generic_arguments);
+
     if (auto* access = dynamic_cast<const MemberAccess*>(expression))
         return text_of(access->object) + "." + access->member + type_arguments_to_string(access->generic_arguments);
+
     if (auto* call = dynamic_cast<const CallExpression*>(expression))
         return text_of(call->callee) + "(" + join(call->arguments, ", ", text_of) + ")";
+
     if (auto* access = dynamic_cast<const ArrayAccess*>(expression))
         return text_of(access->array) + "[" + text_of(access->index) + "]";
+
     if (auto* initializer = dynamic_cast<const StructInitializer*>(expression))
         return struct_initializer_to_string(initializer, nested_depth);
 
     if (std::string operation = operation_to_string(expression, nested_depth); !operation.empty())
         return operation;
+
     if (std::string type_expression = type_expression_to_string(expression, nested_depth); !type_expression.empty())
         return type_expression;
+
     return "…";
 }
 
@@ -403,12 +470,15 @@ inline std::string attributes_to_string(const ::AttributeList& attributes)
     };
 
     std::string text;
+
     for (const auto& attribute : attributes)
     {
         text += " @" + attribute.name;
+
         if (!attribute.arguments.empty())
             text += "(" + join(attribute.arguments, ", ", argument_text) + ")";
     }
+
     return text;
 }
 
@@ -418,36 +488,46 @@ inline std::string generic_parameters_to_string(const GenericDeclaration& declar
     const auto& parameters = declaration.generic_parameters;
     const auto& constraints = declaration.generic_constraints;
     const auto& value_types = declaration.generic_value_types;
+
     if (parameters.empty())
         return "";
 
     auto type_text = [](const auto& type) { return type_to_string(type.get()); };
     std::string text;
+
     for (size_t i = 0; i < parameters.size(); i++)
     {
         text += i ? ", " : "";
+
         if (i < value_types.size() && value_types[i])
             text += type_text(value_types[i]) + " ";
+
         text += parameters[i];
+
         if (i < constraints.size() && !constraints[i].empty())
             text += ": " + join(constraints[i], " | ", type_text);
     }
+
     return "<" + text + ">";
 }
 
 inline std::string parameter_to_string(const Parameter& parameter)
 {
     std::string text = (parameter.is_variadic ? ".." : "") + type_to_string(parameter.type.get()) + " " + parameter.name;
+
     if (parameter.default_value)
         text += " = " + expression_to_string(parameter.default_value.get());
+
     return text;
 }
 
 inline std::string procedure_qualifiers(const ProcedureDeclaration* procedure)
 {
     std::string text = procedure->is_pub ? "pub " : "";
+
     if (procedure->is_extern)
         text += procedure->is_c_abi ? "extern \"C\" " : "extern ";
+
     return text;
 }
 
@@ -460,12 +540,15 @@ inline std::string procedure_signature(
     std::vector<std::string> parameters;
     for (const auto& parameter : procedure->parameters)
         parameters.push_back(parameter_to_string(parameter));
+
     if (procedure->is_variadic_call)
         parameters.push_back("...");
 
     std::string text = with_qualifiers ? procedure_qualifiers(procedure) : "";
+
     if (procedure->return_type)
         text += type_to_string(procedure->return_type.get()) + " ";
+
     text += qualify_name(procedure->module_scope, procedure->name) + generic_parameters_to_string(*procedure) + "(";
 
     for (size_t i = 0; i < parameters.size(); i++)
@@ -473,9 +556,11 @@ inline std::string procedure_signature(
         text += i ? ", " : "";
         const int start = (int)text.size();
         text += parameters[i];
+
         if (parameter_ranges)
             parameter_ranges->push_back({start, (int)text.size()});
     }
+
     return text + ")" + (with_qualifiers ? attributes_to_string(procedure->attributes) : "");
 }
 
@@ -550,12 +635,15 @@ struct SourceFile
     {
         if (line_number < 1 || line_number > (int)line_starts.size())
             return "";
+
         size_t start = line_starts[line_number - 1];
         size_t end = text.find('\n', start);
         if (end == std::string::npos)
             end = text.size();
+
         if (end > start && text[end - 1] == '\r')
             end--;
+
         return text.substr(start, end - start);
     }
 
@@ -563,6 +651,7 @@ struct SourceFile
     {
         auto found = std::lower_bound(tokens.begin(), tokens.end(), line_number,
             [](const Token& token, int line) { return token.line < line; });
+
         return found - tokens.begin();
     }
 
@@ -570,7 +659,9 @@ struct SourceFile
     {
         if (line_starts.empty())
             return 0;
+
         line_number = std::clamp(line_number, 1, (int)line_starts.size());
+
         return std::min(text.size(), line_starts[line_number - 1] + (size_t)byte_column);
     }
 };
@@ -613,8 +704,10 @@ inline std::string strip_quotes(std::string text)
 {
     if (!text.empty() && text.front() == '\'')
         text.erase(0, 1);
+
     if (!text.empty() && text.back() == '\'')
         text.pop_back();
+
     return text;
 }
 
@@ -624,6 +717,7 @@ inline void take_module_name(ParsedError& parsed)
     const size_t start = parsed.message.rfind(marker);
     if (start == std::string::npos)
         return;
+
     parsed.module = strip_quotes(parsed.message.substr(start + marker.size()));
     parsed.message.resize(start);
 }
@@ -637,8 +731,10 @@ inline bool take_line_number(ParsedError& parsed, const std::string& marker)
     const std::string digits = parsed.message.substr(start + marker.size());
     if (digits.empty() || digits.find_first_not_of("0123456789") != std::string::npos)
         return false;
+
     parsed.line = std::stoi(digits);
     parsed.message.resize(start);
+
     return true;
 }
 
@@ -647,11 +743,13 @@ inline ParsedError parse_error_message(const std::string& what)
     ParsedError parsed;
     parsed.message = what;
     take_module_name(parsed);
+
     if (!take_line_number(parsed, " on line "))
         take_line_number(parsed, " at line ");
 
     while (!parsed.message.empty() && (parsed.message.back() == ',' || parsed.message.back() == ' '))
         parsed.message.pop_back();
+
     return parsed;
 }
 
@@ -667,8 +765,10 @@ inline ParsedError parse_error(const std::exception& exception)
     parsed.location = error->location;
     parsed.location.unit = nullptr;
     parsed.message = error->message;
+
     if (!error->label.empty())
         parsed.message += " (" + error->label + ")";
+
     for (const auto& note : error->notes)
     {
         if (note.location.line > 0)
@@ -680,8 +780,10 @@ inline ParsedError parse_error(const std::exception& exception)
         else
             parsed.message += "\nnote: " + note.text;
     }
+
     for (const auto& help_line : error->help)
         parsed.message += "\nhelp: " + help_line;
+
     return parsed;
 }
 
@@ -697,15 +799,20 @@ struct TypeRef
     {
         if (!valid)
             return "?";
+
         if (name == "..")
             return ".." + (arguments.empty() ? std::string("?") : arguments[0].to_string());
 
         std::string text = name;
+
         if (!arguments.empty())
             text += "<" + join(arguments, ", ", [](const TypeRef& argument) { return argument.to_string(); }) + ">";
+
         text += std::string(pointer, '*');
+
         for (int i = 0; i < dimensions; i++)
             text += "[]";
+
         return text;
     }
 };
@@ -717,6 +824,7 @@ inline TypeRef named_type(const std::string& name)
     TypeRef type;
     type.name = name;
     type.valid = true;
+
     return type;
 }
 
@@ -724,20 +832,25 @@ inline TypeRef from_node(const TypeNode* node, const Bindings& bindings = {})
 {
     if (!node || node->name.empty())
         return {};
+
     if (node->is_function_type)
         return named_type("fn");
 
     TypeRef type;
+
     if (auto found = bindings.find(node->name); found != bindings.end())
         type = found->second;
     else
     {
         type = named_type(node->name);
+
         for (const auto& argument : node->generic_arguments)
             type.arguments.push_back(from_node(argument.get(), bindings));
     }
+
     type.pointer += node->pointer_depth;
     type.dimensions += (int)node->array_dimensions.size();
+
     return type;
 }
 
@@ -755,6 +868,7 @@ struct Thing
         Thing thing;
         thing.kind = Value;
         thing.type = type;
+
         return thing;
     }
 };
@@ -775,6 +889,7 @@ public:
         m_builtin = std::make_unique<SourceFile>();
         m_builtin->module = BUILTIN_MODULE_NAME;
         m_builtin->text = BUILTIN_MODULE_SOURCE;
+
         try
         {
             fs::path directory = fs::temp_directory_path() / "floof-lsp";
@@ -792,6 +907,7 @@ public:
         _setmode(_fileno(stdin), _O_BINARY);
         _setmode(_fileno(stdout), _O_BINARY);
 #endif
+
         while (true)
         {
             if (!m_dirty.empty() && !wait_for_input(DEBOUNCE_MILLISECONDS))
@@ -807,8 +923,10 @@ public:
             const std::optional<Request> request = parse_request(body);
             if (!request || request->method.empty())
                 continue;
+
             if (request->method == "exit")
                 return exit_code();
+
             handle(*request);
         }
     }
@@ -862,21 +980,28 @@ private:
         if (!m_input_buffer.empty())
             return true;
 #ifdef _WIN32
+
         HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
         auto until = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
+
         while (true)
         {
             DWORD available = 0;
             if (!PeekNamedPipe(input, nullptr, 0, nullptr, &available, nullptr))
                 return true;
+
             if (available > 0)
                 return true;
+
             if (std::chrono::steady_clock::now() >= until)
                 return false;
+
             Sleep(10);
         }
 #else
+
         pollfd poll_descriptor{0, POLLIN, 0};
+
         return poll(&poll_descriptor, 1, milliseconds) != 0;
 #endif
     }
@@ -885,15 +1010,19 @@ private:
     {
         char buffer[INPUT_BUFFER_SIZE];
 #ifdef _WIN32
+
         DWORD bytes_read = 0;
         if (!::ReadFile(GetStdHandle(STD_INPUT_HANDLE), buffer, sizeof(buffer), &bytes_read, nullptr) || bytes_read == 0)
             return false;
 #else
+
         ssize_t bytes_read = read(0, buffer, sizeof(buffer));
         if (bytes_read <= 0)
             return false;
 #endif
+
         m_input_buffer.append(buffer, (size_t)bytes_read);
+
         return true;
     }
 
@@ -908,16 +1037,19 @@ private:
         static const std::string name = "content-length:";
         size_t length = 0;
         std::istringstream header_stream(headers);
+
         std::string line;
         while (std::getline(header_stream, line))
             if (to_lower(line).rfind(name, 0) == 0)
                 length = std::stoul(line.substr(name.size()));
+
         return length;
     }
 
     bool read_message(std::string& body)
     {
         static const std::string header_terminator = "\r\n\r\n";
+
         size_t header_end;
         while ((header_end = m_input_buffer.find(header_terminator)) == std::string::npos)
             if (!fill_buffer())
@@ -925,12 +1057,14 @@ private:
 
         const size_t length = content_length(m_input_buffer.substr(0, header_end));
         m_input_buffer.erase(0, header_end + header_terminator.size());
+
         while (m_input_buffer.size() < length)
             if (!fill_buffer())
                 return false;
 
         body = m_input_buffer.substr(0, length);
         m_input_buffer.erase(0, length);
+
         return true;
     }
 
@@ -985,6 +1119,7 @@ private:
             {"textDocument/didSave", &Server::did_save},
             {"workspace/didChangeWatchedFiles", &Server::did_change_watched_files},
         };
+
         return handlers;
     }
 
@@ -1004,6 +1139,7 @@ private:
             {"textDocument/inlayHint", &Server::inlay_hints},
             {"workspace/symbol", &Server::workspace_symbols},
         };
+
         return handlers;
     }
 
@@ -1012,12 +1148,16 @@ private:
         const std::string& method = request.method;
         if (method == "initialized")
             return;
+
         if (method == "textDocument/rename")
             return rename(request.id, request.parameters);
+
         if (auto found = notification_handlers().find(method); found != notification_handlers().end())
             return (this->*found->second)(request.parameters);
+
         if (auto found = query_handlers().find(method); found != query_handlers().end())
             return reply(request.id, (this->*found->second)(request.parameters));
+
         if (!request.id.is_null())
             send_error(request.id, ERROR_METHOD_NOT_FOUND, "Method not found: " + method);
     }
@@ -1052,6 +1192,7 @@ private:
             .set("documentSymbolProvider", true)
             .set("workspaceSymbolProvider", true)
             .set("inlayHintProvider", true);
+
         return capabilities;
     }
 
@@ -1064,8 +1205,10 @@ private:
     {
         for (const auto& folder : parameters["workspaceFolders"].items())
             add_workspace_folder(folder["uri"]);
+
         if (m_workspace_folders.empty() && parameters["rootUri"].is_string())
             add_workspace_folder(parameters["rootUri"]);
+
         for (const auto& flag : parameters["initializationOptions"]["defines"].items())
             if (flag.is_string())
                 m_target_flags.insert(flag.as_string());
@@ -1074,6 +1217,7 @@ private:
         info.set("name", "floof-lsp").set("version", "0.1.0");
         Json result;
         result.set("capabilities", server_capabilities()).set("serverInfo", info);
+
         return result;
     }
 
@@ -1082,6 +1226,7 @@ private:
         std::ifstream stream(path, std::ios::binary);
         std::stringstream contents;
         contents << stream.rdbuf();
+
         return contents.str();
     }
 
@@ -1089,6 +1234,7 @@ private:
     {
         std::string relative_path = fs::relative(file, source).replace_extension("").generic_string();
         std::replace(relative_path.begin(), relative_path.end(), '/', '.');
+
         return relative_path;
     }
 
@@ -1097,6 +1243,7 @@ private:
         for (const auto& root : project.roots)
             if (stdlib::contains(root.directory, file))
                 return module_name_for(root.base, file);
+
         return module_name_for(project.source, file);
     }
 
@@ -1105,6 +1252,7 @@ private:
         for (const auto& root : project.roots)
             if (stdlib::contains(root.directory, file))
                 return true;
+
         return stdlib::contains(project.source, file);
     }
 
@@ -1123,6 +1271,7 @@ private:
         project->root = root;
         project->source = root;
         project->is_stdlib = true;
+
         return add_project(key, std::move(project));
     }
 
@@ -1138,15 +1287,18 @@ private:
         m_projects[key] = std::move(project);
         load_config(*added);
         rescan(*added);
+
         return added;
     }
 
     fs::path workspace_folder_of(const fs::path& file) const
     {
         fs::path deepest;
+
         for (const auto& folder : m_workspace_folders)
             if (stdlib::contains(folder, file) && folder.string().size() > deepest.string().size())
                 deepest = folder;
+
         return deepest;
     }
 
@@ -1157,8 +1309,10 @@ private:
         {
             if (fs::exists(directory / "main.floof"))
                 return directory;
+
             directory = directory.parent_path();
         }
+
         return workspace;
     }
 
@@ -1179,6 +1333,7 @@ private:
         project->root = root;
         project->source = root;
         project->is_workspace = is_workspace;
+
         return add_project(key, std::move(project));
     }
 
@@ -1193,6 +1348,7 @@ private:
         const fs::path root = stdlib::root();
         if (root.empty())
             return;
+
         for (const auto& library : stdlib::libraries())
             project.roots.push_back({root / library.name, root});
     }
@@ -1200,6 +1356,7 @@ private:
     void rescan(Project& project)
     {
         std::set<std::string> seen;
+
         for (const auto& root : project.roots)
             scan_root(project, root, seen);
 
@@ -1211,6 +1368,7 @@ private:
             {
                 if (!seen.count(found->first))
                     found->second->on_disk = false;
+
                 ++found;
             }
         }
@@ -1229,6 +1387,7 @@ private:
             file.text = std::move(text);
             file.generation++;
         }
+
         file.modified_time = modified_time;
     }
 
@@ -1244,6 +1403,7 @@ private:
             slot->path = normal_path;
             slot->module = module_name_for(root.base, path);
         }
+
         slot->on_disk = true;
         if (!slot->open)
             refresh_from_disk(*slot, path);
@@ -1258,9 +1418,11 @@ private:
         std::error_code error_code;
         const auto options = fs::directory_options::skip_permission_denied;
         fs::recursive_directory_iterator entry(root.directory, options, error_code);
+
         for (; !error_code && entry != fs::recursive_directory_iterator(); entry.increment(error_code))
         {
             const fs::path& path = entry->path();
+
             if (entry->is_directory())
             {
                 const bool is_library = skip_library && path.lexically_normal() == library_root;
@@ -1279,12 +1441,15 @@ private:
         {
             if (out_project)
                 *out_project = nullptr;
+
             return m_builtin.get();
         }
 
         Project* project = project_for(path);
+
         if (out_project)
             *out_project = project;
+
         auto found = project->files.find(path);
         if (found != project->files.end())
             return found->second.get();
@@ -1296,6 +1461,7 @@ private:
         file->on_disk = fs::exists(path);
         SourceFile* raw = file.get();
         project->files[path] = std::move(file);
+
         return raw;
     }
 
@@ -1306,12 +1472,14 @@ private:
         SourceFile* file = file_for(doc["uri"].as_string(), &project);
         if (file == m_builtin.get())
             return;
+
         file->open = true;
         if (file->text != doc["text"].as_string())
         {
             file->text = doc["text"].as_string();
             file->generation++;
         }
+
         m_dirty.insert(project);
     }
 
@@ -1321,6 +1489,7 @@ private:
         SourceFile* file = file_for(parameters["textDocument"]["uri"].as_string(), &project);
         if (file == m_builtin.get())
             return;
+
         for (const auto& change : parameters["contentChanges"].items())
         {
             if (change.has("range"))
@@ -1332,9 +1501,11 @@ private:
             }
             else
                 file->text = change["text"].as_string();
+
             file->generation++;
             file->line_starts.clear();
         }
+
         m_dirty.insert(project);
     }
 
@@ -1344,6 +1515,7 @@ private:
         SourceFile* file = file_for(parameters["textDocument"]["uri"].as_string(), &project);
         if (file == m_builtin.get())
             return;
+
         file->open = false;
         if ((project->is_workspace || project->is_stdlib) && file->on_disk)
         {
@@ -1354,8 +1526,10 @@ private:
         {
             if (project->published_paths.erase(file->path))
                 publish_diagnostics(file->path, Json::array());
+
             project->files.erase(file->path);
         }
+
         m_dirty.insert(project);
     }
 
@@ -1363,8 +1537,10 @@ private:
     {
         Project* project;
         file_for(parameters["textDocument"]["uri"].as_string(), &project);
+
         if (!project)
             return;
+
         rescan(*project);
         m_dirty.insert(project);
     }
@@ -1374,10 +1550,12 @@ private:
         for (const auto& change : parameters["changes"].items())
         {
             std::string path = uri_to_path(change["uri"].as_string());
+
             for (auto& [key, project] : m_projects)
             {
                 if (!in_project(*project, path))
                     continue;
+
                 rescan(*project);
                 m_dirty.insert(project.get());
             }
@@ -1388,7 +1566,9 @@ private:
     {
         if (!file.line_starts.empty())
             return;
+
         file.line_starts.push_back(0);
+
         for (size_t i = 0; i < file.text.size(); i++)
             if (file.text[i] == '\n')
                 file.line_starts.push_back(i + 1);
@@ -1397,10 +1577,13 @@ private:
     static size_t position_to_offset(SourceFile& file, const Json& position)
     {
         ensure_lines(file);
+
         int line = position["line"].as_int();
         if (line >= (int)file.line_starts.size())
             return file.text.size();
+
         int column = utf16_to_byte(file.line(line + 1), position["character"].as_int());
+
         return file.offset(line + 1, column);
     }
 
@@ -1408,6 +1591,7 @@ private:
     {
         Json position;
         position.set("line", std::max(0, line_number - 1)).set("character", byte_to_utf16(file.line(line_number), byte_column));
+
         return position;
     }
 
@@ -1415,6 +1599,7 @@ private:
     {
         Json range;
         range.set("start", make_position(file, line_number, column)).set("end", make_position(file, end_line_number, end_column));
+
         return range;
     }
 
@@ -1430,22 +1615,26 @@ private:
     {
         Json location;
         location.set("uri", path_to_uri(declaration.file->path)).set("range", name_range(declaration));
+
         return location;
     }
 
     static bool blank_line(std::string& text, int line)
     {
         size_t start = 0;
+
         for (int current_line = 1; current_line < line; current_line++)
         {
             start = text.find('\n', start);
             if (start == std::string::npos)
                 return false;
+
             start++;
         }
 
         const size_t end = std::min(text.find('\n', start), text.size());
         std::fill(text.begin() + start, text.begin() + end, ' ');
+
         return true;
     }
 
@@ -1454,6 +1643,7 @@ private:
         clean = false;
         std::string remaining = text;
         std::set<int> blanked;
+
         for (int attempt = 0; attempt < MAX_PARSE_ATTEMPTS; attempt++)
         {
             try
@@ -1462,6 +1652,7 @@ private:
                 Parser parser(lexer, module);
                 auto ast = parser.parse_module();
                 clean = attempt == 0;
+
                 return ast;
             }
             catch (const std::exception& exception)
@@ -1469,10 +1660,12 @@ private:
                 int line = parse_error(exception).line;
                 while (line > 1 && blanked.count(line))
                     line--;
+
                 if (line <= 0 || !blanked.insert(line).second || !blank_line(remaining, line))
                     return nullptr;
             }
         }
+
         return nullptr;
     }
 
@@ -1480,6 +1673,7 @@ private:
     {
         if (file.indexed_generation == file.generation)
             return;
+
         file.indexed_generation = file.generation;
 
         file.line_starts.clear();
@@ -1487,20 +1681,25 @@ private:
 
         file.tokens.clear();
         Lexer lexer(file.text);
+
         while (true)
         {
             Token token = lexer.next();
             if (token.type == TokenType_EOF)
                 break;
+
             file.tokens.push_back(std::move(token));
         }
 
         bool clean = false;
         auto ast = parse_recovering(file.text, file.module, clean);
+
         if (clean)
             file.last_good_text = file.text;
+
         if (!ast && !file.last_good_text.empty())
             ast = parse_recovering(file.last_good_text, file.module, clean);
+
         file.ast = std::move(ast);
 
         build_declarations(file);
@@ -1516,6 +1715,7 @@ private:
         for (size_t i = from; i < file.tokens.size(); i++)
             if (file.tokens[i].type == TokenType_Identifier && file.tokens[i].value == name && (!accepts || accepts(i)))
                 return (int)i;
+
         return -1;
     }
 
@@ -1542,6 +1742,7 @@ private:
     static size_t match_forward(const SourceFile& file, size_t open)
     {
         int depth = 0;
+
         for (size_t i = open; i < file.tokens.size(); i++)
         {
             const int type = file.tokens[i].type;
@@ -1550,6 +1751,7 @@ private:
             else if (is_closing(type) && --depth == 0)
                 return i;
         }
+
         return last_token(file);
     }
 
@@ -1557,6 +1759,7 @@ private:
     {
         const int close_type = file.tokens[close].type;
         int depth = 0;
+
         for (int i = close; i >= 0; i--)
         {
             const int type = file.tokens[i].type;
@@ -1567,12 +1770,14 @@ private:
             else if (std::find(stops.begin(), stops.end(), type) != stops.end())
                 return -1;
         }
+
         return -1;
     }
 
     static int enclosing_opening(const SourceFile& file, int before)
     {
         int depth = 0;
+
         for (int i = before; i >= 0; i--)
         {
             const int type = file.tokens[i].type;
@@ -1581,12 +1786,14 @@ private:
             else if (is_opening(type) && depth-- == 0)
                 return i;
         }
+
         return -1;
     }
 
     static size_t declaration_end(const SourceFile& file, size_t from)
     {
         int depth = 0;
+
         for (size_t i = from; i < file.tokens.size(); i++)
         {
             const int type = file.tokens[i].type;
@@ -1599,6 +1806,7 @@ private:
             else if (depth == 0 && type == ';')
                 return i;
         }
+
         return last_token(file);
     }
 
@@ -1609,11 +1817,14 @@ private:
         {
             const size_t end = offset + word.size();
             const bool starts_word = offset == 0 || !is_identifier_char(text[offset - 1]);
+
             const bool ends_word = end >= text.size() || !is_identifier_char(text[end]);
             if (starts_word && ends_word)
                 return (int)offset;
+
             offset++;
         }
+
         return 0;
     }
 
@@ -1629,6 +1840,7 @@ private:
             declaration.line = std::max(1, fallback_line);
             declaration.column = find_word(file.line(declaration.line), declaration.name);
         }
+
         declaration.end_line = declaration.line;
         declaration.end_column = declaration.column + (int)declaration.name.size();
     }
@@ -1637,9 +1849,11 @@ private:
     {
         if (name_token < 0)
             return;
+
         const size_t end = declaration_end(file, name_token);
         if (end >= file.tokens.size())
             return;
+
         declaration.end_line = file.tokens[end].line;
         declaration.end_column = file.tokens[end].column + 1;
     }
@@ -1689,6 +1903,7 @@ private:
         set_position(file, declaration, token, node.line);
         extend_to_body(file, declaration, token);
         file.declarations.push_back(std::move(declaration));
+
         return file.declarations.back();
     }
 
@@ -1700,6 +1915,7 @@ private:
             Declaration& declaration = add_top_level(file, Declaration::Struct, *node, node->module_scope, accepts);
             declaration.struct_declaration = node.get();
         }
+
         for (const auto& node : file.ast->enums)
         {
             const TokenFilter accepts = preceded_by_word(file, "enum");
@@ -1707,6 +1923,7 @@ private:
             declaration.enum_declaration = node.get();
             declaration.type = node->base_type.get();
         }
+
         for (const auto& node : file.ast->aliases)
         {
             const TokenFilter accepts = preceded_by_word(file, "typename");
@@ -1725,12 +1942,14 @@ private:
             declaration.global = node.get();
             declaration.type = node->type.get();
         }
+
         for (const auto& node : file.ast->attribute_definitions)
         {
             const TokenFilter accepts = preceded_by_at(file);
             Declaration& declaration = add_top_level(file, Declaration::AttributeDefinition, *node, nullptr, accepts);
             declaration.attribute_definition = node.get();
         }
+
         for (const auto& node : file.ast->procedures)
         {
             const TokenFilter accepts = followed_by(file, {'(', '<'});
@@ -1744,6 +1963,7 @@ private:
     {
         const size_t line_start = file.token_at_line(declaration.line);
         const int name_token = find_identifier(file, line_start, declaration.name);
+
         return name_token >= 0 ? name_token + 1 : line_start;
     }
 
@@ -1752,6 +1972,7 @@ private:
         size_t cursor = token_after_name(file, declaration);
         while (cursor < file.tokens.size() && file.tokens[cursor].type != '{')
             cursor++;
+
         return cursor;
     }
 
@@ -1776,9 +1997,12 @@ private:
 
         const int token = find_identifier(file, cursor, name, accepts);
         set_position(file, declaration, token, owner.line);
+
         if (token >= 0)
             cursor = token + 1;
+
         file.declarations.push_back(std::move(declaration));
+
         return file.declarations.back();
     }
 
@@ -1791,17 +2015,21 @@ private:
         if (struct_declaration)
         {
             const TokenFilter accepts = followed_by(file, {';', '=', '@'});
+
             for (const auto& field : struct_declaration->fields)
             {
                 Declaration& declaration =
                     add_member(file, owner_index, Declaration::Field, field->name, cursor, accepts);
+
                 declaration.field = field.get();
                 declaration.type = field->type.get();
             }
         }
+
         if (enum_declaration)
         {
             const TokenFilter accepts = followed_by(file, {',', '}', '=', '('});
+
             for (const auto& value : enum_declaration->values)
                 add_member(file, owner_index, Declaration::EnumValue, value.name, cursor, accepts).value = &value;
         }
@@ -1818,6 +2046,7 @@ private:
 
         const TokenFilter accepts = followed_by(file, {',', ')', '='});
         size_t cursor = token_after_name(file, owner);
+
         for (const auto& parameter : owner.procedure->parameters)
         {
             Declaration declaration;
@@ -1830,13 +2059,16 @@ private:
 
             const int token = find_identifier(file, cursor, parameter.name, accepts);
             set_position(file, declaration, token, owner.line);
+
             if (token >= 0)
                 cursor = token + 1;
+
             scope.locals.push_back(std::move(declaration));
         }
 
         if (owner.procedure->body)
             collect_locals(file, owner.procedure->body.get(), scope, scope_index);
+
         file.procedures.push_back(std::move(scope));
     }
 
@@ -1844,6 +2076,7 @@ private:
     {
         file.declarations.clear();
         file.procedures.clear();
+
         if (!file.ast)
             return;
 
@@ -1853,6 +2086,7 @@ private:
         const int top_level_count = (int)file.declarations.size();
         for (int i = 0; i < top_level_count; i++)
             build_members(file, i);
+
         for (int i = 0; i < top_level_count; i++)
             if (file.declarations[i].kind == Declaration::Procedure)
                 build_procedure_scope(file, i);
@@ -1877,6 +2111,7 @@ private:
     void collect_locals(SourceFile& file, const StatementNode* statement, ProcedureScope& scope, int scope_index)
     {
         auto collect = [&](const auto& child) { collect_locals(file, child.get(), scope, scope_index); };
+
         auto add_condition = [&](const auto& condition)
         {
             add_condition_bindings(file, condition.get(), scope, scope_index);
@@ -1906,6 +2141,7 @@ private:
         {
             if (for_statement->initializer_declaration)
                 add_local(file, for_statement->initializer_declaration.get(), scope, scope_index);
+
             add_condition(for_statement->condition);
             collect(for_statement->body);
         }
@@ -1930,14 +2166,17 @@ private:
     {
         std::vector<const CallExpression*> patterns;
         find_condition_patterns(condition, patterns);
+
         for (const auto* call : patterns)
         {
             std::vector<std::string> names;
+
             for (const auto& argument : call->arguments)
             {
                 auto* id = pattern_binding(argument.get());
                 names.push_back(id ? id->name : "");
             }
+
             add_bindings(file, static_cast<const MemberAccess*>(call->callee.get()), names, scope, scope_index);
         }
     }
@@ -1950,14 +2189,17 @@ private:
     {
         if (!file.ast)
             return nullptr;
+
         for (const auto& enum_declaration : file.ast->enums)
         {
             if (enum_declaration->name != enum_name)
                 continue;
+
             for (const auto& value : enum_declaration->values)
                 if (value.name == value_name)
                     return &value;
         }
+
         return nullptr;
     }
 
@@ -1970,10 +2212,12 @@ private:
         const std::string enum_name = id->name.substr(id->name.rfind('.') + 1);
         if (const ::EnumValue* value = find_enum_value(current_file, enum_name, access->member))
             return value;
+
         for (const auto& [key, project] : m_projects)
             for (const auto& [path, file] : project->files)
                 if (const ::EnumValue* value = find_enum_value(*file, enum_name, access->member))
                     return value;
+
         return nullptr;
     }
 
@@ -1986,7 +2230,9 @@ private:
     {
         if (declaration.type || !declaration.pattern)
             return declaration.type;
+
         const ::EnumValue* value = find_enum_value_declaration(*declaration.file, declaration.pattern);
+
         return payload_type(value, declaration.pattern_index);
     }
 
@@ -1994,9 +2240,11 @@ private:
     {
         auto type_at = [&](size_t i) { return i < file.tokens.size() ? (int)file.tokens[i].type : -1; };
         const int next = type_at(token_index + 1);
+
         int previous = token_index > 0 ? type_at(token_index - 1) : -1;
         if (previous == '&' && token_index > 1)
             previous = type_at(token_index - 2);
+
         return (previous == '(' || previous == ',') && (next == ',' || next == ')');
     }
 
@@ -2010,6 +2258,7 @@ private:
     {
         const ::EnumValue* value = find_enum_value_declaration(file, access);
         size_t cursor = file.token_at_line((int)access->line - 1);
+
         for (size_t i = 0; i < bindings.size(); i++)
         {
             if (bindings[i].empty())
@@ -2026,9 +2275,12 @@ private:
 
             const int token = find_identifier(file, cursor, declaration.name,
                 [&file](size_t token_index) { return is_pattern_name(file, token_index); });
+
             set_position(file, declaration, token, access->line);
+
             if (token >= 0)
                 cursor = token + 1;
+
             if (declaration.name != "_")
                 scope.locals.push_back(std::move(declaration));
         }
@@ -2037,6 +2289,7 @@ private:
     static int block_end_line(const SourceFile& file, int line, int fallback)
     {
         int depth = 0;
+
         for (int i = (int)file.token_at_line(line) - 1; i >= 0; i--)
         {
             int token_type = file.tokens[i].type;
@@ -2045,6 +2298,7 @@ private:
             else if (token_type == '{' && depth-- == 0)
                 return file.tokens[match_forward(file, i)].line;
         }
+
         return fallback;
     }
 
@@ -2053,12 +2307,14 @@ private:
         std::vector<SourceFile*> out;
         ensure_indexed(*m_builtin);
         out.push_back(m_builtin.get());
+
         if (project)
             for (auto& [path, file] : project->files)
             {
                 ensure_indexed(*file);
                 out.push_back(file.get());
             }
+
         return out;
     }
 
@@ -2079,13 +2335,18 @@ private:
             {
                 if (other->module != path)
                     continue;
+
                 ensure_indexed(*other);
+
                 return other->ast.get();
             }
+
             return nullptr;
         };
+
         auto ignore_conflict = [](const auto&...) {};
         inherit_usings(*file.ast, find_module, ignore_conflict);
+
         return scope_of(file);
     }
 
@@ -2106,11 +2367,13 @@ private:
         context.files = all_files(context.project);
         ensure_indexed(*context.file);
         context.scope = &full_scope(context.files, *context.file);
+
         if (parameters.has("position"))
         {
             context.offset = position_to_offset(*context.file, parameters["position"]);
             context.line = parameters["position"]["line"].as_int() + 1;
         }
+
         return context;
     }
 
@@ -2118,11 +2381,15 @@ private:
     {
         const bool is_same_module =
             !declaration.module_path.empty() && declaration.module_path == context.scope->path;
+
         if (declaration.file == context.file || is_same_module)
             return RANK_OWN;
+
         if (!declaration.is_pub)
             return RANK_HIDDEN;
+
         const bool is_open = declaration.module_path.empty() || context.scope->opens(declaration.module_path);
+
         return is_open ? RANK_VISIBLE : RANK_HIDDEN;
     }
 
@@ -2134,13 +2401,16 @@ private:
     {
         std::string module;
         std::string plain = name;
+
         if (size_t dot = name.rfind('.'); dot != std::string::npos)
         {
             module = context.scope->module_called(name.substr(0, dot));
             if (module.empty())
                 module = name.substr(0, dot);
+
             plain = name.substr(dot + 1);
         }
+
         return find_in_module(context, module, plain, filter);
     }
 
@@ -2152,33 +2422,41 @@ private:
     )
     {
         std::vector<std::pair<int, const Declaration*>> hits;
+
         for (SourceFile* file : context.files)
             for (const auto& declaration : file->declarations)
             {
                 if (declaration.parent >= 0 || declaration.name != plain)
                     continue;
+
                 if (filter && !filter(declaration))
                     continue;
+
                 if (!module.empty() && declaration.module_path != module)
                     continue;
+
                 const int score = module.empty() ? rank(context, declaration) : RANK_OWN;
                 hits.push_back({score, &declaration});
             }
 
         std::stable_sort(hits.begin(), hits.end(), [](auto& left, auto& right) { return left.first > right.first; });
         std::vector<const Declaration*> out;
+
         for (auto& [rank, declaration] : hits)
             if (rank == hits.front().first)
                 out.push_back(declaration);
+
         return out;
     }
 
     const ProcedureScope* enclosing_procedure(const SourceFile& file, int line) const
     {
         const ProcedureScope* best = nullptr;
+
         for (const auto& scope : file.procedures)
             if (scope.start_line <= line && line <= scope.end_line && (!best || scope.start_line >= best->start_line))
                 best = &scope;
+
         return best;
     }
 
@@ -2187,14 +2465,18 @@ private:
         const ProcedureScope* scope = enclosing_procedure(file, line);
         if (!scope)
             return nullptr;
+
         const Declaration* best = nullptr;
+
         for (const auto& declaration : scope->locals)
         {
             bool before = declaration.kind == Declaration::Parameter || declaration.line < line ||
                 (declaration.line == line && declaration.column <= column);
+
             if (declaration.name == name && before)
                 best = &declaration;
         }
+
         return best;
     }
 
@@ -2203,9 +2485,11 @@ private:
         std::vector<const Declaration*> out;
         const SourceFile* file = owner.file;
         int index = (int)(&owner - file->declarations.data());
+
         for (const auto& declaration : file->declarations)
             if (declaration.parent == index)
                 out.push_back(&declaration);
+
         return out;
     }
 
@@ -2219,6 +2503,7 @@ private:
     {
         if (!type.valid || type.name == ".." || type.name == "fn" || depth > MAX_ALIAS_DEPTH)
             return nullptr;
+
         const auto hits = find_top_level(context, type.name, is_type_declaration);
         if (hits.empty())
             return nullptr;
@@ -2231,16 +2516,20 @@ private:
         target.pointer += type.pointer;
         target.dimensions += type.dimensions;
         type = target;
+
         return resolve_type_declaration(context, type, depth + 1);
     }
 
     static Bindings bindings_for(const Declaration& candidate, const TypeRef& type)
     {
         Bindings bindings;
+
         if (!candidate.struct_declaration)
             return bindings;
+
         for (size_t i = 0; i < candidate.struct_declaration->generic_parameters.size() && i < type.arguments.size(); i++)
             bindings[candidate.struct_declaration->generic_parameters[i]] = type.arguments[i];
+
         return bindings;
     }
 
@@ -2251,11 +2540,13 @@ private:
 
         const bool is_variadic = declaration.kind == Declaration::Parameter && declaration.parameter &&
             declaration.parameter->is_variadic;
+
         if (!is_variadic)
             return from_node(local_type(declaration), bindings);
 
         TypeRef slice = named_type("..");
         slice.arguments.push_back(from_node(declaration.type, bindings));
+
         return slice;
     }
 
@@ -2270,7 +2561,9 @@ private:
     {
         if (cursor < 0 || file.tokens[cursor].type != '>')
             return cursor;
+
         const int open_angle = match_backward(file, cursor, '<', {';', '{', '}'});
+
         return open_angle > 0 ? open_angle - 1 : cursor;
     }
 
@@ -2283,6 +2576,7 @@ private:
 
         segments.push_back({is_index ? Segment::Index : Segment::Call, "", open});
         cursor = is_index ? open - 1 : skip_type_arguments_back(file, open - 1);
+
         return true;
     }
 
@@ -2290,13 +2584,16 @@ private:
     {
         if (cursor < 1 || file.tokens[cursor].type != '.' || file.tokens[cursor - 1].type == '.')
             return false;
+
         cursor--;
+
         return true;
     }
 
     std::vector<Segment> read_chain(const SourceFile& file, int end)
     {
         std::vector<Segment> segments;
+
         int cursor = end - 1;
         while (cursor >= 0)
         {
@@ -2305,29 +2602,36 @@ private:
             {
                 if (!read_bracket_segment(file, cursor, segments))
                     break;
+
                 continue;
             }
+
             if (token.type != TokenType_Identifier)
                 break;
 
             segments.push_back({Segment::Name, token.value, cursor});
+
             cursor--;
             if (!skip_dot_back(file, cursor))
                 break;
         }
 
         std::reverse(segments.begin(), segments.end());
+
         while (!segments.empty() && segments.front().kind != Segment::Name)
             segments.erase(segments.begin());
+
         return segments;
     }
 
     static std::string chain_name(const std::vector<Segment>& segments)
     {
         std::string name;
+
         for (const auto& segment : segments)
             if (segment.kind == Segment::Name)
                 name += (name.empty() ? "" : ".") + segment.name;
+
         return name;
     }
 
@@ -2336,6 +2640,7 @@ private:
         for (const Declaration* declaration : procedures)
             if (declaration->kind == Declaration::Procedure && declaration->type)
                 return Thing::of_type(from_node(declaration->type));
+
         return {};
     }
 
@@ -2347,14 +2652,17 @@ private:
         const Declaration* declaration = hits.front();
         if (declaration->kind == Declaration::Global)
             return Thing::of_type(value_type(*declaration));
+
         if (declaration->kind == Declaration::Procedure && called)
             return procedure_result(hits);
+
         if (declaration->kind != Declaration::Enum)
             return {};
 
         Thing result;
         result.kind = Thing::EnumType;
         result.declaration = declaration;
+
         return result;
     }
 
@@ -2363,6 +2671,7 @@ private:
         for (const Declaration* declaration : members(owner))
             if (declaration->name == name)
                 return declaration;
+
         return nullptr;
     }
 
@@ -2373,10 +2682,13 @@ private:
 
         Thing result;
         result.type.valid = true;
+
         if (name != "data" || slice.arguments.empty())
             return result;
+
         result = Thing::of_type(slice.arguments[0]);
         result.type.pointer++;
+
         return result;
     }
 
@@ -2390,25 +2702,31 @@ private:
     {
         if (thing.kind == Thing::None)
             return {};
+
         if (thing.kind == Thing::Module)
         {
             out_declarations = find_in_module(context, thing.module, name);
             return describe(out_declarations, called);
         }
+
         if (thing.kind == Thing::Value && thing.type.name == "..")
             return slice_member(thing.type, name);
 
         TypeRef type = thing.type;
         const Declaration* owner = thing.declaration;
+
         if (thing.kind == Thing::Value)
             owner = resolve_type_declaration(context, type);
+
         if (!owner || (thing.kind == Thing::Value && owner->kind != Declaration::Struct))
             return {};
 
         const Declaration* declaration = find_member(*owner, name);
         if (!declaration)
             return {};
+
         out_declarations = {declaration};
+
         return Thing::of_type(value_type(*declaration, bindings_for(*owner, type)));
     }
 
@@ -2427,7 +2745,9 @@ private:
             out_declarations = {local};
             return Thing::of_type(value_type(*local));
         }
+
         out_declarations = find_top_level(context, segment.name);
+
         return describe(out_declarations, called);
     }
 
@@ -2435,11 +2755,13 @@ private:
     {
         if (segments.empty() || segments[0].kind != Segment::Name)
             return 0;
+
         const Token& root = file.tokens[segments[0].token];
         if (find_local(file, root.line, root.column, segments[0].name))
             return 0;
 
         const auto hits = find_top_level(context, segments[0].name);
+
         const bool is_hidden = std::any_of(hits.begin(), hits.end(), [&](const Declaration* declaration)
         {
             return declaration->kind == Declaration::Global && rank(context, *declaration) >= RANK_VISIBLE;
@@ -2447,16 +2769,19 @@ private:
 
         size_t prefix_length = 0;
         std::string path;
+
         for (size_t i = 0; i < segments.size() && segments[i].kind == Segment::Name; i++)
         {
             path += (i ? "." : "") + segments[i].name;
             const std::string module = context.scope->module_called(path);
             if (!context.scope->aliases.count(path) && (is_hidden || module.empty()))
                 continue;
+
             prefix_length = i + 1;
             out.kind = Thing::Module;
             out.module = module;
         }
+
         return prefix_length;
     }
 
@@ -2470,6 +2795,7 @@ private:
             type.pointer--;
         else
             return false;
+
         return true;
     }
 
@@ -2487,10 +2813,12 @@ private:
             const Segment& segment = segments[i];
             if (segment.kind == Segment::Call)
                 return {};
+
             if (segment.kind == Segment::Index)
             {
                 if (current.kind != Thing::Value || !index_type(current.type))
                     return {};
+
                 continue;
             }
 
@@ -2499,11 +2827,14 @@ private:
             current = i == 0
                 ? head(context, file, segment, called, last_declarations)
                 : member(context, current, segment.name, called, last_declarations);
+
             if (called)
                 i++;
+
             if (current.kind == Thing::None && i + 1 < segments.size())
                 return {};
         }
+
         return current;
     }
 
@@ -2517,10 +2848,12 @@ private:
         for (const auto& declaration : file.declarations)
             if (is_here(declaration))
                 return &declaration;
+
         for (const auto& scope : file.procedures)
             for (const auto& declaration : scope.locals)
                 if (is_here(declaration))
                     return &declaration;
+
         return nullptr;
     }
 
@@ -2537,7 +2870,9 @@ private:
         TypeRef type = named_type(chain_name(read_chain(file, name_end)));
         if (type.name.empty())
             return nullptr;
+
         const Declaration* owner = resolve_type_declaration(context, type);
+
         return owner ? find_member(*owner, file.tokens[token_index].value) : nullptr;
     }
 
@@ -2549,14 +2884,17 @@ private:
         const Token& token = file.tokens[token_index];
         if (const Declaration* declaration = find_declaration_at(file, token))
             return {declaration};
+
         if (const Declaration* field = resolve_field_label(context, file, token_index))
             return {field};
+
         if (token_type(file, token_index - 1) == '@')
             return find_top_level(context, token.value,
                 [](const Declaration& declaration) { return declaration.kind == Declaration::AttributeDefinition; });
 
         std::vector<const Declaration*> declarations;
         evaluate(context, file, read_chain(file, token_index + 1), declarations);
+
         return declarations;
     }
 
@@ -2567,9 +2905,11 @@ private:
             const Token& token = file.tokens[i];
             if (token.offset > offset)
                 break;
+
             if (token.type == TokenType_Identifier && offset <= token.offset + token.value.size())
                 return (int)i;
         }
+
         return -1;
     }
 
@@ -2595,8 +2935,10 @@ private:
         std::string body = line.substr(start + 2);
         if (!body.empty() && body[0] == '/')
             body.erase(0, 1);
+
         if (!body.empty() && body[0] == ' ')
             body.erase(0, 1);
+
         return body;
     }
 
@@ -2604,17 +2946,21 @@ private:
     {
         const ASTNode* node = top_level_node(declaration);
         int first_line = declaration.line;
+
         if (node && node->line > 0)
             first_line = std::min(first_line, (int)node->line);
 
         std::string text;
+
         for (int line = first_line - 1; line >= 1; line--)
         {
             const std::optional<std::string> comment = comment_text(declaration.file->line(line));
             if (!comment)
                 break;
+
             text.insert(0, *comment + "\n");
         }
+
         return text;
     }
 
@@ -2626,20 +2972,24 @@ private:
     static std::string body_to_string(const std::vector<std::string>& lines)
     {
         std::string text = "\n{\n";
+
         for (size_t i = 0; i < lines.size(); i++)
             text += "    " + lines[i] + (i + 1 < lines.size() ? ",\n" : "\n");
+
         return text + "}";
     }
 
     static std::string struct_signature(const Declaration& declaration)
     {
         const StructDeclaration& node = *declaration.struct_declaration;
+
         std::vector<std::string> fields;
         for (const auto& field : node.fields)
         {
             const std::string name = type_to_string(field->type.get()) + " " + field->name;
             fields.push_back(name + attributes_to_string(field->attributes) + default_to_string(field->default_value));
         }
+
         return "struct " + declaration.qualified + generic_parameters_to_string(node) + attributes_to_string(node.attributes) +
             body_to_string(fields);
     }
@@ -2647,10 +2997,13 @@ private:
     static std::string enum_signature(const Declaration& declaration)
     {
         const EnumDeclaration& node = *declaration.enum_declaration;
+
         std::vector<std::string> values;
         for (const auto& value : node.values)
             values.push_back(value.name + payload_to_string(value) + default_to_string(value.expression));
+
         const std::string base = node.base_type ? " : " + type_to_string(node.base_type.get()) : "";
+
         return "enum " + declaration.qualified + generic_parameters_to_string(node) + base +
             attributes_to_string(node.attributes) + body_to_string(values);
     }
@@ -2659,8 +3012,10 @@ private:
     {
         const ::AttributeDefinition& node = *declaration.attribute_definition;
         std::string text = "attrdef @" + declaration.name;
+
         if (!node.parameters.empty())
             text += "(" + join(node.parameters, ", ", [](const std::string& parameter) { return parameter; }) + ")";
+
         return text + " =" + attributes_to_string(node.attributes);
     }
 
@@ -2669,7 +3024,9 @@ private:
         if (declaration.variable)
             return "(local) " + type_to_string(declaration.type) + " " + declaration.name +
                 default_to_string(declaration.variable->initializer);
+
         const TypeNode* type = local_type(declaration);
+
         return "(match binding) " + (type ? type_to_string(type) + " " : "") + declaration.name;
     }
 
@@ -2677,6 +3034,7 @@ private:
     {
         const std::string pub = declaration.is_pub ? "pub " : "";
         const std::string type = type_to_string(declaration.type);
+
         switch (declaration.kind)
         {
             case Declaration::Procedure:
@@ -2703,22 +3061,26 @@ private:
             case Declaration::Local:
                 return local_signature(declaration);
         }
+
         return declaration.name;
     }
 
     std::string hover_text(const Declaration& declaration) const
     {
         std::string markdown = code_block(declaration_signature(declaration));
+
         const std::string documentation = doc_comment(declaration);
         if (!documentation.empty())
             markdown += "\n" + documentation;
 
         const bool is_builtin = declaration.file->module == BUILTIN_MODULE_NAME;
         const std::string& module = scope_of(*declaration.file).path;
+
         if (is_builtin)
             markdown += "\n*builtin*";
         else if (declaration.scope < 0 && !module.empty())
             markdown += "\n*module* `" + module + "`";
+
         return markdown;
     }
 
@@ -2733,6 +3095,7 @@ private:
             "void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
             "usize", "ssize", "f32", "f64", "typeid", "any"
         };
+
         return types;
     }
 
@@ -2745,6 +3108,7 @@ private:
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange", "atomic_add", "atomic_sub",
             "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"
         };
+
         return words;
     }
 
@@ -2759,6 +3123,7 @@ private:
             {"thread_local", "@thread_local: every thread gets its own copy of the global"},
             {"packed", "@packed: lay out the struct's fields with no padding"},
         };
+
         return attributes;
     }
 
@@ -2770,10 +3135,13 @@ private:
     std::string declarations_hover(const std::vector<const Declaration*>& declarations) const
     {
         std::string markdown;
+
         for (size_t i = 0; i < declarations.size() && i < MAX_HOVER_DECLARATIONS; i++)
             markdown += (i ? "\n\n---\n\n" : "") + hover_text(*declarations[i]);
+
         if (declarations.size() > MAX_HOVER_DECLARATIONS)
             markdown += "\n\n*+" + std::to_string(declarations.size() - MAX_HOVER_DECLARATIONS) + " more overloads*";
+
         return markdown;
     }
 
@@ -2787,20 +3155,26 @@ private:
         const Thing owner = evaluate(context, file, read_chain(file, token_index - 1), declarations);
         if (owner.kind != Thing::Value || owner.type.name != "..")
             return "";
+
         const Thing field = slice_member(owner.type, name);
+
         return code_block(field.type.to_string() + " " + name) + "variadic slice member";
     }
 
     std::string token_hover(const Context& context, SourceFile& file, int token_index)
     {
         const std::string& name = file.tokens[token_index].value;
+
         const auto declarations = resolve_token(context, file, token_index);
         if (!declarations.empty())
             return declarations_hover(declarations);
+
         if (token_type(file, token_index - 1) == '@' && builtin_attributes().count(name))
             return code_block("@" + name) + builtin_attributes().at(name);
+
         if (builtin_types().count(name))
             return code_block(name) + "builtin type";
+
         return slice_member_hover(context, file, token_index);
     }
 
@@ -2815,6 +3189,7 @@ private:
 
         Json result;
         result.set("contents", markdown_content(markdown)).set("range", make_token_range(file, file.tokens[token_index]));
+
         return result;
     }
 
@@ -2822,6 +3197,7 @@ private:
     {
         Json content;
         content.set("kind", "markdown").set("value", markdown);
+
         return content;
     }
 
@@ -2838,31 +3214,39 @@ private:
 
         const bool is_import = path_start >= 1 && file.tokens[path_start - 1].type == TokenType_Identifier &&
             file.tokens[path_start - 1].value == "import";
+
         if (!is_import)
             return "";
 
         std::string module;
+
         for (size_t i = path_start; i < file.tokens.size(); i++)
         {
             if (file.tokens[i].type == ';' || file.tokens[i].value == "as")
                 break;
+
             module += token_text(file.tokens[i]);
         }
+
         return module;
     }
 
     Json module_locations(Project& project, const std::string& module)
     {
         Json out = Json::array();
+
         for (auto& [path, file] : project.files)
         {
             ensure_indexed(*file);
+
             if (scope_of(*file).path != module)
                 continue;
+
             Json location;
             location.set("uri", path_to_uri(path)).set("range", make_range(*file, 1, 0, 1, 0));
             out.push(location);
         }
+
         return out;
     }
 
@@ -2881,9 +3265,11 @@ private:
         }
 
         Json out = Json::array();
+
         for (const Declaration* declaration : resolve_token(context, file, token_index))
             if (!declaration->file->path.empty())
                 out.push(declaration_location(*declaration));
+
         return out;
     }
 
@@ -2895,8 +3281,10 @@ private:
     {
         if (target.kind == Declaration::Parameter || target.kind == Declaration::Local)
             return {const_cast<SourceFile*>(target.file)};
+
         if (only_file)
             return {only_file};
+
         return context.files;
     }
 
@@ -2905,7 +3293,9 @@ private:
         const Token& token = file.tokens[token_index];
         if (token.type != TokenType_Identifier || token.value != target.name)
             return false;
+
         const auto declarations = resolve_token(context, file, token_index);
+
         return std::any_of(declarations.begin(), declarations.end(),
             [&](const Declaration* declaration) { return declaration->same_as(target); });
     }
@@ -2917,26 +3307,31 @@ private:
     )
     {
         std::vector<std::pair<SourceFile*, int>> out;
+
         for (SourceFile* file : files_to_search(context, target, only_file))
         {
             if (file->path.empty())
                 continue;
+
             Context file_context = context;
             file_context.file = file;
             file_context.scope = &full_scope(context.files, *file);
 
             int start_token = 0;
             int end_token = (int)file->tokens.size();
+
             if (target.scope >= 0)
             {
                 const ProcedureScope& scope = file->procedures[target.scope];
                 start_token = (int)file->token_at_line(scope.start_line);
                 end_token = (int)file->token_at_line(scope.end_line + 1);
             }
+
             for (int i = start_token; i < end_token; i++)
                 if (refers_to(file_context, *file, i, target))
                     out.push_back({file, i});
         }
+
         return out;
     }
 
@@ -2951,20 +3346,24 @@ private:
         const int token_index = token_at(*context.file, context.offset);
         const auto declarations = resolve_token(context, *context.file, token_index);
         Json out = Json::array();
+
         if (declarations.empty())
             return out;
 
         const bool include_declaration = parameters["context"]["includeDeclaration"].as_bool(true);
+
         const Declaration& target = *declarations.front();
         for (auto& [file, i] : find_references(context, target))
         {
             const Token& token = file->tokens[i];
             if (!include_declaration && is_declared_at(target, file, token))
                 continue;
+
             Json location;
             location.set("uri", path_to_uri(file->path)).set("range", make_token_range(*file, token));
             out.push(location);
         }
+
         return out;
     }
 
@@ -2974,6 +3373,7 @@ private:
         SourceFile& file = *context.file;
         const auto declarations = resolve_token(context, file, token_at(file, context.offset));
         Json out = Json::array();
+
         if (declarations.empty())
             return out;
 
@@ -2982,12 +3382,15 @@ private:
         {
             if (other != &file)
                 continue;
+
             const Token& token = file.tokens[i];
             Json highlight;
             highlight.set("range", make_token_range(file, token))
                 .set("kind", is_declared_at(target, other, token) ? HIGHLIGHT_WRITE : HIGHLIGHT_READ);
+
             out.push(highlight);
         }
+
         return out;
     }
 
@@ -2999,6 +3402,7 @@ private:
         const auto declarations = resolve_token(context, file, token_index);
         if (declarations.empty())
             return Json();
+
         const SourceFile& owner = *declarations.front()->file;
         if (owner.module == BUILTIN_MODULE_NAME || owner.path.empty())
             return Json();
@@ -3006,6 +3410,7 @@ private:
         const Token& token = file.tokens[token_index];
         Json result;
         result.set("range", make_token_range(file, token)).set("placeholder", token.value);
+
         return result;
     }
 
@@ -3018,6 +3423,7 @@ private:
     Json make_rename_changes(Context& context, const Declaration& target, const std::string& new_name)
     {
         std::map<std::string, Json> edits;
+
         for (auto& [file, i] : find_references(context, target))
         {
             Json edit;
@@ -3026,8 +3432,10 @@ private:
         }
 
         Json changes = Json::object();
+
         for (auto& [uri, list] : edits)
             changes.set(uri, list);
+
         return changes;
     }
 
@@ -3040,8 +3448,10 @@ private:
 
         if (declarations.empty())
             return send_error(id, ERROR_REQUEST_FAILED, "Nothing to rename here");
+
         if (declarations.front()->file->module == BUILTIN_MODULE_NAME)
             return send_error(id, ERROR_REQUEST_FAILED, "Builtin declarations cannot be renamed");
+
         if (!is_identifier(new_name))
             return send_error(id, ERROR_REQUEST_FAILED, "'" + new_name + "' is not a valid identifier");
 
@@ -3065,6 +3475,7 @@ private:
             case Declaration::Parameter:
             case Declaration::Local: return CompletionKind_Variable;
         }
+
         return CompletionKind_Text;
     }
 
@@ -3086,6 +3497,7 @@ private:
     {
         Json item;
         item.set("label", label).set("kind", kind).set("detail", detail);
+
         return item;
     }
 
@@ -3093,9 +3505,11 @@ private:
     {
         Json item = make_completion(declaration.name, completion_kind(declaration), completion_detail(declaration));
         item.set("sortText", sort_prefix + declaration.name);
+
         const std::string documentation = doc_comment(declaration);
         if (!documentation.empty())
             item.set("documentation", markdown_content(documentation));
+
         return item;
     }
 
@@ -3121,13 +3535,16 @@ private:
         const int end = std::min(column, (int)line.size()) - 1;
 
         bool in_string = false;
+
         for (int i = 0; i < end; i++)
         {
             if (line[i] == '"' && (i == 0 || line[i - 1] != '\\'))
                 in_string = !in_string;
+
             if (!in_string && line[i] == '/' && line[i + 1] == '/')
                 return true;
         }
+
         return in_string;
     }
 
@@ -3136,6 +3553,7 @@ private:
         int count = 0;
         while (count < (int)file.tokens.size() && file.tokens[count].offset < offset)
             count++;
+
         return count;
     }
 
@@ -3144,8 +3562,10 @@ private:
         const int count = tokens_before(file, offset);
         if (count == 0 || file.tokens[count - 1].type != TokenType_Identifier)
             return count;
+
         const Token& last = file.tokens[count - 1];
         const bool is_being_typed = last.offset + last.value.size() >= offset;
+
         return is_being_typed ? count - 1 : count;
     }
 
@@ -3154,20 +3574,25 @@ private:
         int cursor = end - 1;
         while (cursor >= 1 && file.tokens[cursor].type == '.' && file.tokens[cursor - 1].type == TokenType_Identifier)
             cursor -= 2;
+
         if (cursor < 0 || file.tokens[cursor].type != TokenType_Identifier || file.tokens[cursor].value != "import")
             return std::nullopt;
 
         std::string typed;
+
         for (int i = cursor + 1; i < end; i++)
             typed += token_text(file.tokens[i]);
+
         return typed;
     }
 
     void complete_import(const Context& context, const std::string& typed, CompletionList& list) const
     {
         std::set<std::string> modules;
+
         for (const SourceFile* file : context.files)
             modules.insert(scope_of(*file).path);
+
         modules.erase("");
         modules.erase(context.scope->path);
 
@@ -3179,6 +3604,7 @@ private:
     static void complete_module_parts(const Context& context, const std::string& path, CompletionList& list)
     {
         std::set<std::string> parts;
+
         auto add_part = [&](const std::string& module)
         {
             if (module.rfind(path, 0) == 0 && module.size() > path.size())
@@ -3187,8 +3613,10 @@ private:
 
         for (const auto& [name, module] : context.scope->all_aliases())
             add_part(name);
+
         for (const auto& module : context.scope->all_usings())
             add_part(module);
+
         for (const auto& part : parts)
             list.add(make_completion(part, CompletionKind_Module, "module " + path + part));
     }
@@ -3196,6 +3624,7 @@ private:
     static void complete_module_members(const Context& context, const std::string& module, CompletionList& list)
     {
         const bool sees_private = module == context.scope->path;
+
         for (const SourceFile* file : context.files)
             for (const auto& declaration : file->declarations)
                 if (declaration.parent < 0 && declaration.module_path == module && (declaration.is_pub || sees_private))
@@ -3210,13 +3639,16 @@ private:
             data.pointer++;
             list.add(make_completion("len", CompletionKind_Field, "usize"));
             list.add(make_completion("data", CompletionKind_Field, data.to_string()));
+
             return;
         }
 
         const Declaration* owner = resolve_type_declaration(context, type);
         if (!owner || owner->kind != Declaration::Struct)
             return;
+
         const Bindings bindings = bindings_for(*owner, type);
+
         for (const Declaration* declaration : members(*owner))
         {
             Json item = completion_for(*declaration, "1");
@@ -3233,8 +3665,10 @@ private:
         const Thing thing = evaluate(context, file, segments, declarations);
 
         std::string path;
+
         for (const auto& segment : segments)
             path += segment.kind == Segment::Name ? segment.name + "." : "(";
+
         if (thing.kind != Thing::Value)
             complete_module_parts(context, path, list);
 
@@ -3255,6 +3689,7 @@ private:
             item.set("documentation", documentation);
             list.add(item);
         }
+
         for (const SourceFile* file : context.files)
             for (const auto& declaration : file->declarations)
                 if (declaration.kind == Declaration::AttributeDefinition)
@@ -3269,10 +3704,12 @@ private:
             return;
 
         std::set<std::string> shadowed;
+
         for (auto declaration = scope->locals.rbegin(); declaration != scope->locals.rend(); ++declaration)
         {
             const bool is_declared = declaration->kind == Declaration::Parameter ||
                 file.offset(declaration->line, declaration->column) < context.offset;
+
             if (is_declared && shadowed.insert(declaration->name).second)
                 list.add(completion_for(*declaration, "0"));
         }
@@ -3285,6 +3722,7 @@ private:
             Json item = value_type
                 ? make_completion(name, CompletionKind_Constant, type_to_string(value_type) + " value parameter")
                 : make_completion(name, CompletionKind_TypeParameter, "type parameter");
+
             item.set("sortText", "0" + name);
             list.add(item);
         }
@@ -3297,14 +3735,17 @@ private:
             {
                 if (declaration.parent >= 0 || declaration.kind == Declaration::AttributeDefinition)
                     continue;
+
                 const int score = rank(context, declaration);
                 if (score >= RANK_VISIBLE)
                     list.add(completion_for(declaration, score == RANK_OWN ? "1" : "2"));
             }
 
         std::map<std::string, std::string> roots;
+
         for (const auto& [alias, module] : context.scope->all_aliases())
             roots.emplace(alias.substr(0, alias.find('.')), module);
+
         for (const auto& [alias, module] : roots)
             list.add(make_completion(alias, CompletionKind_Module, "module " + module).set("sortText", "3" + alias));
     }
@@ -3313,6 +3754,7 @@ private:
     {
         for (const auto& name : builtin_types())
             list.add(make_completion(name, CompletionKind_TypeParameter, "builtin type").set("sortText", "4" + name));
+
         for (const auto& keyword : keywords())
             list.add(Json::object().set("label", keyword).set("kind", CompletionKind_Keyword).set("sortText", "5" + keyword));
     }
@@ -3322,12 +3764,14 @@ private:
         const Context context = make_context(parameters);
         const SourceFile& file = *context.file;
         CompletionList list;
+
         if (in_string_or_comment(context))
             return list.items;
 
         const int end = completed_tokens_before(file, context.offset);
         const int previous = token_type(file, end - 1);
         const bool is_range = previous == '.' && token_type(file, end - 2) == '.';
+
         if (const auto typed = typed_import_path(file, end))
             complete_import(context, *typed, list);
         else if (previous == '.' && !is_range)
@@ -3340,6 +3784,7 @@ private:
             complete_top_level(context, list);
             complete_words(list);
         }
+
         return list.items;
     }
 
@@ -3351,6 +3796,7 @@ private:
 
         std::vector<int> starts = {open + 1};
         int depth = 0;
+
         for (int i = open + 1; i < close; i++)
         {
             const int type = file.tokens[i].type;
@@ -3361,6 +3807,7 @@ private:
             else if (type == ',' && depth == 0 && i + 1 < close)
                 starts.push_back(i + 1);
         }
+
         return starts;
     }
 
@@ -3368,6 +3815,7 @@ private:
     {
         if (token_type(file, open - 1) != '>')
             return open;
+
         return match_backward(file, open - 1, '<', {';', '{', '}', '(', ')'});
     }
 
@@ -3391,6 +3839,7 @@ private:
                 .set("label", name + ":")
                 .set("kind", INLAY_HINT_PARAMETER)
                 .set("paddingRight", true);
+
             hints.push(item);
         }
     };
@@ -3413,6 +3862,7 @@ private:
         const int last = end - 1;
         if (last < start || (last - start) % 2 != 0)
             return false;
+
         if (file.tokens[last].type != TokenType_Identifier || file.tokens[last].value != name)
             return false;
 
@@ -3422,6 +3872,7 @@ private:
             if (file.tokens[i].type != expected)
                 return false;
         }
+
         return true;
     }
 
@@ -3432,12 +3883,14 @@ private:
             return std::nullopt;
 
         CallSite site{end - 1, (int)match_forward(file, open), read_chain(file, end), split_arguments(file, open)};
+
         if (site.segments.empty() || site.arguments.empty())
             return std::nullopt;
 
         const int before = site.segments.front().token - 1;
         const std::string word = token_type(file, before) == TokenType_Identifier ? file.tokens[before].value : "";
         const bool is_declaration = word == "struct" || word == "enum" || word == "attrdef";
+
         return is_declaration ? std::nullopt : std::optional(site);
     }
 
@@ -3455,8 +3908,10 @@ private:
             const int argument = site.arguments[i];
             const bool is_labelled =
                 token_type(file, argument) == TokenType_Identifier && token_type(file, argument + 1) == ':';
+
             if (is_labelled)
                 return;
+
             if (request.shows(argument) && !ends_with_name(file, argument, site.argument_end(i), fields[i]->name))
                 request.add(argument, fields[i]->name);
         }
@@ -3466,7 +3921,9 @@ private:
     {
         const size_t required = std::count_if(procedure.parameters.begin(), procedure.parameters.end(),
             [](const Parameter& parameter) { return !parameter.default_value && !parameter.is_variadic; });
+
         const bool is_variadic = procedure.is_variadic_call || procedure.has_variadic_parameter();
+
         return count >= required && (is_variadic || count <= procedure.parameters.size());
     }
 
@@ -3478,17 +3935,22 @@ private:
         const Token& name_token = request.file.tokens[site.name_token];
         const ProcedureDeclaration* first = nullptr;
         const ProcedureDeclaration* best = nullptr;
+
         for (const Declaration* declaration : declarations)
         {
             if (declaration->kind != Declaration::Procedure)
                 continue;
+
             if (is_declared_at(*declaration, &request.file, name_token))
                 return nullptr;
+
             if (!first)
                 first = declaration->procedure;
+
             if (!best && accepts_count(*declaration->procedure, site.arguments.size()))
                 best = declaration->procedure;
         }
+
         return best ? best : first;
     }
 
@@ -3501,6 +3963,7 @@ private:
         const bool is_spread = type == '.' && next_type == '.';
         const bool is_address_of_name = type == '&' && next_type == TokenType_Identifier && end == start + 2 &&
             file.tokens[start + 1].value == name;
+
         return !is_spread && !is_address_of_name && !ends_with_name(file, start, end, name);
     }
 
@@ -3515,6 +3978,7 @@ private:
             const Parameter& parameter = procedure->parameters[i];
             if (parameter.is_variadic)
                 return;
+
             if (request.shows(site.arguments[i]) && needs_parameter_hint(request.file, site, i, parameter.name))
                 request.add(site.arguments[i], parameter.name);
         }
@@ -3534,17 +3998,20 @@ private:
             const int bracket = file.tokens[open].type;
             if (bracket != '(' && bracket != '{')
                 continue;
+
             if (file.tokens[open].line > to_line)
                 break;
 
             const std::optional<CallSite> site = read_call_site(file, open);
             if (!site)
                 continue;
+
             if (bracket == '{')
                 add_field_hints(request, *site);
             else
                 add_parameter_hints(request, *site);
         }
+
         return request.hints;
     }
 
@@ -3558,6 +4025,7 @@ private:
     {
         ActiveCall call;
         int depth = 0;
+
         for (int i = end - 1; i >= 0; i--)
         {
             const int type = file.tokens[i].type;
@@ -3575,6 +4043,7 @@ private:
             else if (type == ',' && depth == 0)
                 call.comma_count++;
         }
+
         return std::nullopt;
     }
 
@@ -3584,19 +4053,23 @@ private:
         std::vector<std::pair<int, int>> ranges;
         const std::string label = procedure_signature(&procedure, &ranges, false);
         Json parameters = Json::array();
+
         for (auto [start, end] : ranges)
             parameters.push(Json::object().set("label", Json(Json::ArrayType{start, end})));
 
         const bool is_variadic = procedure.has_variadic_parameter() || procedure.is_variadic_call;
         int active_parameter = comma_count;
+
         if (!procedure.parameters.empty() && is_variadic)
             active_parameter = std::min(active_parameter, (int)ranges.size() - 1);
 
         Json signature;
         signature.set("label", label).set("parameters", parameters).set("activeParameter", active_parameter);
+
         const std::string documentation = doc_comment(declaration);
         if (!documentation.empty())
             signature.set("documentation", markdown_content(documentation));
+
         return signature;
     }
 
@@ -3605,6 +4078,7 @@ private:
         for (size_t i = 0; i < signatures.size(); i++)
             if ((int)signatures.items()[i]["parameters"].size() > comma_count)
                 return (int)i;
+
         return 0;
     }
 
@@ -3627,9 +4101,11 @@ private:
         evaluate(context, file, segments, declarations);
 
         Json signatures = Json::array();
+
         for (const Declaration* declaration : declarations)
             if (declaration->kind == Declaration::Procedure)
                 signatures.push(make_signature(*declaration, call->comma_count));
+
         if (signatures.size() == 0)
             return Json();
 
@@ -3637,6 +4113,7 @@ private:
         result.set("signatures", signatures)
             .set("activeSignature", pick_active_signature(signatures, call->comma_count))
             .set("activeParameter", call->comma_count);
+
         return result;
     }
 
@@ -3661,12 +4138,14 @@ private:
         const bool is_multiline = declaration.end_line > declaration.line;
         const int end_line = is_multiline ? declaration.end_line : declaration.line;
         const int end_column = is_multiline ? declaration.end_column : (int)file.line(declaration.line).size();
+
         return make_range(file, declaration.line, 0, end_line, end_column);
     }
 
     static std::string symbol_detail(const Declaration& declaration)
     {
         std::string detail;
+
         if (declaration.kind == Declaration::Procedure)
             detail = procedure_signature(declaration.procedure, nullptr, false);
         else if (declaration.type)
@@ -3674,6 +4153,7 @@ private:
 
         if (declaration.module_path.empty())
             return detail;
+
         return declaration.module_path + (detail.empty() ? "" : "  " + detail);
     }
 
@@ -3685,6 +4165,7 @@ private:
             .set("detail", declaration.type ? type_to_string(declaration.type) : "")
             .set("range", name_range(declaration))
             .set("selectionRange", name_range(declaration));
+
         return symbol;
     }
 
@@ -3698,10 +4179,13 @@ private:
             .set("selectionRange", name_range(declaration));
 
         Json children = Json::array();
+
         for (const Declaration* child : members(declaration))
             children.push(make_child_symbol(*child));
+
         if (children.size() > 0)
             symbol.set("children", children);
+
         return symbol;
     }
 
@@ -3709,15 +4193,19 @@ private:
     {
         const Context context = make_context(parameters);
         std::vector<const Declaration*> top_level;
+
         for (const auto& declaration : context.file->declarations)
             if (declaration.parent < 0)
                 top_level.push_back(&declaration);
+
         std::sort(top_level.begin(), top_level.end(),
             [](const Declaration* left, const Declaration* right) { return left->line < right->line; });
 
         Json out = Json::array();
+
         for (const Declaration* declaration : top_level)
             out.push(make_symbol(*declaration));
+
         return out;
     }
 
@@ -3726,12 +4214,15 @@ private:
         const std::string& container = declaration.parent >= 0
             ? declaration.file->declarations[declaration.parent].qualified
             : declaration.module_path;
+
         Json symbol;
         symbol.set("name", declaration.name)
             .set("kind", symbol_kind(declaration))
             .set("location", declaration_location(declaration));
+
         if (!container.empty())
             symbol.set("containerName", container);
+
         return symbol;
     }
 
@@ -3739,20 +4230,25 @@ private:
     {
         const std::string query = to_lower(parameters["query"].as_string());
         Json out = Json::array();
+
         for (auto& [key, project] : m_projects)
             for (const SourceFile* file : all_files(project.get()))
             {
                 if (file == m_builtin.get())
                     continue;
+
                 for (const auto& declaration : file->declarations)
                 {
                     if (to_lower(declaration.qualified).find(query) == std::string::npos)
                         continue;
+
                     out.push(make_workspace_symbol(declaration));
+
                     if (out.size() >= MAX_WORKSPACE_SYMBOLS)
                         return out;
                 }
             }
+
         return out;
     }
 
@@ -3767,6 +4263,7 @@ private:
     {
         std::set<Project*> dirty;
         dirty.swap(m_dirty);
+
         for (Project* project : dirty)
         {
             try
@@ -3811,6 +4308,7 @@ private:
             error.line = 1;
             error.message = "Module name '" + file.module + "' is reserved for the builtin module";
             analysis.add_error(error, file.module);
+
             return;
         }
 
@@ -3827,6 +4325,7 @@ private:
 
         if (file.last_good_text.empty())
             return;
+
         try
         {
             analysis.parse(file.module, file.last_good_text);
@@ -3841,9 +4340,12 @@ private:
             ModuleResolver(analysis.modules, BUILTIN_MODULE_NAME).resolve_all();
             AttributeResolver(analysis.modules, BUILTIN_MODULE_NAME).resolve_all();
             AttributeFilter filter(project.flags);
+
             for (auto& [name, module] : analysis.modules)
                 filter.filter_module(*module);
+
             ModuleResolver::check_duplicates(analysis.modules);
+
             return true;
         }
         catch (const std::exception& exception)
@@ -3851,6 +4353,7 @@ private:
             const ParsedError error = parse_error(exception);
             if (!analysis.broken_modules.count(error.module))
                 analysis.errors.push_back(error);
+
             return false;
         }
     }
@@ -3861,6 +4364,7 @@ private:
         {
             if (name == BUILTIN_MODULE_NAME || analysis.broken_modules.count(name))
                 continue;
+
             try
             {
                 llvm::LLVMContext context;
@@ -3882,6 +4386,7 @@ private:
         const std::string text = file.line(line);
         const size_t first = text.find_first_not_of(" \t");
         const int start = first == std::string::npos ? 0 : (int)first;
+
         return make_range(file, line, start, line, (int)text.size());
     }
 
@@ -3890,12 +4395,14 @@ private:
         const int line = (int)location.line;
         const int last_line = (int)file.line_starts.size();
         int end_line = std::clamp((int)std::max(location.end_line, location.line), line, last_line);
+
         int end_column = location.end_column > 0 ? (int)location.end_column - 1 : (int)location.column;
         if (end_line > line && end_column <= 0)
         {
             end_line = line;
             end_column = (int)file.line(line).size();
         }
+
         return make_range(file, line, (int)location.column - 1, end_line, end_column);
     }
 
@@ -3910,15 +4417,19 @@ private:
         const int line = std::clamp(error.line, 1, (int)file.line_starts.size());
         if (error.location.has_column() && error.location.line == (uint32_t)line)
             return location_range(file, error.location);
+
         if (error.message.rfind("Expected", 0) != 0)
             return line_range(file, line);
 
         ensure_indexed(file);
+
         const Token* previous = last_token_before_line(file, line);
         if (!previous)
             return line_range(file, line);
+
         const bool is_word = previous->type == TokenType_Identifier || previous->type == TokenType_Number;
         const int length = is_word ? (int)previous->value.size() : 1;
+
         return make_range(file, previous->line, previous->column, previous->line, previous->column + length);
     }
 
@@ -3935,6 +4446,7 @@ private:
         place.set("uri", path_to_uri(file.path)).set("range", make_range(file, line, start, line, end));
         Json information;
         information.set("location", place).set("message", note.message);
+
         return information;
     }
 
@@ -3948,44 +4460,55 @@ private:
             .set("message", error.message);
 
         Json related = Json::array();
+
         for (const auto& note : error.notes)
             if (auto found = analysis.files.find(note.module); found != analysis.files.end())
                 related.push(make_related_information(*found->second, note));
+
         if (related.size() > 0)
             item.set("relatedInformation", related);
+
         return item;
     }
 
     void publish_errors(Project& project, const Analysis& analysis)
     {
         std::map<std::string, Json> diagnostics;
+
         for (const auto& error : analysis.errors)
             if (auto found = analysis.files.find(error.module); found != analysis.files.end())
                 diagnostics[found->second->path].push(make_diagnostic(analysis, *found->second, error));
 
         std::set<std::string> published;
+
         for (auto& [path, list] : diagnostics)
         {
             publish_diagnostics(path, list);
             published.insert(path);
         }
+
         for (const auto& path : project.published_paths)
             if (!published.count(path))
                 publish_diagnostics(path, Json::array());
+
         project.published_paths = published;
     }
 
     void analyze(Project& project)
     {
         Analysis analysis;
+
         for (auto& [path, file] : project.files)
             analysis.files[file->module] = file.get();
 
         analysis.parse(BUILTIN_MODULE_NAME, BUILTIN_MODULE_SOURCE);
+
         for (auto& [path, file] : project.files)
             parse_project_file(*file, analysis);
+
         if (resolve_project(project, analysis) && m_target_machine)
             generate_project(analysis);
+
         publish_errors(project, analysis);
     }
 };

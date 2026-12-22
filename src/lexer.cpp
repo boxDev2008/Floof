@@ -85,6 +85,7 @@ private:
     {
         advance();
         advance();
+
         while (current && current != '\n')
             advance();
     }
@@ -93,6 +94,7 @@ private:
     {
         advance();
         advance();
+
         while (current)
         {
             if (current == '*' && peek() == '/')
@@ -101,6 +103,7 @@ private:
                 advance();
                 break;
             }
+
             advance();
         }
     }
@@ -109,8 +112,10 @@ private:
     {
         const int token_line = line;
         std::string value;
+
         while (current && (std::isalnum(current) || current == '_'))
             take(value);
+
         return {TokenType_Identifier, value, token_line};
     }
 
@@ -121,6 +126,7 @@ private:
         {
             if (current != '_')
                 value += current;
+
             advance();
         }
     }
@@ -129,9 +135,11 @@ private:
     {
         char buffer[FLOAT_TEXT_SIZE];
         snprintf(buffer, sizeof(buffer), "%.17g", value);
+
         std::string out = buffer;
         if (out.find_first_of(".eEni") == std::string::npos)
             out += ".0";
+
         return out;
     }
 
@@ -171,6 +179,7 @@ private:
     {
         if (current == '+' || current == '-')
             take(value);
+
         read_digits(value, is_decimal_digit);
     }
 
@@ -181,6 +190,7 @@ private:
         read_digits(digits, is_hex_digit);
 
         std::string fraction;
+
         const bool has_fraction = current == '.' && is_hex_digit(peek());
         if (has_fraction)
         {
@@ -189,6 +199,7 @@ private:
         }
 
         std::string exponent = "p0";
+
         const bool has_exponent = current == 'p' || current == 'P';
         if (has_exponent)
         {
@@ -198,8 +209,10 @@ private:
         }
 
         const std::string mantissa = "0x" + digits + fraction;
+
         if (!has_fraction && !has_exponent)
             return mantissa;
+
         return format_float(std::strtod((mantissa + exponent).c_str(), nullptr));
     }
 
@@ -208,6 +221,7 @@ private:
         skip(BASE_PREFIX_LENGTH);
         std::string digits;
         read_digits(digits, is_binary_digit);
+
         return std::to_string(std::stoull(digits, nullptr, 2));
     }
 
@@ -216,6 +230,7 @@ private:
         skip(prefix_length);
         std::string value = "0";
         read_digits(value, is_octal_digit);
+
         return value;
     }
 
@@ -223,16 +238,19 @@ private:
     {
         std::string value;
         read_digits(value, is_decimal_digit);
+
         if (current == '.' && peek() != '.')
         {
             take(value);
             read_digits(value, is_decimal_digit);
         }
+
         if (current == 'e' || current == 'E')
         {
             take(value);
             read_exponent(value);
         }
+
         return value;
     }
 
@@ -244,12 +262,16 @@ private:
         const char base = (char)std::tolower((unsigned char)peek());
         if (base == 'x')
             return read_hex_number();
+
         if (base == 'b' && is_binary_digit(peek(BASE_PREFIX_LENGTH)))
             return read_binary_number();
+
         if (base == 'o' && is_octal_digit(peek(BASE_PREFIX_LENGTH)))
             return read_octal_number(BASE_PREFIX_LENGTH);
+
         if (is_decimal_digit(base))
             return read_octal_number(1);
+
         return read_decimal_number();
     }
 
@@ -263,8 +285,10 @@ private:
     {
         const int token_line = line;
         std::string value = read_number_value();
+
         while (at_number_suffix())
             take(value);
+
         return {TokenType_Number, value, token_line};
     }
 
@@ -272,10 +296,13 @@ private:
     {
         if (character >= '0' && character <= '9')
             return character - '0';
+
         if (character >= 'a' && character <= 'f')
             return character - 'a' + 10;
+
         if (character >= 'A' && character <= 'F')
             return character - 'A' + 10;
+
         return -1;
     }
 
@@ -306,11 +333,13 @@ private:
     uint32_t read_hex_escape(int max_digits)
     {
         uint32_t value = 0;
+
         for (int i = 0; i < max_digits && hex_value(peek()) >= 0; i++)
         {
             advance();
             value = value * 16 + hex_value(current);
         }
+
         return value;
     }
 
@@ -321,8 +350,10 @@ private:
 
         advance();
         const uint32_t code_point = read_hex_escape(std::numeric_limits<int>::max());
+
         if (peek() == '}')
             advance();
+
         return code_point;
     }
 
@@ -361,11 +392,13 @@ private:
             }
             else
                 value += current;
+
             advance();
         }
 
         if (current == quote)
             advance();
+
         return {TokenType_String, value, token_line};
     }
 
@@ -386,6 +419,7 @@ private:
 
         if (current == '\'')
             advance();
+
         return {TokenType_Char, value, token_line};
     }
 
@@ -399,6 +433,7 @@ private:
             skip_block_comment();
         else
             return false;
+
         return true;
     }
 
@@ -407,11 +442,13 @@ private:
         const int token_line = line;
         const bool is_shift_assignment =
             (current == '<' || current == '>') && peek() == current && peek(2) == '=';
+
         if (is_shift_assignment)
         {
             const TokenType type = current == '<' ? TokenType_LeftShiftEqual : TokenType_RightShiftEqual;
             const std::string text = current == '<' ? "<<=" : ">>=";
             skip((int)text.size());
+
             return {type, text, token_line};
         }
 
@@ -424,6 +461,7 @@ private:
 
         const char character = current;
         advance();
+
         return {(TokenType)character, std::string(1, character), token_line};
     }
 
@@ -433,16 +471,22 @@ private:
             skipped = true;
 
         token_start = position;
+
         if (!current)
             return {TokenType_EOF, "", line};
+
         if (std::isalpha(current) || current == '_')
             return read_identifier();
+
         if (std::isdigit(current))
             return read_number();
+
         if (current == '"')
             return read_string();
+
         if (current == '\'')
             return read_char();
+
         return read_operator();
     }
 
@@ -460,6 +504,7 @@ public:
         token.offset = token_start;
         token.column = (int)(token_start - std::min(token_start, line_start));
         token.length = (int)(position - std::min(position, token_start));
+
         return token;
     }
 

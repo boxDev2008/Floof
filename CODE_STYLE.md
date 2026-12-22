@@ -48,6 +48,17 @@ Pull meaningful numbers into named constants, for example `MAX_PARSE_ATTEMPTS`, 
 
 - Use Allman braces with 4-space indentation.
 - Put a blank line between the logical steps of a function. Don't write long unbroken blocks.
+  - Put one after every `if`, `for`, `while` and `switch`, unless an `else` or a closing brace follows.
+  - Put one before and after a statement that spans several lines, and before the final `return` of a longer block.
+  - Keep a variable directly above the `if` that checks it:
+
+  ```cpp
+  const std::string hint = diag::did_you_mean(field, names);
+  if (!hint.empty())
+      error.with_help(hint);
+
+  return error;
+  ```
 - Group struct fields by purpose, with a blank line between groups.
 - Keep lines within 130 columns.
 - Indent a continued line by one level (4 spaces) from the line it continues. Never align it with a bracket or operator above. When a call or list doesn't fit, put its contents on their own lines and the closing bracket alone:

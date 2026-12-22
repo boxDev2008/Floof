@@ -3,6 +3,7 @@ using namespace llvm;
 class CodeGenerator
 {
     static constexpr AtomicOrdering ATOMIC_ORDERING = AtomicOrdering::SequentiallyConsistent;
+    static constexpr size_t MAX_LISTED_FIELDS = 8;
 
     struct FunctionInfo;
     struct TypeInfo
@@ -60,6 +61,7 @@ class CodeGenerator
                 pointee_type != target.pointee_type ||
                 pointer_const != target.pointer_const)
                 return false;
+
             return !pointee_type || !base_const || target.base_const;
         }
     };
@@ -218,9 +220,11 @@ public:
     std::set<std::string> used_modules() const
     {
         std::set<std::string> used;
+
         for (const auto& [value, owners] : m_imports.owners)
             if (!value->use_empty())
                 used.insert(owners.begin(), owners.end());
+
         return used;
     }
 
@@ -240,6 +244,7 @@ public:
 
         auto* lookup = Function::Create(FunctionType::get(builder.getPtrTy(), {builder.getInt64Ty()}, false),
             GlobalValue::ExternalLinkage, "__floof.typeinfo", *module);
+
         auto* entry = BasicBlock::Create(context, "entry", lookup);
         auto* miss = BasicBlock::Create(context, "miss", lookup);
         builder.SetInsertPoint(miss);
@@ -247,15 +252,18 @@ public:
 
         builder.SetInsertPoint(entry);
         SwitchInst* table = builder.CreateSwitch(lookup->getArg(0), miss, (unsigned)ids.size());
+
         for (uint64_t id : ids)
         {
             auto* info = new GlobalVariable(*module, builder.getInt8Ty(), true, GlobalValue::ExternalLinkage,
                 nullptr, type_info_symbol(id));
+
             auto* hit = BasicBlock::Create(context, "hit", lookup);
             builder.SetInsertPoint(hit);
             builder.CreateRet(info);
             table->addCase(builder.getInt64(id), hit);
         }
+
         return module;
     }
 
@@ -289,14 +297,19 @@ private:
                 m_imports.declaration_index[qualify_name(declaration->module_scope, declaration->name)].push_back(
                     {&name, declaration.get(), kind, &declaration->module_scope->path, declaration->is_pub});
             };
+
             for (const auto& declaration : module->structs)
                 add(declaration, DeclarationKind::Struct);
+
             for (const auto& declaration : module->enums)
                 add(declaration, DeclarationKind::Enum);
+
             for (const auto& declaration : module->aliases)
                 add(declaration, DeclarationKind::Alias);
+
             for (const auto& declaration : module->globals)
                 add(declaration, DeclarationKind::Global);
+
             for (const auto& declaration : module->procedures)
                 add(declaration, DeclarationKind::Procedure);
         }
@@ -306,6 +319,7 @@ private:
     {
         if (!module.empty() && module == m_module_scope->path)
             return true;
+
         return is_pub && (module.empty() || m_module_scope->imports(module));
     }
 
@@ -314,6 +328,7 @@ private:
         auto found = m_imports.declaration_index.find(key);
         if (found == m_imports.declaration_index.end())
             return;
+
         for (const auto& entry : found->second)
             if (entry.kind == kind && is_visible(*entry.module, entry.is_pub))
                 import_declaration(entry);
@@ -331,6 +346,7 @@ private:
         reject_duplicate(table, declaration->module_scope, declaration->name, entry);
         reject_duplicate(generic_table, declaration->module_scope, declaration->name, entry);
         const std::string name = qualify_name(declaration->module_scope, declaration->name);
+
         if (declaration->generic_parameters.empty())
             register_type(name);
         else
@@ -353,6 +369,7 @@ private:
     void import_struct(const StructDeclaration* declaration, const ImportableDeclaration& entry)
     {
         const bool only_declare = m_types.defer_struct_bodies || m_struct_depth > 0;
+
         import_type(m_types.structs, m_generics.structs, declaration, entry, [&](const std::string& name)
         {
             if (only_declare)
@@ -375,6 +392,7 @@ private:
             m_generics.procedures[qualify_name(procedure->module_scope, procedure->name)].push_back(procedure);
             return;
         }
+
         const FunctionInfo info = declare_function(procedure, GlobalValue::ExternalLinkage);
         m_imports.owners[info.function].insert(*entry.unit);
     }
@@ -382,10 +400,12 @@ private:
     void record_imported_key(const ImportableDeclaration& entry)
     {
         const std::string key = key_of(entry);
+
         if (entry.is_pub)
             m_imports.private_keys.erase(key);
         else if (!m_imports.keys.count(key))
             m_imports.private_keys[key] = *entry.module;
+
         m_imports.keys.insert(key);
     }
 
@@ -393,6 +413,7 @@ private:
     {
         if (!m_imports.declarations.insert(entry.declaration).second)
             return;
+
         record_imported_key(entry);
 
         switch (entry.kind)
@@ -440,6 +461,7 @@ private:
                 return qualify_name(declaration->module_scope, declaration->name);
             }
         }
+
         return "";
     }
 
@@ -465,10 +487,13 @@ private:
             *m_module, type.llvm_type, is_top_level_const(declaration->type.get()),
             GlobalValue::ExternalLinkage, nullptr, declaration->is_extern ? declaration->name : name
         );
+
         if (const AttributeNode* align = find_attribute(declaration->attributes, "align"))
             global_variable->setAlignment(Align(AttributeResolver::align_value(*align)));
+
         if (find_attribute(declaration->attributes, "thread_local"))
             global_variable->setThreadLocal(true);
+
         if (is_top_level_const(declaration->type.get()) && declaration->initializer &&
             !find_attribute(declaration->attributes, "thread_local"))
         {
@@ -476,6 +501,7 @@ private:
             {
                 bool runtime = false;
                 Constant* initializer = global_initializer(declaration, type, runtime);
+
                 if (!runtime)
                 {
                     global_variable->setInitializer(initializer);
@@ -484,7 +510,9 @@ private:
             }
             catch (const std::runtime_error&) {}
         }
+
         m_globals.variables[name] = {type, global_variable, is_top_level_const(declaration->type.get())};
+
         return global_variable;
     }
 
@@ -500,6 +528,7 @@ private:
         auto found = m_globals.pending_constants.find(key);
         if (found == m_globals.pending_constants.end())
             return;
+
         const GlobalVariableDeclaration* declaration = found->second;
         m_globals.pending_constants.erase(found);
         m_globals.declaring.insert(key);
@@ -524,12 +553,16 @@ private:
     {
         if (table == &m_types.structs || table == &m_generics.structs)
             return DeclarationKind::Struct;
+
         if (table == &m_types.enums || table == &m_generics.enums)
             return DeclarationKind::Enum;
+
         if (table == &m_types.aliases)
             return DeclarationKind::Alias;
+
         if (table == &m_globals.variables)
             return DeclarationKind::Global;
+
         return DeclarationKind::Procedure;
     }
 
@@ -538,18 +571,22 @@ private:
     {
         const DeclarationKind kind = kind_of_table(&table);
         import_indexed(key, kind);
+
         if (kind == DeclarationKind::Global)
             declare_pending_constant(key);
 
         auto found = table.find(key);
         if (found == table.end())
             return nullptr;
+
         auto private_key = m_imports.private_keys.find(key);
         const bool is_private = private_key != m_imports.private_keys.end();
         if (is_private && private_key->second != m_module_scope->path)
             return nullptr;
+
         if (out_key)
             *out_key = key;
+
         return &found->second;
     }
 
@@ -565,6 +602,7 @@ private:
         if (!module.empty())
             if (auto* entry = find_exact_symbol(table, module + name.substr(dot), out_key))
                 return entry;
+
         return find_exact_symbol(table, name, out_key);
     }
 
@@ -578,19 +616,24 @@ private:
     {
         typename Table::mapped_type* found = nullptr;
         std::string found_key;
+
         for (const auto& module : opened_modules)
         {
             const std::string key = module + "." + name;
             auto* entry = find_exact_symbol(table, key, out_key);
             if (!entry)
                 continue;
+
             if (found && entry != found)
                 error("'" + name + "' is ambiguous between '" + found_key + "' and '" + key + "'");
+
             found = entry;
             found_key = key;
         }
+
         if (found && out_key)
             *out_key = found_key;
+
         return found;
     }
 
@@ -604,28 +647,35 @@ private:
         if (!m_module_scope->path.empty())
             if (auto* entry = find_exact_symbol(table, m_module_scope->path + "." + name, out_key))
                 return entry;
+
         for (const auto* opened_modules : {&m_module_scope->usings, &m_module_scope->inherited_usings})
             if (auto* entry = find_opened_symbol(table, name, *opened_modules, out_key))
                 return entry;
+
         return find_exact_symbol(table, name, out_key);
     }
 
     std::vector<std::string> spellings_of(const std::string& key) const
     {
         std::vector<std::string> out;
+
         size_t dot = key.rfind('.');
         if (dot == std::string::npos)
         {
             out.push_back(key);
             return out;
         }
+
         std::string module = key.substr(0, dot);
         std::string name = key.substr(dot + 1);
+
         if (module == m_module_scope->path || m_module_scope->opens(module))
             out.push_back(name);
+
         for (const auto& [alias, target] : m_module_scope->all_aliases())
             if (target == module)
                 out.push_back(alias + "." + name);
+
         return out;
     }
 
@@ -634,6 +684,7 @@ private:
         const bool is_instance = key.find('<') != std::string::npos;
         if (is_instance)
             return;
+
         for (auto& spelled : spellings_of(key))
             out.push_back(spelled);
     }
@@ -651,11 +702,13 @@ private:
             "void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64",
             "usize", "ssize", "f32", "f64", "any", "typeid"
         });
+
         add_table_names(m_types.structs, out);
         add_table_names(m_types.enums, out);
         add_table_names(m_types.aliases, out);
         add_table_names(m_generics.structs, out);
         add_table_names(m_generics.enums, out);
+
         for (const auto& [name, binding] : m_generics.type_bindings)
             out.push_back(name);
     }
@@ -667,6 +720,7 @@ private:
         for (; index >= 0; index = scopes[index].parent)
         {
             const std::string suffix = "." + std::to_string(scopes[index].id);
+
             for (const auto& [key, entry] : m_function_state.locals)
                 if (key.size() > suffix.size() && key.ends_with(suffix))
                     out.push_back(key.substr(0, key.size() - suffix.size()));
@@ -679,8 +733,10 @@ private:
         {
             const bool is_type = entry.kind == DeclarationKind::Struct || entry.kind == DeclarationKind::Enum ||
                 entry.kind == DeclarationKind::Alias;
+
             return is_type == want_types && (entry.is_pub || *entry.module == m_module_scope->path);
         };
+
         for (const auto& [key, entries] : m_imports.declaration_index)
             if (std::any_of(entries.begin(), entries.end(), is_candidate))
                 add_spellings(key, out);
@@ -689,6 +745,7 @@ private:
     std::vector<std::string> candidate_names(bool want_types) const
     {
         std::vector<std::string> out;
+
         if (want_types)
             add_type_names(out);
         else
@@ -698,7 +755,9 @@ private:
             add_table_names(m_functions.overloads, out);
             add_table_names(m_generics.procedures, out);
         }
+
         add_importable_names(want_types, out);
+
         return out;
     }
 
@@ -707,6 +766,7 @@ private:
         std::string hint = import_hint(name);
         if (!hint.empty())
             return hint;
+
         return diag::did_you_mean(name, candidate_names(want_types));
     }
 
@@ -719,13 +779,16 @@ private:
         const std::string module = known.empty() ? prefix : known;
 
         const bool imported = m_module_scope->imports(module);
+
         for (const auto& [key, entries] : m_imports.declaration_index)
             for (const auto& entry : entries)
             {
                 if (*entry.module != module)
                     continue;
+
                 if (!imported)
                     return "add 'import " + module + ";' at the top of the file";
+
                 if (!member.empty() && key == module + "." + member && !entry.is_pub)
                     return "'" + member + "' is not pub in module '" + module + "'; mark it 'pub' to use it here";
             }
@@ -741,6 +804,7 @@ private:
                         if (entry.is_pub)
                             return "did you mean '" + use + "." + name + "'? Write 'import " + target +
                                 " as *;' to use it without the prefix";
+
         return "";
     }
 
@@ -760,6 +824,7 @@ private:
             auto linkage = (procedure->is_pub || procedure->is_extern || !procedure->module_scope->path.empty())
                 ? Function::ExternalLinkage
                 : Function::InternalLinkage;
+
             m_functions.by_declaration[procedure.get()] = declare_function(procedure.get(), linkage);
         }
     }
@@ -784,6 +849,7 @@ private:
         for (const auto& declaration : ast.enums)
             if (!declaration->generic_parameters.empty())
                 m_generics.enums[qualify_name(declaration->module_scope, declaration->name)] = declaration.get();
+
         for (const auto& declaration : ast.enums)
             if (declaration->generic_parameters.empty())
                 register_enum(declaration.get());
@@ -798,6 +864,7 @@ private:
         for (const auto& declaration : ast.structs)
             if (declaration->generic_parameters.empty())
                 declare_struct(declaration.get(), qualify_name(declaration->module_scope, declaration->name));
+
         define_pending_structs();
 
         m_types.structs_registered = true;
@@ -822,18 +889,22 @@ private:
         TypeInfo base_type = declaration->base_type
             ? resolve_type(declaration->base_type.get())
             : TypeInfo(m_builder.getInt32Ty(), false);
+
         info.base_type = base_type;
 
         int64_t next_value = 0;
+
         for (const auto& value : declaration->values)
         {
             int64_t resolved;
+
             if (value.expression)
             {
                 TypedValue result = evaluate_constant_expression(value.expression.get());
                 auto* const_int = llvm::dyn_cast<llvm::ConstantInt>(result.value);
                 if (!const_int)
                     error("Enum value '" + value.name + "' must be a constant integer expression", *value.expression);
+
                 resolved = (int64_t)const_int->getSExtValue();
                 next_value = resolved + 1;
             }
@@ -853,6 +924,7 @@ private:
 
         std::string name = info.name;
         m_types.enums[name] = std::move(info);
+
         if (m_types.structs_registered || !instance_name.empty())
             define_pending_enum(name);
     }
@@ -862,6 +934,7 @@ private:
         auto found = m_types.pending_enum_bodies.find(name);
         if (found == m_types.pending_enum_bodies.end())
             return;
+
         const EnumDeclaration* declaration = found->second;
         m_types.pending_enum_bodies.erase(found);
         define_enum_body(declaration, name);
@@ -875,19 +948,23 @@ private:
 
         uint64_t size = 0;
         uint64_t align = 1;
+
         for (const auto& value : declaration->values)
         {
             EnumVariant variant;
             std::vector<Type*> types;
+
             for (const auto& type_node : value.payload)
             {
                 TypeInfo field = resolve_type(type_node.get());
                 if (field.llvm_type->isVoidTy())
                     error("Enum value '" + declaration->name + "." + value.name + "' cannot hold void", *declaration);
+
                 ensure_struct_body(field.llvm_type, declaration->name, *declaration);
                 variant.fields.push_back(field);
                 types.push_back(field.llvm_type);
             }
+
             variant.payload = StructType::get(m_context, types);
             size = std::max<uint64_t>(size, data_layout.getTypeAllocSize(variant.payload));
             align = std::max<uint64_t>(align, data_layout.getABITypeAlign(variant.payload).value());
@@ -896,8 +973,10 @@ private:
 
         const uint64_t unit = std::min<uint64_t>(align, 8);
         std::vector<Type*> members;
+
         if (align > unit)
             members.push_back(ArrayType::get(FixedVectorType::get(m_builder.getInt8Ty(), (unsigned)align), 0));
+
         info.payload_index = (unsigned)members.size();
         members.push_back(ArrayType::get(m_builder.getIntNTy((unsigned)unit * 8), alignTo(size, unit) / unit));
         info.tag_index = (unsigned)members.size();
@@ -918,10 +997,12 @@ private:
         auto found = m_types.pending_struct_bodies.find(name);
         if (found == m_types.pending_struct_bodies.end())
             return;
+
         const StructDeclaration* declaration = found->second;
         m_types.pending_struct_bodies.erase(found);
         m_struct_depth++;
         define_struct_body(declaration, name);
+
         m_struct_depth--;
         if (m_struct_depth == 0 && !m_types.defer_struct_bodies)
             define_pending_structs();
@@ -943,14 +1024,18 @@ private:
     {
         while (type->isArrayTy())
             type = type->getArrayElementType();
+
         auto* struct_type = dyn_cast<StructType>(type);
         if (!struct_type || !struct_type->isOpaque())
             return;
+
         std::string dependency = struct_name_for(struct_type);
+
         const bool is_enum = m_types.tagged_enums.count(struct_type) != 0;
         if (!(is_enum ? m_types.pending_enum_bodies.count(dependency) : m_types.pending_struct_bodies.count(dependency)))
             error("'" + owner + "' contains '" + dependency + "' by value, which contains '"
                 + owner + "' again; use a pointer", line);
+
         if (is_enum)
             define_pending_enum(dependency);
         else
@@ -978,6 +1063,7 @@ private:
         TypeInfo type = resolve_type(field.type.get());
         m_flexible_field = nullptr;
         ensure_struct_body(type.llvm_type, declaration->name, *declaration);
+
         return type;
     }
 
@@ -995,6 +1081,7 @@ private:
         {
             if (body.is_packed)
                 error("'@align' cannot be used on fields of '@packed' struct '" + declaration->name + "'", *attribute);
+
             align = std::max(natural_align, AttributeResolver::align_value(*attribute));
             body.has_explicit_align = true;
         }
@@ -1002,6 +1089,7 @@ private:
         const uint64_t offset = alignTo(body.size, align);
         if (offset != alignTo(body.size, natural_align))
             body.member_types.push_back(padding_type(offset - body.size, 1));
+
         body.member_types.push_back(type);
         body.size = offset + data_layout.getTypeAllocSize(type);
         body.max_align = std::max(body.max_align, align);
@@ -1013,9 +1101,11 @@ private:
         {
             if (body.is_packed)
                 error("'@align' cannot be combined with '@packed' on struct '" + declaration->name + "'", *declaration);
+
             body.max_align = std::max(body.max_align, AttributeResolver::align_value(*attribute));
             body.has_explicit_align = true;
         }
+
         if (body.has_explicit_align && body.max_align > 1)
             body.member_types.push_back(padding_type(0, body.max_align));
     }
@@ -1039,6 +1129,7 @@ private:
             info.field_types[field->name] = field_type;
             info.field_defaults[field->name] = field->default_value.get();
         }
+
         finish_struct_body(body, declaration);
         struct_type->setBody(body.member_types, body.is_packed);
 
@@ -1053,13 +1144,36 @@ private:
     static std::vector<std::string> field_names(const StructInfo& info)
     {
         std::vector<std::pair<unsigned, std::string>> ordered;
+
         for (const auto& [name, index] : info.field_indices)
             ordered.push_back({index, name});
+
         std::sort(ordered.begin(), ordered.end());
         std::vector<std::string> names;
+
         for (auto& [index, name] : ordered)
             names.push_back(name);
+
         return names;
+    }
+
+    static std::string list_field_names(const std::vector<std::string>& names)
+    {
+        const size_t listed_count = std::min(names.size(), MAX_LISTED_FIELDS);
+        std::string list;
+
+        for (size_t i = 0; i < listed_count; i++)
+        {
+            if (i > 0)
+                list += ", ";
+
+            list += "'" + names[i] + "'";
+        }
+
+        if (names.size() > listed_count)
+            list += ", ...";
+
+        return list;
     }
 
     diag::Error unknown_field_error(
@@ -1069,24 +1183,24 @@ private:
         const std::string& what
     )
     {
-        std::string owner = pretty_struct(info.type);
-        auto names = field_names(info);
-        auto error = make_error(what + " '" + field + "'" + (owner.empty() ? "" : " in '" + owner + "'"), location)
-            .with_label("unknown field");
-        std::string hint = diag::did_you_mean(field, names);
+        const std::string owner = pretty_struct(info.type);
+        const std::vector<std::string> names = field_names(info);
+
+        std::string message = what + " '" + field + "'";
+        if (!owner.empty())
+            message += " in '" + owner + "'";
+
+        auto error = make_error(message, location).with_label("unknown field");
+
+        const std::string hint = diag::did_you_mean(field, names);
         if (!hint.empty())
             error.with_help(hint);
         else if (!names.empty())
-        {
-            std::string list;
-            for (size_t i = 0; i < names.size() && i < 8; i++)
-                list += (i ? ", '" : "'") + names[i] + "'";
-            if (names.size() > 8)
-                list += ", ...";
-            error.with_help("available fields: " + list);
-        }
+            error.with_help("available fields: " + list_field_names(names));
+
         if (info.declaration)
             error.with_note("'" + owner + "' is declared here", *info.declaration);
+
         return error;
     }
 
@@ -1105,10 +1219,13 @@ private:
                     info, field_initializer.name, field_initializer.location.line > 0 ? field_initializer.location : line,
                     "No field"
                 );
+
             return found->second;
         }
+
         if (info.field_order.empty())
             return positional_index;
+
         if (positional_index >= info.field_order.size())
             throw make_error(
                 "Too many fields in struct initializer", field_initializer.value ? SourceLocation(*field_initializer.value) : line
@@ -1117,6 +1234,7 @@ private:
                     "'" + struct_name_for(info.type) + "' has only " + std::to_string(info.field_order.size()) + " field" +
                     (info.field_order.size() == 1 ? "" : "s")
                 );
+
         return info.field_order[positional_index];
     }
 
@@ -1127,6 +1245,7 @@ private:
             const std::string name = qualify_name(declaration->module_scope, declaration->name);
             if (m_globals.variables.count(name))
                 continue;
+
             if (m_globals.pending_constants.count(name))
                 declare_pending_constant(name);
             else
@@ -1138,12 +1257,14 @@ private:
     {
         if (!declaration->type)
             error("Global variable '" + declaration->name + "' must have a type", *declaration);
+
         if (!has_inferred_dimension(declaration->type.get()))
             return resolve_type(declaration->type.get());
 
         auto* array_initializer = as_array_literal(declaration->initializer.get(), nullptr);
         if (!array_initializer)
             error("Array size can only be inferred from an array literal initializer", *declaration);
+
         return resolve_type_with_inferred_size(declaration->type.get(), array_initializer->fields.size());
     }
 
@@ -1155,6 +1276,7 @@ private:
         StructInitializer empty_initializer;
         empty_initializer.type_name = struct_name_for(type.llvm_type);
         static_cast<SourceLocation&>(empty_initializer) = *declaration;
+
         return cast<Constant>(evaluate_constant_expression(&empty_initializer, &type).value);
     }
 
@@ -1166,10 +1288,13 @@ private:
     {
         if (const AttributeNode* align = find_attribute(declaration->attributes, "align"))
             global->setAlignment(Align(AttributeResolver::align_value(*align)));
+
         if (!find_attribute(declaration->attributes, "thread_local"))
             return;
+
         if (has_runtime_initializer)
             error("A '@thread_local' global must have a constant initializer", *declaration);
+
         global->setThreadLocal(true);
     }
 
@@ -1196,6 +1321,7 @@ private:
         apply_global_attributes(global, declaration, has_runtime_initializer);
 
         m_globals.variables[name] = {type, global, is_const};
+
         if (has_runtime_initializer)
         {
             global->setConstant(false);
@@ -1209,16 +1335,22 @@ private:
         {
             if (!id->generic_arguments.empty())
                 return false;
+
             out = id->name;
+
             return true;
         }
+
         if (auto* member = dynamic_cast<MemberAccess*>(node))
         {
             if (!member->generic_arguments.empty() || !dotted_name(member->object.get(), out))
                 return false;
+
             out += "." + member->member;
+
             return true;
         }
+
         return false;
     }
 
@@ -1226,6 +1358,7 @@ private:
     {
         if (!expected_type || !(value.type != *expected_type))
             return value;
+
         return TypedValue(constant_cast(cast<Constant>(value.value), value.type, *expected_type, line), *expected_type);
     }
 
@@ -1235,8 +1368,10 @@ private:
         {
             if (pending.global != global)
                 continue;
+
             if (m_globals.allow_runtime_initializer)
                 throw NeedsRuntimeInitializer{};
+
             error("'" + name + "' is set when the program starts, so it is not a constant", line);
         }
     }
@@ -1245,18 +1380,22 @@ private:
     {
         GlobalVariable* global = cast<GlobalVariable>(variable.storage);
         require_constant_initializer(name, global, line);
+
         if (global->hasInitializer())
             return TypedValue(global->getInitializer(), variable.type);
+
         return TypedValue(global, variable.type);
     }
 
     void reject_self_reference(const Identifier& id)
     {
         const std::string suffix = "." + id.name;
+
         for (const auto& key : m_globals.declaring)
         {
             const bool ends_with_name = key.size() >= suffix.size() &&
                 key.compare(key.size() - suffix.size(), std::string::npos, suffix) == 0;
+
             if (key == id.name || ends_with_name)
                 error("'" + id.name + "' depends on its own value", id);
         }
@@ -1266,12 +1405,16 @@ private:
     {
         if (!id->generic_arguments.empty())
             return make_function_value(instantiate_generic_function_value(id, expected_type), expected_type, *id);
+
         if (const TypeInfo* bound = generic_value_binding(id->name))
             return convert_constant(generic_value_constant(*bound), expected_type, *id);
+
         if (const FunctionInfo* chosen = pick_function_value_overload(id->name, expected_type, *id))
             return make_function_value(*chosen, expected_type, *id);
+
         if (const Variable* global = find_symbol(m_globals.variables, id->name))
             return evaluate_constant_global(id->name, *global, *id);
+
         if (auto type_id = try_type_name_as_value(id))
             return *type_id;
 
@@ -1284,6 +1427,7 @@ private:
         std::optional<TypeInfo> type = static_typeinfo_operand(expression, true);
         if (!type)
             error("typeinfo in a constant expression must name a type", *expression);
+
         return TypedValue(type_info_global(*type), type_info_pointer_type());
     }
 
@@ -1291,6 +1435,7 @@ private:
     {
         if (!typeof_names_type(expression))
             error("typeof in a constant expression must name a type", *expression);
+
         return type_id_value(resolve_type(expression->type.get()));
     }
 
@@ -1299,6 +1444,7 @@ private:
         auto* global = m_builder.CreateGlobalString(literal->value, ".str", 0, m_module.get());
         std::vector<Constant*> indices = { m_builder.getInt64(0), m_builder.getInt64(0) };
         auto* pointer = ConstantExpr::getInBoundsGetElementPtr(global->getValueType(), global, indices);
+
         return TypedValue(pointer, TypeInfo(m_builder.getPtrTy(), false, true, m_builder.getInt8Ty()));
     }
 
@@ -1306,7 +1452,9 @@ private:
     {
         if (literal->value.empty())
             error("Empty character literal", *literal);
+
         const uint8_t character = static_cast<uint8_t>(literal->value[0]);
+
         return TypedValue(m_builder.getInt8(character), TypeInfo(m_builder.getInt8Ty(), false));
     }
 
@@ -1318,8 +1466,10 @@ private:
     TypedValue evaluate_constant_null(const TypeInfo* expected_type)
     {
         TypedValue result = null_value();
+
         if (expected_type && expected_type->llvm_type->isPointerTy())
             return TypedValue(result.value, *expected_type);
+
         return result;
     }
 
@@ -1332,10 +1482,13 @@ private:
 
         const bool makes_function_pointer =
             target_type.function_info && !operand.type.function_info && target_type.llvm_type->isPointerTy();
+
         if (makes_function_pointer && operand_type->isPointerTy())
             return TypedValue(constant, target_type);
+
         if (makes_function_pointer && operand_type->isIntegerTy() && !operand_type->isIntegerTy(1))
             return TypedValue(ConstantExpr::getIntToPtr(constant, target_type.llvm_type), target_type);
+
         return TypedValue(constant_cast(constant, operand.type, target_type, *expression), target_type);
     }
 
@@ -1349,8 +1502,10 @@ private:
         Constant* result = llvm::ConstantFoldSelectInstruction(
             cast<Constant>(condition.value), cast<Constant>(then_value.value), cast<Constant>(else_value.value)
         );
+
         if (!result)
             error("Could not constant-fold ternary expression", *ternary);
+
         return TypedValue(result, then_value.type);
     }
 
@@ -1360,12 +1515,14 @@ private:
         Constant* constant = cast<Constant>(operand.value);
 
         Constant* result = nullptr;
+
         if (operand.type.llvm_type->isFloatingPointTy())
             result = llvm::ConstantFoldUnaryInstruction(Instruction::FNeg, constant);
         else
             result = llvm::ConstantFoldBinaryInstruction(
                 Instruction::Sub, Constant::getNullValue(constant->getType()), constant
             );
+
         return convert_constant(TypedValue(result, operand.type), expected_type, *unary);
     }
 
@@ -1380,6 +1537,7 @@ private:
         Constant* result = llvm::ConstantFoldBinaryInstruction(
             Instruction::Xor, constant, Constant::getAllOnesValue(constant->getType())
         );
+
         return convert_constant(TypedValue(result, operand.type), expected_type, *unary);
     }
 
@@ -1392,6 +1550,7 @@ private:
 
         if (m_globals.allow_runtime_initializer)
             throw NeedsRuntimeInitializer{};
+
         error("Only the address of a global variable is a constant", *unary);
     }
 
@@ -1417,11 +1576,13 @@ private:
             error("Cannot infer array type from empty initializer", *initializer);
 
         TypeInfo element_type = evaluate_constant_expression(initializer->fields[0].value.get()).type;
+
         for (size_t i = 1; i < initializer->fields.size(); i++)
         {
             TypeInfo next_type = evaluate_constant_expression(initializer->fields[i].value.get()).type;
             element_type = promote_to_common_type(element_type, next_type);
         }
+
         return element_type;
     }
 
@@ -1429,6 +1590,7 @@ private:
     {
         TypeInfo element_type;
         size_t array_size = initializer->fields.size();
+
         if (expected_type && expected_type->llvm_type->isArrayTy())
         {
             auto* expected_array = cast<ArrayType>(expected_type->llvm_type);
@@ -1439,6 +1601,7 @@ private:
             element_type = infer_constant_element_type(initializer);
 
         std::vector<Constant*> elements;
+
         for (size_t i = 0; i < array_size; i++)
         {
             if (i >= initializer->fields.size())
@@ -1446,11 +1609,13 @@ private:
                 elements.push_back(Constant::getNullValue(element_type.llvm_type));
                 continue;
             }
+
             TypedValue element = evaluate_constant_expression(initializer->fields[i].value.get(), &element_type);
             elements.push_back(cast<Constant>(element.value));
         }
 
         auto* array_type = ArrayType::get(element_type.llvm_type, array_size);
+
         return TypedValue(ConstantArray::get(array_type, elements), TypeInfo(array_type, element_type.is_unsigned));
     }
 
@@ -1466,6 +1631,7 @@ private:
         auto found = m_types.structs.find(struct_name);
         if (found == m_types.structs.end())
             error("Unknown struct: " + struct_name, *initializer);
+
         return found->second;
     }
 
@@ -1514,6 +1680,7 @@ private:
         for (unsigned i = 0; i < field_values.size(); i++)
             if (!field_values[i])
                 field_values[i] = Constant::getNullValue(info.type->getElementType(i));
+
         return TypedValue(ConstantStruct::get(info.type, field_values), TypeInfo(info.type, false));
     }
 
@@ -1531,6 +1698,7 @@ private:
         qualified.member = member->member;
         qualified.object = std::move(type_name);
         static_cast<SourceLocation&>(qualified) = *member;
+
         return try_enum_value(&qualified, expected_type);
     }
 
@@ -1538,18 +1706,21 @@ private:
     {
         if (auto enum_value = try_enum_value(member, expected_type))
             return *enum_value;
+
         if (auto enum_value = try_qualified_enum_value(member, expected_type))
             return *enum_value;
 
         std::string dotted;
         const bool names_global = member->generic_arguments.empty() && dotted_name(member, dotted) &&
             find_symbol(m_globals.variables, dotted);
+
         if (!names_global)
             error("Expected constant expression", *member);
 
         Identifier qualified;
         qualified.name = dotted;
         static_cast<SourceLocation&>(qualified) = *member;
+
         return evaluate_constant_expression(&qualified, expected_type);
     }
 
@@ -1563,6 +1734,7 @@ private:
         {
             if (type.llvm_type->isFloatingPointTy())
                 return for_float;
+
             return type.is_unsigned ? for_unsigned : for_signed;
         }
     };
@@ -1592,6 +1764,7 @@ private:
     {
         const bool is_float = type.llvm_type->isFloatingPointTy();
         const bool is_unsigned = type.is_unsigned;
+
         switch (operation)
         {
             case '+': return is_float ? Instruction::FAdd : Instruction::Add;
@@ -1600,10 +1773,12 @@ private:
             case '/':
                 if (is_float)
                     return Instruction::FDiv;
+
                 return is_unsigned ? Instruction::UDiv : Instruction::SDiv;
             case '%':
                 if (is_float)
                     return Instruction::FRem;
+
                 return is_unsigned ? Instruction::URem : Instruction::SRem;
             case '|': return Instruction::Or;
             case '&': return Instruction::And;
@@ -1626,19 +1801,24 @@ private:
             Constant* comparison = llvm::ConstantFoldCompareInstruction(predicates->select(type), left, right);
             if (!comparison)
                 error("Could not fold comparison in constant expression", *binary);
+
             return bool_value(comparison);
         }
+
         if (operation == TokenType_AndAnd)
             return bool_value(m_builder.getInt1(!left->isNullValue() && !right->isNullValue()));
+
         if (operation == TokenType_OrOr)
             return bool_value(m_builder.getInt1(!left->isNullValue() || !right->isNullValue()));
 
         auto instruction = constant_instruction(operation, type);
         if (!instruction)
             error("Unsupported binary operator in constant expression", *binary);
+
         Constant* result = llvm::ConstantFoldBinaryInstruction(*instruction, left, right);
         if (!result)
             error("Could not fold constant expression", *binary);
+
         return TypedValue(result, type);
     }
 
@@ -1659,8 +1839,10 @@ private:
         TypedValue result = fold_constant_binary(binary, left_constant, right_constant, common_type);
         const bool expects_number = expected_type &&
             (expected_type->llvm_type->isIntegerTy() || expected_type->llvm_type->isFloatingPointTy());
+
         if (is_logical_result(binary->operation) || !expects_number)
             return result;
+
         return convert_constant(result, expected_type, *binary);
     }
 
@@ -1669,8 +1851,10 @@ private:
         auto* access = dynamic_cast<MemberAccess*>(call->callee.get());
         if (!access || !names_enum(access))
             return;
+
         if (m_globals.allow_runtime_initializer)
             throw NeedsRuntimeInitializer{};
+
         error("'" + enum_value_name(access) + "(...)' is not a constant here", *call);
     }
 
@@ -1678,38 +1862,52 @@ private:
     {
         if (auto* id = dynamic_cast<Identifier*>(node))
             return evaluate_constant_identifier(id, expected_type);
+
         if (auto* typeinfo_expression = dynamic_cast<TypeinfoExpression*>(node))
             return evaluate_constant_typeinfo(typeinfo_expression);
+
         if (auto* typeof_expression = dynamic_cast<TypeofExpression*>(node))
             return evaluate_constant_typeof(typeof_expression);
 
         if (auto* number = dynamic_cast<NumberLiteral*>(node))
             return convert_constant(evaluate_number_literal(number), expected_type, *node);
+
         if (auto* string = dynamic_cast<::StringLiteral*>(node))
             return evaluate_constant_string(string);
+
         if (auto* char_literal = dynamic_cast<CharLiteral*>(node))
             return evaluate_char_literal(char_literal);
+
         if (auto* bool_literal = dynamic_cast<BoolLiteral*>(node))
             return convert_constant(bool_value(m_builder.getInt1(bool_literal->value)), expected_type, *node);
+
         if (dynamic_cast<NullLiteral*>(node))
             return evaluate_constant_null(expected_type);
 
         if (auto* cast_expression = dynamic_cast<CastExpression*>(node))
             return evaluate_constant_cast(cast_expression);
+
         if (auto* ternary = dynamic_cast<TernaryExpression*>(node))
             return evaluate_constant_ternary(ternary);
+
         if (auto* unary = dynamic_cast<UnaryExpression*>(node))
             return evaluate_constant_unary(unary, expected_type);
+
         if (auto* array_initializer = as_array_literal(node, expected_type))
             return evaluate_constant_array(array_initializer, expected_type);
+
         if (auto* struct_initializer = dynamic_cast<StructInitializer*>(node))
             return evaluate_constant_struct(struct_initializer, expected_type);
+
         if (auto* member = dynamic_cast<MemberAccess*>(node))
             return evaluate_constant_member(member, expected_type);
+
         if (auto* sizeof_expression = dynamic_cast<SizeofExpression*>(node))
             return sizeof_value(sizeof_expression);
+
         if (auto* binary = dynamic_cast<BinaryExpression*>(node))
             return evaluate_constant_binary(binary, expected_type);
+
         if (auto* call = dynamic_cast<CallExpression*>(node))
             reject_constant_enum_call(call);
 
@@ -1723,6 +1921,7 @@ private:
         auto* result = llvm::dyn_cast<ConstantInt>(value.value);
         if (!result)
             error("static_assert needs a constant condition", *check);
+
         if (result->isZero())
             error(check->message.empty() ? "static_assert failed" : "static_assert failed: " + check->message, *check);
     }
@@ -1746,19 +1945,23 @@ private:
     {
         const bool saved = m_globals.allow_runtime_initializer;
         m_globals.allow_runtime_initializer = true;
+
         try
         {
             TypedValue value = evaluate_constant_expression(declaration->initializer.get(), &type);
             m_globals.allow_runtime_initializer = saved;
             Constant* result = cast<Constant>(value.value);
+
             if (value.type.llvm_type != type.llvm_type)
                 result = constant_cast(result, value.type, type, *declaration);
+
             return result;
         }
         catch (const NeedsRuntimeInitializer&)
         {
             m_globals.allow_runtime_initializer = saved;
             runtime = true;
+
             return Constant::getNullValue(type.llvm_type);
         }
         catch (...)
@@ -1777,6 +1980,7 @@ private:
         auto* function = Function::Create(
             function_type, GlobalValue::InternalLinkage, "floof.global_init." + m_module->getName().str(), m_module.get()
         );
+
         m_function_state = {};
         m_function_state.scopes.push_back(Scope{ -1, 0 });
         m_builder.SetInsertPoint(BasicBlock::Create(m_context, "entry", function));
@@ -1788,6 +1992,7 @@ private:
             value = convert(value, initializer.type, *initializer.declaration->initializer);
             m_builder.CreateStore(value.value, initializer.global);
         }
+
         m_builder.CreateRetVoid();
         appendToGlobalCtors(*m_module, function, 0);
         define_generic_instance_bodies();
@@ -1797,26 +2002,32 @@ private:
     {
         if (Constant* folded = llvm::ConstantFoldCastInstruction(operation, value, type))
             return folded;
+
         return ConstantExpr::getCast(operation, value, type);
     }
 
     Constant* resize_constant_integer(Constant* value, const TypeInfo& from_type, Type* to_type)
     {
         const unsigned from_bits = from_type.llvm_type->getIntegerBitWidth();
+
         const unsigned to_bits = to_type->getIntegerBitWidth();
         if (from_bits > to_bits)
             return fold_cast(Instruction::Trunc, value, to_type);
+
         if (from_bits == to_bits)
             return value;
+
         return fold_cast(extends_with_zero(from_type) ? Instruction::ZExt : Instruction::SExt, value, to_type);
     }
 
     Constant* resize_constant_float(Constant* value, Type* to_type)
     {
         const unsigned from_bits = value->getType()->getPrimitiveSizeInBits();
+
         const unsigned to_bits = to_type->getPrimitiveSizeInBits();
         if (from_bits == to_bits)
             return value;
+
         return fold_cast(from_bits < to_bits ? Instruction::FPExt : Instruction::FPTrunc, value, to_type);
     }
 
@@ -1825,6 +2036,7 @@ private:
         Type* address_type = m_module->getDataLayout().getIntPtrType(to_type);
         if (from_type.llvm_type->getIntegerBitWidth() < address_type->getIntegerBitWidth())
             value = resize_constant_integer(value, from_type, address_type);
+
         return fold_cast(Instruction::IntToPtr, value, to_type);
     }
 
@@ -1837,6 +2049,7 @@ private:
     {
         if (from_type == to_type)
             return value;
+
         if (to_type.function_info && !from_type.function_info)
             error("Cannot assign non-function pointer to function pointer", line);
 
@@ -1845,17 +2058,22 @@ private:
 
         if (from->isPointerTy() && to->isPointerTy())
             return from_type.pointee_type == to_type.pointee_type ? value : fold_cast(Instruction::BitCast, value, to);
+
         if (from->isIntegerTy() && to->isIntegerTy())
             return resize_constant_integer(value, from_type, to);
+
         if (from->isFloatingPointTy() && to->isFloatingPointTy())
             return resize_constant_float(value, to);
 
         if (from->isIntegerTy() && to->isFloatingPointTy())
             return fold_cast(extends_with_zero(from_type) ? Instruction::UIToFP : Instruction::SIToFP, value, to);
+
         if (from->isFloatingPointTy() && to->isIntegerTy())
             return fold_cast(to_type.is_unsigned ? Instruction::FPToUI : Instruction::FPToSI, value, to);
+
         if (from->isIntegerTy() && to->isPointerTy())
             return constant_integer_to_pointer(value, from_type, to);
+
         if (from->isPointerTy() && to->isIntegerTy())
             return fold_cast(Instruction::PtrToInt, value, to);
 
@@ -1872,6 +2090,7 @@ private:
         StructInfo& info = m_types.structs["any"];
         info.type = m_types.any_type;
         info.field_indices = {{"type", 0}, {"data", 1}};
+
         info.field_types = {
             {"type", type_id_type()},
             {"data", TypeInfo(m_builder.getPtrTy(), false, false, m_builder.getInt8Ty(), nullptr, {false})}
@@ -1886,7 +2105,9 @@ private:
     {
         if (!type.llvm_type->isStructTy())
             return nullptr;
+
         const StructInfo* info = find_struct_info(type.llvm_type);
+
         return info && info->is_pack ? info : nullptr;
     }
 
@@ -1900,32 +2121,42 @@ private:
         StructInfo& info = m_types.structs[name];
         info.type = StructType::create(m_context, {m_builder.getPtrTy(), m_builder.getInt64Ty()}, name);
         info.field_indices = {{"data", 0}, {"len", 1}};
+
         info.field_types = {
             {"data", TypeInfo(m_builder.getPtrTy(), false, false, element.llvm_type, nullptr, {false})},
             {"len", TypeInfo(m_builder.getInt64Ty(), true)}
         };
+
         info.is_pack = true;
         info.pack_element = element;
         info.pack_element.is_const = false;
+
         return TypeInfo(info.type, false);
     }
 
     uint64_t type_id_of(const TypeInfo& type) const
     {
         std::string key = mangle_type_suffix(type);
+
         if (!type.enum_name.empty())
             key += "#e" + type.enum_name;
+
         if (is_multi_level_pointer(type))
             key += "#d" + std::to_string(type.pointer_const.size());
+
         uint64_t hash = 14695981039346656037ull;
+
         for (char character : key)
         {
             hash ^= (uint8_t)character;
             hash *= 1099511628211ull;
         }
+
         hash &= ~(1ull << 63);
+
         if (type.llvm_type->isPointerTy())
             hash |= 1ull << 63;
+
         return hash;
     }
 
@@ -1939,18 +2170,22 @@ private:
     {
         TypeInfo type = bound;
         type.generic_value.reset();
+
         return TypedValue(ConstantInt::get(type.llvm_type, (uint64_t)*bound.generic_value, !type.is_unsigned), type);
     }
 
     std::string generic_value_text(const TypeInfo& type) const
     {
         const int64_t value = *type.generic_value;
+
         if (type.llvm_type->isIntegerTy(1))
             return value ? "true" : "false";
+
         if (auto found = m_types.enums.find(type.enum_name); found != m_types.enums.end())
             for (const auto& [variant, number] : found->second.values)
                 if (number == value)
                     return variant;
+
         return type.is_unsigned ? std::to_string((uint64_t)value) : std::to_string(value);
     }
 
@@ -1977,6 +2212,7 @@ private:
         TypeNode node;
         node.name = id->name;
         static_cast<SourceLocation&>(node) = *id;
+
         return type_id_value(resolve_type(&node));
     }
 
@@ -1990,6 +2226,7 @@ private:
     {
         if (!expression->type)
             return false;
+
         return !expression->operand || (!is_value_name(expression->type->name) && is_type_name(expression->type->name));
     }
 
@@ -2004,6 +2241,7 @@ private:
             TypedValue boxed = evaluate_r_value(expression->operand.get());
             return TypedValue(m_builder.CreateExtractValue(boxed.value, 0), type_id_type());
         }
+
         return type_id_value(static_type);
     }
 
@@ -2011,6 +2249,7 @@ private:
     {
         Function* function = m_builder.GetInsertBlock()->getParent();
         IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
+
         return entry.CreateAlloca(type, nullptr, name);
     }
 
@@ -2026,6 +2265,7 @@ private:
         type_info_global(value.type);
         boxed = m_builder.CreateInsertValue(boxed, m_builder.getInt64(type_id_of(value.type)), 0);
         boxed = m_builder.CreateInsertValue(boxed, slot, 1);
+
         return TypedValue(boxed, TypeInfo(m_types.any_type, false));
     }
 
@@ -2033,27 +2273,34 @@ private:
     {
         char buffer[32];
         snprintf(buffer, sizeof(buffer), "__floof.ti.%016llx", (unsigned long long)id);
+
         return buffer;
     }
 
     StructInfo& builtin_struct(const std::string& name)
     {
         import_indexed(name, DeclarationKind::Struct);
+
         auto found = m_types.structs.find(name);
         if (found == m_types.structs.end())
             error("The builtin type '" + name + "' is missing");
+
         if (found->second.type->isOpaque())
             define_pending_struct(name);
+
         return found->second;
     }
 
     EnumInfo& builtin_enum(const std::string& name)
     {
         import_indexed(name, DeclarationKind::Enum);
+
         auto found = m_types.enums.find(name);
         if (found == m_types.enums.end())
             error("The builtin type '" + name + "' is missing");
+
         define_pending_enum(name);
+
         return found->second;
     }
 
@@ -2072,6 +2319,7 @@ private:
             slot->setUnnamedAddr(GlobalValue::UnnamedAddr::Global);
             slot->setAlignment(Align(1));
         }
+
         return slot;
     }
 
@@ -2079,43 +2327,55 @@ private:
     {
         if (elements.empty())
             return ConstantPointerNull::get(m_builder.getPtrTy());
+
         auto* type = ArrayType::get(element_type, elements.size());
         auto* global = new GlobalVariable(*m_module, type, true, GlobalValue::PrivateLinkage,
             ConstantArray::get(type, elements), ".ti.data");
+
         global->setUnnamedAddr(GlobalValue::UnnamedAddr::Global);
+
         return global;
     }
 
     Constant* struct_constant(const StructInfo& info, const std::vector<std::pair<std::string, Constant*>>& values)
     {
         std::vector<Constant*> elements;
+
         for (unsigned i = 0; i < info.type->getNumElements(); i++)
             elements.push_back(Constant::getNullValue(info.type->getElementType(i)));
+
         for (const auto& [name, value] : values)
             elements[info.field_indices.at(name)] = value;
+
         return ConstantStruct::get(info.type, elements);
     }
 
     Constant* layout_constant(std::vector<std::pair<uint64_t, Constant*>> parts, uint64_t size)
     {
         const DataLayout& data_layout = m_module->getDataLayout();
+
         std::stable_sort(parts.begin(), parts.end(), [](const auto& left, const auto& right) {
             return left.first < right.first;
         });
+
         std::vector<Constant*> elements;
         uint64_t position = 0;
+
         auto pad = [&](uint64_t bytes)
         {
             if (bytes)
                 elements.push_back(ConstantAggregateZero::get(ArrayType::get(m_builder.getInt8Ty(), bytes)));
         };
+
         for (const auto& [offset, value] : parts)
         {
             pad(offset - position);
             elements.push_back(value);
             position = offset + data_layout.getTypeAllocSize(value->getType());
         }
+
         pad(size - position);
+
         return ConstantStruct::getAnon(m_context, elements, true);
     }
 
@@ -2123,8 +2383,10 @@ private:
     {
         if (is_multi_level_pointer(type))
             return peel_pointer_level(type);
+
         if (!type.pointee_type)
             return std::nullopt;
+
         return TypeInfo(type.pointee_type, type.is_unsigned);
     }
 
@@ -2138,17 +2400,22 @@ private:
     {
         if (arguments.empty())
             return name;
+
         std::string text = name + "<";
+
         for (size_t i = 0; i < arguments.size(); i++)
             text += (i ? ", " : "") + reflect_name(arguments[i]);
+
         return text + ">";
     }
 
     std::string reflect_function_name(const FunctionInfo& function)
     {
         std::string text = reflect_name(function.return_type) + " (";
+
         for (size_t i = 0; i < function.parameter_types.size(); i++)
             text += (i ? ", " : "") + reflect_name(function.parameter_types[i]);
+
         return text + ")";
     }
 
@@ -2157,16 +2424,22 @@ private:
         const Type* llvm_type = type.llvm_type;
         if (llvm_type->isVoidTy())
             return "void";
+
         if (llvm_type->isIntegerTy(1))
             return "bool";
+
         if (llvm_type->isIntegerTy(8) && !type.is_unsigned)
             return "char";
+
         if (llvm_type->isIntegerTy())
             return (type.is_unsigned ? "u" : "i") + std::to_string(llvm_type->getIntegerBitWidth());
+
         if (llvm_type->isFloatTy())
             return "f32";
+
         if (llvm_type->isDoubleTy())
             return "f64";
+
         return "";
     }
 
@@ -2174,18 +2447,23 @@ private:
     {
         if (is_any_type(type))
             return "any";
+
         if (const StructInfo* pack = find_pack_info(type))
             return ".." + reflect_name(pack->pack_element);
+
         if (EnumInfo* tagged = tagged_enum_of(type.llvm_type))
             return reflect_generic_name(tagged->short_name, tagged->generic_arguments);
 
         const StructInfo* info = find_struct_info(type.llvm_type);
         if (!info)
             return "?";
+
         if (info->generic_declaration)
             return reflect_generic_name(info->generic_declaration->name, info->generic_arguments);
+
         if (info->declaration)
             return reflect_generic_name(info->declaration->name, info->generic_arguments);
+
         return reflect_generic_name(struct_name_for(type.llvm_type), info->generic_arguments);
     }
 
@@ -2193,22 +2471,27 @@ private:
     {
         if (type.generic_value)
             return generic_value_text(type);
+
         if (!type.enum_name.empty())
             if (auto found = m_types.enums.find(type.enum_name); found != m_types.enums.end())
                 return reflect_generic_name(found->second.short_name, found->second.generic_arguments);
+
         if (const std::string scalar = reflect_scalar_name(type); !scalar.empty())
             return scalar;
 
         const Type* llvm_type = type.llvm_type;
         if (llvm_type->isPointerTy() && type.function_info)
             return reflect_function_name(*type.function_info);
+
         if (llvm_type->isPointerTy())
         {
             const std::optional<TypeInfo> element = pointer_element(type);
             return (element ? reflect_name(*element) : "void") + "*";
         }
+
         if (llvm_type->isArrayTy())
             return reflect_name(array_element(type)) + "[" + std::to_string(llvm_type->getArrayNumElements()) + "]";
+
         return reflect_aggregate_name(type);
     }
 
@@ -2240,6 +2523,7 @@ private:
         Type* field_type = builtin_struct("StructField").type;
 
         std::vector<Constant*> values;
+
         for (const auto& name : info.order)
             values.push_back(reflect_enum_value(value_struct, name, info.values.at(name), {}, field_type));
 
@@ -2272,6 +2556,7 @@ private:
             const std::string name = i < names.size() ? names[i] : "";
             fields.push_back(reflect_field(name, variant.fields[i], payload_offset + layout->getElementOffset((unsigned)i)));
         }
+
         return fields;
     }
 
@@ -2284,6 +2569,7 @@ private:
         const uint64_t tag_offset = layout->getElementOffset(info.tag_index);
 
         std::vector<Constant*> values;
+
         for (size_t i = 0; i < info.order.size(); i++)
         {
             const std::string& name = info.order[i];
@@ -2302,6 +2588,7 @@ private:
     ReflectedKind reflect_function(const FunctionInfo& info)
     {
         std::vector<Constant*> parameters;
+
         for (const auto& parameter : info.parameter_types)
             parameters.push_back(type_info_global(parameter));
 
@@ -2316,10 +2603,12 @@ private:
     {
         std::vector<Constant*> fields;
         bool is_packed = false;
+
         if (info.declaration && has_known_size(info.type))
         {
             const StructLayout* layout = m_module->getDataLayout().getStructLayout(info.type);
             is_packed = has_attribute(info.declaration->attributes, "packed");
+
             for (const auto& field : info.declaration->fields)
             {
                 const uint64_t offset = layout->getElementOffset(info.field_indices.at(field->name));
@@ -2339,6 +2628,7 @@ private:
         std::optional<TypeInfo> element = pointer_element(type);
         if (element)
             return {"Pointer", {type_info_global(*element)}};
+
         return {"Pointer", {ConstantPointerNull::get(m_builder.getPtrTy())}};
     }
 
@@ -2350,23 +2640,31 @@ private:
         Type* llvm_type = type.llvm_type;
         if (llvm_type->isIntegerTy(1))
             return {"Bool", {}};
+
         if (llvm_type->isIntegerTy())
             return {"Integer", {m_builder.getInt1(!type.is_unsigned)}};
+
         if (llvm_type->isFloatingPointTy())
             return {"Float", {}};
+
         if (llvm_type->isPointerTy())
             return type.function_info ? reflect_function(*type.function_info) : reflect_pointer(type);
+
         if (llvm_type->isArrayTy())
             return {"Array", {type_info_global(array_element(type)), m_builder.getInt64(llvm_type->getArrayNumElements())}};
 
         if (is_any_type(type))
             return {"Any", {}};
+
         if (const StructInfo* pack = find_pack_info(type))
             return {"Pack", {type_info_global(pack->pack_element)}};
+
         if (const EnumInfo* tagged = tagged_enum_of(llvm_type))
             return reflect_tagged_enum(*tagged);
+
         if (const StructInfo* info = find_struct_info(llvm_type))
             return reflect_struct(*info);
+
         return {"Void", {}};
     }
 
@@ -2393,6 +2691,7 @@ private:
         {
             return info_layout->getElementOffset(info_struct.field_indices.at(field));
         };
+
         const uint64_t payload_offset = field_offset("kind") + kind_layout->getElementOffset(kind_enum.payload_index);
         const uint64_t tag_offset = field_offset("kind") + kind_layout->getElementOffset(kind_enum.tag_index);
         StructType* payload_type = kind_enum.variants.at(kind.variant).payload;
@@ -2418,13 +2717,16 @@ private:
     {
         auto* global =
             new GlobalVariable(*m_module, initializer->getType(), true, GlobalValue::WeakODRLinkage, initializer, "");
+
         global->setAlignment(m_module->getDataLayout().getABITypeAlign(builtin_struct("TypeInfo").type));
 
         placeholder->replaceAllUsesWith(global);
         placeholder->eraseFromParent();
         global->setName(symbol);
+
         if (!m_module->getTargetTriple().isOSBinFormatMachO())
             global->setComdat(m_module->getOrInsertComdat(symbol));
+
         return global;
     }
 
@@ -2444,6 +2746,7 @@ private:
         GlobalVariable* global = define_type_info(initializer, placeholder, symbol);
         m_reflect.globals[id] = global;
         m_reflect.defined.insert(id);
+
         return global;
     }
 
@@ -2453,6 +2756,7 @@ private:
         if (!lookup)
             lookup = Function::Create(FunctionType::get(m_builder.getPtrTy(), {m_builder.getInt64Ty()}, false),
                 GlobalValue::ExternalLinkage, "__floof.typeinfo", *m_module);
+
         return m_builder.CreateCall(lookup, {id});
     }
 
@@ -2460,22 +2764,28 @@ private:
     {
         if (typeof_names_type(expression))
             return resolve_type(expression->type.get());
+
         auto* inner = dynamic_cast<TypeofExpression*>(expression->operand.get());
         if (!inner || dynamic_cast<TypeinfoExpression*>(inner))
             return std::nullopt;
+
         if (typeof_names_type(inner))
             return resolve_type(inner->type.get());
+
         if (constant)
             return std::nullopt;
+
         TypeInfo type = infer_expression_type(inner->operand.get());
         if (is_any_type(type))
             return std::nullopt;
+
         return type;
     }
 
     TypedValue evaluate_typeinfo(TypeinfoExpression* expression)
     {
         TypeInfo result = type_info_pointer_type();
+
         if (std::optional<TypeInfo> type = static_typeinfo_operand(expression, false))
             return TypedValue(type_info_global(*type), result);
 
@@ -2485,6 +2795,7 @@ private:
         else if (!value.type.llvm_type->isIntegerTy(64))
             error("typeinfo takes a type, a typeid or an any; for the type of a value, write typeinfo(typeof(x))",
                 *expression);
+
         return TypedValue(lookup_type_info(value.value), result);
     }
 
@@ -2497,6 +2808,7 @@ private:
         {
             auto* array_type = ArrayType::get(function_info.pack_element.llvm_type, values.size());
             data = create_entry_alloca(array_type, "pack");
+
             for (size_t i = 0; i < values.size(); i++)
             {
                 TypedValue element = cast_if_needed(values[i], function_info.pack_element, line);
@@ -2507,14 +2819,17 @@ private:
         Value* pack = PoisonValue::get(pack_type.llvm_type);
         pack = m_builder.CreateInsertValue(pack, data, 0);
         pack = m_builder.CreateInsertValue(pack, m_builder.getInt64(values.size()), 1);
+
         return TypedValue(pack, pack_type);
     }
 
     std::string mangle_function_suffix(const FunctionInfo& function) const
     {
         std::string text = "fn";
+
         for (const auto& parameter : function.parameter_types)
             text += "_" + mangle_type_suffix(parameter);
+
         return text + "_r" + mangle_type_suffix(function.return_type);
     }
 
@@ -2532,31 +2847,42 @@ private:
         Type* llvm_type = type.llvm_type;
         if (llvm_type->isPointerTy() && type.function_info)
             return mangle_function_suffix(*type.function_info);
+
         if (llvm_type->isIntegerTy())
             return (type.is_unsigned ? "u" : "i") + std::to_string(llvm_type->getIntegerBitWidth());
+
         if (llvm_type->isFloatTy())
             return "f32";
+
         if (llvm_type->isDoubleTy())
             return "f64";
+
         if (llvm_type->isVoidTy())
             return "void";
+
         if (llvm_type->isPointerTy() && type.pointee_type)
             return "ptr_" + mangle_type_suffix(TypeInfo(type.pointee_type, type.is_unsigned));
+
         if (llvm_type->isPointerTy())
             return "ptr";
+
         if (llvm_type->isArrayTy())
             return "arr" + std::to_string(llvm_type->getArrayNumElements()) + "_" +
                 mangle_type_suffix(TypeInfo(llvm_type->getArrayElementType(), type.is_unsigned));
+
         if (llvm_type->isStructTy())
             return mangle_struct_suffix(llvm_type);
+
         return "t";
     }
 
     std::string mangle_overload_name(const std::string& base_name, const std::vector<TypeInfo>& parameter_types) const
     {
         std::string mangled = base_name;
+
         for (const auto& parameter : parameter_types)
             mangled += "__" + mangle_type_suffix(parameter);
+
         return mangled;
     }
 
@@ -2564,9 +2890,11 @@ private:
     {
         if (left.size() != right.size())
             return false;
+
         for (size_t i = 0; i < left.size(); i++)
             if (left[i] != right[i])
                 return false;
+
         return true;
     }
 
@@ -2578,9 +2906,11 @@ private:
     {
         if (!procedure->is_extern)
             return nullptr;
+
         for (const auto& existing : overloads)
             if (existing.is_extern && signatures_conflict(existing.parameter_types, parameter_types))
                 return &existing;
+
         return nullptr;
     }
 
@@ -2597,6 +2927,7 @@ private:
                     "parameter list; overloads must differ in parameter types",
                     *procedure
                 );
+
         for (const auto& existing : overloads)
             if (existing.is_extern || procedure->is_extern)
                 error("Extern function '" + procedure->name + "' cannot be overloaded", *procedure);
@@ -2617,14 +2948,17 @@ private:
         Function* existing = procedure->is_extern ? m_module->getFunction(symbol_name) : nullptr;
         if (!existing)
             return Function::Create(type, linkage, symbol_name, m_module.get());
+
         if (existing->getFunctionType() != type)
             error("Extern function '" + procedure->name + "' is declared elsewhere with a different signature", *procedure);
+
         return existing;
     }
 
     static void name_function_arguments(Function* function, const ProcedureDeclaration* procedure)
     {
         unsigned index = 0;
+
         for (auto& argument : function->args())
             argument.setName(procedure->parameters[index++].name);
     }
@@ -2635,6 +2969,7 @@ private:
         std::vector<Type*> parameter_llvm_types;
         std::vector<TypeInfo> parameter_types;
         std::vector<ExpressionNode*> default_values;
+
         for (const auto& parameter : procedure->parameters)
         {
             TypeInfo parameter_type = resolve_parameter_type(parameter);
@@ -2642,15 +2977,18 @@ private:
             parameter_types.push_back(parameter_type);
             default_values.push_back(parameter.default_value.get());
         }
+
         TypeInfo return_type = resolve_return_type(procedure->return_type.get());
 
         auto& overloads = m_functions.overloads[qualify_name(procedure->module_scope, procedure->name)];
         if (const FunctionInfo* existing = find_matching_extern(overloads, procedure, parameter_types))
             return *existing;
+
         reject_conflicting_overload(overloads, procedure, parameter_types);
 
         auto* function_type = FunctionType::get(return_type.llvm_type, parameter_llvm_types, procedure->is_variadic_call);
         std::shared_ptr<cabi::FunctionAbi> abi;
+
         if (procedure->is_c_abi)
         {
             abi = std::make_shared<cabi::FunctionAbi>(lower_extern_signature(procedure, return_type, parameter_types));
@@ -2659,6 +2997,7 @@ private:
 
         Function* function = create_function(procedure, function_type, linkage, parameter_types);
         apply_procedure_attributes(function, procedure, return_type.llvm_type);
+
         if (abi)
             apply_abi_attributes(function, *abi);
         else
@@ -2668,11 +3007,13 @@ private:
             function, parameter_types, return_type, procedure->is_variadic_call, std::move(default_values), procedure->name,
             procedure->is_extern
         );
+
         info.abi = abi;
         info.module_scope = procedure->module_scope;
         info.declaration = procedure;
         set_pack_info(info, procedure);
         overloads.push_back(info);
+
         return info;
     }
 
@@ -2680,16 +3021,22 @@ private:
     {
         if (name == "stdcall")
             return CallingConv::X86_StdCall;
+
         if (name == "fastcall")
             return CallingConv::X86_FastCall;
+
         if (name == "vectorcall")
             return CallingConv::X86_VectorCall;
+
         if (name == "thiscall")
             return CallingConv::X86_ThisCall;
+
         if (name == "win64")
             return CallingConv::Win64;
+
         if (name == "sysv")
             return CallingConv::X86_64_SysV;
+
         return CallingConv::C;
     }
 
@@ -2698,6 +3045,7 @@ private:
         const AttributeNode* convention = find_attribute(procedure->attributes, "callconv");
         if (!convention || !m_module->getTargetTriple().isX86())
             return CallingConv::C;
+
         return resolve_call_convention(convention->arguments[0].value);
     }
 
@@ -2711,6 +3059,7 @@ private:
         cabi::Flavor flavor = cabi::flavor_for(triple, procedure_call_convention(procedure));
 
         std::vector<cabi::ParameterType> parameters;
+
         for (const auto& parameter : parameter_types)
             parameters.push_back({parameter.llvm_type, parameter.is_unsigned});
 
@@ -2728,6 +3077,7 @@ private:
     {
         if (extension == cabi::Extension::ZExtension)
             builder.addAttribute(llvm::Attribute::ZExt);
+
         if (extension == cabi::Extension::SExtension)
             builder.addAttribute(llvm::Attribute::SExt);
     }
@@ -2736,6 +3086,7 @@ private:
     {
         AttrBuilder builder(m_context);
         add_extension_attribute(builder, return_value.extension);
+
         return builder.hasAttributes() ? attributes.addRetAttributes(m_context, builder) : attributes;
     }
 
@@ -2745,19 +3096,23 @@ private:
         builder.addStructRetAttr(return_value.type);
         builder.addAttribute(llvm::Attribute::NoAlias);
         builder.addAlignmentAttr(Align(return_value.align));
+
         return builder;
     }
 
     AttrBuilder parameter_attributes(const cabi::ArgumentInfo& parameter)
     {
         AttrBuilder builder(m_context);
+
         if (parameter.kind == cabi::ArgumentKind::Direct)
             add_extension_attribute(builder, parameter.extension);
+
         if (parameter.kind == cabi::ArgumentKind::Indirect && parameter.by_value)
         {
             builder.addByValAttr(parameter.type);
             builder.addAlignmentAttr(Align(parameter.align));
         }
+
         return builder;
     }
 
@@ -2765,9 +3120,11 @@ private:
     {
         if (parameter.kind == cabi::ArgumentKind::Ignore)
             return 0;
+
         if (parameter.kind == cabi::ArgumentKind::Coerce)
             if (auto* struct_type = dyn_cast<StructType>(parameter.coerce_type))
                 return struct_type->getNumElements();
+
         return 1;
     }
 
@@ -2775,6 +3132,7 @@ private:
     {
         llvm::AttributeList attributes = add_return_attributes(abi.return_value, base);
         unsigned argument_number = 0;
+
         if (abi.return_value.kind == cabi::ArgumentKind::Indirect)
         {
             const AttrBuilder builder = struct_return_attributes(abi.return_value);
@@ -2786,8 +3144,10 @@ private:
             const AttrBuilder builder = parameter_attributes(parameter);
             if (builder.hasAttributes())
                 attributes = attributes.addParamAttributes(m_context, argument_number, builder);
+
             argument_number += lowered_argument_count(parameter);
         }
+
         return attributes;
     }
 
@@ -2802,6 +3162,7 @@ private:
         Type* slot_type = data_layout.getTypeAllocSize(coerce_type) > data_layout.getTypeAllocSize(type) ? coerce_type : type;
         auto* slot = cast<AllocaInst>(create_entry_alloca(slot_type, name));
         slot->setAlignment(std::max(data_layout.getABITypeAlign(type), data_layout.getABITypeAlign(coerce_type)));
+
         return slot;
     }
 
@@ -2811,6 +3172,7 @@ private:
         {
             if (procedure->is_extern)
                 error("'@inline' cannot be applied to extern function '" + procedure->name + "'", *procedure);
+
             function->addFnAttr(llvm::Attribute::AlwaysInline);
         }
 
@@ -2818,6 +3180,7 @@ private:
         {
             if (!return_type->isVoidTy())
                 error("'@noreturn' function '" + procedure->name + "' must not have a return type", *procedure);
+
             function->addFnAttr(llvm::Attribute::NoReturn);
         }
 
@@ -2833,6 +3196,7 @@ private:
         auto* copy = cast<AllocaInst>(create_entry_alloca(parameter.type, "arg.copy"));
         copy->setAlignment(Align(parameter.align));
         m_builder.CreateStore(argument, copy);
+
         return copy;
     }
 
@@ -2847,6 +3211,7 @@ private:
             lowered.push_back(m_builder.CreateLoad(parameter.coerce_type, slot));
             return;
         }
+
         for (unsigned i = 0; i < struct_type->getNumElements(); i++)
         {
             Value* part = m_builder.CreateStructGEP(struct_type, slot, i);
@@ -2882,6 +3247,7 @@ private:
             {
                 AllocaInst* slot = create_coerce_slot(return_value.type, return_value.coerce_type, "ret.coerce");
                 m_builder.CreateStore(call, slot);
+
                 return m_builder.CreateLoad(return_value.type, slot);
             }
             case cabi::ArgumentKind::Ignore:
@@ -2896,8 +3262,10 @@ private:
         CallInst* call = m_builder.CreateCall(function->getFunctionType(), function, arguments);
         call->setCallingConv(function->getCallingConv());
         call->setAttributes(function->getAttributes());
+
         if (function->doesNotReturn())
             call->setDoesNotReturn();
+
         return call;
     }
 
@@ -2909,6 +3277,7 @@ private:
 
         std::vector<Value*> lowered;
         AllocaInst* struct_return_slot = nullptr;
+
         if (abi->return_value.kind == cabi::ArgumentKind::Indirect)
         {
             struct_return_slot = cast<AllocaInst>(create_entry_alloca(abi->return_value.type, "sret.tmp"));
@@ -2925,6 +3294,7 @@ private:
         }
 
         CallInst* call = create_matching_call(info.function, lowered);
+
         return raise_return_value(abi->return_value, call, struct_return_slot);
     }
 
@@ -2943,10 +3313,12 @@ private:
     {
         if (!node)
             return TypeInfo(Type::getVoidTy(m_context), false);
+
         TypeInfo type = resolve_type(node);
         if (type.llvm_type->isArrayTy())
             throw make_error("Functions cannot return arrays", *node)
                 .with_help("return a struct that holds the array, or write into a pointer parameter");
+
         return type;
     }
 
@@ -2969,6 +3341,7 @@ private:
         Type* parameter = parameter_type.llvm_type;
 
         bool a_numeric = argument->isIntegerTy() || argument->isFloatingPointTy();
+
         bool p_numeric = parameter->isIntegerTy() || parameter->isFloatingPointTy();
         if (a_numeric && p_numeric)
             return 1;
@@ -2996,9 +3369,11 @@ private:
         if (expected_type && expected_type->function_info)
         {
             const FunctionInfo& wanted = *expected_type->function_info;
+
             for (const auto& candidate : candidates)
                 if (signatures_conflict(candidate.parameter_types, wanted.parameter_types))
                     return &candidate;
+
             error("No overload of '" + name + "' matches the expected function type", line);
         }
 
@@ -3012,6 +3387,7 @@ private:
         size_t positional = spread_index >= 0 ? (size_t)spread_index : argument_types.size();
 
         size_t min_required = fixed_count;
+
         for (size_t i = 0; i < fixed_count && i < candidate.default_values.size(); i++)
             if (candidate.default_values[i])
             {
@@ -3025,23 +3401,29 @@ private:
         bool arity_ok = (candidate.is_variadic || candidate.has_pack)
             ? positional >= min_required
             : (positional >= min_required && positional <= fixed_count);
+
         if (!arity_ok)
             return -1;
 
         int total_score = 0;
+
         for (size_t i = 0; i < positional; i++)
         {
             if (i >= fixed_count && !candidate.has_pack)
                 break;
+
             int argument_score =
                 score_argument_match(argument_types[i], i < fixed_count ? candidate.parameter_types[i] : candidate.pack_element);
+
             if (argument_score < 0)
                 return -1;
+
             total_score += argument_score;
         }
 
         if (spread_index >= 0 && argument_types[spread_index] != candidate.parameter_types.back())
             return -1;
+
         return total_score;
     }
 
@@ -3049,28 +3431,39 @@ private:
     {
         const ProcedureDeclaration* declaration =
             candidate.generic_declaration ? candidate.generic_declaration : candidate.info.declaration;
+
         std::string out = name;
+
         if (candidate.generic_declaration)
         {
             out += "<";
+
             for (size_t i = 0; i < declaration->generic_parameters.size(); i++)
                 out += (i ? ", " : "") +
                     (declaration->generic_value_types[i] ? type_node_text(declaration->generic_value_types[i].get()) + " " : "") +
                     declaration->generic_parameters[i];
+
             out += ">";
         }
+
         out += "(";
+
         for (size_t i = 0; i < candidate.info.parameter_types.size(); i++)
         {
             out += i ? ", " : "";
+
             if (candidate.info.has_pack && i + 1 == candidate.info.parameter_types.size())
                 out += "..";
+
             out += type_display_name(candidate.info.parameter_types[i]);
+
             if (declaration && i < declaration->parameters.size())
                 out += " " + declaration->parameters[i].name;
         }
+
         if (candidate.info.is_variadic)
             out += candidate.info.parameter_types.empty() ? "..." : ", ...";
+
         return out + ")";
     }
 
@@ -3086,6 +3479,7 @@ private:
     )
     {
         ScopeGuard guard(*this, procedure->module_scope);
+
         std::vector<TypeInfo> type_arguments;
         if (!infer_type_arguments(procedure, argument_types, spread_index, type_arguments))
             return false;
@@ -3094,11 +3488,14 @@ private:
             procedure->name, procedure->generic_parameters, procedure->generic_value_types, procedure->module_scope,
             type_arguments
         );
+
         if (!mismatch.empty())
             return false;
+
         const std::string violation = check_generic_constraints(
             procedure->name, procedure->generic_parameters, procedure->generic_constraints, type_arguments
         );
+
         return violation.empty();
     }
 
@@ -3112,9 +3509,11 @@ private:
         for (const auto& candidate : candidates)
             if (score_candidate(candidate.info, argument_types, spread_index) >= 0)
                 return true;
+
         for (const ProcedureDeclaration* procedure : templates)
             if (accepts_template(procedure, argument_types, spread_index))
                 return true;
+
         return false;
     }
 
@@ -3130,8 +3529,10 @@ private:
             else if (value->isStructTy())
                 name = struct_name_for(value);
         }
+
         name = name.substr(0, name.find('<'));
         const size_t dot = name.rfind('.');
+
         return dot == std::string::npos ? std::string() : name.substr(0, dot);
     }
 
@@ -3144,10 +3545,13 @@ private:
     {
         const std::string plain = name.substr(name.rfind('.') + 1);
         std::set<std::string> modules = {m_unit_scope->path};
+
         for (const auto& module : m_unit_scope->all_usings())
             modules.insert(module);
+
         for (const auto& type : argument_types)
             modules.insert(module_of_type(type));
+
         modules.erase(m_module_scope->path);
 
         for (const auto& module : modules)
@@ -3157,9 +3561,11 @@ private:
                 for (const auto& entry : found->second)
                     if (entry.kind == DeclarationKind::Procedure && entry.is_pub)
                         import_declaration(entry);
+
             if (auto found = m_functions.overloads.find(key); found != m_functions.overloads.end())
                 for (const auto& function : found->second)
                     candidates.push_back({function});
+
             if (auto found = m_generics.procedures.find(key); found != m_generics.procedures.end())
                 templates.insert(templates.end(), found->second.begin(), found->second.end());
         }
@@ -3181,23 +3587,29 @@ private:
     {
         if (candidate.generic_declaration)
             return *candidate.generic_declaration;
+
         if (candidate.info.declaration)
             return *candidate.info.declaration;
+
         return {};
     }
 
     diag::Error no_overload_error(const OverloadSearch& search, const std::string& message)
     {
         std::string called;
+
         for (const auto& type : search.argument_types)
             called += (called.empty() ? "" : ", ") + type_display_name(type);
 
         auto error = make_error(message, search.line);
         error.with_label("called with (" + called + ")");
+
         for (const auto& note : search.constraint_notes)
             error.with_note(note);
+
         for (const auto& candidate : search.candidates)
             error.with_note("candidate: " + signature_of(search.callee->name, candidate), candidate_location(candidate));
+
         return error;
     }
 
@@ -3231,8 +3643,10 @@ private:
         std::string failure = coerce_generic_arguments(
             name, declaration->generic_parameters, declaration->generic_value_types, declaration->module_scope, type_arguments
         );
+
         if (!failure.empty())
             return failure;
+
         return check_generic_constraints(
             name, declaration->generic_parameters, declaration->generic_constraints, type_arguments
         );
@@ -3250,6 +3664,7 @@ private:
             const bool is_applicable = has_explicit_arguments
                 ? explicit_arguments.size() == declaration->generic_parameters.size()
                 : infer_type_arguments(declaration, search.argument_types, search.spread_index, type_arguments);
+
             if (!is_applicable)
                 continue;
 
@@ -3269,14 +3684,17 @@ private:
     {
         const std::string& name = search.callee->name;
         const size_t explicit_count = search.callee->generic_arguments.size();
+
         if (!search.constraint_notes.empty())
             throw no_overload_error(search, "No overload of '" + name + "' accepts these type arguments");
+
         if (explicit_count > 0)
             error(
                 "No overload of generic function '" + name + "' takes " + std::to_string(explicit_count) +
                 " generic argument(s)",
                 search.line
             );
+
         throw make_error("Cannot infer type arguments for generic function '" + name + "'", search.line)
             .with_help("specify them explicitly, e.g. '" + name + "<i32>(...)'");
     }
@@ -3284,6 +3702,7 @@ private:
     const OverloadCandidate& pick_best_candidate(const OverloadSearch& search)
     {
         const std::string& name = search.callee->name;
+
         const bool is_only_choice = search.candidates.size() == 1 && search.constraint_notes.empty();
         if (is_only_choice)
             return search.candidates[0];
@@ -3291,6 +3710,7 @@ private:
         const OverloadCandidate* best = nullptr;
         int best_score = std::numeric_limits<int>::max();
         bool is_ambiguous = false;
+
         for (const auto& candidate : search.candidates)
         {
             int score = score_candidate(candidate.info, search.argument_types, search.spread_index);
@@ -3300,8 +3720,10 @@ private:
             score = score * 2 + (candidate.generic_declaration ? 1 : 0);
             if (score == best_score)
                 is_ambiguous = true;
+
             if (score >= best_score)
                 continue;
+
             best_score = score;
             best = &candidate;
             is_ambiguous = false;
@@ -3309,9 +3731,11 @@ private:
 
         if (!best)
             throw no_overload_error(search, "No matching overload for function '" + name + "' with the given argument types");
+
         if (is_ambiguous)
             throw no_overload_error(search, "Ambiguous call to overloaded function '" + name + "'")
                 .with_help("cast the arguments to the exact parameter types to pick one");
+
         return *best;
     }
 
@@ -3324,14 +3748,17 @@ private:
     {
         OverloadSearch search{callee, argument_types, spread_index, line};
         collect_overloads(search);
+
         if (!search.templates.empty())
             add_template_candidates(search);
+
         if (search.candidates.empty())
             fail_without_candidates(search);
 
         const OverloadCandidate& best = pick_best_candidate(search);
         if (best.generic_declaration)
             return instantiate_generic_procedure(best.generic_declaration, best.type_arguments);
+
         return best.info;
     }
 
@@ -3340,15 +3767,19 @@ private:
         Function* function = info.function;
         if (function->getCallingConv() != CallingConv::C)
             error("Function '" + info.source_name + "' has a '@callconv' and cannot be used as a function value", line);
+
         if (info.abi && info.abi->changes_type)
             error("Extern function '" + info.source_name + "' passes or returns a struct by value and cannot be "
                 "used as a function value; wrap it in a Floof function instead", line);
+
         if (expected_type && expected_type->function_info)
         {
             TypeInfo type = *expected_type;
             type.function_info->function = function;
+
             return TypedValue(function, type);
         }
+
         return TypedValue(
             function,
             TypeInfo(
@@ -3364,8 +3795,10 @@ private:
     std::string mangle_type_arguments(const std::vector<TypeInfo>& type_arguments) const
     {
         std::string mangled;
+
         for (size_t i = 0; i < type_arguments.size(); i++)
             mangled += (i ? "," : "") + mangle_type_suffix(type_arguments[i]);
+
         return mangled;
     }
 
@@ -3375,20 +3808,24 @@ private:
     ) const
     {
         std::unordered_map<std::string, TypeInfo> bindings;
+
         for (size_t i = 0; i < parameters.size(); i++)
         {
             TypeInfo bound = type_arguments[i];
             bound.is_const = false;
             bindings[parameters[i]] = bound;
         }
+
         return bindings;
     }
 
     std::vector<TypeInfo> resolve_generic_arguments(const std::vector<std::unique_ptr<TypeNode>>& argument_nodes)
     {
         std::vector<TypeInfo> arguments;
+
         for (const auto& argument : argument_nodes)
             arguments.push_back(resolve_generic_argument(argument.get()));
+
         return arguments;
     }
 
@@ -3396,10 +3833,13 @@ private:
     {
         if (!argument->value)
             return false;
+
         if (argument->name.empty() || generic_value_binding(argument->name))
             return true;
+
         if (is_type_name(argument->name))
             return false;
+
         return is_value_name(argument->name) || argument->name.find('.') != std::string::npos;
     }
 
@@ -3412,9 +3852,11 @@ private:
         auto* constant = dyn_cast<ConstantInt>(value.value);
         if (!constant || constant->getBitWidth() > 64)
             error("A generic value must be an integer, bool or enum constant", *argument);
+
         TypeInfo out = value.type;
         out.is_const = false;
         out.generic_value = value.type.is_unsigned ? (int64_t)constant->getZExtValue() : constant->getSExtValue();
+
         return out;
     }
 
@@ -3424,6 +3866,7 @@ private:
         const unsigned bits = target.llvm_type->getIntegerBitWidth();
         const __int128 max = target.is_unsigned ? ((__int128)1 << bits) - 1 : ((__int128)1 << (bits - 1)) - 1;
         const __int128 min = target.is_unsigned ? 0 : -((__int128)1 << (bits - 1));
+
         return number >= min && number <= max;
     }
 
@@ -3433,6 +3876,7 @@ private:
         auto saved_bindings = std::move(m_generics.type_bindings);
         m_generics.type_bindings.clear();
         TypeInfo type;
+
         try
         {
             type = resolve_type(const_cast<TypeNode*>(node));
@@ -3442,13 +3886,17 @@ private:
             m_generics.type_bindings = std::move(saved_bindings);
             throw;
         }
+
         m_generics.type_bindings = std::move(saved_bindings);
+
         if (!type.llvm_type->isIntegerTy() || type.function_info || node->pointer_depth > 0)
             error(
                 "Value parameter '" + parameter + "' must be an integer, bool or enum, not '" + type_display_name(type) + "'",
                 *node
             );
+
         type.is_const = false;
+
         return type;
     }
 
@@ -3463,36 +3911,43 @@ private:
         for (size_t i = 0; i < parameters.size() && i < arguments.size(); i++)
         {
             TypeInfo& argument = arguments[i];
+
             if (!value_types[i])
             {
                 if (argument.generic_value)
                     return "'" + name + "' expects a type for " + parameters[i] + ", got the value " +
                         generic_value_text(argument);
+
                 continue;
             }
 
             TypeInfo parameter = resolve_value_parameter_type(parameters[i], value_types[i].get(), module_scope);
             const std::string parameter_type = type_node_text(value_types[i].get());
             const std::string parameter_text = parameter_type + " " + parameters[i];
+
             if (!argument.generic_value)
                 return "'" + name + "' expects a value for " + parameter_text + ", got the type " + type_display_name(argument);
 
             const bool parameter_bool = parameter.llvm_type->isIntegerTy(1);
             const bool argument_bool = argument.llvm_type->isIntegerTy(1);
             bool matches = !argument_bool && argument.enum_name.empty();
+
             if (parameter_bool)
                 matches = argument_bool;
             else if (!parameter.enum_name.empty())
                 matches = argument.enum_name == parameter.enum_name;
+
             if (!matches)
             {
                 TypeInfo argument_type = argument;
                 argument_type.generic_value.reset();
                 std::string argument_text =
                     argument.enum_name.empty() ? type_display_name(argument_type) : strip_own_module(argument.enum_name);
+
                 return "'" + name + "' expects " + parameter_text + ", got " + generic_value_text(argument) + " of type " +
                     argument_text;
             }
+
             if (!parameter_bool && parameter.enum_name.empty() && !generic_value_fits(argument, parameter))
                 return "'" + name + "' expects " + parameter_text + ", but " + generic_value_text(argument) +
                     " does not fit in " + parameter_type;
@@ -3500,6 +3955,7 @@ private:
             parameter.generic_value = argument.generic_value;
             argument = parameter;
         }
+
         return "";
     }
 
@@ -3523,6 +3979,7 @@ private:
         const std::string mismatch = coerce_generic_arguments(
             name, declaration->generic_parameters, declaration->generic_value_types, declaration->module_scope, type_arguments
         );
+
         if (!mismatch.empty())
             error(mismatch, line);
 
@@ -3537,6 +3994,7 @@ private:
                 name, declaration->generic_parameters, declaration->generic_constraints, type_arguments
             );
         }
+
         if (!failure.empty())
             error(failure, line);
 
@@ -3549,6 +4007,7 @@ private:
         info.generic_arguments = type_arguments;
 
         m_generics.type_bindings = std::move(saved_bindings);
+
         return instance_name;
     }
 
@@ -3572,6 +4031,7 @@ private:
         const std::string mismatch = coerce_generic_arguments(
             name, declaration->generic_parameters, declaration->generic_value_types, declaration->module_scope, type_arguments
         );
+
         if (!mismatch.empty())
             error(mismatch, line);
 
@@ -3586,6 +4046,7 @@ private:
                 name, declaration->generic_parameters, declaration->generic_constraints, type_arguments
             );
         }
+
         if (!failure.empty())
             error(failure, line);
 
@@ -3597,6 +4058,7 @@ private:
         EnumInfo& info = m_types.enums[instance_name];
         info.generic_declaration = declaration;
         info.generic_arguments = type_arguments;
+
         return instance_name;
     }
 
@@ -3604,37 +4066,50 @@ private:
     {
         if (type.generic_value)
             return generic_value_text(type);
+
         Type* llvm_type = type.llvm_type;
         if (llvm_type->isStructTy())
             return struct_name_for(llvm_type);
+
         if (llvm_type->isIntegerTy(1))
             return "bool";
+
         if (llvm_type->isPointerTy() && type.function_info)
         {
             const FunctionInfo& function = *type.function_info;
             std::string out = raw_type_name(function.return_type) + " (";
+
             for (size_t i = 0; i < function.parameter_types.size(); i++)
                 out += (i ? ", " : "") + raw_type_name(function.parameter_types[i]);
+
             if (function.is_variadic)
                 out += function.parameter_types.empty() ? "..." : ", ...";
+
             return out + ")";
         }
+
         if (llvm_type->isPointerTy() && type.pointee_type)
         {
             std::string base =
                 type.pointee_type->isIntegerTy(8) ? "char" : raw_type_name(TypeInfo(type.pointee_type, type.is_unsigned));
+
             size_t depth = std::max<size_t>(1, type.pointer_const.size());
+
             return (type.base_const ? "const " : "") + base + std::string(depth, '*');
         }
+
         if (llvm_type->isPointerTy())
             return "void*";
+
         if (llvm_type->isArrayTy())
         {
             TypeInfo element = type;
             element.llvm_type = llvm_type->getArrayElementType();
             element.is_const = false;
+
             return raw_type_name(element) + "[" + std::to_string(llvm_type->getArrayNumElements()) + "]";
         }
+
         return mangle_type_suffix(type);
     }
 
@@ -3659,20 +4134,27 @@ private:
     {
         if (node->is_function_type)
             return "function type";
+
         if (node->name.empty())
             return "value";
 
         std::string text = (node->is_const ? "const " : "") + node->name;
+
         if (!node->generic_arguments.empty())
         {
             text += "<";
+
             for (size_t i = 0; i < node->generic_arguments.size(); i++)
                 text += (i ? ", " : "") + type_node_text(node->generic_arguments[i].get());
+
             text += ">";
         }
+
         text += std::string(node->pointer_depth, '*');
+
         for (int dimension : node->array_dimensions)
             text += dimension_text(dimension);
+
         return text;
     }
 
@@ -3680,8 +4162,10 @@ private:
     {
         if (dimension == INFERRED_DIMENSION)
             return "[]";
+
         if (dimension == EXPRESSION_DIMENSION)
             return "[size]";
+
         return "[" + std::to_string(dimension) + "]";
     }
 
@@ -3698,16 +4182,22 @@ private:
 
             if (group == "integer")
                 return integer;
+
             if (group == "signed")
                 return integer && !argument.is_unsigned;
+
             if (group == "unsigned")
                 return integer && argument.is_unsigned;
+
             if (group == "float")
                 return type->isFloatingPointTy();
+
             if (group == "numeric")
                 return integer || type->isFloatingPointTy();
+
             if (group == "pointer")
                 return type->isPointerTy();
+
             error("Unknown type or constraint '" + group + "' (constraint groups are integer, signed, "
                 "unsigned, float, numeric and pointer)", *option);
         }
@@ -3734,6 +4224,7 @@ private:
 
             bool satisfied = false;
             std::string allowed;
+
             for (const auto& option : constraint)
             {
                 satisfied = satisfied || matches_constraint_option(option.get(), type_arguments[i]);
@@ -3746,6 +4237,7 @@ private:
         }
 
         m_generics.type_bindings = std::move(saved_bindings);
+
         return failure;
     }
 
@@ -3759,9 +4251,12 @@ private:
     {
         if (!initializer->type_name.empty())
             return {};
+
         if (!expected_type || !expected_type->llvm_type->isStructTy() || !find_struct_info(expected_type->llvm_type))
             error("Cannot tell which struct '{ ... }' is here; write its type, e.g. 'Foo{ ... }'", *initializer);
+
         initializer->type_name = struct_name_for(expected_type->llvm_type);
+
         return {initializer};
     }
 
@@ -3776,11 +4271,14 @@ private:
         auto* initializer = dynamic_cast<StructInitializer*>(node);
         if (!initializer || !initializer->type_name.empty() || !initializer->type_arguments.empty())
             return nullptr;
+
         if (expected_type && !expected_type->llvm_type->isArrayTy())
             return nullptr;
+
         for (const FieldInitializer& field : initializer->fields)
             if (!field.name.empty())
                 return nullptr;
+
         return initializer;
     }
 
@@ -3800,6 +4298,7 @@ private:
         if (AliasDeclaration** alias = find_symbol(m_types.aliases, initializer->type_name))
         {
             ScopeGuard guard(*this, (*alias)->module_scope);
+
             TypeInfo aliased = resolve_type((*alias)->target.get());
             if (aliased.llvm_type->isStructTy())
                 return struct_name_for(aliased.llvm_type);
@@ -3814,13 +4313,16 @@ private:
         {
             const EnumInfo* info = tagged_enum_of(argument.llvm_type);
             const EnumDeclaration* declaration = *find_symbol(m_generics.enums, parameter.name);
+
             return info && info->generic_declaration == declaration ? &info->generic_arguments : nullptr;
         }
 
         const StructInfo* info = argument.llvm_type->isStructTy() ? find_struct_info(argument.llvm_type) : nullptr;
         if (!info || !info->generic_declaration)
             return nullptr;
+
         const StructDeclaration** declaration = find_symbol(m_generics.structs, parameter.name);
+
         return declaration && *declaration == info->generic_declaration ? &info->generic_arguments : nullptr;
     }
 
@@ -3838,6 +4340,7 @@ private:
         for (size_t i = 0; i < arguments->size(); i++)
             if (!unify_type_parameter(parameter.generic_arguments[i].get(), (*arguments)[i], type_parameters, inferred))
                 return false;
+
         return true;
     }
 
@@ -3850,6 +4353,7 @@ private:
     {
         if (inferred == argument)
             return true;
+
         if (inferred.generic_value || argument.generic_value)
             return false;
 
@@ -3862,8 +4366,10 @@ private:
         const bool are_pointers = inferred.llvm_type->isPointerTy() && argument.llvm_type->isPointerTy();
         if (!are_pointers || inferred.pointee_type != argument.pointee_type)
             return false;
+
         if (inferred.pointer_const.empty())
             inferred = argument;
+
         return true;
     }
 
@@ -3881,15 +4387,19 @@ private:
         {
             if (!argument.llvm_type->isPointerTy() || !argument.pointee_type)
                 return true;
+
             argument = TypeInfo(argument.pointee_type, argument.is_unsigned);
         }
+
         if (!parameter->generic_arguments.empty())
             return unify_generic_arguments(*parameter, argument, type_parameters, inferred);
+
         if (std::find(type_parameters.begin(), type_parameters.end(), parameter->name) == type_parameters.end())
             return true;
 
         argument.is_const = false;
         auto [found, is_first_use] = inferred.emplace(parameter->name, argument);
+
         return is_first_use || merge_inferred_type(found->second, argument);
     }
 
@@ -3915,12 +4425,14 @@ private:
         if (has_pack)
         {
             const TypeNode* element_node = procedure->parameters.back().type.get();
+
             if (spread_index >= 0)
             {
                 const StructInfo* pack = find_pack_info(argument_types[spread_index]);
                 if (!pack || !unify_type_parameter(element_node, pack->pack_element, procedure->generic_parameters, inferred))
                     return false;
             }
+
             for (size_t i = fixed_count; i < positional; i++)
                 if (!unify_type_parameter(element_node, argument_types[i], procedure->generic_parameters, inferred))
                     return false;
@@ -3931,8 +4443,10 @@ private:
             auto found = inferred.find(name);
             if (found == inferred.end())
                 return false;
+
             out_type_arguments.push_back(found->second);
         }
+
         return true;
     }
 
@@ -3947,15 +4461,18 @@ private:
         info.source_name = procedure->name;
         info.module_scope = procedure->module_scope;
         info.declaration = procedure;
+
         for (const auto& parameter : procedure->parameters)
         {
             info.parameter_types.push_back(resolve_parameter_type(parameter));
             info.default_values.push_back(parameter.default_value.get());
         }
+
         info.return_type = resolve_return_type(procedure->return_type.get());
         set_pack_info(info, procedure);
 
         m_generics.type_bindings = std::move(saved_bindings);
+
         return info;
     }
 
@@ -3971,6 +4488,7 @@ private:
         FunctionInfo info = resolve_generic_signature(procedure, type_arguments);
 
         std::vector<Type*> parameter_llvm_types;
+
         for (const auto& parameter : info.parameter_types)
             parameter_llvm_types.push_back(parameter.llvm_type);
 
@@ -3978,15 +4496,18 @@ private:
         std::string symbol_name = mangle_overload_name(
             qualify_name(procedure->module_scope, procedure->name) + "<" + argument_key + ">", info.parameter_types
         );
+
         info.function = Function::Create(function_type, Function::InternalLinkage, symbol_name, m_module.get());
         apply_procedure_attributes(info.function, procedure, info.return_type.llvm_type);
 
         unsigned index = 0;
+
         for (auto& argument : info.function->args())
             argument.setName(procedure->parameters[index++].name);
 
         m_generics.instances.emplace(key, info);
         m_generics.pending_instances.push_back({procedure, type_arguments, info});
+
         return info;
     }
 
@@ -3998,7 +4519,9 @@ private:
     {
         if (!expected_type || !expected_type->function_info)
             return true;
+
         const FunctionInfo signature = resolve_generic_signature(procedure, type_arguments);
+
         return signatures_conflict(signature.parameter_types, expected_type->function_info->parameter_types);
     }
 
@@ -4015,6 +4538,7 @@ private:
                 id->name, procedure->generic_parameters, procedure->generic_constraints, type_arguments
             );
         }
+
         if (!failure.empty())
             error(failure, *id);
     }
@@ -4029,14 +4553,17 @@ private:
         const std::vector<TypeInfo> explicit_arguments = resolve_generic_arguments(id->generic_arguments);
         std::vector<TypeInfo> type_arguments;
         const ProcedureDeclaration* chosen = nullptr;
+
         for (const ProcedureDeclaration* procedure : templates)
         {
             if (procedure->generic_parameters.size() != explicit_arguments.size())
                 continue;
+
             std::vector<TypeInfo> coerced = explicit_arguments;
             const std::string mismatch = coerce_generic_arguments(
                 id->name, procedure->generic_parameters, procedure->generic_value_types, procedure->module_scope, coerced
             );
+
             if (!mismatch.empty() || !matches_expected_signature(procedure, coerced, expected_type))
                 continue;
 
@@ -4046,13 +4573,16 @@ private:
                     "which overload to use as a value",
                     *id
                 );
+
             chosen = procedure;
             type_arguments = std::move(coerced);
         }
 
         if (!chosen)
             error("No overload of generic function '" + id->name + "' matches the given type arguments", *id);
+
         require_generic_constraints(id, chosen, type_arguments);
+
         return instantiate_generic_procedure(chosen, type_arguments);
     }
 
@@ -4064,6 +4594,7 @@ private:
             m_generics.pending_instances.pop_back();
 
             m_generics.type_bindings = bind_type_parameters(instance.declaration->generic_parameters, instance.type_arguments);
+
             try
             {
                 define_function_body(instance.declaration, instance.info);
@@ -4071,11 +4602,14 @@ private:
             catch (diag::Error& error)
             {
                 std::string arguments;
+
                 for (size_t i = 0; i < instance.type_arguments.size(); i++)
                     arguments += (i ? ", " : "") + type_display_name(instance.type_arguments[i]);
+
                 error.with_note("while instantiating '" + instance.declaration->name + "<" + arguments + ">'");
                 throw;
             }
+
             m_generics.type_bindings.clear();
         }
     }
@@ -4090,6 +4624,7 @@ private:
         m_builder.SetInsertPoint(entry);
 
         unsigned index = 0;
+
         for (auto& argument : function_info.function->args())
         {
             const Parameter &parameter = procedure->parameters[index];
@@ -4131,8 +4666,10 @@ private:
             Scope& scope = m_function_state.scopes[scope_index];
             if (m_function_state.locals.find(name + '.' + std::to_string(scope.id)) != m_function_state.locals.end())
                 return true;
+
             scope_index = scope.parent;
         }
+
         return false;
     }
 
@@ -4141,6 +4678,7 @@ private:
         for (int dimension : node->array_dimensions)
             if (dimension == INFERRED_DIMENSION)
                 return true;
+
         return false;
     }
 
@@ -4162,6 +4700,7 @@ private:
             function_info.return_type = return_type;
 
             std::vector<Type*> parameter_llvm_types;
+
             for (const auto& parameter_type : node->parameter_types)
             {
                 TypeInfo parameter_info = adjust_parameter_type(resolve_type(parameter_type.get()));
@@ -4171,11 +4710,13 @@ private:
 
             auto* function_type = FunctionType::get(return_type.llvm_type, parameter_llvm_types, false);
             Type* array_type = ArrayType::get(m_builder.getPtrTy(), inferred_size);
+
             return TypeInfo(array_type, false, node->is_const, function_type, std::make_shared<FunctionInfo>(function_info));
         }
 
         TypeInfo base_type = resolve_simple_type(node);
         Type* array_type = ArrayType::get(base_type.llvm_type, inferred_size);
+
         return TypeInfo(array_type, base_type.is_unsigned, false, base_type.pointee_type, nullptr, base_type.pointer_const);
     }
 
@@ -4193,11 +4734,13 @@ private:
         std::vector<BasicBlock*> generated;
         auto found = function->begin();
         std::advance(found, block_count);
+
         for (; found != function->end(); ++found)
             generated.push_back(&*found);
 
         for (BasicBlock* block : generated)
             block->dropAllReferences();
+
         for (BasicBlock* block : generated)
             block->eraseFromParent();
 
@@ -4212,17 +4755,21 @@ private:
         auto saved_insert_point = m_builder.saveIP();
         Function* temporary = Function::Create(FunctionType::get(m_builder.getVoidTy(), false),
             Function::InternalLinkage, "__floof.infer", m_module.get());
+
         m_builder.SetInsertPoint(BasicBlock::Create(m_context, "entry", temporary));
         FunctionState saved_function = std::move(m_function_state);
         m_function_state = {};
         m_function_state.scopes.push_back(Scope{ -1, 0 });
+
         auto restore = [&]()
         {
             m_function_state = std::move(saved_function);
             temporary->eraseFromParent();
             m_builder.restoreIP(saved_insert_point);
         };
+
         TypeInfo type;
+
         try
         {
             type = infer_expression_type(expression, storage);
@@ -4232,7 +4779,9 @@ private:
             restore();
             throw;
         }
+
         restore();
+
         return type;
     }
 
@@ -4244,9 +4793,12 @@ private:
             type = resolve_type(expression->type.get());
         else
             type = infer_expression_type_anywhere(expression->operand.get(), is_l_value_node(expression->operand.get()));
+
         if (type.llvm_type->isVoidTy())
             error("sizeof of a value with no type", *expression);
+
         uint64_t size = m_module->getDataLayout().getTypeAllocSize(type.llvm_type);
+
         return TypedValue(m_builder.getInt64(size), TypeInfo(m_builder.getInt64Ty(), true));
     }
 
@@ -4254,9 +4806,11 @@ private:
     {
         auto error = make_error("'" + declaration->name + "' is already declared in this scope", *declaration)
             .with_label("redeclared here");
+
         auto previous = m_function_state.locals.find(scoped_name_of(declaration));
         if (previous != m_function_state.locals.end() && previous->second.declaration.line > 0)
             error.with_note("previous declaration is here", previous->second.declaration);
+
         throw error.with_help("pick a different name, or assign to the existing variable without the type");
     }
 
@@ -4269,12 +4823,14 @@ private:
     {
         if (!declaration->type)
             error("Variable '" + declaration->name + "' must have a type", *declaration);
+
         if (!has_inferred_dimension(declaration->type.get()))
             return resolve_type(declaration->type.get());
 
         auto* array_initializer = as_array_literal(declaration->initializer.get(), nullptr);
         if (!array_initializer)
             error("Array size can only be inferred from an array literal initializer", *declaration);
+
         return resolve_type_with_inferred_size(declaration->type.get(), array_initializer->fields.size());
     }
 
@@ -4310,8 +4866,10 @@ private:
     {
         const uint32_t parent = m_function_state.current_scope;
         open_child_scope(parent);
+
         if (statement->initializer_declaration)
             hoist_variable(statement->initializer_declaration.get());
+
         hoist_allocations(statement->body.get());
         m_function_state.current_scope = parent;
     }
@@ -4319,6 +4877,7 @@ private:
     void hoist_allocations(BlockStatement* block)
     {
         ScopeGuard guard(*this, nullptr);
+
         for (const auto& statement : block->statements)
         {
             if (auto* declaration = dynamic_cast<VariableDeclaration*>(statement.get()))
@@ -4326,6 +4885,7 @@ private:
             else if (auto* if_statement = dynamic_cast<IfStatement*>(statement.get()))
             {
                 hoist_child_block(if_statement->then_branch.get());
+
                 if (if_statement->else_branch)
                     hoist_child_block(if_statement->else_branch.get());
             }
@@ -4368,6 +4928,7 @@ private:
         }
         else
             return false;
+
         return true;
     }
 
@@ -4375,6 +4936,7 @@ private:
     {
         if (generate_control_flow(statement, return_type))
             return;
+
         if (auto* variable_declaration = dynamic_cast<VariableDeclaration*>(statement))
             generate_variable_declaration(variable_declaration);
         else if (auto* expression_statement = dynamic_cast<ExpressionStatement*>(statement))
@@ -4394,10 +4956,12 @@ private:
     void generate_block(BlockStatement* block, const TypeInfo& return_type)
     {
         ScopeGuard guard(*this, nullptr);
+
         for (const auto& statement : block->statements)
         {
             if (m_builder.GetInsertBlock()->hasTerminator())
                 break;
+
             generate_statement(statement.get(), return_type);
         }
     }
@@ -4407,6 +4971,7 @@ private:
         Type* type = variable.type.llvm_type;
         if (!type->isStructTy() || !find_struct_info(type))
             return;
+
         StructInitializer empty_initializer;
         empty_initializer.type_name = struct_name_for(type);
         static_cast<SourceLocation&>(empty_initializer) = *declaration;
@@ -4425,7 +4990,9 @@ private:
         auto* struct_initializer = dynamic_cast<StructInitializer*>(initializer);
         if (!struct_initializer || !variable.type.llvm_type->isStructTy())
             return false;
+
         initialize_struct_in_place(variable.storage, variable.type, struct_initializer);
+
         return true;
     }
 
@@ -4443,8 +5010,10 @@ private:
         {
             const std::string note =
                 "'" + declaration->name + "' is declared as '" + type_display_name(variable_type) + "'";
+
             if (declaration->type)
                 error.with_note(note, *declaration->type);
+
             throw;
         }
     }
@@ -4452,9 +5021,11 @@ private:
     void generate_variable_declaration(VariableDeclaration* declaration)
     {
         const Variable& variable = m_function_state.locals[scoped_name_of(declaration)];
+
         ExpressionNode* initializer = declaration->initializer.get();
         if (!initializer)
             return generate_default_value(declaration, variable);
+
         if (initialize_variable_in_place(initializer, variable))
             return;
 
@@ -4467,11 +5038,13 @@ private:
     {
         Type* llvm_type = array_type.llvm_type->getArrayElementType();
         TypeInfo element_type(llvm_type, array_type.is_unsigned);
+
         if (llvm_type->isArrayTy() || array_type.function_info)
         {
             element_type.pointee_type = array_type.pointee_type;
             element_type.function_info = array_type.function_info;
         }
+
         return element_type;
     }
 
@@ -4480,6 +5053,7 @@ private:
         auto* element_pointer = m_builder.CreateInBoundsGEP(
             array_type, array_pointer, {m_builder.getInt64(0), m_builder.getInt64(index)}
         );
+
         m_builder.CreateStore(value, element_pointer);
     }
 
@@ -4488,6 +5062,7 @@ private:
         Type* llvm_type = array_type.llvm_type;
         const size_t array_size = llvm_type->getArrayNumElements();
         const TypeInfo element_type = array_literal_element_type(array_type);
+
         const bool is_partial = initializer->fields.size() < array_size;
         if (is_partial)
         {
@@ -4503,6 +5078,7 @@ private:
             const TypedValue converted = is_partial
                 ? convert(value, element_type, field)
                 : cast_if_needed(value, element_type, field);
+
             store_array_element(llvm_type, array_pointer, i, converted.value);
         }
     }
@@ -4535,6 +5111,7 @@ private:
             ScopeGuard guard(*this, info.module_scope);
             value = evaluate_r_value(expression, &field_type);
         }
+
         return convert(value, field_type, 0).value;
     }
 
@@ -4551,6 +5128,7 @@ private:
             Value* value = default_expression
                 ? evaluate_field_default(info, default_expression, field_type)
                 : create_zero_value(field_type.llvm_type);
+
             m_builder.CreateStore(value, field_pointer);
         }
     }
@@ -4558,6 +5136,7 @@ private:
     void initialize_struct_in_place(Value* struct_pointer, const TypeInfo& struct_type, StructInitializer* initializer)
     {
         auto inferred = infer_struct_initializer_type(initializer, &struct_type);
+
         const StructInfo& info = initialized_struct(initializer);
         if (info.type != struct_type.llvm_type)
             error(
@@ -4565,6 +5144,7 @@ private:
                 "' with an initializer of type '" + resolve_struct_initializer_name(initializer) + "'",
                 *initializer
             );
+
         if (initializer->fields.size() > info.field_indices.size())
             error("Too many fields in struct initializer", *initializer);
 
@@ -4585,6 +5165,7 @@ private:
         TypeInfo type = resolve_type(node);
         node->pointer_depth--;
         node->pointer_const.pop_back();
+
         return type;
     }
 
@@ -4593,6 +5174,7 @@ private:
         TypedValue count = evaluate_r_value(node);
         if (!count.type.llvm_type->isIntegerTy())
             error("Array size in 'new' must be an integer", *node);
+
         return m_builder.CreateIntCast(count.value, m_builder.getInt64Ty(), !count.type.is_unsigned);
     }
 
@@ -4601,6 +5183,7 @@ private:
         FunctionCallee malloc = get_c_runtime_function("malloc", m_builder.getPtrTy(), {m_builder.getInt64Ty()});
         Value* memory = m_builder.CreateCall(malloc, {size});
         m_builder.CreateMemSet(memory, m_builder.getInt8(0), size, MaybeAlign());
+
         return memory;
     }
 
@@ -4639,12 +5222,14 @@ private:
     {
         if (expression->type->is_function_type)
             error("'new' cannot allocate a function type", *expression);
+
         TypeInfo element_type = resolve_type(expression->type.get());
         if (element_type.llvm_type->isVoidTy())
             error("'new' cannot allocate void", *expression);
 
         TypeInfo pointer_type = pointer_to_type(expression->type.get());
         Value* size = m_builder.getInt64(m_module->getDataLayout().getTypeAllocSize(element_type.llvm_type));
+
         Value* count = nullptr;
         if (expression->count)
         {
@@ -4653,16 +5238,19 @@ private:
         }
 
         Value* memory = allocate_zeroed(size);
+
         if (!has_field_defaults(element_type))
             return TypedValue(memory, pointer_type);
 
         StructInitializer empty_initializer;
         empty_initializer.type_name = struct_name_for(element_type.llvm_type);
         static_cast<SourceLocation&>(empty_initializer) = *expression;
+
         if (count)
             initialize_new_elements(memory, count, element_type, &empty_initializer);
         else
             initialize_struct_in_place(memory, element_type, &empty_initializer);
+
         return TypedValue(memory, pointer_type);
     }
 
@@ -4690,6 +5278,7 @@ private:
         if (statement->value)
         {
             TypedValue return_value = evaluate_r_value(statement->value.get(), &return_type);
+
             try
             {
                 return_value = convert(return_value, return_type, *statement->value);
@@ -4702,8 +5291,10 @@ private:
                     const SourceLocation location = type ? SourceLocation(*type) : SourceLocation(*procedure);
                     error.with_note("'" + procedure->name + "' returns '" + type_display_name(return_type) + "'", location);
                 }
+
                 throw;
             }
+
             m_builder.CreateRet(return_value.value);
         }
         else
@@ -4727,6 +5318,7 @@ private:
 
         m_builder.SetInsertPoint(then_block);
         generate_block(statement->then_branch.get(), return_type);
+
         if (!m_builder.GetInsertBlock()->hasTerminator())
             m_builder.CreateBr(merge_block);
 
@@ -4735,6 +5327,7 @@ private:
             m_builder.SetInsertPoint(else_block);
             m_function_state.current_scope = ++m_function_state.scope_count;
             generate_block(statement->else_branch.get(), return_type);
+
             if (!m_builder.GetInsertBlock()->hasTerminator())
                 m_builder.CreateBr(merge_block);
         }
@@ -4761,6 +5354,7 @@ private:
 
         m_builder.SetInsertPoint(body_block);
         generate_block(statement->then_branch.get(), return_type);
+
         if (!m_builder.GetInsertBlock()->hasTerminator())
             m_builder.CreateBr(condition_block);
 
@@ -4781,6 +5375,7 @@ private:
 
         m_builder.SetInsertPoint(body_block);
         generate_block(statement->then_branch.get(), return_type);
+
         if (!m_builder.GetInsertBlock()->hasTerminator())
             m_builder.CreateBr(condition_block);
 
@@ -4800,12 +5395,14 @@ private:
         {
             if (statement->initializer_expression)
                 evaluate_r_value(statement->initializer_expression.get());
+
             return;
         }
 
         ExpressionNode* initializer = declaration->initializer.get();
         if (!initializer)
             return;
+
         const Variable variable = m_function_state.locals[scoped_name_of(declaration)];
         const TypedValue value = evaluate_r_value(initializer, &variable.type);
         const TypedValue converted = convert(value, variable.type, *initializer);
@@ -4819,6 +5416,7 @@ private:
             m_builder.CreateBr(body_block);
             return;
         }
+
         allow_condition_patterns(condition);
         const TypedValue value = ensure_boolean_type(evaluate_r_value(condition), *condition);
         m_builder.CreateCondBr(value.value, body_block, end_block);
@@ -4841,12 +5439,15 @@ private:
 
         m_builder.SetInsertPoint(body_block);
         generate_block(statement->body.get(), return_type);
+
         if (!m_builder.GetInsertBlock()->hasTerminator())
             m_builder.CreateBr(increment_block);
 
         m_builder.SetInsertPoint(increment_block);
+
         if (statement->increment)
             evaluate_r_value(statement->increment.get());
+
         m_builder.CreateBr(condition_block);
 
         pop_loop(loop_context);
@@ -4858,6 +5459,7 @@ private:
         auto* binary_expression = dynamic_cast<BinaryExpression*>(condition);
         if (!binary_expression)
             return;
+
         if (binary_expression->operation == TokenType_AndAnd)
         {
             allow_condition_patterns(binary_expression->left.get());
@@ -4910,6 +5512,7 @@ private:
             context.tagged = tagged_enum_behind(context.value.type);
             context.in_place = context.tagged != nullptr;
         }
+
         if (!context.tagged)
             return;
 
@@ -4931,12 +5534,14 @@ private:
         const EnumInfo& info = *context.tagged;
         auto* access = dynamic_cast<MemberAccess*>(node);
         TypeInfo tagged_type(info.tagged_type, false);
+
         if (!access || !names_enum(access) || find_enum_of(access, &tagged_type) != &info)
             error(
                 "A case of a match on '" + info.short_name + "' must be one of its values, like '" +
                 info.short_name + "." + info.order[0] + "'",
                 *node
             );
+
         if (!context.handled_names.insert(access->member).second)
             error("'" + enum_value_name(access) + "' is handled twice in this match", *node);
 
@@ -4947,6 +5552,7 @@ private:
                 " value(s) but the pattern names " + std::to_string(match_case.bindings.size()),
                 *node
             );
+
         return variant;
     }
 
@@ -4962,9 +5568,11 @@ private:
         TypedValue value = cast_if_needed(evaluate_r_value(node), context.value.type, *node);
         auto* id = dynamic_cast<Identifier*>(node);
         const bool names_type = id && is_type_name(id->name);
+
         auto* constant = dyn_cast<ConstantInt>(value.value);
         if (constant && !names_type && !context.handled_constants.insert(constant->getValue().getSExtValue()).second)
             error("This value is handled twice in this match", *node);
+
         return value.value;
     }
 
@@ -4977,9 +5585,11 @@ private:
     {
         const EnumVariant* variant = nullptr;
         Value* condition = nullptr;
+
         for (const auto& node : match_case.values)
         {
             Value* case_value = nullptr;
+
             if (context.tagged)
             {
                 variant = &resolve_matched_variant(context, match_case, node.get());
@@ -4991,16 +5601,20 @@ private:
             Value* is_same = m_builder.CreateICmpEQ(context.value.value, case_value);
             condition = condition ? m_builder.CreateOr(condition, is_same) : is_same;
         }
+
         m_builder.CreateCondBr(condition, case_block, next_block);
+
         return variant;
     }
 
     BasicBlock* create_next_case_block(const MatchContext& context, size_t case_index)
     {
         const auto& cases = context.statement->cases;
+
         const size_t next_index = case_index + 1;
         if (next_index < cases.size() && !cases[next_index]->is_else)
             return BasicBlock::Create(m_context, "match.next", m_builder.GetInsertBlock()->getParent());
+
         return context.else_block ? context.else_block : context.end_block;
     }
 
@@ -5024,13 +5638,16 @@ private:
 
             if (next_block && next_block != context.else_block && next_block != context.end_block)
                 m_builder.SetInsertPoint(next_block);
+
             auto* case_block = BasicBlock::Create(m_context, "match.case", function);
             next_block = create_next_case_block(context, i);
             const EnumVariant* variant = generate_case_test(context, match_case, case_block, next_block);
 
             m_builder.SetInsertPoint(case_block);
+
             if (variant)
                 bind_pattern_values(&match_case, *variant, context.payload, context.in_place);
+
             generate_block(match_case.body.get(), context.return_type);
             branch_if_open(context.end_block);
         }
@@ -5042,9 +5659,11 @@ private:
             return;
 
         std::string missing;
+
         for (const auto& value : context.tagged->order)
             if (!context.handled_names.count(value))
                 missing += (missing.empty() ? "" : ", ") + context.tagged->short_name + "." + value;
+
         if (!missing.empty())
             error(
                 "match on '" + context.tagged->short_name + "' does not handle " + missing +
@@ -5060,17 +5679,21 @@ private:
 
         Function* function = m_builder.GetInsertBlock()->getParent();
         context.end_block = BasicBlock::Create(m_context, "match.end", function);
+
         if (statement->cases.empty())
         {
             m_builder.CreateBr(context.end_block);
             m_builder.SetInsertPoint(context.end_block);
+
             return;
         }
 
         const bool has_else = std::any_of(statement->cases.begin(), statement->cases.end(),
             [](const auto& match_case) { return match_case->is_else; });
+
         if (has_else)
             context.else_block = BasicBlock::Create(m_context, "match.else", function);
+
         if (statement->cases[0]->is_else)
             m_builder.CreateBr(context.else_block);
 
@@ -5116,6 +5739,7 @@ private:
             TypeInfo hint = test.value->type;
             if (EnumInfo* behind = tagged_enum_behind(hint))
                 hint = TypeInfo(behind->tagged_type, false);
+
             test.info = find_enum_of(test.access, &hint);
         }
         else
@@ -5123,6 +5747,7 @@ private:
 
         if (!test.info || !test.info->tagged_type)
             return std::nullopt;
+
         return test;
     }
 
@@ -5130,8 +5755,10 @@ private:
     {
         if (auto test = match_enum_side(binary, binary->right.get(), binary->left.get()))
             return test;
+
         if (binary->operation != TokenType_Is)
             return match_enum_side(binary, binary->left.get(), binary->right.get());
+
         error("'is' tests a value of an enum whose values hold data, like 'shape is Shape.Circle(radius)'", *binary);
     }
 
@@ -5159,6 +5786,7 @@ private:
                     "like 'value is " + enum_name + "(" + id->name + ")'",
                     *id
                 );
+
             return PatternArgument::Compare;
         }
 
@@ -5168,10 +5796,13 @@ private:
                 ")'; then every name refers to the data in place",
                 *id
             );
+
         if (!id)
             error("'is' fills in names, like '" + enum_name + "(value)'; use '==' to compare against values", *argument);
+
         if (is_variable_accessible_in_current_scope(id->name))
             error("'" + id->name + "' already exists; pick a new name", *id);
+
         return PatternArgument::Bind;
     }
 
@@ -5179,11 +5810,13 @@ private:
     {
         const std::string name = enum_value_name(test.access);
         const EnumVariant& variant = test.info->variants.at(test.access->member);
+
         if (!test.call)
             return;
 
         if (variant.fields.empty())
             error("'" + name + "' holds no values, so it is written without '()'", *test.call);
+
         if (test.call->arguments.size() != variant.fields.size())
             error(
                 "'" + name + "' holds " + std::to_string(variant.fields.size()) + " value(s) but " +
@@ -5197,6 +5830,7 @@ private:
 
         const bool has_binding =
             std::find(test.arguments.begin(), test.arguments.end(), PatternArgument::Bind) != test.arguments.end();
+
         if (has_binding && !m_function_state.condition_patterns.count(test.binary))
             error(
                 "A test that fills in names like '" + name + "(...)' can only be an if, while or for "
@@ -5208,6 +5842,7 @@ private:
     Value* compare_pattern_field(const EnumTest& test, size_t index, const TypeInfo& field, Value* address)
     {
         ExpressionNode* argument = test.call->arguments[index].get();
+
         if (field.llvm_type->isStructTy() || field.llvm_type->isArrayTy())
             error(
                 "'" + enum_value_name(test.access) + "' holds a " + type_display_name(field) + " here, which cannot be "
@@ -5218,6 +5853,7 @@ private:
         TypedValue expected = evaluate_r_value(argument, &field);
         expected = cast_if_needed(expected, field, *argument);
         Value* stored = m_builder.CreateLoad(field.llvm_type, address);
+
         return create_equality(stored, expected.value, field.llvm_type->isFloatingPointTy(), true);
     }
 
@@ -5234,11 +5870,13 @@ private:
 
             const TypeInfo& field = variant.fields[i];
             Value* address = m_builder.CreateStructGEP(variant.payload, payload, (unsigned)i);
+
             if (test.arguments[i] == PatternArgument::Compare)
                 fields_match = m_builder.CreateAnd(fields_match, compare_pattern_field(test, i, field, address));
             else
                 bind_pattern_name(pattern_binding(test.call->arguments[i].get())->name, field, address, in_place);
         }
+
         return fields_match;
     }
 
@@ -5247,6 +5885,7 @@ private:
         std::optional<EnumTest> test = find_enum_test(binary);
         if (!test)
             return std::nullopt;
+
         classify_pattern_arguments(*test);
 
         EnumInfo* info = test->info;
@@ -5263,6 +5902,7 @@ private:
         Value* tag_address = m_builder.CreateStructGEP(info->tagged_type, slot, info->tag_index);
         Value* tag = m_builder.CreateLoad(info->base_type.llvm_type, tag_address);
         Value* matched = m_builder.CreateICmpEQ(tag, enum_tag(*info, test->access->member));
+
         if (test->call)
         {
             Value* fields_match = test_pattern_fields(*test, slot, in_place);
@@ -5301,6 +5941,7 @@ private:
         Variable variable = lookup_variable(id->name, *id);
         TypeInfo type = variable.type;
         type.is_const = variable.is_const;
+
         return TypedValue(variable.storage, type);
     }
 
@@ -5311,6 +5952,7 @@ private:
         if (!can_dereference)
             throw make_error("Cannot dereference a value of type '" + type_display_name(pointer.type) + "'", *unary)
                 .with_label("not a pointer");
+
         return pointer;
     }
 
@@ -5322,12 +5964,15 @@ private:
 
         const std::vector<bool>& levels = pointer.type.pointer_const;
         TypeInfo pointee(pointer.type.pointee_type, pointer.type.is_unsigned, pointer.type.base_const);
+
         if (levels.size() > 1)
         {
             pointee.is_const = levels[0];
             pointee.pointer_const.assign(levels.begin() + 1, levels.end());
         }
+
         apply_dereference_volatility(pointee, pointer.type);
+
         return TypedValue(pointer.value, pointee);
     }
 
@@ -5335,6 +5980,7 @@ private:
     {
         TypedValue operand = evaluate_l_value(expression->operand.get());
         TypeInfo target_type = resolve_type(expression->target_type.get());
+
         return TypedValue(m_builder.CreateBitCast(operand.value, m_builder.getPtrTy()), target_type);
     }
 
@@ -5342,14 +5988,19 @@ private:
     {
         if (auto* id = dynamic_cast<Identifier*>(node))
             return evaluate_variable_place(id);
+
         if (auto* unary = dynamic_cast<UnaryExpression*>(node); unary && unary->operation == '*')
             return evaluate_dereference(unary);
+
         if (auto* array = dynamic_cast<ArrayAccess*>(node))
             return evaluate_array_access(array);
+
         if (auto* member = dynamic_cast<MemberAccess*>(node))
             return evaluate_member_access(member);
+
         if (auto* cast_expression = dynamic_cast<CastExpression*>(node))
             return evaluate_cast_place(cast_expression);
+
         error("Expression is not an lvalue", *node);
     }
 
@@ -5358,14 +6009,17 @@ private:
         auto* array_type = cast<ArrayType>(array.llvm_type);
         bool pointer_elements = array_type->getElementType()->isPointerTy() && array.pointee_type &&
             !array.function_info && !array.pointer_const.empty();
+
         std::vector<bool> levels = pointer_elements ? array.pointer_const : std::vector<bool>{};
         levels.push_back(false);
         TypeInfo pointer_type(
             m_builder.getPtrTy(), array.is_unsigned, false,
             pointer_elements ? array.pointee_type : array_type->getElementType(), nullptr, levels
         );
+
         pointer_type.base_const = pointer_elements ? array.base_const : array.is_const;
         apply_address_volatility(pointer_type, array);
+
         return pointer_type;
     }
 
@@ -5375,6 +6029,7 @@ private:
             place.type.llvm_type, place.value,
             {m_builder.getInt64(0), m_builder.getInt64(0)}
         );
+
         return TypedValue(first, decayed_array_type(place.type));
     }
 
@@ -5382,6 +6037,7 @@ private:
     {
         if (place.type.llvm_type->isArrayTy())
             return decay_array(place);
+
         return TypedValue(m_builder.CreateLoad(place.type.llvm_type, place.value, place.type.is_volatile), place.type);
     }
 
@@ -5394,9 +6050,11 @@ private:
         {
             if (const TypeInfo* bound = generic_value_binding(id->name))
                 return generic_value_constant(*bound);
+
             if (const FunctionInfo* chosen = pick_function_value_overload(id->name, expected_type, *id))
                 return make_function_value(*chosen, expected_type, *id);
         }
+
         if (auto type_id = try_type_name_as_value(id))
             return *type_id;
 
@@ -5405,6 +6063,7 @@ private:
             return decay_array(TypedValue(variable.storage, variable.type));
 
         Value* loaded = m_builder.CreateLoad(variable.type.llvm_type, variable.storage, variable.type.is_volatile);
+
         return TypedValue(loaded, variable.type);
     }
 
@@ -5412,6 +6071,7 @@ private:
     {
         if (auto enum_value = try_enum_value(member, expected_type))
             return *enum_value;
+
         return load_place(evaluate_l_value(member));
     }
 
@@ -5419,6 +6079,7 @@ private:
     {
         if (auto value = try_enum_construct(call, expected_type))
             return *value;
+
         return evaluate_function_call(call);
     }
 
@@ -5429,49 +6090,64 @@ private:
 
         if (auto* number = dynamic_cast<NumberLiteral*>(node))
             return evaluate_number_literal(number);
+
         if (auto* string = dynamic_cast<::StringLiteral*>(node))
             return evaluate_string_literal(string);
+
         if (auto* char_literal = dynamic_cast<CharLiteral*>(node))
             return evaluate_char_literal(char_literal);
+
         if (auto* bool_literal = dynamic_cast<BoolLiteral*>(node))
             return bool_value(m_builder.getInt1(bool_literal->value));
+
         if (dynamic_cast<NullLiteral*>(node))
             return null_value();
 
         if (auto* array = dynamic_cast<ArrayAccess*>(node))
             return load_place(evaluate_l_value(array));
+
         if (auto* member = dynamic_cast<MemberAccess*>(node))
             return evaluate_member_value(member, expected_type);
+
         if (auto* sizeof_expression = dynamic_cast<SizeofExpression*>(node))
             return sizeof_value(sizeof_expression);
+
         if (auto* cast_expression = dynamic_cast<CastExpression*>(node))
             return evaluate_cast(cast_expression);
+
         if (auto* call = dynamic_cast<CallExpression*>(node))
             return evaluate_call(call, expected_type);
 
         if (auto* array_initializer = as_array_literal(node, expected_type))
             return evaluate_array_initializer(array_initializer, expected_type);
+
         if (auto* struct_initializer = dynamic_cast<StructInitializer*>(node))
             return evaluate_struct_initializer(struct_initializer, expected_type);
 
         if (auto* unary = dynamic_cast<UnaryExpression*>(node))
             return evaluate_unary_expression(unary);
+
         if (auto* increment_decrement = dynamic_cast<IncrementDecrementExpression*>(node))
             return evaluate_increment_decrement_expression(increment_decrement);
+
         if (auto* binary = dynamic_cast<BinaryExpression*>(node))
             return evaluate_binary_expression(binary);
+
         if (auto* ternary = dynamic_cast<TernaryExpression*>(node))
             return evaluate_ternary(ternary, expected_type);
 
         if (auto* typeinfo_expression = dynamic_cast<TypeinfoExpression*>(node))
             return evaluate_typeinfo(typeinfo_expression);
+
         if (auto* typeof_expression = dynamic_cast<TypeofExpression*>(node))
             return evaluate_typeof(typeof_expression);
+
         if (auto* new_expression = dynamic_cast<NewExpression*>(node))
             return evaluate_new(new_expression);
 
         if (dynamic_cast<SpreadExpression*>(node))
             error("'..' can only be used on the last argument of a call", *node);
+
         error("Invalid rvalue expression", *node);
     }
 
@@ -5483,39 +6159,46 @@ private:
             {
                 int64_t int_value = (int64_t)std::stoull(literal->numeric_part, nullptr, 0);
                 auto* value = m_builder.getInt32((int32_t)int_value);
+
                 return TypedValue(value, TypeInfo(m_builder.getInt32Ty(), false));
             }
             case NumberType::U32:
             {
                 int64_t int_value = (int64_t)std::stoull(literal->numeric_part, nullptr, 0);
                 auto* value = m_builder.getInt32((int32_t)int_value);
+
                 return TypedValue(value, TypeInfo(m_builder.getInt32Ty(), true));
             }
             case NumberType::I64:
             {
                 int64_t int_value = (int64_t)std::stoull(literal->numeric_part, nullptr, 0);
                 auto* value = m_builder.getInt64(int_value);
+
                 return TypedValue(value, TypeInfo(m_builder.getInt64Ty(), false));
             }
             case NumberType::U64:
             {
                 int64_t int_value = (int64_t)std::stoull(literal->numeric_part, nullptr, 0);
                 auto* value = m_builder.getInt64(int_value);
+
                 return TypedValue(value, TypeInfo(m_builder.getInt64Ty(), true));
             }
             case NumberType::F32:
             {
                 double double_value = std::stod(literal->numeric_part);
                 auto* value = ConstantFP::get(m_builder.getFloatTy(), (float)double_value);
+
                 return TypedValue(value, TypeInfo(m_builder.getFloatTy(), false));
             }
             case NumberType::F64:
             {
                 double double_value = std::stod(literal->numeric_part);
                 auto* value = ConstantFP::get(m_builder.getDoubleTy(), double_value);
+
                 return TypedValue(value, TypeInfo(m_builder.getDoubleTy(), false));
             }
         }
+
         error("Unknown number literal type", *literal);
     }
 
@@ -5524,6 +6207,7 @@ private:
         auto* string = m_builder.CreateGlobalString(literal->value, ".str");
         TypeInfo type(m_builder.getPtrTy(), false, false, m_builder.getInt8Ty(), nullptr, {false});
         type.base_const = true;
+
         return TypedValue(string, type);
     }
 
@@ -5532,6 +6216,7 @@ private:
         TypeInfo target_type = resolve_type(cast->target_type.get());
 
         auto* member = dynamic_cast<MemberAccess*>(cast->operand.get());
+
         auto* element = dynamic_cast<ArrayAccess*>(cast->operand.get());
         if (target_type.llvm_type->isPointerTy() && (element || (member && !names_enum(member))))
         {
@@ -5540,9 +6225,12 @@ private:
             {
                 Value* first = m_builder.CreateInBoundsGEP(place.type.llvm_type, place.value,
                     {m_builder.getInt64(0), m_builder.getInt64(0)});
+
                 return TypedValue(first, target_type);
             }
+
             TypedValue loaded(m_builder.CreateLoad(place.type.llvm_type, place.value, place.type.is_volatile), place.type);
+
             return cast_value(loaded, target_type, *cast);
         }
 
@@ -5552,7 +6240,9 @@ private:
         {
             if (target_type.llvm_type->isVoidTy())
                 error("Cannot cast 'any' to void", *cast);
+
             Value* data = m_builder.CreateExtractValue(operand.value, 1);
+
             return TypedValue(m_builder.CreateLoad(target_type.llvm_type, data), target_type);
         }
 
@@ -5560,6 +6250,7 @@ private:
         {
             if (operand.type.llvm_type->isPointerTy())
                 return TypedValue(operand.value, target_type);
+
             if (operand.type.llvm_type->isIntegerTy() && !operand.type.llvm_type->isIntegerTy(1))
                 return TypedValue(m_builder.CreateIntToPtr(operand.value, target_type.llvm_type), target_type);
         }
@@ -5572,12 +6263,15 @@ private:
         Type* type = argument.value->getType();
         if (type->isFloatTy())
             return m_builder.CreateFPExt(argument.value, m_builder.getDoubleTy());
+
         if (type->isIntegerTy() && type->getIntegerBitWidth() < 32)
         {
             if (argument.type.is_unsigned || type->isIntegerTy(1))
                 return m_builder.CreateZExt(argument.value, m_builder.getInt32Ty());
+
             return m_builder.CreateSExt(argument.value, m_builder.getInt32Ty());
         }
+
         return argument.value;
     }
 
@@ -5610,6 +6304,7 @@ private:
         for (size_t i = 0; i < fixed_count && i < function.default_values.size(); i++)
             if (function.default_values[i])
                 return i;
+
         return fixed_count;
     }
 
@@ -5631,14 +6326,17 @@ private:
     diag::Error argument_count_error(const FunctionInfo& function, const std::string& message, const SourceLocation& location)
     {
         auto error = make_error(message, location);
+
         if (function.declaration)
             error.with_note(callee_name(function) + " is declared here", *function.declaration);
+
         return error;
     }
 
     void reject_missing_arguments(const FunctionInfo& function, const CallArguments& call)
     {
         const size_t given = call.positional_count();
+
         const size_t required = required_parameter_count(function);
         if (given >= required)
             return;
@@ -5651,34 +6349,42 @@ private:
         {
             const auto& parameters = function.declaration->parameters;
             std::string missing;
+
             for (size_t i = given; i < required && i < parameters.size(); i++)
                 missing += (missing.empty() ? "'" : ", '") + parameters[i].name + "'";
+
             error.with_label("missing " + missing);
         }
+
         throw error;
     }
 
     void reject_extra_arguments(const FunctionInfo& function, const CallArguments& call)
     {
         const size_t given = call.positional_count();
+
         const size_t fixed_count = fixed_parameter_count(function);
         if (given <= fixed_count)
             return;
 
         const std::string name = callee_name(function);
+
         if (call.has_spread())
             throw argument_count_error(function, "Too many arguments before '..': " + name + " takes at most " +
                 count_text(fixed_count), call.line);
+
         if (function.is_variadic || function.has_pack)
             return;
 
         SourceLocation extra = call.line;
+
         if (fixed_count < call.nodes.size())
         {
             extra = *call.nodes[fixed_count];
             extra.end_line = call.nodes.back()->end_line;
             extra.end_column = call.nodes.back()->end_column;
         }
+
         const bool is_single = given - fixed_count == 1;
         throw argument_count_error(function, name + " takes " + count_text(fixed_count) + " but " + given_text(given), extra)
             .with_label(is_single ? "unexpected argument" : "unexpected arguments")
@@ -5689,7 +6395,9 @@ private:
     {
         if (index >= function.default_values.size() || !function.default_values[index])
             error("Missing argument " + std::to_string(index + 1) + " and no default value available", line);
+
         ScopeGuard guard(*this, function.module_scope);
+
         return evaluate_r_value(function.default_values[index]);
     }
 
@@ -5698,6 +6406,7 @@ private:
         const bool is_given = index < call.positional_count();
         TypedValue argument = is_given ? call.values[index] : evaluate_default_argument(function, index, call.line);
         const SourceLocation location = is_given && index < call.nodes.size() ? *call.nodes[index] : call.line;
+
         try
         {
             return convert(argument, function.parameter_types[index], location).value;
@@ -5711,6 +6420,7 @@ private:
                     error.with_note("parameter '" + parameter.name + "' of " + callee_name(function) + " is declared here",
                         parameter.location);
             }
+
             throw;
         }
     }
@@ -5721,6 +6431,7 @@ private:
         {
             const size_t first = std::min(fixed_parameter_count(function), call.positional_count());
             const std::vector<TypedValue> rest(call.values.begin() + first, call.values.end());
+
             return build_pack(function, rest, call.line).value;
         }
 
@@ -5731,6 +6442,7 @@ private:
                 "' into a parameter of '.." + mangle_type_suffix(function.pack_element) + "'",
                 call.line
             );
+
         return spread.value;
     }
 
@@ -5738,11 +6450,13 @@ private:
     {
         if (call.has_spread() && !function.has_pack)
             error("'..' can only spread into a variadic parameter", call.line);
+
         reject_missing_arguments(function, call);
         reject_extra_arguments(function, call);
 
         const size_t fixed_count = fixed_parameter_count(function);
         std::vector<Value*> arguments;
+
         for (size_t i = 0; i < fixed_count; i++)
             arguments.push_back(build_fixed_argument(function, call, i));
 
@@ -5751,8 +6465,10 @@ private:
             arguments.push_back(build_pack_argument(function, call));
             return arguments;
         }
+
         for (size_t i = fixed_count; i < call.positional_count(); i++)
             arguments.push_back(promote_variadic_argument(call.values[i]));
+
         return arguments;
     }
 
@@ -5760,9 +6476,11 @@ private:
     {
         if (!is_last)
             error("A '..' spread must be the last argument", *spread);
+
         TypedValue pack = evaluate_r_value(spread->operand.get());
         if (!find_pack_info(pack.type))
             error("Only a variadic parameter can be spread with '..'", *spread);
+
         return pack;
     }
 
@@ -5770,12 +6488,14 @@ private:
     {
         if (expected && find_pack_info(*expected))
             expected = nullptr;
+
         if (!expected && is_anonymous_struct_initializer(node) && !as_array_literal(node, nullptr))
             error(
                 "Cannot tell which struct '{ ... }' is here because the function is overloaded, generic "
                 "or variadic; write its type, e.g. 'Foo{ ... }'",
                 *node
             );
+
         return evaluate_r_value(node, expected);
     }
 
@@ -5783,6 +6503,7 @@ private:
     {
         CallArguments result{call.arguments, call};
         result.values.reserve(call.arguments.size());
+
         for (size_t i = 0; i < call.arguments.size(); i++)
         {
             ExpressionNode* node = call.arguments[i].get();
@@ -5792,9 +6513,11 @@ private:
                 result.spread_index = (int)i;
                 continue;
             }
+
             const TypeInfo* expected = parameters && i < parameters->size() ? &(*parameters)[i] : nullptr;
             result.values.push_back(evaluate_argument(node, expected));
         }
+
         return result;
     }
 
@@ -5805,14 +6528,18 @@ private:
             return nullptr;
 
         const ProcedureDeclaration* only = nullptr;
+
         for (const ProcedureDeclaration* declaration : *generic_set)
         {
             if (declaration->generic_parameters.size() != callee.generic_arguments.size())
                 continue;
+
             if (only)
                 return nullptr;
+
             only = declaration;
         }
+
         return only;
     }
 
@@ -5823,6 +6550,7 @@ private:
             auto* overloads = find_symbol(m_functions.overloads, callee.name);
             if (has_symbol(m_generics.procedures, callee.name) || !overloads || overloads->size() != 1)
                 return std::nullopt;
+
             return overloads->front().parameter_types;
         }
 
@@ -5836,8 +6564,10 @@ private:
             callee.name, declaration->generic_parameters, declaration->generic_value_types, declaration->module_scope,
             type_arguments
         );
+
         if (!failure.empty())
             return std::nullopt;
+
         return resolve_generic_signature(declaration, type_arguments).parameter_types;
     }
 
@@ -5848,11 +6578,13 @@ private:
 
         std::vector<TypeInfo> argument_types;
         argument_types.reserve(evaluated.values.size());
+
         for (const auto& argument : evaluated.values)
             argument_types.push_back(argument.type);
 
         FunctionInfo function = resolve_call(callee, argument_types, evaluated.spread_index, *call);
         Value* result = create_direct_call(function, build_call_arguments(function, evaluated));
+
         return TypedValue(result, function.return_type);
     }
 
@@ -5872,6 +6604,7 @@ private:
         const std::vector<Value*> arguments = build_call_arguments(function, evaluated);
         Value* pointer = m_builder.CreateLoad(variable.type.llvm_type, variable.storage);
         Value* result = m_builder.CreateCall(cast<FunctionType>(variable.type.pointee_type), pointer, arguments);
+
         return TypedValue(result, function.return_type);
     }
 
@@ -5886,6 +6619,7 @@ private:
         const CallArguments evaluated = evaluate_call_arguments(*call, &function.parameter_types);
         const std::vector<Value*> arguments = build_call_arguments(function, evaluated);
         Value* result = m_builder.CreateCall(cast<FunctionType>(callee.type.pointee_type), callee.value, arguments);
+
         return TypedValue(result, function.return_type);
     }
 
@@ -5898,10 +6632,13 @@ private:
         const bool has_generic_arguments = !callee->generic_arguments.empty();
         const bool names_function =
             has_symbol(m_functions.overloads, callee->name) || has_symbol(m_generics.procedures, callee->name);
+
         if (!has_generic_arguments && !names_function && is_atomic_intrinsic(callee->name))
             return evaluate_atomic_intrinsic(callee->name, call);
+
         if (has_generic_arguments || (names_function && !is_local_variable(callee->name)))
             return call_named_function(call, callee);
+
         return call_function_variable(call, callee);
     }
 
@@ -5915,6 +6652,7 @@ private:
         static const std::set<std::string> names = {
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange",
             "atomic_add", "atomic_sub", "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"};
+
         return names.count(name) != 0;
     }
 
@@ -5929,8 +6667,10 @@ private:
     {
         if (name == "atomic_fence")
             return 0;
+
         if (name == "atomic_load")
             return 1;
+
         return name == "atomic_compare_exchange" ? 3 : 2;
     }
 
@@ -5948,12 +6688,15 @@ private:
         TypeInfo element = is_multi_level_pointer(pointer.type)
             ? peel_pointer_level(pointer.type)
             : TypeInfo(pointer.type.pointee_type, pointer.type.is_unsigned, pointer.type.base_const);
+
         if (!is_atomic_integer(element.llvm_type) && !element.llvm_type->isPointerTy())
             error("'" + name + "' works on integers (not bool) and pointers only", *call);
+
         if (name != "atomic_load" && element.is_const)
             error("'" + name + "' cannot write through a pointer to const", *call);
 
         element.is_const = false;
+
         return {pointer.value, element, Align(m_module->getDataLayout().getTypeStoreSize(element.llvm_type))};
     }
 
@@ -5967,6 +6710,7 @@ private:
         LoadInst* load = m_builder.CreateLoad(target.value_type.llvm_type, target.pointer);
         load->setAtomic(ATOMIC_ORDERING);
         load->setAlignment(target.align);
+
         return TypedValue(load, target.value_type);
     }
 
@@ -5976,6 +6720,7 @@ private:
         StoreInst* store = m_builder.CreateStore(value, target.pointer);
         store->setAtomic(ATOMIC_ORDERING);
         store->setAlignment(target.align);
+
         return TypedValue(nullptr, TypeInfo(m_builder.getVoidTy(), false));
     }
 
@@ -5986,6 +6731,7 @@ private:
         Value* pair = m_builder.CreateAtomicCmpXchg(
             target.pointer, expected, desired, target.align, ATOMIC_ORDERING, ATOMIC_ORDERING
         );
+
         return bool_value(m_builder.CreateExtractValue(pair, 1));
     }
 
@@ -5998,7 +6744,9 @@ private:
             {"atomic_or", AtomicRMWInst::Or},
             {"atomic_xor", AtomicRMWInst::Xor},
         };
+
         auto found = operations.find(name);
+
         return found == operations.end() ? AtomicRMWInst::Xchg : found->second;
     }
 
@@ -6010,6 +6758,7 @@ private:
 
         Value* operand = evaluate_atomic_operand(call->arguments[1].get(), target.value_type);
         Value* previous = m_builder.CreateAtomicRMW(operation, target.pointer, operand, target.align, ATOMIC_ORDERING);
+
         return TypedValue(previous, target.value_type);
     }
 
@@ -6026,12 +6775,16 @@ private:
         }
 
         const AtomicTarget target = evaluate_atomic_target(name, call);
+
         if (name == "atomic_load")
             return evaluate_atomic_load(target);
+
         if (name == "atomic_store")
             return evaluate_atomic_store(target, call);
+
         if (name == "atomic_compare_exchange")
             return evaluate_atomic_compare_exchange(target, call);
+
         return evaluate_atomic_update(name, target, call);
     }
 
@@ -6041,6 +6794,7 @@ private:
         TypeInfo inner(m_builder.getPtrTy(), type.is_unsigned, rest.back(), type.pointee_type, nullptr, rest);
         inner.base_const = type.base_const;
         apply_dereference_volatility(inner, type);
+
         return inner;
     }
 
@@ -6048,6 +6802,7 @@ private:
     {
         Value* data_address = m_builder.CreateStructGEP(base.type.llvm_type, base.value, 0);
         Value* data = m_builder.CreateLoad(m_builder.getPtrTy(), data_address);
+
         return TypedValue(m_builder.CreateInBoundsGEP(pack.pack_element.llvm_type, data, index), pack.pack_element);
     }
 
@@ -6060,6 +6815,7 @@ private:
         TypeInfo element(element_type, base.type.is_unsigned, base.type.is_const);
         element.is_volatile = base.type.is_volatile;
         element.pointee_volatile = base.type.pointee_volatile;
+
         if (element_type->isArrayTy() || element_type->isPointerTy())
         {
             element.pointee_type = base.type.pointee_type;
@@ -6067,6 +6823,7 @@ private:
             element.pointer_const = base.type.pointer_const;
             element.base_const = base.type.base_const;
         }
+
         return TypedValue(address, element);
     }
 
@@ -6076,6 +6833,7 @@ private:
             error("Cannot index pointer without pointee type", access);
 
         Value* pointer = m_builder.CreateLoad(base.type.llvm_type, base.value, base.type.is_volatile);
+
         if (is_multi_level_pointer(base.type))
         {
             Value* slot = m_builder.CreateInBoundsGEP(m_builder.getPtrTy(), pointer, index);
@@ -6098,6 +6856,7 @@ private:
             element.pointee_type = function_info->function->getFunctionType();
             element.function_info = function_info;
         }
+
         return TypedValue(address, element);
     }
 
@@ -6110,8 +6869,10 @@ private:
         TypedValue base = evaluate_l_value(access->array.get());
         if (const StructInfo* pack = find_pack_info(base.type))
             return index_pack(base, *pack, index.value);
+
         if (base.type.llvm_type->isArrayTy())
             return index_array(base, index.value);
+
         if (base.type.llvm_type->isPointerTy())
             return index_pointer(base, index.value, *access);
 
@@ -6126,6 +6887,7 @@ private:
             return nullptr;
 
         EnumInfo* info = nullptr;
+
         if (const EnumDeclaration** generic = find_symbol(m_generics.enums, id->name))
         {
             if (!id->generic_arguments.empty())
@@ -6138,6 +6900,7 @@ private:
                         "'" + id->name + "." + access->member + "' is not a '" + type_display_name(*hint) + "'",
                         *access
                     );
+
                 if (!info)
                     error(
                         "Cannot tell which '" + id->name + "' is meant by '" + id->name + "." + access->member +
@@ -6148,15 +6911,19 @@ private:
         }
         else if (id->generic_arguments.empty())
             info = find_symbol(m_types.enums, id->name);
+
         if (info && !info->values.count(access->member))
         {
             std::vector<std::string> names;
+
             for (const auto& [name, value] : info->values)
                 names.push_back(name);
+
             throw make_error("'" + id->name + "' has no value '" + access->member + "'", *access)
                 .with_label("unknown enum value")
                 .with_help(diag::did_you_mean(access->member, names));
         }
+
         return info;
     }
 
@@ -6180,6 +6947,7 @@ private:
     {
         if (!type.llvm_type->isPointerTy() || !type.pointee_type || type.function_info || is_multi_level_pointer(type))
             return nullptr;
+
         return tagged_enum_of(type.pointee_type);
     }
 
@@ -6188,6 +6956,7 @@ private:
         Function* function = m_builder.GetInsertBlock()->getParent();
         IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
         std::string scoped_name = name + '.' + std::to_string(m_function_state.current_scope);
+
         if (in_place)
         {
             AllocaInst* slot = entry.CreateAlloca(m_builder.getPtrTy(), nullptr, scoped_name + ".addr");
@@ -6195,8 +6964,10 @@ private:
             Variable variable(field, slot, false);
             variable.by_pointer = true;
             m_function_state.locals[scoped_name] = variable;
+
             return;
         }
+
         AllocaInst* storage = entry.CreateAlloca(field.llvm_type, nullptr, scoped_name);
         m_builder.CreateStore(m_builder.CreateLoad(field.llvm_type, address), storage);
         m_function_state.locals[scoped_name] = Variable(field, storage, false);
@@ -6207,8 +6978,10 @@ private:
         auto* id = dynamic_cast<Identifier*>(access->object.get());
         if (!id || is_value_name(id->name))
             return false;
+
         if (has_symbol(m_generics.enums, id->name))
             return true;
+
         return id->generic_arguments.empty() && has_symbol(m_types.enums, id->name);
     }
 
@@ -6222,6 +6995,7 @@ private:
         {
             TypeInfo type = info->base_type;
             type.enum_name = info->name;
+
             return TypedValue(enum_tag(*info, access->member), type);
         }
 
@@ -6234,11 +7008,13 @@ private:
             );
 
         std::vector<Constant*> elements;
+
         for (unsigned i = 0; i < info->tagged_type->getNumElements(); i++)
         {
             Constant* zero = Constant::getNullValue(info->tagged_type->getElementType(i));
             elements.push_back(i == info->tag_index ? enum_tag(*info, access->member) : zero);
         }
+
         return TypedValue(ConstantStruct::get(info->tagged_type, elements), TypeInfo(info->tagged_type, false));
     }
 
@@ -6247,6 +7023,7 @@ private:
         auto* access = dynamic_cast<MemberAccess*>(call->callee.get());
         if (!access)
             return std::nullopt;
+
         EnumInfo* info = find_enum_of(access, hint);
         if (!info)
             return std::nullopt;
@@ -6254,6 +7031,7 @@ private:
         const EnumVariant* variant = info->tagged_type ? &info->variants.at(access->member) : nullptr;
         if (!variant || variant->fields.empty())
             error("'" + enum_value_name(access) + "' holds no values, so it is written without '()'", *call);
+
         if (call->arguments.size() != variant->fields.size())
             error(
                 "'" + enum_value_name(access) + "' holds " + std::to_string(variant->fields.size()) +
@@ -6265,6 +7043,7 @@ private:
         Value* slot = spill_to_temporary(Constant::getNullValue(type), type);
         m_builder.CreateStore(enum_tag(*info, access->member), m_builder.CreateStructGEP(type, slot, info->tag_index));
         Value* payload = m_builder.CreateStructGEP(type, slot, info->payload_index);
+
         for (size_t i = 0; i < call->arguments.size(); i++)
         {
             const TypeInfo& field = variant->fields[i];
@@ -6272,6 +7051,7 @@ private:
             argument = convert(argument, field, *call->arguments[i]);
             m_builder.CreateStore(argument.value, m_builder.CreateStructGEP(variant->payload, payload, (unsigned)i));
         }
+
         return TypedValue(m_builder.CreateLoad(type, slot), TypeInfo(type, false));
     }
 
@@ -6292,7 +7072,9 @@ private:
         {
             TypedValue field =
                 struct_field_pointer(object.value, object.type.llvm_type, object.type.is_const, access->member, *access);
+
             field.type.is_volatile = field.type.is_volatile || object.type.is_volatile;
+
             return field;
         }
 
@@ -6300,10 +7082,13 @@ private:
         {
             if (is_l_value_node(access->object.get()))
                 object.value = m_builder.CreateLoad(object.type.llvm_type, object.value, object.type.is_volatile);
+
             TypedValue field =
                 struct_field_pointer(object.value, object.type.pointee_type, object.type.base_const, access->member, *access);
+
             field.type.is_volatile =
                 field.type.is_volatile || (!object.type.pointee_volatile.empty() && object.type.pointee_volatile[0]);
+
             return field;
         }
 
@@ -6317,6 +7102,7 @@ private:
         IRBuilder<> entry(&function->getEntryBlock(), function->getEntryBlock().begin());
         AllocaInst* slot = entry.CreateAlloca(type, nullptr, "temp");
         m_builder.CreateStore(value, slot);
+
         return slot;
     }
 
@@ -6324,6 +7110,7 @@ private:
     {
         if (auto* unary = dynamic_cast<UnaryExpression*>(node))
             return unary->operation == '*';
+
         return dynamic_cast<Identifier*>(node) || dynamic_cast<ArrayAccess*>(node) ||
             dynamic_cast<MemberAccess*>(node) || dynamic_cast<CastExpression*>(node);
     }
@@ -6354,12 +7141,14 @@ private:
         field_type.is_const = is_const || field_type.is_const;
 
         auto* field_pointer = m_builder.CreateStructGEP(struct_type, struct_pointer, found->second);
+
         return TypedValue(field_pointer, field_type);
     }
 
     TypeInfo array_element_value_type(ExpressionNode* node)
     {
         TypeInfo type = evaluate_r_value(node).type;
+
         auto* id = dynamic_cast<Identifier*>(node);
         if (!id || is_local_variable(id->name))
             return type;
@@ -6367,7 +7156,9 @@ private:
         const FunctionInfo* chosen = pick_function_value_overload(id->name, nullptr, *id);
         if (!chosen)
             return type;
+
         Function* function = chosen->function;
+
         return TypeInfo(
             function->getType(), false, false, function->getFunctionType(), std::make_shared<FunctionInfo>(*chosen)
         );
@@ -6379,22 +7170,26 @@ private:
             error("Cannot infer array type from empty initializer", initializer);
 
         TypeInfo element_type = array_element_value_type(initializer.fields[0].value.get());
+
         for (size_t i = 1; i < initializer.fields.size(); i++)
         {
             TypeInfo next_type = array_element_value_type(initializer.fields[i].value.get());
             element_type = promote_to_common_type(element_type, next_type);
         }
+
         return element_type;
     }
 
     static TypeInfo expected_element_type(const TypeInfo& array_type)
     {
         TypeInfo element_type(array_type.llvm_type->getArrayElementType(), array_type.is_unsigned);
+
         if (array_type.function_info)
         {
             element_type.pointee_type = array_type.pointee_type;
             element_type.function_info = array_type.function_info;
         }
+
         return element_type;
     }
 
@@ -6403,6 +7198,7 @@ private:
         const bool has_expected_array = expected_type && expected_type->llvm_type->isArrayTy();
         const size_t array_size =
             has_expected_array ? expected_type->llvm_type->getArrayNumElements() : initializer->fields.size();
+
         const TypeInfo element_type =
             has_expected_array ? expected_element_type(*expected_type) : infer_element_type(*initializer);
 
@@ -6413,6 +7209,7 @@ private:
 
         auto* storage = m_builder.CreateAlloca(llvm_type, nullptr, "array_tmp");
         initialize_array_in_place(storage, array_type, initializer);
+
         return TypedValue(m_builder.CreateLoad(llvm_type, storage), array_type);
     }
 
@@ -6430,6 +7227,7 @@ private:
         initialize_struct_in_place(alloca, TypeInfo(info.type, false), initializer);
 
         auto* struct_value = m_builder.CreateLoad(info.type, alloca);
+
         return TypedValue(struct_value, TypeInfo(info.type, false));
     }
 
@@ -6450,9 +7248,11 @@ private:
         then_block = m_builder.GetInsertBlock();
 
         m_builder.SetInsertPoint(else_block);
+
         TypedValue else_value = evaluate_r_value(ternary->else_expression.get(), hint);
         if (else_value.type.base_const)
             then_value.type.base_const = true;
+
         else_value = convert(else_value, then_value.type, *ternary->else_expression);
         else_block = m_builder.GetInsertBlock();
         m_builder.CreateBr(end_block);
@@ -6464,6 +7264,7 @@ private:
         auto* phi = m_builder.CreatePHI(then_value.value->getType(), 2, "tern");
         phi->addIncoming(then_value.value, then_block);
         phi->addIncoming(else_value.value, else_block);
+
         return TypedValue(phi, then_value.type);
     }
 
@@ -6505,6 +7306,7 @@ private:
         m_builder.CreateStore(new_value, left.value, left.type.is_volatile);
         TypeInfo result_type = left.type;
         result_type.is_const = false;
+
         return TypedValue(increment_decrement->is_prefix ? new_value : old_value, result_type);
     }
 
@@ -6518,13 +7320,16 @@ private:
         const bool adds_level = tracks_pointer_levels(type);
         Type* pointee_type = adds_level ? type.pointee_type : type.llvm_type;
         std::vector<bool> levels = adds_level ? type.pointer_const : std::vector<bool>{};
+
         if (adds_level)
             levels.back() = type.is_const;
+
         levels.push_back(false);
 
         TypeInfo pointer(m_builder.getPtrTy(), type.is_unsigned, false, pointee_type, nullptr, levels);
         pointer.base_const = adds_level ? type.base_const : type.is_const;
         apply_address_volatility(pointer, type);
+
         return pointer;
     }
 
@@ -6536,8 +7341,10 @@ private:
             const TypeInfo inner = peel_pointer_level(pointer.type);
             return TypedValue(m_builder.CreateLoad(inner.llvm_type, pointer.value, inner.is_volatile), inner);
         }
+
         TypeInfo pointee(pointer.type.pointee_type, pointer.type.is_unsigned, pointer.type.base_const);
         apply_dereference_volatility(pointee, pointer.type);
+
         return load_place(TypedValue(pointer.value, pointee));
     }
 
@@ -6546,6 +7353,7 @@ private:
         Value* result = operand.type.llvm_type->isFloatingPointTy()
             ? m_builder.CreateFNeg(operand.value)
             : m_builder.CreateNeg(operand.value);
+
         return TypedValue(result, operand.type);
     }
 
@@ -6554,14 +7362,17 @@ private:
         const Type* llvm_type = operand.type.llvm_type;
         if (!llvm_type->isIntegerTy() || llvm_type->isIntegerTy(1))
             error("'~' needs an integer", unary);
+
         TypeInfo type = operand.type;
         type.is_const = false;
+
         return TypedValue(m_builder.CreateNot(operand.value), type);
     }
 
     TypedValue evaluate_unary_expression(UnaryExpression* unary)
     {
         ExpressionNode* operand = unary->operand.get();
+
         switch (unary->operation)
         {
             case '&':
@@ -6589,10 +7400,12 @@ private:
     {
         auto error = make_error("Cannot assign to '" + id->name + "' because it is const", assign)
             .with_label("assignment to a const variable");
+
         SourceLocation declaration = find_local_declaration(id->name);
         if (declaration.line > 0)
             error.with_note("'" + id->name + "' is declared const here", declaration)
                 .with_help("remove 'const' from its declaration to make it mutable");
+
         return error;
     }
 
@@ -6606,6 +7419,7 @@ private:
             if (found != m_function_state.locals.end())
                 return found->second.declaration;
         }
+
         return {};
     }
 
@@ -6613,16 +7427,20 @@ private:
     {
         if (auto* id = dynamic_cast<Identifier*>(target))
             throw const_assign_error(id, *binary);
+
         if (auto* member = dynamic_cast<MemberAccess*>(target))
             error("Cannot assign to constant member '" + member->member + "'", *binary);
+
         if (dynamic_cast<ArrayAccess*>(target))
             error("Cannot assign to constant array element", *binary);
 
         auto* unary = dynamic_cast<UnaryExpression*>(target);
         if (!unary)
             error("Cannot assign to constant expression", *binary);
+
         if (binary->operation != '=')
             error("Cannot assign to constant through pointer dereference", *binary);
+
         if (unary->operation == '*')
             error("Cannot assign to const-qualified pointee", *binary);
     }
@@ -6631,6 +7449,7 @@ private:
     {
         if (auto* member = dynamic_cast<MemberAccess*>(node))
             return names_enum(member);
+
         return dynamic_cast<StructInitializer*>(node) || dynamic_cast<CallExpression*>(node) ||
             dynamic_cast<TernaryExpression*>(node);
     }
@@ -6652,6 +7471,7 @@ private:
         const uint64_t size = m_module->getDataLayout().getTypeAllocSize(target.type.llvm_type);
         const bool is_volatile = target.type.is_volatile || source.type.is_volatile;
         m_builder.CreateMemCpy(target.value, MaybeAlign(), source.value, MaybeAlign(), size, is_volatile);
+
         return source;
     }
 
@@ -6665,12 +7485,14 @@ private:
         if (target_type->isArrayTy() && !dynamic_cast<StructInitializer*>(binary->right.get()))
             throw make_error("Arrays cannot be assigned", *binary)
                 .with_help("copy the elements one by one or with memcpy, or wrap the array in a struct");
+
         if (target_type->isArrayTy() || target_type->isStructTy())
             return assign_aggregate(binary, target);
 
         TypedValue value = evaluate_r_value(binary->right.get());
         value = convert(value, target.type, *binary->right);
         m_builder.CreateStore(value.value, target.value, target.type.is_volatile);
+
         return value;
     }
 
@@ -6701,6 +7523,7 @@ private:
     Value* create_arithmetic(int operation, Value* left, Value* right, const TypeInfo& type)
     {
         const bool is_float = type.llvm_type->isFloatingPointTy();
+
         switch (operation)
         {
             case '+': return is_float ? m_builder.CreateFAdd(left, right) : m_builder.CreateAdd(left, right);
@@ -6740,12 +7563,14 @@ private:
         TypeInfo common_type = promote_to_common_type(current.type, operand.type);
         current = cast_if_needed(current, common_type, *binary);
         operand = cast_if_needed(operand, common_type, *binary);
+
         if (is_bitwise_operator(operation) && common_type.llvm_type->isFloatingPointTy())
             error("Bitwise compound assignment needs integer operands", *binary);
 
         TypedValue result(create_arithmetic(operation, current.value, operand.value, common_type), common_type);
         result = convert(result, target.type, *binary);
         m_builder.CreateStore(result.value, target.value, is_volatile);
+
         return result;
     }
 
@@ -6772,6 +7597,7 @@ private:
             return;
 
         std::string operation_name;
+
         switch (binary->operation)
         {
             case '&': operation_name = "Bitwise AND"; break;
@@ -6780,16 +7606,19 @@ private:
             case TokenType_LeftShift: operation_name = "Left shift"; break;
             default: operation_name = "Right shift"; break;
         }
+
         error(operation_name + " not supported on floating-point types", *binary);
     }
 
     Value* create_relation(int operation, Value* left, Value* right, const TypeInfo& type)
     {
         const bool is_float = type.llvm_type->isFloatingPointTy();
+
         if (operation == TokenType_EqualEqual || operation == TokenType_NotEqual)
             return create_equality(left, right, is_float, operation == TokenType_EqualEqual);
 
         const ComparisonPredicates predicates = *comparison_predicates(operation);
+
         return create_comparison(
             left, right, is_float, type.is_unsigned, predicates.for_signed, predicates.for_unsigned, predicates.for_float
         );
@@ -6807,13 +7636,16 @@ private:
 
         TypeInfo common_type = promote_to_common_type(left.type, right.type);
         convert_operands(binary, left, right, common_type);
+
         if (comparison_predicates(operation))
             return bool_value(create_relation(operation, left.value, right.value, common_type));
 
         reject_float_bitwise(binary, common_type);
+
         Value* result = create_arithmetic(operation, left.value, right.value, common_type);
         if (!result)
             error("Unknown binary operator", *binary);
+
         return TypedValue(result, common_type);
     }
 
@@ -6822,16 +7654,20 @@ private:
         const int operation = binary->operation;
         if (operation == '=')
             return evaluate_assignment(binary);
+
         if (auto compound_operator = compound_assignment_operator(operation))
             return evaluate_compound_assignment(binary, *compound_operator);
+
         if (operation == TokenType_AndAnd || operation == TokenType_OrOr)
             return evaluate_logical_expression(binary);
 
         const bool may_test_enum =
             operation == TokenType_EqualEqual || operation == TokenType_NotEqual || operation == TokenType_Is;
+
         if (may_test_enum)
             if (auto result = try_enum_test(binary))
                 return *result;
+
         return evaluate_operands(binary);
     }
 
@@ -6868,12 +7704,16 @@ private:
     {
         if (type.function_info || (type.pointee_type && type.pointee_type->isFunctionTy()))
             error("Cannot do arithmetic on a function pointer", line);
+
         if (is_multi_level_pointer(type))
             return m_builder.getPtrTy();
+
         if (!type.pointee_type || type.pointee_type->isVoidTy())
             return m_builder.getInt8Ty();
+
         if (!type.pointee_type->isSized())
             error("Cannot do arithmetic on a pointer to an incomplete type", line);
+
         return type.pointee_type;
     }
 
@@ -6889,6 +7729,7 @@ private:
             right = cast_if_needed(right, TypeInfo(m_builder.getInt64Ty(), false));
             Value* offset = (operation == '+') ? right.value : m_builder.CreateNeg(right.value);
             Value* result = m_builder.CreateGEP(pointer_step_type(left.type, line), left.value, offset);
+
             return TypedValue(result, left.type);
         }
 
@@ -6896,16 +7737,20 @@ private:
         {
             left = cast_if_needed(left, TypeInfo(m_builder.getInt64Ty(), false));
             Value* result = m_builder.CreateGEP(pointer_step_type(right.type, line), right.value, left.value);
+
             return TypedValue(result, right.type);
         }
 
         if (left.type.llvm_type->isPointerTy() && right.type.llvm_type->isPointerTy() && operation == '-')
         {
             Type* left_step = pointer_step_type(left.type, line);
+
             Type* right_step = pointer_step_type(right.type, line);
             if (m_module->getDataLayout().getTypeAllocSize(left_step) != m_module->getDataLayout().getTypeAllocSize(right_step))
                 error("Cannot subtract pointers to types of different sizes", line);
+
             Value* diff = m_builder.CreatePtrDiff(left_step, left.value, right.value);
+
             return TypedValue(diff, TypeInfo(m_builder.getInt64Ty(), false));
         }
 
@@ -6918,9 +7763,11 @@ private:
         auto* constant = llvm::dyn_cast<ConstantInt>(size.value);
         if (!constant)
             error("Array size must be a constant integer", node);
+
         int64_t value = size.type.is_unsigned ? (int64_t)constant->getZExtValue() : constant->getSExtValue();
         if (value < 0 || value > INT32_MAX)
             error("Array size must be between 0 and " + std::to_string(INT32_MAX) + ", got " + std::to_string(value), node);
+
         return (uint64_t)value;
     }
 
@@ -6928,23 +7775,29 @@ private:
     {
         TypeInfo type = resolve_type_base(node);
         bool mentions_volatile = node->is_volatile;
+
         for (bool level_volatile : node->pointer_volatile)
             mentions_volatile = mentions_volatile || level_volatile;
+
         if (!mentions_volatile || node->is_function_type)
             return type;
 
         std::vector<bool> levels;
         levels.push_back(node->is_volatile);
+
         for (int i = 0; i < node->pointer_depth; i++)
             levels.push_back(i < (int)node->pointer_volatile.size() && node->pointer_volatile[i]);
+
         type.is_volatile = levels.back();
         type.pointee_volatile.assign(levels.rbegin() + 1, levels.rend());
+
         return type;
     }
 
     static void apply_dereference_volatility(TypeInfo& target, const TypeInfo& pointer)
     {
         target.is_volatile = !pointer.pointee_volatile.empty() && pointer.pointee_volatile[0];
+
         if (pointer.pointee_volatile.size() > 1)
             target.pointee_volatile.assign(pointer.pointee_volatile.begin() + 1, pointer.pointee_volatile.end());
         else
@@ -6955,9 +7808,11 @@ private:
     {
         pointer.is_volatile = false;
         pointer.pointee_volatile.clear();
+
         if (!target.is_volatile &&
             std::find(target.pointee_volatile.begin(), target.pointee_volatile.end(), true) == target.pointee_volatile.end())
             return;
+
         pointer.pointee_volatile.push_back(target.is_volatile);
         pointer.pointee_volatile.insert(
             pointer.pointee_volatile.end(), target.pointee_volatile.begin(), target.pointee_volatile.end()
@@ -6967,6 +7822,7 @@ private:
     std::vector<uint64_t> array_dimensions(TypeNode* node)
     {
         std::vector<uint64_t> dimensions;
+
         for (size_t i = 0; i < node->array_dimensions.size(); i++)
         {
             int dimension = node->array_dimensions[i];
@@ -6975,15 +7831,19 @@ private:
                 dimensions.push_back(evaluate_array_size(node->dimension_expressions[i].get(), *node));
                 continue;
             }
+
             if (dimension == INFERRED_DIMENSION)
             {
                 if (node != m_flexible_field || i + 1 != node->array_dimensions.size())
                     error("Array size is missing: '[]' needs an array literal initializer, or must be the last "
                         "field of a struct", *node);
+
                 dimension = 0;
             }
+
             dimensions.push_back((uint64_t)dimension);
         }
+
         return dimensions;
     }
 
@@ -6991,6 +7851,7 @@ private:
     {
         for (uint64_t dimension : array_dimensions(node))
             type = ArrayType::get(type, dimension);
+
         return type;
     }
 
@@ -7003,6 +7864,7 @@ private:
         function_info.return_type = return_type;
 
         std::vector<Type*> parameter_llvm_types;
+
         for (const auto& parameter_type : node->parameter_types)
         {
             const TypeInfo parameter_info = adjust_parameter_type(resolve_type(parameter_type.get()));
@@ -7012,6 +7874,7 @@ private:
 
         auto* function_type = FunctionType::get(return_type.llvm_type, parameter_llvm_types, false);
         Type* type = wrap_in_arrays(m_builder.getPtrTy(), node);
+
         return TypeInfo(type, false, node->is_const, function_type, std::make_shared<FunctionInfo>(function_info));
     }
 
@@ -7021,11 +7884,14 @@ private:
             return resolve_function_type(node);
 
         const TypeInfo base_type = resolve_simple_type(node);
+
         if (node->array_dimensions.empty())
             return base_type;
+
         Type* type = wrap_in_arrays(base_type.llvm_type, node);
         TypeInfo array(type, base_type.is_unsigned, false, base_type.pointee_type, nullptr, base_type.pointer_const);
         array.base_const = base_type.base_const;
+
         return array;
     }
 
@@ -7033,8 +7899,10 @@ private:
     {
         if (!type)
             return false;
+
         if (type->pointer_depth > 0)
             return !type->pointer_const.empty() && type->pointer_const.back();
+
         return type->is_const;
     }
 
@@ -7042,6 +7910,7 @@ private:
     {
         if (tracks_pointer_levels(base))
             return base.pointee_type;
+
         return base.llvm_type->isVoidTy() ? m_builder.getInt8Ty() : base.llvm_type;
     }
 
@@ -7057,6 +7926,7 @@ private:
 
         TypeInfo pointer(m_builder.getPtrTy(), base.is_unsigned, is_const, pointee_of(base), nullptr, pointer_const);
         pointer.base_const = adds_level ? base.base_const : base.is_const;
+
         return pointer;
     }
 
@@ -7066,14 +7936,17 @@ private:
             m_types.alias_resolution_stack.end())
         {
             std::string cycle;
+
             for (const auto& alias_name : m_types.alias_resolution_stack)
                 cycle += alias_name + " -> ";
+
             cycle += alias->name;
             error("Circular type alias detected: " + cycle, *use_node);
         }
 
         m_types.alias_resolution_stack.push_back(alias->name);
         TypeInfo resolved;
+
         try
         {
             ScopeGuard guard(*this, alias->module_scope);
@@ -7084,6 +7957,7 @@ private:
             m_types.alias_resolution_stack.pop_back();
             throw;
         }
+
         m_types.alias_resolution_stack.pop_back();
 
         resolved = apply_pointer_depth(resolved, use_node);
@@ -7111,9 +7985,12 @@ private:
     {
         if (binding.generic_value)
             error("'" + node->name + "' is a value parameter, not a type", *node);
+
         TypeInfo bound = apply_pointer_depth(binding, node);
+
         if (node->is_const)
             bound.is_const = true;
+
         return bound;
     }
 
@@ -7121,6 +7998,7 @@ private:
     {
         if (has_symbol(m_generics.enums, node->name))
             return m_types.enums[instantiate_generic_enum(node->name, node->generic_arguments, *node)].tagged_type;
+
         return m_types.structs[instantiate_generic_struct(node->name, node->generic_arguments, *node)].type;
     }
 
@@ -7128,8 +8006,10 @@ private:
     {
         if (has_symbol(m_generics.structs, node.name))
             error("Generic struct '" + node.name + "' requires type arguments", node);
+
         if (has_symbol(m_generics.enums, node.name))
             error("Generic enum '" + node.name + "' requires type arguments", node);
+
         throw make_error("Unknown type '" + node.name + "'", node).with_label("not found")
             .with_help(lookup_hint(node.name, true));
     }
@@ -7143,6 +8023,7 @@ private:
         const bool is_const = !node.pointer_const.empty() && node.pointer_const.back();
         TypeInfo pointer(m_builder.getPtrTy(), is_unsigned, is_const, pointee_type, nullptr, node.pointer_const);
         pointer.base_const = node.is_const;
+
         return pointer;
     }
 
@@ -7152,14 +8033,17 @@ private:
             return apply_type_qualifiers(node, info.tagged_type, false);
 
         TypeInfo type = apply_type_qualifiers(node, info.base_type.llvm_type, info.base_type.is_unsigned);
+
         if (node.pointer_depth == 0)
             type.enum_name = info.name;
+
         return type;
     }
 
     TypeInfo resolve_simple_type(TypeNode* node)
     {
         reject_unimported_module(*node);
+
         if (!node->generic_arguments.empty())
             if (Type* instance = instantiate_named_type(node))
                 return apply_type_qualifiers(*node, instance, false);
@@ -7177,10 +8061,13 @@ private:
 
         if (const StructInfo* info = find_symbol(m_types.structs, node->name))
             return apply_type_qualifiers(*node, info->type, false);
+
         if (const EnumInfo* info = find_symbol(m_types.enums, node->name))
             return resolve_enum_type(*node, *info);
+
         if (AliasDeclaration** alias = find_symbol(m_types.aliases, node->name))
             return resolve_aliased_type(node, *alias);
+
         fail_unknown_type(*node);
     }
 
@@ -7213,6 +8100,7 @@ private:
         }
 
         out_is_unsigned = false;
+
         return nullptr;
     }
 
@@ -7230,24 +8118,31 @@ private:
     Value* resize_integer(const TypedValue& value, Type* to_type)
     {
         const unsigned from_bits = value.type.llvm_type->getIntegerBitWidth();
+
         const unsigned to_bits = to_type->getIntegerBitWidth();
         if (from_bits > to_bits)
             return m_builder.CreateTrunc(value.value, to_type);
+
         if (from_bits == to_bits)
             return value.value;
+
         if (extends_with_zero(value.type))
             return m_builder.CreateZExt(value.value, to_type);
+
         return m_builder.CreateSExt(value.value, to_type);
     }
 
     Value* resize_float(const TypedValue& value, Type* to_type)
     {
         const unsigned from_bits = value.type.llvm_type->getPrimitiveSizeInBits();
+
         const unsigned to_bits = to_type->getPrimitiveSizeInBits();
         if (from_bits < to_bits)
             return m_builder.CreateFPExt(value.value, to_type);
+
         if (from_bits > to_bits)
             return m_builder.CreateFPTrunc(value.value, to_type);
+
         return value.value;
     }
 
@@ -7257,6 +8152,7 @@ private:
         Value* address = extends_with_zero(value.type)
             ? m_builder.CreateZExtOrTrunc(value.value, address_type)
             : m_builder.CreateSExtOrTrunc(value.value, address_type);
+
         return m_builder.CreateIntToPtr(address, to_type);
     }
 
@@ -7267,8 +8163,10 @@ private:
 
         if (from_type->isPointerTy() && to_type->isPointerTy())
             return m_builder.CreateBitCast(value.value, to_type);
+
         if (from_type->isIntegerTy() && to_type->isIntegerTy())
             return resize_integer(value, to_type);
+
         if (from_type->isFloatingPointTy() && to_type->isFloatingPointTy())
             return resize_float(value, to_type);
 
@@ -7276,6 +8174,7 @@ private:
             return extends_with_zero(value.type)
                 ? m_builder.CreateUIToFP(value.value, to_type)
                 : m_builder.CreateSIToFP(value.value, to_type);
+
         if (from_type->isFloatingPointTy() && to_type->isIntegerTy())
             return target_type.is_unsigned
                 ? m_builder.CreateFPToUI(value.value, to_type)
@@ -7283,8 +8182,10 @@ private:
 
         if (from_type->isIntegerTy() && to_type->isPointerTy())
             return integer_to_pointer(value, to_type);
+
         if (from_type->isPointerTy() && to_type->isIntegerTy())
             return m_builder.CreatePtrToInt(value.value, to_type);
+
         return nullptr;
     }
 
@@ -7292,6 +8193,7 @@ private:
     {
         if (value.type == target_type)
             return TypedValue(value.value, target_type);
+
         if (is_any_type(target_type))
             return is_any_type(value.type) ? TypedValue(value.value, target_type) : box_any(value, line);
 
@@ -7299,6 +8201,7 @@ private:
         {
             if (isa<ConstantPointerNull>(value.value))
                 return TypedValue(value.value, target_type);
+
             error("Cannot assign non-function pointer to function pointer", line);
         }
 
@@ -7310,6 +8213,7 @@ private:
         Value* result = cast_scalar(value, target_type);
         if (!result)
             throw mismatch_error(value.type, target_type, line);
+
         return TypedValue(result, target_type);
     }
 
@@ -7327,8 +8231,10 @@ private:
     {
         if (m_module_scope->path.empty())
             return name;
+
         const std::string prefix = m_module_scope->path + ".";
         std::string out;
+
         for (size_t i = 0; i < name.size();)
         {
             bool boundary = i == 0 || !(std::isalnum((unsigned char)name[i - 1]) || name[i - 1] == '_' || name[i - 1] == '.');
@@ -7337,8 +8243,10 @@ private:
                 i += prefix.size();
                 continue;
             }
+
             out += name[i++];
         }
+
         return out;
     }
 
@@ -7348,8 +8256,10 @@ private:
         std::string expected_name = type_display_name(expected);
         auto error = make_error("Mismatched types: expected '" + expected_name + "', found '" + found_name + "'", location)
             .with_label("this is '" + found_name + "'");
+
         Type* found_type = found.llvm_type;
         Type* expected_type = expected.llvm_type;
+
         if (found_type->isVoidTy())
             error.with_help("this expression does not produce a value");
         else if (found_type->isStructTy() && expected_type->isPointerTy() && expected.pointee_type == found_type)
@@ -7360,6 +8270,7 @@ private:
             found_type->isPointerTy() && expected_type->isArrayTy() && found.pointee_type == expected_type->getArrayElementType()
         )
             error.with_help("arrays are not copied; copy the elements, or wrap the array in a struct");
+
         return error;
     }
 
@@ -7375,6 +8286,7 @@ private:
                 return (left_type->getPrimitiveSizeInBits() >= right_type->getPrimitiveSizeInBits())
                     ? left : right;
             }
+
             return left_type->isFloatingPointTy() ? left : right;
         }
 
@@ -7391,6 +8303,7 @@ private:
 
         if (left_type->isPointerTy() && right_type->isIntegerTy())
             return left;
+
         if (left_type->isIntegerTy() && right_type->isPointerTy())
             return right;
 
@@ -7401,12 +8314,15 @@ private:
     {
         if (!from.llvm_type->isPointerTy() || !to.llvm_type->isPointerTy() || from.function_info || to.function_info)
             return;
+
         std::vector<bool> from_levels = pointee_const_levels(from);
+
         std::vector<bool> to_levels = pointee_const_levels(to);
         if (from_levels.back() && !to_levels.back())
             throw make_error("A pointer to const cannot become a pointer to non-const", line)
                 .with_label("this is '" + type_display_name(from) + "'")
                 .with_help("declare the target as 'const " + type_display_name(to) + "', or use an explicit cast");
+
         if (from_levels.size() == to_levels.size())
             for (size_t i = 0; i + 1 < from_levels.size(); i++)
                 if (from_levels[i] != to_levels[i])
@@ -7419,8 +8335,10 @@ private:
     static std::vector<bool> pointee_const_levels(const TypeInfo& pointer)
     {
         std::vector<bool> levels{pointer.base_const};
+
         if (!pointer.pointer_const.empty())
             levels.insert(levels.end(), pointer.pointer_const.begin(), pointer.pointer_const.end() - 1);
+
         return levels;
     }
 
@@ -7428,6 +8346,7 @@ private:
     {
         if (from.copies_into(to))
             return;
+
         throw make_error("Cannot copy '" + type_display_name(from) + "' into '" + type_display_name(to) + "'", line)
             .with_label("the types differ");
     }
@@ -7437,7 +8356,9 @@ private:
         Type* from_type = value.type.llvm_type;
         if ((from_type->isStructTy() || from_type->isArrayTy()) && from_type == target_type.llvm_type)
             check_aggregate_copy(value.type, target_type, line);
+
         check_const_conversion(value.type, target_type, line);
+
         return cast_if_needed(value, target_type, line);
     }
 
@@ -7469,6 +8390,7 @@ private:
         {
             Value* comparison = m_builder.CreateICmpNE(
                 value.value, ConstantPointerNull::get(cast<PointerType>(type)));
+
             return TypedValue(comparison, TypeInfo(m_builder.getInt1Ty(), false));
         }
 
@@ -7492,8 +8414,10 @@ private:
                     variable.storage = m_builder.CreateLoad(m_builder.getPtrTy(), variable.storage, name + ".addr");
                     variable.by_pointer = false;
                 }
+
                 return variable;
             }
+
             scope_index = scope.parent;
         }
 
@@ -7511,6 +8435,7 @@ private:
             if (info.type == struct_type)
                 return &info;
         }
+
         return nullptr;
     }
 
@@ -7519,8 +8444,10 @@ private:
         for (const auto& [name, info] : m_types.structs)
             if (info.type == struct_type)
                 return name;
+
         if (auto found = m_types.tagged_enums.find(struct_type); found != m_types.tagged_enums.end())
             return found->second;
+
         return "<unknown>";
     }
 
@@ -7531,6 +8458,7 @@ private:
             if (field_index == index)
                 return &info.field_types.at(name);
         }
+
         return nullptr;
     }
 
@@ -7538,6 +8466,7 @@ private:
     {
         LoopContext previous = m_function_state.loop;
         m_function_state.loop = {continue_target, break_target};
+
         return previous;
     }
 
@@ -7557,10 +8486,13 @@ private:
     {
         if (type->isIntegerTy())
             return ConstantInt::get(type, 0);
+
         if (type->isFloatingPointTy())
             return ConstantFP::get(type, 0.0);
+
         if (type->isPointerTy())
             return ConstantPointerNull::get(cast<PointerType>(type));
+
         return ConstantAggregateZero::get(type);
     }
 
@@ -7568,6 +8500,7 @@ private:
     {
         if (is_float)
             return m_builder.CreateFDiv(left, right);
+
         return is_unsigned ? m_builder.CreateUDiv(left, right) : m_builder.CreateSDiv(left, right);
     }
 
@@ -7575,6 +8508,7 @@ private:
     {
         if (is_float)
             return m_builder.CreateFRem(left, right);
+
         return is_unsigned ? m_builder.CreateURem(left, right) : m_builder.CreateSRem(left, right);
     }
 
@@ -7582,6 +8516,7 @@ private:
     {
         if (is_float)
             return equals ? m_builder.CreateFCmpOEQ(left, right) : m_builder.CreateFCmpONE(left, right);
+
         return equals ? m_builder.CreateICmpEQ(left, right) : m_builder.CreateICmpNE(left, right);
     }
 
@@ -7597,6 +8532,7 @@ private:
     {
         if (is_float)
             return m_builder.CreateFCmp(float_predicate, left, right);
+
         return is_unsigned
             ? m_builder.CreateICmp(unsigned_predicate, left, right)
             : m_builder.CreateICmp(signed_predicate, left, right);

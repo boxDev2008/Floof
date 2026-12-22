@@ -39,6 +39,7 @@ public:
     {
         if (!text.empty())
             notes.push_back({text, where});
+
         return *this;
     }
 
@@ -46,25 +47,33 @@ public:
     {
         if (!text.empty())
             help.push_back(text);
+
         return *this;
     }
 
     const char* what() const noexcept override
     {
         m_what = unit;
+
         if (location.line > 0)
         {
             m_what += (m_what.empty() ? "line " : ":") + std::to_string(location.line);
+
             if (location.column > 0)
                 m_what += ":" + std::to_string(location.column);
         }
+
         if (!m_what.empty())
             m_what += ": ";
+
         m_what += message;
+
         for (const auto& note : notes)
             m_what += "\n  note: " + note.text;
+
         for (const auto& help_line : help)
             m_what += "\n  help: " + help_line;
+
         return m_what.c_str();
     }
 
@@ -98,14 +107,17 @@ inline size_t edit_distance(const std::string& first, const std::string& second)
     for (size_t row = 1; row <= first.size(); row++)
     {
         current[0] = row;
+
         for (size_t column = 1; column <= second.size(); column++)
         {
             const size_t replace_cost = same_letter(first[row - 1], second[column - 1]) ? 0 : 1;
             const size_t replaced = previous[column - 1] + replace_cost;
             current[column] = std::min({previous[column] + 1, current[column - 1] + 1, replaced});
         }
+
         std::swap(previous, current);
     }
+
     return previous[second.size()];
 }
 
@@ -114,11 +126,13 @@ std::string closest(const std::string& name, const Range& candidates)
 {
     std::string best;
     size_t best_distance = std::max<size_t>(1, (name.size() + 2) / 3) + 1;
+
     for (const auto& candidate : candidates)
     {
         const std::string& candidate_name = candidate;
         if (candidate_name == name || candidate_name.empty() || candidate_name.rfind("__", 0) == 0)
             continue;
+
         size_t distance = edit_distance(name, candidate_name);
         if (distance < best_distance)
         {
@@ -126,6 +140,7 @@ std::string closest(const std::string& name, const Range& candidates)
             best = candidate_name;
         }
     }
+
     return best;
 }
 
@@ -179,17 +194,21 @@ namespace detail
     inline std::string line_text(const std::string& text, uint32_t line)
     {
         size_t start = 0;
+
         for (uint32_t current_line = 1; current_line < line; current_line++)
         {
             start = text.find('\n', start);
             if (start == std::string::npos)
                 return {};
+
             start++;
         }
+
         size_t end = text.find('\n', start);
         std::string source_line = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
         if (!source_line.empty() && source_line.back() == '\r')
             source_line.pop_back();
+
         return source_line;
     }
 
@@ -197,16 +216,20 @@ namespace detail
     {
         std::string out;
         column_map.assign(text.size() + 2, 0);
+
         for (size_t i = 0; i < text.size(); i++)
         {
             column_map[i] = out.size();
+
             if (text[i] == '\t')
                 out.append(TAB_WIDTH - out.size() % TAB_WIDTH, ' ');
             else
                 out += text[i];
         }
+
         column_map[text.size()] = out.size();
         column_map[text.size() + 1] = out.size() + 1;
+
         return out;
     }
 
@@ -222,15 +245,18 @@ namespace detail
         const bool is_blank = first == std::string::npos;
         const size_t text_begin = is_blank ? 0 : first;
         const size_t text_end = is_blank ? 1 : text.find_last_not_of(" \t") + 1;
+
         if (location.column == 0)
             return {text_begin, text_end};
 
         const size_t begin = std::min<size_t>(location.column - 1, text.size());
         size_t end = begin + 1;
+
         if (location.end_line == location.line && location.end_column > location.column)
             end = std::min<size_t>(location.end_column - 1, text.size());
         else if (location.end_line > location.line)
             end = text_end;
+
         return {begin, std::max(end, begin + 1)};
     }
 
@@ -239,18 +265,23 @@ namespace detail
         const size_t last_column = column_map.size() - 1;
         const size_t begin = column_map[std::min(span.begin, last_column)];
         const size_t end = column_map[std::min(span.end, last_column)];
+
         return {begin, std::max(end, begin + 1)};
     }
 
     inline std::string position_text(const Source* source, const SourceLocation& location)
     {
         std::string text = location.unit ? *location.unit : "<unknown>";
+
         if (source)
             text = source->path;
+
         if (location.line > 0)
             text += ":" + std::to_string(location.line);
+
         if (location.line > 0 && location.column > 0)
             text += ":" + std::to_string(location.column);
+
         return text;
     }
 
@@ -272,6 +303,7 @@ namespace detail
         const std::string reset = style.reset();
 
         out += pad + blue + "--> " + reset + position_text(source, location) + "\n";
+
         if (!source || location.line == 0)
             return;
 
@@ -285,8 +317,10 @@ namespace detail
         out += pad + " " + blue + "|" + reset + "\n";
         out += blue + line_number + " | " + reset + shown + "\n";
         out += pad + " " + blue + "| " + reset + indent + mark_color + underline;
+
         if (!label.empty())
             out += " " + label;
+
         out += reset + "\n";
     }
 
@@ -306,14 +340,17 @@ namespace detail
         const Source* source = source_unit.empty() ? nullptr : sources.find(source_unit);
         if (!location.unit && !source && !unit.empty())
             location.unit = &unit;
+
         snippet(out, style, source, location, label, mark_color, mark, width);
     }
 
     inline size_t line_number_width(const Error& error)
     {
         size_t width = std::to_string(error.location.line).size();
+
         for (const auto& note : error.notes)
             width = std::max(width, std::to_string(note.location.line).size());
+
         return width;
     }
 
@@ -335,12 +372,14 @@ inline std::string render(const Error& error, const SourceMap& sources, bool col
     const std::string pad(width + 1, ' ');
 
     std::string out = detail::headline(style, style.red(), "error", error.message);
+
     if (error.location.line > 0 || !error.unit.empty())
         detail::append_snippet(out, style, sources, error.location, error.unit, error.label, style.red(), '^', width);
 
     for (const auto& note : error.notes)
         if (note.location.line == 0)
             out += pad + detail::remark(style, style.bold(), "note", note.text);
+
     for (const auto& help_line : error.help)
         out += pad + detail::remark(style, style.cyan(), "help", help_line);
 
@@ -348,9 +387,11 @@ inline std::string render(const Error& error, const SourceMap& sources, bool col
     {
         if (note.location.line == 0)
             continue;
+
         out += detail::headline(style, style.green(), "note", note.text);
         detail::append_snippet(out, style, sources, note.location, error.unit, "", style.green(), '-', width);
     }
+
     return out;
 }
 
