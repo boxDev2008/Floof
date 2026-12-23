@@ -14,6 +14,7 @@ namespace linker
         std::vector<std::string> libraries;
         fs::path platform_directory;
         bool debug = false;
+        bool object_only = false;
         target::OptimizationLevel optimization = target::OptimizationLevel::None;
         std::string cpu_features;
     };
@@ -85,6 +86,9 @@ namespace linker
 
         if (job.triple.getArch() == llvm::Triple::riscv64)
             arguments.insert(arguments.end(), {"-mllvm", "-mattr=" + job.cpu_features});
+
+        if (job.triple.hasDefaultEmulatedTLS())
+            arguments.insert(arguments.end(), {"-mllvm", "-emulated-tls"});
     }
 
     inline void add_inputs(std::vector<std::string>& arguments, const Job& job)
@@ -133,6 +137,20 @@ namespace linker
             "--as-needed", (sysroot / "libgcc_s.so.1").string(), "-lpthread", "-ldl", "-lrt", "-lm", "--no-as-needed",
             "-lc", builtins, crt_end, (sysroot / "crtn.o").string()
         });
+
+        return arguments;
+    }
+
+    inline std::vector<std::string> object_arguments(const Job& job)
+    {
+        std::vector<std::string> arguments = {
+            "ld.lld", "-r", "-m", elf_emulation(job.triple), "-o", job.output.string()
+        };
+
+        add_link_time_optimization(arguments, job);
+
+        for (const auto& input : job.inputs)
+            arguments.push_back(input.string());
 
         return arguments;
     }
@@ -200,6 +218,17 @@ namespace linker
 
     inline std::string link(const Job& job)
     {
+        if (job.object_only)
+        {
+            if (!job.triple.isOSBinFormatELF())
+                throw std::runtime_error("-c is only supported for Linux and Android targets");
+
+            return run_linker(object_arguments(job), {lld::Gnu, &lld::elf::link});
+        }
+
+        if (job.triple.isAndroid())
+            throw std::runtime_error("Android programs are linked by the NDK: build an object file with -c");
+
         if (job.triple.isWindowsGNUEnvironment())
             return run_linker(mingw_arguments(job), {lld::MinGW, &lld::mingw::link});
 

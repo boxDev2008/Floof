@@ -1,0 +1,73 @@
+import vendor.raylib as *;
+import core.math;
+
+const i32 TRAIL_LENGTH = 24;
+const f32 BALL_RADIUS = 60.0;
+const f32 BALL_SPEED = 600.0;
+
+struct Ball
+{
+    Vector2 position;
+    Vector2 velocity;
+}
+
+f32 bounce(f32 position, f32 velocity, f32 limit)
+{
+    if position < BALL_RADIUS { return core.math.abs(velocity); }
+    if position > limit - BALL_RADIUS { return -core.math.abs(velocity); }
+    return velocity;
+}
+
+void update_ball(Ball* ball, f32 seconds)
+{
+    if IsMouseButtonDown(MouseButton.MOUSE_BUTTON_LEFT)
+    {
+        ball.position = GetMousePosition();
+        return;
+    }
+
+    ball.position.x += ball.velocity.x * seconds;
+    ball.position.y += ball.velocity.y * seconds;
+    ball.velocity.x = bounce(ball.position.x, ball.velocity.x, cast(f32) GetScreenWidth());
+    ball.velocity.y = bounce(ball.position.y, ball.velocity.y, cast(f32) GetScreenHeight());
+}
+
+void push_trail(Vector2* trail, Vector2 position)
+{
+    for i32 i = TRAIL_LENGTH - 1; i > 0; i-- { trail[i] = trail[i - 1]; }
+    trail[0] = position;
+}
+
+void draw_trail(Vector2* trail)
+{
+    for i32 i = TRAIL_LENGTH - 1; i >= 0; i--
+    {
+        f32 strength = 1.0 - cast(f32) i / cast(f32) TRAIL_LENGTH;
+        DrawCircleV(trail[i], BALL_RADIUS * strength, Fade(VIOLET, strength));
+    }
+}
+
+pub i32 main()
+{
+    InitWindow(0, 0, "Floof on Android");
+    SetTargetFPS(60);
+
+    Ball ball = Ball{ position: Vector2{ 200.0, 200.0 }, velocity: Vector2{ BALL_SPEED, BALL_SPEED } };
+    Vector2[TRAIL_LENGTH] trail;
+    for i32 i = 0; i < TRAIL_LENGTH; i++ { trail[i] = ball.position; }
+
+    while !WindowShouldClose()
+    {
+        update_ball(&ball, GetFrameTime());
+        push_trail(trail, ball.position);
+
+        BeginDrawing();
+        ClearBackground(RAYWHITE);
+        draw_trail(trail);
+        DrawText("Hello from Floof! Drag the ball", 60, 60, 48, DARKGRAY);
+        EndDrawing();
+    }
+
+    CloseWindow();
+    return 0;
+}

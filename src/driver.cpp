@@ -173,7 +173,9 @@ namespace driver
                 m_options.output = fs::is_directory(first) ? first.filename() : first.stem();
             }
 
-            if (triple.isOSWindows() && !m_options.output.has_extension())
+            if (m_options.object_only && !m_options.output.has_extension())
+                m_options.output += ".o";
+            else if (triple.isOSWindows() && !m_options.output.has_extension())
                 m_options.output += ".exe";
         }
 
@@ -497,6 +499,7 @@ namespace driver
             job.triple = m_machine->getTargetTriple();
             job.output = m_options.output;
             job.debug = m_options.debug;
+            job.object_only = m_options.object_only;
             job.optimization = m_options.optimization;
             job.cpu_features = m_machine->getTargetFeatureString().str();
             job.platform_directory = stdlib::root() / "build" / target::platform_name(job.triple);

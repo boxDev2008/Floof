@@ -13,3 +13,5 @@ lib/build/
 tools/thirdparty/src/
 tools/thirdparty/.build/
 /dist/
+
+examples/android/build/

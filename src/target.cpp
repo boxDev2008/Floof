@@ -29,6 +29,9 @@ namespace target
         if (triple.isAndroid())
             flags.insert("ANDROID");
 
+        if (triple.isOSLinux() && !triple.isAndroid())
+            flags.insert("GLIBC");
+
         if (triple.isOSFreeBSD() || triple.isOSNetBSD() || triple.isOSOpenBSD() || triple.isOSDragonFly())
             flags.insert("BSD_FAMILY");
 
@@ -230,6 +233,7 @@ namespace target
         const Cpu cpu = resolve_cpu(cpu_name, triple, *target);
         llvm::TargetOptions options;
         options.UseInitArray = triple.isOSBinFormatELF();
+        options.EmulatedTLS = triple.hasDefaultEmulatedTLS();
 
         if (triple.getArch() == llvm::Triple::riscv64)
             options.MCOptions.ABIName = RISCV_ABI;
@@ -259,6 +263,8 @@ namespace target
             if (!machine.getTargetFeatureString().empty())
                 function.addFnAttr("target-features", machine.getTargetFeatureString());
         }
+
+        module.setPICLevel(llvm::PICLevel::BigPIC);
 
         const std::string& abi = machine.Options.MCOptions.ABIName;
         if (!abi.empty())

@@ -566,12 +566,12 @@ Error map_error(i32 code) @feat(LINUX)
 
 bool interrupted() @feat(LINUX)
 {
-    return *libc.errno.__errno_location() == libc.errno.EINTR;
+    return *libc.errno.errno_address() == libc.errno.EINTR;
 }
 
 bool failed() @feat(LINUX)
 {
-    last = map_error(*libc.errno.__errno_location());
+    last = map_error(*libc.errno.errno_address());
     return false;
 }
 

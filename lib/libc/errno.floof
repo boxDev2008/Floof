@@ -13,4 +13,16 @@ pub const i32 ECONNREFUSED @feat(LINUX) = 111;
 pub const i32 EHOSTUNREACH @feat(LINUX) = 113;
 pub const i32 EINPROGRESS @feat(LINUX) = 115;
 
-pub extern "C" i32* __errno_location();
+pub extern "C" i32* __errno_location() @feat(GLIBC);
+pub extern "C" i32* __errno() @feat(ANDROID);
+
+// Address of the calling thread's errno.
+pub i32* errno_address() @feat(GLIBC)
+{
+    return __errno_location();
+}
+
+pub i32* errno_address() @feat(ANDROID)
+{
+    return __errno();
+}

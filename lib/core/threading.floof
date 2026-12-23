@@ -380,7 +380,7 @@ bool wait_on(u32* addr, u32 expected, u64 ms) @feat(LINUX)
 {
     libc.time.timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
     i64 r = libc.sys.syscall.syscall(libc.sys.syscall.SYS_futex, cast(void*) addr, cast(i64) libc.sys.syscall.FUTEX_WAIT_PRIVATE, cast(i64) expected, cast(void*) &t, null, cast(i64) 0);
-    return r != 0 && *libc.errno.__errno_location() == libc.errno.ETIMEDOUT;
+    return r != 0 && *libc.errno.errno_address() == libc.errno.ETIMEDOUT;
 }
 
 void wake_one(u32* addr) @feat(LINUX)

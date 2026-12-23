@@ -16,6 +16,7 @@ namespace cli
         std::string arch;
         std::string cpu;
         bool debug = false;
+        bool object_only = false;
         target::OptimizationLevel optimization = target::OptimizationLevel::None;
     };
 
@@ -64,6 +65,7 @@ namespace cli
             << "  file.o, .a, ... Any other file is passed to the linker\n\n"
             << BOLD << "Options:\n" << RESET
             << CYAN << "  -o <file>" << RESET << "       Output executable (default: name of the first input)\n"
+            << CYAN << "  -c" << RESET        << "              Write one object file (.o) for another linker instead of an executable\n"
             << CYAN << "  -D <flag>" << RESET << "       Define a @feat flag\n"
             << CYAN << "  -L <dir>" << RESET  << "        Add a library search path\n"
             << CYAN << "  -l <lib>" << RESET  << "        Link a library\n"
@@ -101,6 +103,8 @@ namespace cli
 
         if (argument == "-g")
             options.debug = true;
+        else if (argument == "-c")
+            options.object_only = true;
         else if (flag == "-O")
             options.optimization = parse_optimization_level(short_option_value(argc, argv, i));
         else if (flag == "-o")
@@ -145,6 +149,9 @@ namespace cli
 
         if (options.inputs.empty())
             throw std::runtime_error("No input files (try 'floof --help')");
+
+        if (options.object_only && !options.libraries.empty())
+            throw std::runtime_error("-l has no effect with -c: pass the libraries to the final link instead");
 
         return options;
     }
