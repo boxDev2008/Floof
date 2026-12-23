@@ -830,11 +830,7 @@ using Bindings = std::map<std::string, TypeRef>;
 
 inline TypeRef named_type(const std::string& name)
 {
-    TypeRef type;
-    type.name = name;
-    type.valid = true;
-
-    return type;
+    return {.name = name, .valid = true};
 }
 
 inline TypeRef from_node(const TypeNode* node, const Bindings& bindings = {})
@@ -874,11 +870,7 @@ struct Thing
 
     static Thing of_type(const TypeRef& type)
     {
-        Thing thing;
-        thing.kind = Value;
-        thing.type = type;
-
-        return thing;
+        return {.kind = Value, .type = type};
     }
 };
 
@@ -1900,13 +1892,14 @@ private:
         const TokenFilter& accepts
     )
     {
-        Declaration declaration;
-        declaration.kind = kind;
-        declaration.name = node.name;
-        declaration.module_path = module_scope ? module_scope->path : "";
-        declaration.qualified = qualify_name(module_scope, node.name);
-        declaration.file = &file;
-        declaration.is_pub = node.is_pub;
+        Declaration declaration = {
+            .kind = kind,
+            .name = node.name,
+            .qualified = qualify_name(module_scope, node.name),
+            .module_path = module_scope ? module_scope->path : "",
+            .is_pub = node.is_pub,
+            .file = &file
+        };
 
         const int token = find_identifier(file, file.token_at_line(node.line), node.name, accepts);
         set_position(file, declaration, token, node.line);
@@ -1995,14 +1988,15 @@ private:
     )
     {
         const Declaration& owner = file.declarations[owner_index];
-        Declaration declaration;
-        declaration.kind = kind;
-        declaration.name = name;
-        declaration.file = &file;
-        declaration.parent = owner_index;
-        declaration.module_path = owner.module_path;
-        declaration.qualified = owner.qualified + "." + name;
-        declaration.is_pub = owner.is_pub;
+        Declaration declaration = {
+            .kind = kind,
+            .name = name,
+            .qualified = owner.qualified + "." + name,
+            .module_path = owner.module_path,
+            .is_pub = owner.is_pub,
+            .file = &file,
+            .parent = owner_index
+        };
 
         const int token = find_identifier(file, cursor, name, accepts);
         set_position(file, declaration, token, owner.line);
@@ -2048,23 +2042,26 @@ private:
     {
         const Declaration& owner = file.declarations[owner_index];
         const int scope_index = (int)file.procedures.size();
-        ProcedureScope scope;
-        scope.declaration_index = owner_index;
-        scope.start_line = std::min((int)owner.procedure->line, owner.line);
-        scope.end_line = owner.end_line;
+
+        ProcedureScope scope = {
+            .declaration_index = owner_index,
+            .start_line = std::min((int)owner.procedure->line, owner.line),
+            .end_line = owner.end_line
+        };
 
         const TokenFilter accepts = followed_by(file, {',', ')', '='});
         size_t cursor = token_after_name(file, owner);
 
         for (const auto& parameter : owner.procedure->parameters)
         {
-            Declaration declaration;
-            declaration.kind = Declaration::Parameter;
-            declaration.name = parameter.name;
-            declaration.file = &file;
-            declaration.parameter = &parameter;
-            declaration.type = parameter.type.get();
-            declaration.scope = scope_index;
+            Declaration declaration = {
+                .kind = Declaration::Parameter,
+                .name = parameter.name,
+                .file = &file,
+                .parameter = &parameter,
+                .type = parameter.type.get(),
+                .scope = scope_index
+            };
 
             const int token = find_identifier(file, cursor, parameter.name, accepts);
             set_position(file, declaration, token, owner.line);
@@ -2103,13 +2100,14 @@ private:
 
     void add_local(SourceFile& file, const VariableDeclaration* variable, ProcedureScope& scope, int scope_index)
     {
-        Declaration declaration;
-        declaration.kind = Declaration::Local;
-        declaration.name = variable->name;
-        declaration.file = &file;
-        declaration.variable = variable;
-        declaration.type = variable->type.get();
-        declaration.scope = scope_index;
+        Declaration declaration = {
+            .kind = Declaration::Local,
+            .name = variable->name,
+            .file = &file,
+            .variable = variable,
+            .type = variable->type.get(),
+            .scope = scope_index
+        };
 
         const size_t from = file.token_at_line((int)variable->line - 1);
         const int token = find_identifier(file, from, variable->name, followed_by(file, {'=', ';'}));
@@ -2273,14 +2271,15 @@ private:
             if (bindings[i].empty())
                 continue;
 
-            Declaration declaration;
-            declaration.kind = Declaration::Local;
-            declaration.name = bindings[i];
-            declaration.file = &file;
-            declaration.type = payload_type(value, i);
-            declaration.pattern = access;
-            declaration.pattern_index = i;
-            declaration.scope = scope_index;
+            Declaration declaration = {
+                .kind = Declaration::Local,
+                .name = bindings[i],
+                .file = &file,
+                .type = payload_type(value, i),
+                .pattern = access,
+                .pattern_index = i,
+                .scope = scope_index
+            };
 
             const int token = find_identifier(file, cursor, declaration.name,
                 [&file](size_t token_index) { return is_pattern_name(file, token_index); });
@@ -2668,11 +2667,7 @@ private:
         if (declaration->kind != Declaration::Enum)
             return {};
 
-        Thing result;
-        result.kind = Thing::EnumType;
-        result.declaration = declaration;
-
-        return result;
+        return {.kind = Thing::EnumType, .declaration = declaration};
     }
 
     static const Declaration* find_member(const Declaration& owner, const std::string& name)

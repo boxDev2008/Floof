@@ -878,10 +878,11 @@ private:
     void register_enum(const EnumDeclaration* declaration, const std::string& instance_name = "")
     {
         ScopeGuard guard(*this, declaration->module_scope);
-        EnumInfo info;
-        info.name = instance_name.empty() ? qualify_name(declaration->module_scope, declaration->name) : instance_name;
-        info.short_name = declaration->name;
-        info.declaration = declaration;
+        EnumInfo info = {
+            .name = instance_name.empty() ? qualify_name(declaration->module_scope, declaration->name) : instance_name,
+            .short_name = declaration->name,
+            .declaration = declaration
+        };
 
         TypeInfo base_type = declaration->base_type
             ? resolve_type(declaration->base_type.get())
@@ -1978,8 +1979,7 @@ private:
             function_type, GlobalValue::InternalLinkage, "floof.global_init." + m_module->getName().str(), m_module.get()
         );
 
-        m_function_state = {};
-        m_function_state.scopes.push_back(Scope{ -1, 0 });
+        m_function_state = {.scopes = {Scope{-1, 0}}};
         m_builder.SetInsertPoint(BasicBlock::Create(m_context, "entry", function));
 
         for (const RuntimeGlobalInitializer& initializer : m_globals.runtime_initializers)
@@ -4614,9 +4614,11 @@ private:
     void define_function_body(const ProcedureDeclaration* procedure, const FunctionInfo& function_info)
     {
         ScopeGuard guard(*this, procedure->module_scope);
-        m_function_state = {};
-        m_function_state.declaration = procedure;
-        m_function_state.scopes.push_back(Scope{ -1, 0 });
+        m_function_state = {
+            .scopes = {Scope{-1, 0}},
+            .declaration = procedure
+        };
+
         auto* entry = BasicBlock::Create(m_context, "entry", function_info.function);
         m_builder.SetInsertPoint(entry);
 
@@ -4755,8 +4757,7 @@ private:
 
         m_builder.SetInsertPoint(BasicBlock::Create(m_context, "entry", temporary));
         FunctionState saved_function = std::move(m_function_state);
-        m_function_state = {};
-        m_function_state.scopes.push_back(Scope{ -1, 0 });
+        m_function_state = {.scopes = {Scope{-1, 0}}};
 
         auto restore = [&]()
         {

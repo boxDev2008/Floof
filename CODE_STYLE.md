@@ -91,6 +91,15 @@ Pull meaningful numbers into named constants, for example `MAX_PARSE_ATTEMPTS`, 
   )
   ```
 
+- Fill a plain struct with designated initializers instead of assigning its fields one by one:
+
+  ```cpp
+  m_function_state = {
+      .scopes = {Scope{-1, 0}},
+      .declaration = procedure
+  };
+  ```
+
 - No comments. Names carry the meaning. If code needs a comment, rename or split it instead.
 - Private members start with `m_`. Constants are `constexpr`. Constants of a file-level `enum` carry its name, like `TokenType_Identifier`; those of an `enum class` or an enum inside a struct don't.
 - LLVM functions keep LLVM's `camelCase`.
