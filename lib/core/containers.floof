@@ -79,6 +79,13 @@ pub T list_remove_at<T>(List<T>* list, usize index)
     return value;
 }
 
+// Removes `count` elements starting at `index`, keeping the order of the rest.
+pub void list_remove_range<T>(List<T>* list, usize index, usize count)
+{
+    libc.string.memmove(cast(void*) (list.data + index), cast(const void*) (list.data + index + count), (list.size - index - count) * sizeof(T));
+    list.size -= count;
+}
+
 // Removes the element at `index` by moving the last element into its place.
 pub T list_swap_remove<T>(List<T>* list, usize index)
 {
@@ -86,6 +93,16 @@ pub T list_swap_remove<T>(List<T>* list, usize index)
     list.size--;
     list.data[index] = list.data[list.size];
     return value;
+}
+
+// Allocates a new list holding a copy of every element. Release it with `list_free`.
+pub List<T> list_clone<T>(List<T>* list)
+{
+    List<T> copy;
+    list_reserve(&copy, list.size);
+    libc.string.memcpy(cast(void*) copy.data, cast(const void*) list.data, list.size * sizeof(T));
+    copy.size = list.size;
+    return copy;
 }
 
 pub void list_clear<T>(List<T>* list)

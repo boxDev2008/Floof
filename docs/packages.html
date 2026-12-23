@@ -46,7 +46,7 @@ tailwind.config = {
     <div class="text-sm text-faint"><a href="docs.html" class="hover:text-fg">Docs</a> <span class="mx-1">/</span> <span class="text-dim">Core Packages</span></div>
     <h1 class="mt-3 text-4xl font-semibold text-fg">Core Packages</h1>
     <p class="mt-3 text-lg text-dim leading-relaxed">Reference for the standard library: containers, string, math, hash, filesystem, threading and net.</p>
-    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a><a href="#net" class="toc-link">net</a></div>
+    <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#limits" class="toc-link">limits</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a><a href="#net" class="toc-link">net</a></div>
     <article class="prose-floof">
 <p>The core packages live in <code>lib/core</code>. Use one with <code>import</code>, for example <code>import core.containers as *;</code>. Functions that return memory say so: release it with <code>free</code>.</p>
 <h2 id="containers"><span><code class="pkg">containers</code></span> <a class="anchor" href="#containers">#</a></h2><p>Growable lists, hash maps and sorted maps, plus a list and a ring buffer that live inline with a fixed capacity and never allocate.</p>
@@ -94,7 +94,9 @@ tailwind.config = {
 <div class="ref" id="containers.list_pop"><a class="ref-name" href="#containers.list_pop">list_pop</a><pre><code class="lang-floof">T list_pop&lt;T&gt;(List&lt;T&gt;* list)</code></pre></div>
 <div class="ref" id="containers.list_insert"><a class="ref-name" href="#containers.list_insert">list_insert</a><pre><code class="lang-floof">list_insert&lt;T&gt;(List&lt;T&gt;* list, usize index, T value)</code></pre><p class="ref-doc">Inserts <code>value</code> at <code>index</code>, shifting later elements up.</p></div>
 <div class="ref" id="containers.list_remove_at"><a class="ref-name" href="#containers.list_remove_at">list_remove_at</a><pre><code class="lang-floof">T list_remove_at&lt;T&gt;(List&lt;T&gt;* list, usize index)</code></pre><p class="ref-doc">Removes the element at <code>index</code>, keeping the order of the rest.</p></div>
+<div class="ref" id="containers.list_remove_range"><a class="ref-name" href="#containers.list_remove_range">list_remove_range</a><pre><code class="lang-floof">list_remove_range&lt;T&gt;(List&lt;T&gt;* list, usize index, usize count)</code></pre><p class="ref-doc">Removes <code>count</code> elements starting at <code>index</code>, keeping the order of the rest.</p></div>
 <div class="ref" id="containers.list_swap_remove"><a class="ref-name" href="#containers.list_swap_remove">list_swap_remove</a><pre><code class="lang-floof">T list_swap_remove&lt;T&gt;(List&lt;T&gt;* list, usize index)</code></pre><p class="ref-doc">Removes the element at <code>index</code> by moving the last element into its place.</p></div>
+<div class="ref" id="containers.list_clone"><a class="ref-name" href="#containers.list_clone">list_clone</a><pre><code class="lang-floof">List&lt;T&gt; list_clone&lt;T&gt;(List&lt;T&gt;* list)</code></pre><p class="ref-doc">Allocates a new list holding a copy of every element. Release it with <code>list_free</code>.</p></div>
 <div class="ref" id="containers.list_clear"><a class="ref-name" href="#containers.list_clear">list_clear</a><pre><code class="lang-floof">list_clear&lt;T&gt;(List&lt;T&gt;* list)</code></pre></div>
 <div class="ref" id="containers.list_free"><a class="ref-name" href="#containers.list_free">list_free</a><pre><code class="lang-floof">list_free&lt;T&gt;(List&lt;T&gt;* list)</code></pre></div>
 <div class="ref" id="containers.fixed_list_push"><a class="ref-name" href="#containers.fixed_list_push">fixed_list_push</a><pre><code class="lang-floof">bool fixed_list_push&lt;T, usize N&gt;(FixedList&lt;T, N&gt;* list, T value)</code></pre><p class="ref-doc">Appends <code>value</code>. Returns false and changes nothing when the list is full.</p></div>
@@ -179,8 +181,7 @@ const f32 E = 2.71828182845904523536;
 const f32 SQRT2 = 1.41421356237309504880;
 const f32 DEG2RAD = 0.01745329251994329577;
 const f32 RAD2DEG = 57.2957795130823208768;
-const f32 EPSILON = 0.000001;
-const f32 F32_MAX = 3.40282347e38;</code></pre></div>
+const f32 EPSILON = 0.000001;</code></pre></div>
 <h3 id="math-type">Types <a class="anchor" href="#math-type">#</a></h3>
 <div class="ref" id="math.Vec2"><a class="ref-name" href="#math.Vec2">Vec2</a><pre><code class="lang-floof">struct Vec2
 {
@@ -401,6 +402,36 @@ const f32 F32_MAX = 3.40282347e38;</code></pre></div>
 <div class="ref" id="math.random_in_circle"><a class="ref-name" href="#math.random_in_circle">random_in_circle</a><pre><code class="lang-floof">Vec2 random_in_circle(f32 radius)</code></pre><p class="ref-doc">Uniformly distributed point inside a circle around the origin.</p></div>
 <div class="ref" id="math.perlin"><a class="ref-name" href="#math.perlin">perlin</a><pre><code class="lang-floof">f32 perlin(f32 x, f32 y)</code></pre><p class="ref-doc">2D gradient noise, roughly in [-1, 1].</p></div>
 <div class="ref" id="math.fbm"><a class="ref-name" href="#math.fbm">fbm</a><pre><code class="lang-floof">f32 fbm(f32 x, f32 y, i32 octaves)</code></pre><p class="ref-doc">Layered perlin noise for terrain and clouds, roughly in [-1, 1].</p></div>
+<h2 id="limits"><span><code class="pkg">limits</code></span> <a class="anchor" href="#limits">#</a></h2><p>The smallest and largest value of every number type. For floats, <code>MIN</code> is the most negative value, <code>MIN_POSITIVE</code> the smallest normal value above zero, and <code>EPSILON</code> the gap between 1 and the next larger value.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.limits;</code></pre></div>
+<h3 id="limits-const">Constants <a class="anchor" href="#limits-const">#</a></h3>
+<div class="ref-block"><pre><code class="lang-floof">const i8 I8_MIN = -128;
+const i8 I8_MAX = 127;
+const i16 I16_MIN = -32768;
+const i16 I16_MAX = 32767;
+const i32 I32_MIN = -2147483647 - 1;
+const i32 I32_MAX = 2147483647;
+const i64 I64_MIN = -9223372036854775807l - 1l;
+const i64 I64_MAX = 9223372036854775807l;
+
+const u8 U8_MAX = 255;
+const u16 U16_MAX = 65535;
+const u32 U32_MAX = 4294967295ul;
+const u64 U64_MAX = 18446744073709551615ul;
+
+const usize USIZE_MAX = 18446744073709551615ul;
+const ssize SSIZE_MIN = I64_MIN;
+const ssize SSIZE_MAX = I64_MAX;
+
+const f32 F32_MIN = -3.40282347e38;
+const f32 F32_MAX = 3.40282347e38;
+const f32 F32_MIN_POSITIVE = 1.17549435e-38;
+const f32 F32_EPSILON = 1.19209290e-7;
+
+const f64 F64_MIN = -1.7976931348623157e308;
+const f64 F64_MAX = 1.7976931348623157e308;
+const f64 F64_MIN_POSITIVE = 2.2250738585072014e-308;
+const f64 F64_EPSILON = 2.2204460492503131e-16;</code></pre></div>
 <h2 id="hash"><span><code class="pkg">hash</code></span> <a class="anchor" href="#hash">#</a></h2><p>Hash functions used by <code>HashMap</code>. Add overloads here for your own key types.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.hash;</code></pre></div>
 <h3 id="hash-func">Functions <a class="anchor" href="#hash-func">#</a></h3>
@@ -703,7 +734,7 @@ pub i32 main()
     <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="examples.html" class="pager"><span>Previous</span>Examples</a><a href="vendor.html" class="pager text-right"><span>Next</span>Vendor Libraries</a></div>
   </main>
   <aside class="hidden xl:block w-52 shrink-0"><nav data-spy class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto py-10">
-      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a><a href="#net" class="toc-link">net</a></nav></aside>
+      <div class="text-xs uppercase tracking-wider text-faint mb-3">On this page</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#limits" class="toc-link">limits</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a><a href="#net" class="toc-link">net</a></nav></aside>
 </div>
 <footer class="border-t border-line mt-24">
   <div class="mx-auto max-w-7xl px-6 py-10 grid sm:grid-cols-3 gap-8 text-sm">
