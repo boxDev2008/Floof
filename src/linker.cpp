@@ -14,6 +14,8 @@ namespace linker
         std::vector<std::string> libraries;
         fs::path platform_directory;
         bool debug = false;
+        target::OptimizationLevel optimization = target::OptimizationLevel::None;
+        std::string cpu_features;
     };
 
     inline fs::path runtime_file(const Job& job, const char* name)
@@ -72,6 +74,19 @@ namespace linker
             arguments.push_back("-L" + path);
     }
 
+    inline void add_link_time_optimization(std::vector<std::string>& arguments, const Job& job)
+    {
+        if (job.optimization == target::OptimizationLevel::None)
+            return;
+
+        const std::string level = job.optimization == target::OptimizationLevel::Aggressive ? "3" : "2";
+        arguments.push_back("--lto-O" + level);
+        arguments.push_back("--lto-CGO" + level);
+
+        if (job.triple.getArch() == llvm::Triple::riscv64)
+            arguments.insert(arguments.end(), {"-mllvm", "-mattr=" + job.cpu_features});
+    }
+
     inline void add_inputs(std::vector<std::string>& arguments, const Job& job)
     {
         for (const auto& input : job.inputs)
@@ -103,6 +118,7 @@ namespace linker
             (sysroot / "Scrt1.o").string(), (sysroot / "crti.o").string(), crt_begin
         };
 
+        add_link_time_optimization(arguments, job);
         add_library_paths(arguments, job);
         arguments.push_back("-L" + sysroot.string());
 
@@ -148,6 +164,7 @@ namespace linker
             (runtime / "crt2.o").string(), (runtime / "crtbegin.o").string()
         };
 
+        add_link_time_optimization(arguments, job);
         add_library_paths(arguments, job);
         arguments.push_back("-L" + runtime.string());
         add_inputs(arguments, job);

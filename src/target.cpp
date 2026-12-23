@@ -247,10 +247,38 @@ namespace target
             base.getRelocationModel(), base.getCodeModel(), base.getOptLevel()));
     }
 
-    inline void optimize(llvm::Module& module, llvm::TargetMachine& machine, OptimizationLevel level)
+    inline void embed_target_options(llvm::Module& module, const llvm::TargetMachine& machine)
     {
-        if (level == OptimizationLevel::None)
-            return;
+        for (llvm::Function& function : module)
+        {
+            if (function.isDeclaration())
+                continue;
+
+            function.addFnAttr("target-cpu", machine.getTargetCPU());
+
+            if (!machine.getTargetFeatureString().empty())
+                function.addFnAttr("target-features", machine.getTargetFeatureString());
+        }
+
+        const std::string& abi = machine.Options.MCOptions.ABIName;
+        if (!abi.empty())
+            module.addModuleFlag(llvm::Module::Error, "target-abi", llvm::MDString::get(module.getContext(), abi));
+    }
+
+    inline void emit_link_time_bitcode(
+        llvm::Module& module,
+        llvm::TargetMachine& machine,
+        OptimizationLevel level,
+        const std::filesystem::path& object
+    )
+    {
+        std::error_code error_code;
+        llvm::raw_fd_ostream destination(object.string(), error_code, llvm::sys::fs::OF_None);
+
+        if (error_code)
+            throw std::runtime_error("Could not open file: " + error_code.message());
+
+        embed_target_options(module, machine);
 
         llvm::LoopAnalysisManager loop_analyses;
         llvm::FunctionAnalysisManager function_analyses;
@@ -267,7 +295,10 @@ namespace target
         auto optimization_level =
             level == OptimizationLevel::Aggressive ? llvm::OptimizationLevel::O3 : llvm::OptimizationLevel::O2;
 
-        pass_builder.buildPerModuleDefaultPipeline(optimization_level).run(module, module_analyses);
+        llvm::ModulePassManager passes = pass_builder.buildThinLTOPreLinkDefaultPipeline(optimization_level);
+        passes.addPass(llvm::ThinLTOBitcodeWriterPass(destination, nullptr));
+        passes.run(module, module_analyses);
+        destination.flush();
     }
 
     inline void emit_object(llvm::Module& module, llvm::TargetMachine& machine, const std::filesystem::path& object)

@@ -358,8 +358,11 @@ namespace driver
 
             ModuleOutput out{generator.used_modules(), generator.reflected_types()};
             auto module = generator.get_module();
-            target::optimize(*module, *machine, m_options.optimization);
-            target::emit_object(*module, *machine, object);
+
+            if (m_options.optimization == target::OptimizationLevel::None)
+                target::emit_object(*module, *machine, object);
+            else
+                target::emit_link_time_bitcode(*module, *machine, m_options.optimization, object);
 
             return out;
         }
@@ -494,6 +497,8 @@ namespace driver
             job.triple = m_machine->getTargetTriple();
             job.output = m_options.output;
             job.debug = m_options.debug;
+            job.optimization = m_options.optimization;
+            job.cpu_features = m_machine->getTargetFeatureString().str();
             job.platform_directory = stdlib::root() / "build" / target::platform_name(job.triple);
 
             job.inputs = objects;

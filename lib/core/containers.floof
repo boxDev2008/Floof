@@ -46,7 +46,7 @@ pub void list_push<T>(List<T>* list, T value)
 {
     if list.size == list.cap
     {
-        list_reserve(list, list.cap == 0 ? 8 : list.cap * 2);
+        list_reserve(list, list.cap == 0 ? cast(usize) 8 : list.cap * 2);
     }
     list.data[list.size] = value;
     list.size++;
@@ -63,7 +63,7 @@ pub void list_insert<T>(List<T>* list, usize index, T value)
 {
     if list.size == list.cap
     {
-        list_reserve(list, list.cap == 0 ? 8 : list.cap * 2);
+        list_reserve(list, list.cap == 0 ? cast(usize) 8 : list.cap * 2);
     }
     libc.string.memmove(cast(void*) (list.data + index + 1), cast(const void*) (list.data + index), (list.size - index) * sizeof(T));
     list.data[index] = value;

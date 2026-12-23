@@ -109,7 +109,7 @@ usize reserve(Builder* b, usize extra)
     }
     usize need = b.len + extra;
     if need <= b.cap { return extra; }
-    usize cap = b.cap == 0 ? 16 : b.cap * 2;
+    usize cap = b.cap == 0 ? cast(usize) 16 : b.cap * 2;
     while cap < need { cap *= 2; }
     builder_grow(b, cap);
     return extra;

@@ -53,6 +53,7 @@
 #include <llvm/Target/TargetOptions.h>
 #include <llvm/TargetParser/Host.h>
 #include <llvm/TargetParser/Triple.h>
+#include <llvm/Transforms/IPO/ThinLTOBitcodeWriter.h>
 #include <llvm/Transforms/Utils/ModuleUtils.h>
 
 #include <lld/Common/Driver.h>
@@ -78,8 +79,8 @@
 
 #include "console.cpp"
 #include "stdlib.cpp"
-#include "linker.cpp"
 #include "target.cpp"
+#include "linker.cpp"
 #include "command_line.cpp"
 #include "lsp.cpp"
 #include "driver.cpp"
