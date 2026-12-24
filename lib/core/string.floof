@@ -257,7 +257,7 @@ void write_any(Builder* b, any arg)
 }
 
 // Appends `fmt` with each `{}` replaced by the next argument.
-pub void format(Builder* b, const char* fmt, ..any args)
+pub void append_format(Builder* b, const char* fmt, ..any args)
 {
     usize i = 0;
     usize run = 0;
@@ -287,12 +287,19 @@ pub void format(Builder* b, const char* fmt, ..any args)
     write_bytes(b, fmt + run, i - run);
 }
 
+// Replaces the contents with `fmt`, each `{}` replaced by the next argument.
+pub void format(Builder* b, const char* fmt, ..any args)
+{
+    builder_reset(b);
+    append_format(b, fmt, ..args);
+}
+
 // Writes `fmt` with each `{}` replaced by the next argument into `buf`, cut short to fit.
 // Always NUL-terminated when `size` > 0. Returns the length the whole text needs: a result of `size` or more means it was cut short.
 pub usize format(char* buf, usize size, const char* fmt, ..any args)
 {
     Builder b = builder_from(buf, size);
-    format(&b, fmt, ..args);
+    append_format(&b, fmt, ..args);
     to_cstring(&b);
     return b.len + b.overflow;
 }
@@ -334,17 +341,17 @@ pub bool fixed_string_append<usize N>(FixedString<N>* s, const char* text)
 }
 
 // Replaces the contents with `fmt`, each `{}` replaced by the next argument. Returns false when it was cut short.
-pub bool fixed_string_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
+pub bool format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
 {
     s.len = 0;
-    return fixed_string_append_format(s, fmt, ..args);
+    return append_format(s, fmt, ..args);
 }
 
 // Appends `fmt` with each `{}` replaced by the next argument. Returns false when it was cut short.
-pub bool fixed_string_append_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
+pub bool append_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
 {
     Builder b = fixed_string_builder(s);
-    format(&b, fmt, ..args);
+    append_format(&b, fmt, ..args);
     return fixed_string_finish(s, &b);
 }
 

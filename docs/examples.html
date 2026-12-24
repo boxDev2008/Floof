@@ -154,7 +154,7 @@ pub i32 main()
 
     string.Builder b;
     string.write_string(&amp;b, "evens:");
-    for i32 i = 0; i &lt; 10; i += 2 { string.format(&amp;b, " {}", i); }
+    for i32 i = 0; i &lt; 10; i += 2 { string.append_format(&amp;b, " {}", i); }
     println(string.to_cstring(&amp;b));
     string.builder_destroy(&amp;b);
 
