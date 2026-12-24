@@ -37,7 +37,7 @@ pub bool contains(const char* s, const char* substr)
 pub usize copy(char* buf, usize size, const char* s)
 {
     Builder b = builder_from(buf, size);
-    write_string(&b, s);
+    append(&b, s);
     to_cstring(&b);
     return b.len + b.overflow;
 }
@@ -65,7 +65,7 @@ pub Builder builder_make(usize cap, bool fixed = false)
 
 // A builder that writes into `buf` and never allocates. One byte is kept for the NUL.
 // Text that does not fit is dropped, and from then on every write only adds to `overflow`.
-// It owns nothing, so empty it with `builder_reset`, never `builder_destroy`.
+// It owns nothing, so empty it with `clear`, never `builder_destroy`.
 pub Builder builder_from(char* buf, usize size)
 {
     Builder b = { data: buf, cap: size, fixed: true };
@@ -84,7 +84,7 @@ pub void builder_destroy(Builder* b)
 }
 
 // Empties the builder, keeping its buffer.
-pub void builder_reset(Builder* b)
+pub void clear(Builder* b)
 {
     b.len = 0;
     b.overflow = 0;
@@ -154,9 +154,17 @@ pub void write_bytes(Builder* b, const char* bytes, usize n)
     b.len += fit;
 }
 
-pub void write_string(Builder* b, const char* s)
+// Appends `text`.
+pub void append(Builder* b, const char* text)
 {
-    write_bytes(b, s, libc.string.strlen(s));
+    write_bytes(b, text, libc.string.strlen(text));
+}
+
+// Replaces the contents with `text`.
+pub void copy(Builder* b, const char* text)
+{
+    clear(b);
+    append(b, text);
 }
 
 pub void write_uint(Builder* b, u64 v)
@@ -242,7 +250,7 @@ void write_any(Builder* b, any arg)
         u64 { write_uint(b, cast(u64) arg); }
         f32 { write_f32(b, cast(f32) arg); }
         f64 { write_float(b, cast(f64) arg); }
-        typeof(char*) { write_string(b, cast(char*) arg); }
+        typeof(char*) { append(b, cast(char*) arg); }
         else
         {
             if typeof(arg) >> 63 == 1
@@ -290,7 +298,7 @@ pub void append_format(Builder* b, const char* fmt, ..any args)
 // Replaces the contents with `fmt`, each `{}` replaced by the next argument.
 pub void format(Builder* b, const char* fmt, ..any args)
 {
-    builder_reset(b);
+    clear(b);
     append_format(b, fmt, ..args);
 }
 
@@ -326,17 +334,17 @@ bool fixed_string_finish<usize N>(FixedString<N>* s, Builder* b)
 }
 
 // Replaces the contents with `text`. Returns false when it was cut short.
-pub bool fixed_string_set<usize N>(FixedString<N>* s, const char* text)
+pub bool copy<usize N>(FixedString<N>* s, const char* text)
 {
     s.len = 0;
-    return fixed_string_append(s, text);
+    return append(s, text);
 }
 
 // Appends `text`. Returns false when it was cut short.
-pub bool fixed_string_append<usize N>(FixedString<N>* s, const char* text)
+pub bool append<usize N>(FixedString<N>* s, const char* text)
 {
     Builder b = fixed_string_builder(s);
-    write_string(&b, text);
+    append(&b, text);
     return fixed_string_finish(s, &b);
 }
 
@@ -355,7 +363,7 @@ pub bool append_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
     return fixed_string_finish(s, &b);
 }
 
-pub void fixed_string_clear<usize N>(FixedString<N>* s)
+pub void clear<usize N>(FixedString<N>* s)
 {
     s.len = 0;
     s.data[0] = '\0';

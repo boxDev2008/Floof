@@ -153,7 +153,7 @@ pub i32 main()
     list_free(&amp;evens);
 
     string.Builder b;
-    string.write_string(&amp;b, "evens:");
+    string.append(&amp;b, "evens:");
     for i32 i = 0; i &lt; 10; i += 2 { string.append_format(&amp;b, " {}", i); }
     println(string.to_cstring(&amp;b));
     string.builder_destroy(&amp;b);
