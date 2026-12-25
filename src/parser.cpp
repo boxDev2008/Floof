@@ -481,7 +481,6 @@ struct ProcedureDeclaration : ASTNode
     bool is_extern = false;
     bool is_c_abi = false;
     bool is_variadic_call = false;
-    bool is_entry_point = false;
 
     bool has_variadic_parameter() const { return !parameters.empty() && parameters.back().is_variadic; }
 };

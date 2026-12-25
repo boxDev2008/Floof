@@ -15,7 +15,6 @@ namespace cli
         std::string target;
         std::string arch;
         std::string cpu;
-        std::string entry_point;
         bool debug = false;
         bool object_only = false;
         target::OptimizationLevel optimization = target::OptimizationLevel::None;
@@ -72,7 +71,6 @@ namespace cli
             << CYAN << "  -l <lib>" << RESET  << "        Link a library\n"
             << CYAN << "  -g" << RESET        << "              Debug build (also defines DEBUG)\n"
             << CYAN << "  -O <level>" << RESET << "      Optimization: none (default), minimal or aggressive\n"
-            << CYAN << "  --entry <name>" << RESET << "  Start the program at this function, like start or game.start (default: main)\n"
             << CYAN << "  --target <os>" << RESET << "   Build for linux, windows or an LLVM triple (default: this machine)\n"
             << CYAN << "  --arch <arch>" << RESET << "   Build for x64, arm64 or riscv64 (default: this machine)\n"
             << CYAN << "  --cpu <cpu>" << RESET << "     Tune for generic (default), native or a CPU name like znver4\n"
@@ -95,8 +93,7 @@ namespace cli
     {
         return long_option(argc, argv, i, "--target", options.target) ||
             long_option(argc, argv, i, "--arch", options.arch) ||
-            long_option(argc, argv, i, "--cpu", options.cpu) ||
-            long_option(argc, argv, i, "--entry", options.entry_point);
+            long_option(argc, argv, i, "--cpu", options.cpu);
     }
 
     inline bool parse_short_option(int argc, char** argv, int& i, Options& options)
