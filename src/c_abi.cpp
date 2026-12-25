@@ -16,11 +16,11 @@ enum class Extension { None, ZExtension, SExtension };
 struct ArgumentInfo
 {
     ArgumentKind kind = ArgumentKind::Direct;
+    Extension extension = Extension::None;
     llvm::Type* type = nullptr;
     llvm::Type* coerce_type = nullptr;
-    bool by_value = false;
     uint64_t align = 0;
-    Extension extension = Extension::None;
+    bool by_value = false;
 };
 
 struct FunctionAbi

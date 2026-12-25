@@ -34,10 +34,10 @@ struct Token
     TokenType type = TokenType_EOF;
     std::string_view value;
     int line = 0;
-    bool space_before = false;
     int column = 0;
     size_t offset = 0;
     int length = 0;
+    bool space_before = false;
 };
 
 class Lexer

@@ -12,8 +12,8 @@ public:
         const std::string* key;
         const std::string* unit;
         const ASTNode* declaration;
-        Kind kind;
         const std::string* module;
+        Kind kind;
         bool is_pub;
     };
 
@@ -47,7 +47,7 @@ private:
         {
             const ModuleScope* scope = declaration->module_scope;
             auto slot = m_entries.try_emplace(qualify_name(scope, declaration->name)).first;
-            slot->second.push_back({&slot->first, &unit, declaration.get(), kind, &scope->path, declaration->is_pub});
+            slot->second.push_back({&slot->first, &unit, declaration.get(), &scope->path, kind, declaration->is_pub});
         }
     }
 
@@ -66,9 +66,9 @@ class CodeGenerator
         Type* pointee_type;
         bool is_unsigned;
         bool is_const;
-        PointerLevels pointer_const;
         bool base_const = false;
         bool is_volatile = false;
+        PointerLevels pointer_const;
         PointerLevels pointee_volatile;
 
         std::shared_ptr<FunctionInfo> function_info;

@@ -571,10 +571,10 @@ struct Declaration
     enum Kind { Procedure, Struct, Enum, Global, Alias, AttributeDefinition, Field, EnumValue, Parameter, Local };
 
     Kind kind = Procedure;
+    bool is_pub = false;
     std::string name;
     std::string qualified;
     std::string module_path;
-    bool is_pub = false;
 
     const SourceFile* file = nullptr;
     int line = 0;
@@ -1894,10 +1894,10 @@ private:
     {
         Declaration declaration = {
             .kind = kind,
+            .is_pub = node.is_pub,
             .name = node.name,
             .qualified = qualify_name(module_scope, node.name),
             .module_path = module_scope ? module_scope->path : "",
-            .is_pub = node.is_pub,
             .file = &file
         };
 
@@ -1990,10 +1990,10 @@ private:
         const Declaration& owner = file.declarations[owner_index];
         Declaration declaration = {
             .kind = kind,
+            .is_pub = owner.is_pub,
             .name = name,
             .qualified = owner.qualified + "." + name,
             .module_path = owner.module_path,
-            .is_pub = owner.is_pub,
             .file = &file,
             .parent = owner_index
         };
@@ -2561,8 +2561,8 @@ private:
     struct Segment
     {
         enum Kind { Name, Call, Index } kind;
-        std::string name;
         int token = -1;
+        std::string name;
     };
 
     static int skip_type_arguments_back(const SourceFile& file, int cursor)
@@ -2582,7 +2582,7 @@ private:
         if (open < 0)
             return false;
 
-        segments.push_back({is_index ? Segment::Index : Segment::Call, "", open});
+        segments.push_back({is_index ? Segment::Index : Segment::Call, open, ""});
         cursor = is_index ? open - 1 : skip_type_arguments_back(file, open - 1);
 
         return true;
@@ -2617,7 +2617,7 @@ private:
             if (token.type != TokenType_Identifier)
                 break;
 
-            segments.push_back({Segment::Name, std::string(token.value), cursor});
+            segments.push_back({Segment::Name, cursor, std::string(token.value)});
 
             cursor--;
             if (!skip_dot_back(file, cursor))
@@ -4100,7 +4100,7 @@ private:
             return Json();
 
         std::vector<Segment> segments = read_chain(file, name_end);
-        segments.push_back({Segment::Call, "", call->open});
+        segments.push_back({Segment::Call, call->open, ""});
         std::vector<const Declaration*> declarations;
         evaluate(context, file, segments, declarations);
 
