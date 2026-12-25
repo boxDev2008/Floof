@@ -28,12 +28,11 @@ SQLITE_YEAR=2026
 STB_COMMIT=6b5799bae8a1fe3792691ef4b72ae26434c3e799
 STB_RESIZE_COMMIT=a4f303e34a92d1410d510cbe85a1781ce4b8c9fd
 STB_SPRINTF_COMMIT=d9d1bb37d2ea313eb8a734452b178b2c27bbb951
-MAGMA_COMMIT=a7b9a40e5ee61a34f90a39c56755b3edc19e2dce
 
 DEBIAN_MIRROR=https://deb.debian.org/debian
 DEBIAN_RELEASE=bullseye
-# name or name@release: Magma needs the Vulkan 1.4 loader exports, which only link-time matter
-SYSROOT_PACKAGES=(libc6 libc6-dev libgcc-s1 libx11-6 libxcursor1 libegl1 libvulkan1@trixie)
+# name or name@release: vendor/vulkan.floof needs the Vulkan 1.4 loader exports, which only matter at link time
+SYSROOT_PACKAGES=(libc6 libc6-dev linux-libc-dev libgcc-s1 libx11-6 libxcursor1 libegl1 libvulkan1@trixie)
 CROSS_RUNTIME_PACKAGE=libclang-rt-19-dev@trixie
 LLVM_MINGW_TAG=20261215
 LLVM_MINGW="$BUILD_ROOT/llvm-mingw-$LLVM_MINGW_TAG-ucrt-ubuntu-22.04-x86_64"
@@ -86,7 +85,6 @@ fetch_sqlite
 fetch_commit nothings/stb stb "$STB_COMMIT"
 fetch_commit nothings/stb_image_resize stb_image_resize "$STB_RESIZE_COMMIT"
 fetch_commit nothings/stb_sprintf stb_sprintf "$STB_SPRINTF_COMMIT"
-fetch_commit boxDev2008/Magma magma "$MAGMA_COMMIT"
 
 # Set by use_platform
 CC= CXX= AR= LIB= BUILD= CFLAGS=() CMAKE_ARGS=() PLATFORM_DEFS=()
@@ -112,14 +110,15 @@ use_platform() {
                         -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
                         -DCMAKE_C_COMPILER_TARGET=$target -DCMAKE_CXX_COMPILER_TARGET=$target
                         -DCMAKE_C_FLAGS="-idirafter /usr/include" -DCMAKE_POSITION_INDEPENDENT_CODE=ON
-                        -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY)
+                        -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
+                        -DX11_X11_LIB="$root/usr/lib/$target/libX11.so.6")
             PLATFORM_DEFS=(-DLUA_USE_LINUX)
             ;;
         windows)
             CC="clang --target=$MINGW" CXX="clang++ --target=$MINGW" AR="$MINGW-ar"
             LIB="$ROOT/lib/build/windows-x64/third_party"
             BUILD="$BUILD_ROOT/windows-x64"
-            CFLAGS=(-O2 -DNDEBUG -w -I"$BUILD_ROOT/headers")
+            CFLAGS=(-O2 -DNDEBUG -w)
             CMAKE_ARGS=(-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_C_COMPILER="$MINGW-gcc" -DCMAKE_CXX_COMPILER="$MINGW-g++"
                         -DCMAKE_RC_COMPILER="$MINGW-windres" -DCMAKE_FIND_ROOT_PATH="$MINGW_SYSROOT")
             PLATFORM_DEFS=()
@@ -129,7 +128,7 @@ use_platform() {
             CC="$bin/$target-clang" CXX="$bin/$target-clang++" AR="$bin/llvm-ar"
             LIB="$ROOT/lib/build/windows-arm64/third_party"
             BUILD="$BUILD_ROOT/windows-arm64"
-            CFLAGS=(-O2 -DNDEBUG -w -I"$BUILD_ROOT/headers" -D_WIN32_WINNT=0x0A00)
+            CFLAGS=(-O2 -DNDEBUG -w -D_WIN32_WINNT=0x0A00)
             CMAKE_ARGS=(-DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=ARM64 -DCMAKE_C_COMPILER="$CC"
                         -DCMAKE_CXX_COMPILER="$CXX" -DCMAKE_RC_COMPILER="$bin/$target-windres" -DCMAKE_AR="$AR"
                         -DCMAKE_FIND_ROOT_PATH="$LLVM_MINGW/$target")
@@ -201,10 +200,6 @@ build_libraries() {
     # One object per library from tools/thirdparty/stb, which also wraps stb_easy_font, stb_textedit and
     # stb_tilemap_editor so they can be used from a prebuilt archive
     c_lib stb "$CC" -I"$SRC/stb" -I"$SRC/stb_image_resize" -I"$SRC/stb_sprintf" -I"$HERE/stb" -- "$HERE"/stb/*.c
-
-    # mgapp is built without its main(): Floof programs call mgapp_run themselves
-    c_lib mgapp "$CC" -I"$SRC/magma" -- "$HERE/magma/mgapp.c"
-    c_lib mgfx "$CC" -I"$SRC/magma" -- "$HERE/magma/mgfx.c"
 }
 
 fetch_llvm_mingw() {
@@ -215,12 +210,6 @@ fetch_llvm_mingw() {
         tar -xf "$tar" -C "$BUILD_ROOT"
         rm -f "$tar"
     fi
-}
-
-link_vulkan_headers() {
-    mkdir -p "$BUILD_ROOT/headers"
-    ln -sfn /usr/include/vulkan "$BUILD_ROOT/headers/vulkan"
-    ln -sfn /usr/include/vk_video "$BUILD_ROOT/headers/vk_video"
 }
 
 # Usage: stage_mingw_runtime <x64|arm64>
@@ -349,14 +338,12 @@ for platform in "${PLATFORMS[@]}"; do
             for lib in "$LIB"/*.a; do llvm-objcopy --remove-section=.deplibs "$lib"; done
             ;;
         windows)
-            link_vulkan_headers
             use_platform windows
             build_libraries
             stage_mingw_runtime x64
             ;;
         windows-arm64)
             fetch_llvm_mingw
-            link_vulkan_headers
             use_platform windows-arm64
             build_libraries
             stage_mingw_runtime arm64

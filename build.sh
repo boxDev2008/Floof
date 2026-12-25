@@ -29,6 +29,7 @@ clang++ \
     $CXXFLAGS \
     -Isrc \
     src/build.cpp \
+    -lz -lzstd \
     -llldELF -llldMinGW -llldCOFF -llldCommon \
     $(llvm-config --libs all --system-libs) \
     -o "$OUTDIR/floof"

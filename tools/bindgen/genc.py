@@ -28,7 +28,7 @@ ap.add_argument("--enum-style", choices=["enum", "const"], default="enum",
 ap.add_argument("--extra", help="Floof source appended to the module")
 ap.add_argument("--targets", default="posix,win32")
 ap.add_argument("--pascal-types", action="store_true",
-                help="rename the declared structs and typenames to PascalCase (mgfx_init_info -> MgfxInitInfo)")
+                help="rename the declared structs and typenames to PascalCase (my_init_info -> MyInitInfo)")
 ap.add_argument("--sizes", help="also write <prefix>.c and <prefix>.floof that print every struct's size")
 args = ap.parse_args()
 

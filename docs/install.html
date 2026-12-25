@@ -85,7 +85,7 @@ $path = [Environment]::GetEnvironmentVariable("Path", "User")
 ./main</code></pre></div>
 <div class="code-output"><div class="out-head">output</div><pre>Hello Floof!</pre></div>
 <h2 id="third-party-libraries"><span>Third-party libraries</span> <a class="anchor" href="#third-party-libraries">#</a></h2>
-<p>The release already contains raylib, GLFW, SQLite, Lua, Box2D, miniaudio, Dear ImGui, stb and Magma, built as static libraries for every platform in <code>lib/build/&lt;platform&gt;/third_party</code>, so programs that use them run without installing anything. Only the Vulkan loader comes from the system. See <a href="vendor.html">Vendor Libraries</a>.</p>
+<p>The release already contains raylib, GLFW, SQLite, Lua, Box2D, miniaudio, Dear ImGui and stb, built as static libraries for every platform in <code>lib/build/&lt;platform&gt;/third_party</code>, so programs that use them run without installing anything. Only the Vulkan loader comes from the system. See <a href="vendor.html">Vendor Libraries</a>.</p>
 <h2 id="editor-support"><span>Editor support</span> <a class="anchor" href="#editor-support">#</a></h2>
 <p><a href="https://github.com/boxDev2008/Floof/tree/main/extensions/floof-lang-syntax"><code>extensions/floof-lang-syntax</code></a> in the repository is a VS Code extension with syntax highlighting, a file icon and the language server: diagnostics, completion, hover, go to definition, references and rename. It starts <code>floof lsp</code>, so <code>floof</code> must be on your <code>PATH</code>, or set <code>floof.server.path</code>. See <a href="compiler.html#language-server">Compiler &amp; Tooling</a>.</p>
 <h2 id="building-from-source"><span>Building from source</span> <a class="anchor" href="#building-from-source">#</a></h2>

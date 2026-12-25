@@ -311,15 +311,15 @@ pub i32 main()
 <div class="code-output"><div class="out-head">output</div><pre>area 3.14159
 area 6
 area 0</pre></div>
-<ul><li>Make a value by calling it: <code>Shape.Circle(1)</code>. A value that holds nothing is written without <code>()</code>: <code>Shape.Empty</code>.</li><li><code>_</code> skips a value you don't need, in a <code>match</code> case, an <code>==</code> test or an <code>is</code> test. Leave the parentheses out, as in <code>Shape.Circle { }</code>, to skip all of them.</li><li>The names in a pattern are copies. Changing <code>r</code> doesn't change the shape. To change it, match or test through a pointer (see <a href="#changing-the-data-in-place">Changing the data in place</a>).</li><li>A <code>match</code> on such an enum must handle every value or have an <code>else</code>. Leaving one out is a compile error.</li><li><p style='margin:0'>To check for one value, compare with <code>==</code>, with the enum value on either side. Leave out the <code>()</code> to accept any data, or list a value for each piece of data to compare it:</p><div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if *e == MgappEvent.WindowClose { quit = true; }
-if *e == MgappEvent.Char { println("something was typed"); }
-if *e == MgappEvent.Char(67) { println("C was typed"); }
-if *e == MgappEvent.KeyDown(MG_KEY_ESCAPE) { quit = true; }</code></pre></div>
+<ul><li>Make a value by calling it: <code>Shape.Circle(1)</code>. A value that holds nothing is written without <code>()</code>: <code>Shape.Empty</code>.</li><li><code>_</code> skips a value you don't need, in a <code>match</code> case, an <code>==</code> test or an <code>is</code> test. Leave the parentheses out, as in <code>Shape.Circle { }</code>, to skip all of them.</li><li>The names in a pattern are copies. Changing <code>r</code> doesn't change the shape. To change it, match or test through a pointer (see <a href="#changing-the-data-in-place">Changing the data in place</a>).</li><li>A <code>match</code> on such an enum must handle every value or have an <code>else</code>. Leaving one out is a compile error.</li><li><p style='margin:0'>To check for one value, compare with <code>==</code>, with the enum value on either side. Leave out the <code>()</code> to accept any data, or list a value for each piece of data to compare it:</p><div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if *e == Event.WindowClose { quit = true; }
+if *e == Event.Char { println("something was typed"); }
+if *e == Event.Char(67) { println("C was typed"); }
+if *e == Event.KeyDown(KEY_ESCAPE) { quit = true; }</code></pre></div>
 <p>Every value inside the <code>()</code> of an <code>==</code> test is compared: constants, literals, variables and expressions. <code>!=</code> works the same way.</p>
 <p>To get at the data instead, test with <code>is</code> and write a new name for each piece of data. The names are filled in when the test passes, and can be used in the block and after <code>&amp;&amp;</code> in the same condition:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if *e is MgappEvent.Char(codepoint) &amp;&amp; codepoint &lt; 128 { println("typed {}", codepoint); }
-if *e is MgappEvent.Resize(_, height) { println("{} high", height); }
-while next_event() is MgappEvent.Resize(w, h) { mgfx_resize(w, h); }</code></pre></div>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if *e is Event.Char(codepoint) &amp;&amp; codepoint &lt; 128 { println("typed {}", codepoint); }
+if *e is Event.Resize(_, height) { println("{} high", height); }
+while next_event() is Event.Resize(w, h) { resize_view(w, h); }</code></pre></div>
 <p>An <code>is</code> test only fills in names (or skips with <code>_</code>); it doesn't compare values, so use <code>==</code> for that, or check the name after <code>&amp;&amp;</code>. A test that fills in names works only as an <code>if</code>, <code>while</code> or <code>for</code> condition, or joined to one with <code>&amp;&amp;</code>. <code>x is Shape.Circle</code>, without <code>()</code>, works anywhere and means the same as <code>==</code>.</p></li><li>The enum is stored like the C struct <code>struct { union { ... } values; tag_type tag; }</code>: room for its largest value, then the tag. Its base type sets the tag's type, and the tag numbers can be set as for any enum, so it can stand in for a C struct laid out that way. It works anywhere a struct does: in fields, lists, parameters and return values.</li></ul>
 <h3 id="changing-the-data-in-place">Changing the data in place <a class="anchor" href="#changing-the-data-in-place">#</a></h3>
 <p>Match or test through a pointer and the names in the pattern stop being copies: they <em>are</em> the data inside the enum, so writing to them changes it. Match a value, and they stay copies as before. The only difference is whether the subject is a pointer, one you already have (<code>s</code>) or one you take (<code>&amp;s</code>).</p>
@@ -374,14 +374,14 @@ pub i32 main()
 rect 4x6 filled: false</pre></div>
 <p>The first shape is still a circle of 2: <code>match shapes[0]</code> matches a value, so <code>r = 100</code> only changed a copy.</p>
 <p>An <code>is</code> test works the same way, in an <code>if</code>, <code>else if</code>, <code>while</code> or <code>for</code> condition, also after <code>&amp;&amp;</code>:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if e is MgappEvent.Resize(w, h) &amp;&amp; h &gt; 0 { w = 800; }     // e is a MgappEvent*
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">if e is Event.Resize(w, h) &amp;&amp; h &gt; 0 { w = 800; }     // e is a Event*
 if &amp;result is Result.Ok(player) { player.health = 100; }
 while &amp;status is Status.Hurt(hp) &amp;&amp; hp &lt; 100 { hp += 10; }
 for i32 i = 0; i &lt; shapes.count; i++
 {
     if &amp;shapes.data[i] is Shape.Circle(r) { r *= 2; }
 }</code></pre></div>
-<ul><li>Anything you can take the address of works: <code>&amp;shape</code>, <code>&amp;player.shape</code>, <code>&amp;shapes.data[i]</code>, or a pointer like <code>s</code>.</li><li>Through a pointer, every name in the pattern refers to the data in place. To keep the old value too, copy it first: <code>f32 old = r;</code>.</li><li><code>&amp;r</code> is a real pointer into the enum, so you can pass it on or return it.</li><li>A pointer compared with <code>==</code>, like <code>e == MgappEvent.WindowClose</code> or <code>e != Shape.Empty</code>, compares the value it points to.</li><li>As with a C union, assigning a different value to the whole enum (<code>*s = Shape.Empty;</code>) means the names now point into the new value. Don't use them after that.</li></ul>
+<ul><li>Anything you can take the address of works: <code>&amp;shape</code>, <code>&amp;player.shape</code>, <code>&amp;shapes.data[i]</code>, or a pointer like <code>s</code>.</li><li>Through a pointer, every name in the pattern refers to the data in place. To keep the old value too, copy it first: <code>f32 old = r;</code>.</li><li><code>&amp;r</code> is a real pointer into the enum, so you can pass it on or return it.</li><li>A pointer compared with <code>==</code>, like <code>e == Event.WindowClose</code> or <code>e != Shape.Empty</code>, compares the value it points to.</li><li>As with a C union, assigning a different value to the whole enum (<code>*s = Shape.Empty;</code>) means the names now point into the new value. Don't use them after that.</li></ul>
 <h2 id="7-pointers-and-memory"><span class="num">7.</span><span>Pointers and memory</span> <a class="anchor" href="#7-pointers-and-memory">#</a></h2>
 <p>Floof manages memory by hand, like C, with two keywords: <code>new</code> allocates and <code>free</code> releases.</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">struct Node
@@ -761,7 +761,7 @@ pub i32 main()
 <div class="code-output"><div class="out-head">output</div><pre>called through dlsym
 32 headers, 160 bytes</pre></div>
 <h2 id="13-making-a-game-with-raylib"><span class="num">13.</span><span>Making a game with raylib</span> <a class="anchor" href="#13-making-a-game-with-raylib">#</a></h2>
-<p>The <code>vendor</code> library has ready-made bindings for <strong>raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui</strong>, the <strong>stb</strong> libraries and <strong>Magma</strong> (<code>mgapp</code> for windows and input, <code>mgfx</code> for graphics). Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:</p>
+<p>The <code>vendor</code> library has ready-made bindings for <strong>raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui</strong> and the <strong>stb</strong> libraries. Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import vendor.raylib as *;
 import core.containers as *;
 
