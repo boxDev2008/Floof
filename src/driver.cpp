@@ -37,6 +37,8 @@ namespace driver
         fs::path m_path;
     };
 
+    constexpr const char* DEFAULT_ENTRY_POINT = "main";
+
     class Driver
     {
     public:
@@ -103,9 +105,11 @@ namespace driver
                 throw std::runtime_error("No .floof source files found");
 
             const SourceList files = parse_sources(inputs, collect_library());
+            const std::vector<std::string> roots = entry_modules(files, inputs);
+            mark_entry_point(roots);
 
             TemporaryDirectory object_directory;
-            const auto tasks = compile_reachable(entry_modules(files, inputs), object_directory.path());
+            const auto tasks = compile_reachable(roots, object_directory.path());
             std::vector<fs::path> objects;
 
             for (const auto& task : tasks)
@@ -160,6 +164,89 @@ namespace driver
                     entry.push_back(name);
 
             return entry;
+        }
+
+        void mark_entry_point(const std::vector<std::string>& modules)
+        {
+            if (m_options.entry_point.empty())
+            {
+                mark_default_entry_points();
+                return;
+            }
+
+            const std::vector<ProcedureDeclaration*> matches = find_entry_points(modules);
+            if (matches.empty())
+                throw std::runtime_error(
+                    "No function '" + m_options.entry_point + "' to use as the entry point in the input files"
+                );
+
+            if (matches.size() > 1)
+                throw_ambiguous_entry_point(matches);
+
+            ProcedureDeclaration* procedure = matches.front();
+            if (procedure->is_extern || !procedure->generic_parameters.empty())
+                throw diag::Error(
+                    "'" + procedure->name + "' cannot be the entry point: it is " + (procedure->is_extern ? "extern" : "generic"),
+                    *procedure, procedure->module_scope->path
+                );
+
+            procedure->is_entry_point = true;
+        }
+
+        void mark_default_entry_points(void)
+        {
+            for (auto& [name, module] : m_modules)
+                for (auto& procedure : module->procedures)
+                    if (procedure->name == DEFAULT_ENTRY_POINT && procedure->generic_parameters.empty())
+                        procedure->is_entry_point = true;
+        }
+
+        std::vector<ProcedureDeclaration*> find_entry_points(const std::vector<std::string>& modules) const
+        {
+            std::vector<ProcedureDeclaration*> matches;
+
+            for (const auto& name : modules)
+            {
+                if (name == BUILTIN_MODULE_NAME)
+                    continue;
+
+                for (const auto& procedure : m_modules.at(name)->procedures)
+                {
+                    const std::string qualified_name = qualify_name(procedure->module_scope, procedure->name);
+                    if (procedure->name == m_options.entry_point || qualified_name == m_options.entry_point)
+                        matches.push_back(procedure.get());
+                }
+            }
+
+            return matches;
+        }
+
+        [[noreturn]] void throw_ambiguous_entry_point(const std::vector<ProcedureDeclaration*>& matches) const
+        {
+            const ProcedureDeclaration* first = matches.front();
+            diag::Error error(
+                "More than one function matches the entry point '" + m_options.entry_point + "'",
+                *first, first->module_scope->path
+            );
+
+            std::set<std::string> names;
+
+            for (const ProcedureDeclaration* procedure : matches)
+                names.insert(qualify_name(procedure->module_scope, procedure->name));
+
+            for (size_t i = 1; i < matches.size(); i++)
+            {
+                SourceLocation location = *matches[i];
+                location.unit = &matches[i]->module_scope->path;
+                error.with_note("also declared here", location);
+            }
+
+            if (names.size() > 1)
+                error.with_help("include the module name, like '--entry " + *names.begin() + "'");
+            else
+                error.with_help("the entry point cannot be overloaded; rename the others");
+
+            throw error;
         }
 
         void resolve_output_path(const llvm::Triple& triple)

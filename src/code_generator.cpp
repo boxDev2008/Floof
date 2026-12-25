@@ -58,6 +58,7 @@ class CodeGenerator
 {
     static constexpr AtomicOrdering ATOMIC_ORDERING = AtomicOrdering::SequentiallyConsistent;
     static constexpr size_t MAX_LISTED_FIELDS = 8;
+    static constexpr const char* ENTRY_POINT_SYMBOL = "main";
 
     struct FunctionInfo;
     struct TypeInfo
@@ -2932,6 +2933,20 @@ private:
                 error("Extern function '" + procedure->name + "' cannot be overloaded", *procedure);
     }
 
+    std::string function_symbol_name(
+        const ProcedureDeclaration* procedure,
+        const std::vector<TypeInfo>& parameter_types
+    ) const
+    {
+        if (procedure->is_entry_point)
+            return ENTRY_POINT_SYMBOL;
+
+        if (procedure->is_extern)
+            return procedure->name;
+
+        return mangle_overload_name(qualify_name(procedure->module_scope, procedure->name), parameter_types);
+    }
+
     Function* create_function(
         const ProcedureDeclaration* procedure,
         FunctionType* type,
@@ -2939,10 +2954,7 @@ private:
         const std::vector<TypeInfo>& parameter_types
     )
     {
-        const bool keeps_name = procedure->is_extern || procedure->name == "main";
-        const std::string symbol_name = keeps_name
-            ? procedure->name
-            : mangle_overload_name(qualify_name(procedure->module_scope, procedure->name), parameter_types);
+        const std::string symbol_name = function_symbol_name(procedure, parameter_types);
 
         Function* existing = procedure->is_extern ? m_module->getFunction(symbol_name) : nullptr;
         if (!existing)
