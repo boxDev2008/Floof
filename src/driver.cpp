@@ -86,6 +86,7 @@ namespace driver
         void build(void)
         {
             const llvm::Triple triple = target::resolve_triple(m_options.target, m_options.arch);
+            check_subsystem(triple);
             resolve_output_path(triple);
 
             std::cout << console::BCYAN << "Building " << console::BOLD << m_options.output.string() << console::RESET << "...\n\n";
@@ -125,6 +126,12 @@ namespace driver
         static double seconds_since(Clock::time_point start_time)
         {
             return Seconds(Clock::now() - start_time).count();
+        }
+
+        void check_subsystem(const llvm::Triple& triple) const
+        {
+            if (m_options.subsystem == target::Subsystem::Windows && !triple.isOSWindows())
+                throw std::runtime_error("--subsystem windows is only supported for Windows targets");
         }
 
         void prepare_target(const llvm::Triple& triple)
@@ -501,6 +508,7 @@ namespace driver
             job.debug = m_options.debug;
             job.object_only = m_options.object_only;
             job.optimization = m_options.optimization;
+            job.subsystem = m_options.subsystem;
             job.cpu_features = m_machine->getTargetFeatureString().str();
             job.platform_directory = stdlib::root() / "build" / target::platform_name(job.triple);
 

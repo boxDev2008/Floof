@@ -5,6 +5,7 @@ namespace target
     constexpr const char* RISCV_ABI = "lp64d";
 
     enum class OptimizationLevel { None, Minimal, Aggressive };
+    enum class Subsystem { Console, Windows };
 
     inline void initialize_llvm(void)
     {

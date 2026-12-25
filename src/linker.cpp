@@ -16,6 +16,7 @@ namespace linker
         bool debug = false;
         bool object_only = false;
         target::OptimizationLevel optimization = target::OptimizationLevel::None;
+        target::Subsystem subsystem = target::Subsystem::Console;
         std::string cpu_features;
     };
 
@@ -179,6 +180,7 @@ namespace linker
 
         std::vector<std::string> arguments = {
             "ld.lld", "-m", is_arm64 ? "arm64pe" : "i386pep", "-o", job.output.string(),
+            "--subsystem", job.subsystem == target::Subsystem::Windows ? "windows" : "console",
             (runtime / "crt2.o").string(), (runtime / "crtbegin.o").string()
         };
 

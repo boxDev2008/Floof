@@ -18,6 +18,7 @@ namespace cli
         bool debug = false;
         bool object_only = false;
         target::OptimizationLevel optimization = target::OptimizationLevel::None;
+        target::Subsystem subsystem = target::Subsystem::Console;
     };
 
     inline target::OptimizationLevel parse_optimization_level(const std::string& name)
@@ -32,6 +33,17 @@ namespace cli
             return target::OptimizationLevel::Aggressive;
 
         throw std::runtime_error("Unknown optimization level '" + name + "' (expected none, minimal or aggressive)");
+    }
+
+    inline target::Subsystem parse_subsystem(const std::string& name)
+    {
+        if (name == "console")
+            return target::Subsystem::Console;
+
+        if (name == "windows")
+            return target::Subsystem::Windows;
+
+        throw std::runtime_error("Unknown subsystem '" + name + "' (expected console or windows)");
     }
 
     inline bool long_option(int argc, char** argv, int& i, const std::string& name, std::string& out)
@@ -71,6 +83,7 @@ namespace cli
             << CYAN << "  -l <lib>" << RESET  << "        Link a library\n"
             << CYAN << "  -g" << RESET        << "              Debug build (also defines DEBUG)\n"
             << CYAN << "  -O <level>" << RESET << "      Optimization: none (default), minimal or aggressive\n"
+            << CYAN << "  --subsystem <name>" << RESET << "  Windows only: console (default), or windows to open no terminal\n"
             << CYAN << "  --target <os>" << RESET << "   Build for linux, windows or an LLVM triple (default: this machine)\n"
             << CYAN << "  --arch <arch>" << RESET << "   Build for x64, arm64 or riscv64 (default: this machine)\n"
             << CYAN << "  --cpu <cpu>" << RESET << "     Tune for generic (default), native or a CPU name like znver4\n"
@@ -91,6 +104,13 @@ namespace cli
 
     inline bool parse_long_option(int argc, char** argv, int& i, Options& options)
     {
+        std::string subsystem;
+        if (long_option(argc, argv, i, "--subsystem", subsystem))
+        {
+            options.subsystem = parse_subsystem(subsystem);
+            return true;
+        }
+
         return long_option(argc, argv, i, "--target", options.target) ||
             long_option(argc, argv, i, "--arch", options.arch) ||
             long_option(argc, argv, i, "--cpu", options.cpu);
