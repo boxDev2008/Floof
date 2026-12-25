@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/LLVM-262D3A?style=for-the-badge&logo=llvm&logoColor=white" alt="LLVM">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=for-the-badge" alt="License: Apache 2.0"></a>
   <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey?style=for-the-badge" alt="Platforms: Linux | Windows">
-  <img src="https://img.shields.io/badge/arch-x86__64-lightgrey?style=for-the-badge" alt="Architecture: x86_64">
+  <img src="https://img.shields.io/badge/arch-x86__64%20%7C%20arm64-lightgrey?style=for-the-badge" alt="Architecture: x86_64, arm64">
   <img src="https://img.shields.io/badge/language-Floof-B48CFF?style=for-the-badge" alt="Language: Floof">
 </p>
 
@@ -82,8 +82,8 @@ This is one small CPU-bound program, so treat it as a rough picture, not a verdi
 
 | Platform | Architecture | Status    |
 | -------- | ------------ | --------- |
-| Linux    | x86_64       | Supported |
-| Windows  | x86_64       | Supported |
+| Linux    | x86_64, arm64 | Supported |
+| Windows  | x86_64, arm64 | Supported (arm64 untested) |
 | macOS    | —            | Untested  |
 
 ## Building
@@ -102,7 +102,7 @@ You need **clang** and the **LLVM** and **LLD** libraries. Compiled Floof progra
 build.bat Release
 ```
 
-The compiler is written to `bin/<Config>-<OS>-x64/`. It looks for its standard library in the `lib/` folder next to it, or in `$FLOOF_HOME/lib`.
+The compiler is written to `bin/<Config>-<OS>-x64/`. It looks for its standard library in the closest `lib/` folder, next to it or in a folder above it, or in `$FLOOF_HOME/lib`.
 
 ## Quick start
 

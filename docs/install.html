@@ -49,30 +49,30 @@ tailwind.config = {
     <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#requirements" class="toc-link">Requirements</a><a href="#installing" class="toc-link">Installing</a><a href="#linux" class="toc-link sub">Linux</a><a href="#windows" class="toc-link sub">Windows</a><a href="#updating" class="toc-link sub">Updating</a><a href="#your-first-program" class="toc-link">Your first program</a><a href="#third-party-libraries" class="toc-link">Third-party libraries</a><a href="#editor-support" class="toc-link">Editor support</a><a href="#building-from-source" class="toc-link">Building from source</a><a href="#got-stuck" class="toc-link">Got stuck?</a><a href="#what-next" class="toc-link">What next?</a></div>
     <article class="prose-floof">
 <h2 id="requirements"><span>Requirements</span> <a class="anchor" href="#requirements">#</a></h2>
-<p>The compiler links your programs itself with a built-in copy of LLD, so you do not need clang or any other linker installed. It needs nothing else installed: the C runtime for Windows programs (MinGW-w64) and a Linux sysroot (glibc 2.31) are part of <code>lib/</code>, so either compiler can build for both platforms, and the Linux programs run on any distribution from 2020 onwards.</p>
-<table><thead><tr><th>Platform</th><th>Architecture</th><th>Status</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64</td><td>Prebuilt release</td></tr><tr><td>Windows</td><td>x86_64</td><td>Prebuilt release</td></tr><tr><td>macOS</td><td>—</td><td>Untested</td></tr></tbody></table>
+<p>The compiler links your programs itself with a built-in copy of LLD, so you do not need clang or any other linker installed. It needs nothing else installed: the C runtime for Windows programs (MinGW-w64) and a Linux sysroot (glibc 2.31) are part of <code>lib/</code>, so every compiler can build for both platforms, and the Linux programs run on any distribution from 2020 onwards.</p>
+<table><thead><tr><th>Platform</th><th>Architecture</th><th>Status</th></tr></thead><tbody><tr><td>Linux</td><td>x86_64</td><td>Prebuilt release</td></tr><tr><td>Linux</td><td>arm64</td><td>Prebuilt release</td></tr><tr><td>Windows</td><td>x86_64</td><td>Prebuilt release</td></tr><tr><td>Windows</td><td>arm64</td><td>Prebuilt release, untested</td></tr><tr><td>macOS</td><td>—</td><td>Untested</td></tr></tbody></table>
 <h2 id="installing"><span>Installing</span> <a class="anchor" href="#installing">#</a></h2>
-<p>The latest release is <a href="https://github.com/boxDev2008/Floof/releases/tag/floof-0.4.1-beta"><strong>Floof 0.4.1 beta</strong></a>. It is a single archive for Linux and Windows, with both compilers, the standard library in <code>lib/</code> and the prebuilt third-party libraries, so there is nothing to build. Older versions are on <a href="https://github.com/boxDev2008/Floof/releases">GitHub Releases</a>.</p>
-<table><thead><tr><th>Platform</th><th>Download</th></tr></thead><tbody><tr><td>Linux x86_64 and Windows x86_64</td><td><a href="https://github.com/boxDev2008/Floof/releases/download/floof-0.4.1-beta/floof.zip"><code>floof.zip</code></a></td></tr></tbody></table>
+<p>The latest release is <a href="https://github.com/boxDev2008/Floof/releases/tag/floof-0.4.1-beta"><strong>Floof 0.4.1 beta</strong></a>. It is a single archive for Linux and Windows, with the compiler for each platform in <code>bin/&lt;platform&gt;</code>, the standard library in <code>lib/</code> and the prebuilt third-party libraries, so there is nothing to build. Older versions are on <a href="https://github.com/boxDev2008/Floof/releases">GitHub Releases</a>.</p>
+<table><thead><tr><th>Platform</th><th>Download</th></tr></thead><tbody><tr><td>Linux and Windows, x86_64 and arm64</td><td><a href="https://github.com/boxDev2008/Floof/releases/download/floof-0.4.1-beta/floof.zip"><code>floof.zip</code></a></td></tr></tbody></table>
 <h3 id="linux">Linux <a class="anchor" href="#linux">#</a></h3>
-<p>Download and unzip the release, then put the folder on your <code>PATH</code>:</p>
+<p>Download and unzip the release, then put the folder with the compiler for your machine on your <code>PATH</code>: <code>bin/linux-x64</code>, or <code>bin/linux-arm64</code> on ARM:</p>
 <div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">curl -LO https://github.com/boxDev2008/Floof/releases/download/floof-0.4.1-beta/floof.zip
 unzip floof.zip -d ~
-echo 'export PATH="$HOME/floof:$PATH"' &gt;&gt; ~/.bashrc
+echo 'export PATH="$HOME/floof/bin/linux-x64:$PATH"' &gt;&gt; ~/.bashrc
 source ~/.bashrc</code></pre></div>
 <p>Use <code>~/.zshrc</code> or your shell's config file in place of <code>~/.bashrc</code> if you do not use bash.</p>
 <h3 id="windows">Windows <a class="anchor" href="#windows">#</a></h3>
-<p>In PowerShell, download and unzip the release, then add the folder to your user <code>PATH</code>:</p>
+<p>In PowerShell, download and unzip the release, then add the folder with the compiler to your user <code>PATH</code> (<code>bin\windows-arm64</code> on ARM):</p>
 <div class="code-block"><div class="code-head"><span class="label">powershell</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">Invoke-WebRequest https://github.com/boxDev2008/Floof/releases/download/floof-0.4.1-beta/floof.zip -OutFile floof.zip
 Expand-Archive floof.zip -DestinationPath $HOME
 $path = [Environment]::GetEnvironmentVariable("Path", "User")
-[Environment]::SetEnvironmentVariable("Path", "$path;$HOME\floof", "User")</code></pre></div>
+[Environment]::SetEnvironmentVariable("Path", "$path;$HOME\floof\bin\windows-x64", "User")</code></pre></div>
 <p>Open a new terminal so the new <code>PATH</code> is picked up.</p>
 <p>Check that it works:</p>
 <div class="code-block"><div class="code-head"><span class="label">terminal</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-sh">floof --help</code></pre></div>
-<p>Keep <code>lib/</code> next to the executable. If you move the executable somewhere else, set <code>FLOOF_HOME</code> to the unzipped folder so the compiler can find <code>$FLOOF_HOME/lib</code>.</p>
+<p>Keep <code>bin/</code> and <code>lib/</code> together. If you move the executable somewhere else, set <code>FLOOF_HOME</code> to the unzipped folder so the compiler can find <code>$FLOOF_HOME/lib</code>.</p>
 <h3 id="updating">Updating <a class="anchor" href="#updating">#</a></h3>
-<p>Download the newest release from <a href="https://github.com/boxDev2008/Floof/releases">GitHub Releases</a> and replace the <code>floof</code> folder with it. Releases up to 0.3.3b used a <code>floof-linux-x64</code> or <code>floof-windows-x64</code> folder, so if you are coming from one of those, also change your <code>PATH</code> to the new <code>floof</code> folder.</p>
+<p>Download the newest release from <a href="https://github.com/boxDev2008/Floof/releases">GitHub Releases</a> and replace the <code>floof</code> folder with it. Releases up to 0.3.3b used a <code>floof-linux-x64</code> or <code>floof-windows-x64</code> folder, and 0.4.1 beta kept the compilers directly in <code>floof</code>, so if you are coming from one of those, also change your <code>PATH</code> to the new <code>floof/bin/&lt;platform&gt;</code> folder.</p>
 <h2 id="your-first-program"><span>Your first program</span> <a class="anchor" href="#your-first-program">#</a></h2>
 <p>Save this as <code>main.floof</code>:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">pub i32 main()

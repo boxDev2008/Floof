@@ -96,7 +96,7 @@ namespace driver
 
             if (stdlib::root().empty())
                 throw std::runtime_error(
-                    "Could not find the standard library: put lib/ next to the floof executable or set FLOOF_HOME"
+                    "Could not find the standard library: keep floof's bin/ and lib/ folders together or set FLOOF_HOME"
                 );
 
             const SourceList inputs = collect_inputs(m_options.inputs);

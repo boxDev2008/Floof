@@ -53,7 +53,7 @@ if [ -d "$THIRD/cimgui" ]; then
     python3 "$HERE/genc.py" "$THIRD/cimgui/cimgui.h" "$THIRD/cimgui/cimgui_impl.h" \
         --define CIMGUI_DEFINE_ENUMS_AND_STRUCTS --define CIMGUI_USE_GLFW --define CIMGUI_USE_OPENGL3 \
         --out "$OUT/imgui.floof" --require 'require "cimgui";' \
-        --require 'require "stdc++" @feat(POSIX);' --require 'require "m" @feat(POSIX);' --require 'require "dl" @feat(LINUX);' \
+        --require 'require "m" @feat(POSIX);' --require 'require "dl" @feat(LINUX);' \
         --enum-style const --macro-skip CIMGUI_API,EXTERN,API,CIMGUI_IMPL_API
 fi
 
