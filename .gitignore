@@ -8,6 +8,7 @@ obj
 Makefile
 GNUmakefile
 node_modules
+__pycache__
 *.vsix
 lib/build/
 tools/thirdparty/src/

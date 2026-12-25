@@ -88,21 +88,21 @@ This is one small CPU-bound program, so treat it as a rough picture, not a verdi
 
 ## Building
 
-You need **clang** and the **LLVM** and **LLD** libraries. Compiled Floof programs are linked by an LLD built into the compiler, so using Floof needs no clang, only the system C libraries (libc development files on Linux, the MSVC build tools and Windows SDK on Windows).
+You need **Python** 3.9 or newer, **clang** and the **LLVM** and **LLD** libraries. Compiled Floof programs are linked by an LLD built into the compiler, so using Floof needs no clang, only the system C libraries (libc development files on Linux, the MSVC build tools and Windows SDK on Windows).
 
 **Linux**
 
 ```sh
-./build.sh Release        # or Debug
+python3 build.py Release  # or Debug
 ```
 
 **Windows** (set `LLVM_DIR` to your LLVM install first)
 
 ```bat
-build.bat Release
+python build.py Release
 ```
 
-The compiler is written to `bin/<Config>-<OS>-x64/`. It looks for its standard library in the closest `lib/` folder, next to it or in a folder above it, or in `$FLOOF_HOME/lib`.
+The compiler is written to `bin/<Config>-<OS>-<arch>/`. It looks for its standard library in the closest `lib/` folder, next to it or in a folder above it, or in `$FLOOF_HOME/lib`.
 
 ## Quick start
 
