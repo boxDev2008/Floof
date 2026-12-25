@@ -5,10 +5,10 @@ set CONFIG=%1
 if "%CONFIG%"=="" set CONFIG=Debug
 
 if /I "%CONFIG%"=="Debug" (
-    set "CXXFLAGS=/std:c++20 /EHsc /Od /Zi /MT /DDEBUG /D_CRT_SECURE_NO_WARNINGS"
+    set "CXXFLAGS=/std:c++20 /Od /Zi /MDd /DDEBUG"
     set "OUTDIR=bin\Debug-Windows-x64"
 ) else if /I "%CONFIG%"=="Release" (
-    set "CXXFLAGS=/std:c++20 /EHsc /O2 /MT /DNDEBUG /D_CRT_SECURE_NO_WARNINGS"
+    set "CXXFLAGS=/std:c++20 /O2 /MD /DNDEBUG /flto"
     set "OUTDIR=bin\Release-Windows-x64"
 ) else (
     echo Usage: build.bat [Debug^|Release]
@@ -23,6 +23,7 @@ if "%LLVM_DIR%"=="" (
 
 if not exist "%OUTDIR%" mkdir "%OUTDIR%"
 
+rem Link every LLVM component library (lld needs many beyond the code generator's) except the C API DLL import lib
 set "LLVM_LIBS="
 for %%f in ("%LLVM_DIR%\lib\LLVM*.lib") do (
     if /I not "%%~nxf"=="LLVM-C.lib" call set "LLVM_LIBS=%%LLVM_LIBS%% %%~nxf"
@@ -30,7 +31,6 @@ for %%f in ("%LLVM_DIR%\lib\LLVM*.lib") do (
 
 clang-cl ^
     %CXXFLAGS% ^
-    -Wno-unused-command-line-argument ^
     /I"src" ^
     /I"%LLVM_DIR%\include" ^
     /Fe:"%OUTDIR%\floof.exe" ^
@@ -43,8 +43,6 @@ clang-cl ^
     lldCOFF.lib ^
     lldCommon.lib ^
     %LLVM_LIBS% ^
-    zlib.lib ^
-    zstd.lib ^
     version.lib ^
     ntdll.lib
 
