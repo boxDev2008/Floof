@@ -1623,8 +1623,11 @@ private:
         return found == info.field_defaults.end() ? nullptr : found->second;
     }
 
-    const StructInfo& initialized_struct(StructInitializer* initializer)
+    const StructInfo& initialized_struct(StructInitializer* initializer, const TypeInfo* expected_type)
     {
+        if (is_anonymous_struct_initializer(initializer))
+            return inferred_struct(*initializer, expected_type);
+
         const std::string struct_name = resolve_struct_initializer_name(initializer);
         auto found = m_types.structs.find(struct_name);
         if (found == m_types.structs.end())
@@ -1668,8 +1671,7 @@ private:
 
     TypedValue evaluate_constant_struct(StructInitializer* initializer, const TypeInfo* expected_type)
     {
-        auto inferred = infer_struct_initializer_type(initializer, expected_type);
-        const StructInfo& info = initialized_struct(initializer);
+        const StructInfo& info = initialized_struct(initializer, expected_type);
         std::vector<Constant*> field_values(info.type->getNumElements(), nullptr);
 
         evaluate_given_constant_fields(info, *initializer, field_values);
@@ -4238,23 +4240,14 @@ private:
         return failure;
     }
 
-    struct InferredStructName
+    const StructInfo& inferred_struct(const StructInitializer& initializer, const TypeInfo* expected_type)
     {
-        StructInitializer* initializer = nullptr;
-        ~InferredStructName() { if (initializer) initializer->type_name.clear(); }
-    };
+        const bool has_struct_type = expected_type && expected_type->llvm_type->isStructTy();
+        const StructInfo* info = has_struct_type ? find_struct_info(expected_type->llvm_type) : nullptr;
+        if (!info)
+            error("Cannot tell which struct '{ ... }' is here; write its type, e.g. 'Foo{ ... }'", initializer);
 
-    [[nodiscard]] InferredStructName infer_struct_initializer_type(StructInitializer* initializer, const TypeInfo* expected_type)
-    {
-        if (!initializer->type_name.empty())
-            return {};
-
-        if (!expected_type || !expected_type->llvm_type->isStructTy() || !find_struct_info(expected_type->llvm_type))
-            error("Cannot tell which struct '{ ... }' is here; write its type, e.g. 'Foo{ ... }'", *initializer);
-
-        initializer->type_name = struct_name_for(expected_type->llvm_type);
-
-        return {initializer};
+        return *info;
     }
 
     static bool is_anonymous_struct_initializer(ExpressionNode* node)
@@ -5133,9 +5126,7 @@ private:
 
     void initialize_struct_in_place(Value* struct_pointer, const TypeInfo& struct_type, StructInitializer* initializer)
     {
-        auto inferred = infer_struct_initializer_type(initializer, &struct_type);
-
-        const StructInfo& info = initialized_struct(initializer);
+        const StructInfo& info = initialized_struct(initializer, &struct_type);
         if (info.type != struct_type.llvm_type)
             error(
                 "Cannot initialize variable of type '" + struct_name_for(struct_type.llvm_type) +
@@ -5154,17 +5145,6 @@ private:
     FunctionCallee get_c_runtime_function(const char* name, Type* return_type, ArrayRef<Type*> parameter_types)
     {
         return m_module->getOrInsertFunction(name, FunctionType::get(return_type, parameter_types, false));
-    }
-
-    TypeInfo pointer_to_type(TypeNode* node)
-    {
-        node->pointer_depth++;
-        node->pointer_const.push_back(false);
-        TypeInfo type = resolve_type(node);
-        node->pointer_depth--;
-        node->pointer_const.pop_back();
-
-        return type;
     }
 
     Value* evaluate_new_count(ExpressionNode* node)
@@ -5225,7 +5205,7 @@ private:
         if (element_type.llvm_type->isVoidTy())
             error("'new' cannot allocate void", *expression);
 
-        TypeInfo pointer_type = pointer_to_type(expression->type.get());
+        TypeInfo pointer_type = address_of_type(element_type);
         Value* size = m_builder.getInt64(m_module->getDataLayout().getTypeAllocSize(element_type.llvm_type));
 
         Value* count = nullptr;
@@ -7213,13 +7193,7 @@ private:
 
     TypedValue evaluate_struct_initializer(StructInitializer* initializer, const TypeInfo* expected_type = nullptr)
     {
-        auto inferred = infer_struct_initializer_type(initializer, expected_type);
-        std::string struct_name = resolve_struct_initializer_name(initializer);
-        auto found = m_types.structs.find(struct_name);
-        if (found == m_types.structs.end())
-            error("Unknown struct: " + struct_name, *initializer);
-
-        const StructInfo& info = found->second;
+        const StructInfo& info = initialized_struct(initializer, expected_type);
         auto* alloca = m_builder.CreateAlloca(info.type, nullptr, "struct_tmp");
 
         initialize_struct_in_place(alloca, TypeInfo(info.type, false), initializer);
