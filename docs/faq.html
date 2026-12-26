@@ -53,7 +53,7 @@ tailwind.config = {
 <h2 id="can-i-call-c-code"><span>Can I call C code?</span> <a class="anchor" href="#can-i-call-c-code">#</a></h2>
 <p>Yes, with no glue code. Declare the function with <code>extern</code> and call it. Use <code>extern "C"</code> when it passes or returns structs by value. See <a href="overview.html#12-calling-c">Calling C</a>.</p>
 <h2 id="is-there-a-package-manager-or-build-file"><span>Is there a package manager or build file?</span> <a class="anchor" href="#is-there-a-package-manager-or-build-file">#</a></h2>
-<p>No. <code>floof</code> takes files and folders like a C compiler does, and libraries are linked with <code>require</code> or <code>-l</code>. See <a href="compiler.html">Compiler &amp; Tooling</a>.</p>
+<p>No. <code>floof</code> takes one file or one folder, and libraries are linked with <code>require</code> or <code>-l</code>. See <a href="compiler.html">Compiler &amp; Tooling</a>.</p>
 <h2 id="how-do-modules-relate-to-files"><span>How do modules relate to files?</span> <a class="anchor" href="#how-do-modules-relate-to-files">#</a></h2>
 <p>One to one: every file is a module, named by its path in the folder you compile: <code>game/shop.floof</code> is <code>game.shop</code>. See <a href="overview.html#11-modules-and-files">Modules and files</a>.</p>
 <h2 id="which-platforms-are-supported"><span>Which platforms are supported?</span> <a class="anchor" href="#which-platforms-are-supported">#</a></h2>

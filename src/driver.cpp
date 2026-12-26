@@ -99,7 +99,7 @@ namespace driver
                     "Could not find the standard library: keep floof's bin/ and lib/ folders together or set FLOOF_HOME"
                 );
 
-            const SourceList inputs = collect_inputs(m_options.inputs);
+            const SourceList inputs = collect_input(m_options.input);
             if (inputs.empty())
                 throw std::runtime_error("No .floof source files found");
 
@@ -173,11 +173,11 @@ namespace driver
         {
             if (m_options.output.empty())
             {
-                fs::path first = fs::absolute(m_options.inputs.front()).lexically_normal();
-                if (!first.has_filename())
-                    first = first.parent_path();
+                fs::path input = fs::absolute(m_options.input).lexically_normal();
+                if (!input.has_filename())
+                    input = input.parent_path();
 
-                m_options.output = fs::is_directory(first) ? first.filename() : first.stem();
+                m_options.output = fs::is_directory(input) ? input.filename() : input.stem();
             }
 
             if (m_options.object_only && !m_options.output.has_extension())
@@ -208,19 +208,16 @@ namespace driver
                 out.emplace_back(unit_key(path, base), path);
         }
 
-        static SourceList collect_inputs(const std::vector<fs::path>& inputs)
+        static SourceList collect_input(const fs::path& input)
         {
             SourceList out;
 
-            for (const auto& input : inputs)
-            {
-                if (fs::is_directory(input))
-                    collect_directory(input, input, out);
-                else if (fs::is_regular_file(input))
-                    out.emplace_back(input.stem().string(), input);
-                else
-                    throw std::runtime_error("No such file or directory: " + input.string());
-            }
+            if (fs::is_directory(input))
+                collect_directory(input, input, out);
+            else if (fs::is_regular_file(input))
+                out.emplace_back(input.stem().string(), input);
+            else
+                throw std::runtime_error("No such file or directory: " + input.string());
 
             return out;
         }

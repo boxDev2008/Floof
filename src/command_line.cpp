@@ -6,7 +6,7 @@ namespace cli
 
     struct Options
     {
-        std::vector<fs::path> inputs;
+        fs::path input;
         std::vector<fs::path> link_inputs;
         std::vector<std::string> library_paths;
         std::vector<std::string> libraries;
@@ -69,14 +69,14 @@ namespace cli
     inline void print_usage(std::ostream& out)
     {
         using namespace console;
-        out << BOLD << "Usage: " << RESET << "floof [options] <file.floof | dir>...\n"
+        out << BOLD << "Usage: " << RESET << "floof [options] <file.floof | dir> [file.o | file.a]...\n"
             << "       floof lsp\n\n"
-            << BOLD << "Inputs:\n" << RESET
+            << BOLD << "Input (one file or one directory):\n" << RESET
             << "  file.floof      Compile this file\n"
             << "  dir             Compile every .floof file under dir\n"
             << "  file.o, .a, ... Any other file is passed to the linker\n\n"
             << BOLD << "Options:\n" << RESET
-            << CYAN << "  -o <file>" << RESET << "       Output executable (default: name of the first input)\n"
+            << CYAN << "  -o <file>" << RESET << "       Output executable (default: name of the input)\n"
             << CYAN << "  -c" << RESET        << "              Write one object file (.o) for another linker instead of an executable\n"
             << CYAN << "  -D <flag>" << RESET << "       Define a @feat flag\n"
             << CYAN << "  -L <dir>" << RESET  << "        Add a library search path\n"
@@ -148,7 +148,15 @@ namespace cli
 
         const bool is_source = fs::is_directory(argument) || fs::path(argument).extension() == ".floof";
         if (is_source)
-            options.inputs.push_back(argument);
+        {
+            if (!options.input.empty())
+                throw std::runtime_error(
+                    "Only one file or directory can be compiled, got '" + options.input.string() + "' and '" + argument +
+                    "' (put the files in one directory and pass that)"
+                );
+
+            options.input = argument;
+        }
         else if (fs::exists(argument))
             options.link_inputs.push_back(argument);
         else
@@ -167,8 +175,8 @@ namespace cli
             add_input(argv[i], options);
         }
 
-        if (options.inputs.empty())
-            throw std::runtime_error("No input files (try 'floof --help')");
+        if (options.input.empty())
+            throw std::runtime_error("No input file or directory (try 'floof --help')");
 
         if (options.object_only && !options.libraries.empty())
             throw std::runtime_error("-l has no effect with -c: pass the libraries to the final link instead");
