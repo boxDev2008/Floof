@@ -49,9 +49,9 @@ tailwind.config = {
     <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#using-a-library" class="toc-link">Using a library</a><a href="#libraries" class="toc-link">Libraries</a><a href="#stb" class="toc-link">stb</a><a href="#building-the-third-party-libraries" class="toc-link">Building the third-party libraries</a><a href="#example" class="toc-link">Example</a><a href="#generating-bindings" class="toc-link">Generating bindings</a></div>
     <article class="prose-floof">
 <h2 id="using-a-library"><span>Using a library</span> <a class="anchor" href="#using-a-library">#</a></h2>
-<p>Every library is its own module. Use it like any other module, with or without a prefix:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import vendor.raylib as *;            // InitWindow(...)
-import vendor.sqlite as sqlite;                 // sqlite.sqlite3_open(...)
+<p>Every library is its own module. Use it like any other module, directly or under a name you pick with <code>as</code>:</p>
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import vendor.raylib;                 // InitWindow(...)
+import vendor.sqlite;                 // sqlite3_open(...)
 import vendor.stb.image as img;       // img.stbi_load(...)</code></pre></div>
 <p>Each binding declares the C library it needs with <code>require</code>, so nothing else is needed on the command line. Names are the same as in the C headers.</p>
 <h2 id="libraries"><span>Libraries</span> <a class="anchor" href="#libraries">#</a></h2>
@@ -65,7 +65,7 @@ import vendor.stb.image as img;       // img.stbi_load(...)</code></pre></div>
 <p>Only the Vulkan loader comes from the system (<code>libvulkan</code> on Linux, <code>vulkan-1.dll</code> on Windows), because it is meant to be shared with the GPU drivers. On Linux, raylib and GLFW also use the system's X11, Wayland and OpenGL libraries, which every desktop already has.</p>
 <h2 id="example"><span>Example</span> <a class="anchor" href="#example">#</a></h2>
 <p>A window with raylib:</p>
-<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import vendor.raylib as *;
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import vendor.raylib;
 
 pub i32 main()
 {

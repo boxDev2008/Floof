@@ -1,4 +1,4 @@
-import vendor.raylib as *;
+import vendor.raylib;
 import core.math;
 
 const i32 TRAIL_LENGTH = 24;
@@ -13,8 +13,8 @@ struct Ball
 
 f32 bounce(f32 position, f32 velocity, f32 limit)
 {
-    if position < BALL_RADIUS { return core.math.abs(velocity); }
-    if position > limit - BALL_RADIUS { return -core.math.abs(velocity); }
+    if position < BALL_RADIUS { return abs(velocity); }
+    if position > limit - BALL_RADIUS { return -abs(velocity); }
     return velocity;
 }
 

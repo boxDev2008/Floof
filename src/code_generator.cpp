@@ -600,6 +600,35 @@ private:
         return find_exact_symbol(table, name, out_key);
     }
 
+    template <typename Evaluate>
+    static auto locate_errors(const SourceLocation& location, const Evaluate& evaluate)
+    {
+        try
+        {
+            return evaluate();
+        }
+        catch (diag::Error& error)
+        {
+            if (error.location.line == 0)
+                error.location = location;
+
+            throw;
+        }
+    }
+
+    [[noreturn]] void fail_ambiguous_import(std::string_view name, std::string_view first_key, std::string_view second_key)
+    {
+        const std::string first(first_key);
+        const std::string second(second_key);
+        const std::string second_module = second.substr(0, second.size() - name.size() - 1);
+
+        throw make_error("'" + std::string(name) + "' is ambiguous between '" + first + "' and '" + second + "'")
+            .with_help(
+                "write the full name, such as '" + first + "', or put one module under its own name with 'import " +
+                second_module + " as name;'"
+            );
+    }
+
     template <typename Table>
     typename Table::mapped_type* find_opened_symbol(
         Table& table,
@@ -619,10 +648,7 @@ private:
                 continue;
 
             if (found && entry != found)
-                error(
-                    "'" + std::string(name) + "' is ambiguous between '" + std::string(found_key) + "' and '" +
-                    std::string(key) + "'"
-                );
+                fail_ambiguous_import(name, found_key.str(), key.str());
 
             found = entry;
             found_key = key;
@@ -800,7 +826,7 @@ private:
                 for (const auto& entry : m_declaration_index.find(join_name(target, name).str()))
                     if (is_from_other_module(entry) && entry.is_pub)
                         return "did you mean '" + use + "." + name + "'? Write 'import " + target +
-                            " as *;' to use it without the prefix";
+                            ";' to use it without the prefix";
 
         return "";
     }
@@ -1861,7 +1887,7 @@ private:
     TypedValue evaluate_constant_expression(ExpressionNode* node, const TypeInfo* expected_type = nullptr)
     {
         if (auto* id = dynamic_cast<Identifier*>(node))
-            return evaluate_constant_identifier(id, expected_type);
+            return locate_errors(*id, [&] { return evaluate_constant_identifier(id, expected_type); });
 
         if (auto* typeinfo_expression = dynamic_cast<TypeinfoExpression*>(node))
             return evaluate_constant_typeinfo(typeinfo_expression);
@@ -5965,7 +5991,7 @@ private:
     TypedValue evaluate_l_value(ExpressionNode* node)
     {
         if (auto* id = dynamic_cast<Identifier*>(node))
-            return evaluate_variable_place(id);
+            return locate_errors(*id, [&] { return evaluate_variable_place(id); });
 
         if (auto* unary = dynamic_cast<UnaryExpression*>(node); unary && unary->operation == '*')
             return evaluate_dereference(unary);
@@ -6064,7 +6090,7 @@ private:
     TypedValue evaluate_r_value(ExpressionNode* node, const TypeInfo* expected_type = nullptr)
     {
         if (auto* id = dynamic_cast<Identifier*>(node))
-            return evaluate_identifier(id, expected_type);
+            return locate_errors(*id, [&] { return evaluate_identifier(id, expected_type); });
 
         if (auto* number = dynamic_cast<NumberLiteral*>(node))
             return evaluate_number_literal(number);
@@ -6085,7 +6111,7 @@ private:
             return load_place(evaluate_l_value(array));
 
         if (auto* member = dynamic_cast<MemberAccess*>(node))
-            return evaluate_member_value(member, expected_type);
+            return locate_errors(*member->object, [&] { return evaluate_member_value(member, expected_type); });
 
         if (auto* sizeof_expression = dynamic_cast<SizeofExpression*>(node))
             return sizeof_value(sizeof_expression);
@@ -6094,13 +6120,16 @@ private:
             return evaluate_cast(cast_expression);
 
         if (auto* call = dynamic_cast<CallExpression*>(node))
-            return evaluate_call(call, expected_type);
+            return locate_errors(*call->callee, [&] { return evaluate_call(call, expected_type); });
 
         if (auto* array_initializer = as_array_literal(node, expected_type))
             return evaluate_array_initializer(array_initializer, expected_type);
 
         if (auto* struct_initializer = dynamic_cast<StructInitializer*>(node))
-            return evaluate_struct_initializer(struct_initializer, expected_type);
+            return locate_errors(
+                *struct_initializer,
+                [&] { return evaluate_struct_initializer(struct_initializer, expected_type); }
+            );
 
         if (auto* unary = dynamic_cast<UnaryExpression*>(node))
             return evaluate_unary_expression(unary);
@@ -7855,7 +7884,7 @@ private:
         if (node->is_function_type)
             return resolve_function_type(node);
 
-        const TypeInfo base_type = resolve_simple_type(node);
+        const TypeInfo base_type = locate_errors(*node, [&] { return resolve_simple_type(node); });
 
         if (node->array_dimensions.empty())
             return base_type;

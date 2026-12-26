@@ -490,7 +490,7 @@ if args.sizes:
     c = ["#include <stdio.h>", "#include <vulkan/vulkan.h>", "int main(void) {"]
     c += [f'  printf("{n} %zu\\n", sizeof({n}));' for n in plain]
     open(args.sizes + ".c", "w").write("\n".join(c + ["  return 0; }"]) + "\n")
-    fl = ["import vendor.vulkan as *;", "", "pub i32 main()", "{"] \
+    fl = ["import vendor.vulkan;", "", "pub i32 main()", "{"] \
         + [f'    println("{n} {{}}", sizeof({n}));' for n in plain]
     open(args.sizes + ".floof", "w").write("\n".join(fl + ["    return 0;", "}"]) + "\n")
 

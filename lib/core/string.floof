@@ -2,17 +2,17 @@ import libc.stdio;
 import libc.stdlib;
 import libc.string;
 
-pub bool equal(const char* a, const char* b)
+pub bool string_equal(const char* a, const char* b)
 {
     return libc.string.strcmp(a, b) == 0;
 }
 
-pub bool has_prefix(const char* s, const char* prefix)
+pub bool string_has_prefix(const char* s, const char* prefix)
 {
     return libc.string.strncmp(s, prefix, libc.string.strlen(prefix)) == 0;
 }
 
-pub bool has_suffix(const char* s, const char* suffix)
+pub bool string_has_suffix(const char* s, const char* suffix)
 {
     usize n = libc.string.strlen(s);
     usize m = libc.string.strlen(suffix);
@@ -20,30 +20,30 @@ pub bool has_suffix(const char* s, const char* suffix)
 }
 
 // Byte offset of the first occurrence of `substr`, or -1.
-pub ssize index(const char* s, const char* substr)
+pub ssize string_index(const char* s, const char* substr)
 {
     char* found = libc.string.strstr(s, substr);
     if found == null { return -1; }
     return cast(ssize) (found - s);
 }
 
-pub bool contains(const char* s, const char* substr)
+pub bool string_contains(const char* s, const char* substr)
 {
     return libc.string.strstr(s, substr) != null;
 }
 
 // Copies `s` into `buf`, cut short to fit. Always NUL-terminated when `size` > 0.
 // Returns the length of `s`: a result of `size` or more means it was cut short.
-pub usize copy(char* buf, usize size, const char* s)
+pub usize string_copy(char* buf, usize size, const char* s)
 {
-    Builder b = builder_from(buf, size);
-    append(&b, s);
-    to_cstring(&b);
-    return b.len + b.overflow;
+    DynamicString dynamic = string_from(buf, size);
+    string_append(&dynamic, s);
+    string_to_cstring(&dynamic);
+    return dynamic.len + dynamic.overflow;
 }
 
-// A byte buffer for building strings. It grows on the heap, or with `builder_from` writes into a buffer you own and never allocates.
-pub struct Builder
+// A string that grows as you add to it. It lives on the heap, or with `string_from` writes into a buffer you own and never allocates.
+pub struct DynamicString
 {
     char* data;
     usize len;
@@ -52,122 +52,122 @@ pub struct Builder
     bool fixed;
 }
 
-// A builder with `cap` bytes allocated up front. A fixed one never grows past them: one byte is kept for the NUL,
+// A string with `cap` bytes allocated up front. A fixed one never grows past them: one byte is kept for the NUL,
 // and text that does not fit is dropped and counted in `overflow`.
-pub Builder builder_make(usize cap, bool fixed = false)
+pub DynamicString string_make(usize cap, bool fixed = false)
 {
-    Builder b;
-    builder_grow(&b, cap);
-    b.fixed = fixed;
-    if cap > 0 { b.data[0] = '\0'; }
-    return b;
+    DynamicString s;
+    string_grow(&s, cap);
+    s.fixed = fixed;
+    if cap > 0 { s.data[0] = '\0'; }
+    return s;
 }
 
-// A builder that writes into `buf` and never allocates. One byte is kept for the NUL.
+// A string that writes into `buf` and never allocates. One byte is kept for the NUL.
 // Text that does not fit is dropped, and from then on every write only adds to `overflow`.
-// It owns nothing, so empty it with `clear`, never `builder_destroy`.
-pub Builder builder_from(char* buf, usize size)
+// It owns nothing, so empty it with `string_clear`, never `string_destroy`.
+pub DynamicString string_from(char* buf, usize size)
 {
-    Builder b = { data: buf, cap: size, fixed: true };
+    DynamicString s = { data: buf, cap: size, fixed: true };
     if size > 0 { buf[0] = '\0'; }
-    return b;
+    return s;
 }
 
-// Frees the builder's buffer. Not for a builder from `builder_from`, whose buffer is yours.
-pub void builder_destroy(Builder* b)
+// Frees the string's buffer. Not for a string from `string_from`, whose buffer is yours.
+pub void string_destroy(DynamicString* s)
 {
-    b.len = 0;
-    b.overflow = 0;
-    free b.data;
-    b.data = null;
-    b.cap = 0;
+    s.len = 0;
+    s.overflow = 0;
+    free s.data;
+    s.data = null;
+    s.cap = 0;
 }
 
-// Empties the builder, keeping its buffer.
-pub void clear(Builder* b)
+// Empties the string, keeping its buffer.
+pub void string_clear(DynamicString* s)
 {
-    b.len = 0;
-    b.overflow = 0;
+    s.len = 0;
+    s.overflow = 0;
 }
 
-// Ensures room for at least `cap` bytes in total. Does nothing for a fixed builder.
-pub void builder_grow(Builder* b, usize cap)
+// Ensures room for at least `cap` bytes in total. Does nothing for a fixed one.
+pub void string_grow(DynamicString* s, usize cap)
 {
-    if b.fixed || cap <= b.cap { return; }
-    b.data = cast(char*) libc.stdlib.realloc(cast(void*) b.data, cap);
-    b.cap = cap;
+    if s.fixed || cap <= s.cap { return; }
+    s.data = cast(char*) libc.stdlib.realloc(cast(void*) s.data, cap);
+    s.cap = cap;
 }
 
 // Makes room for `extra` more bytes where allowed. Returns how many of them fit.
-usize reserve(Builder* b, usize extra)
+usize reserve(DynamicString* s, usize extra)
 {
-    if b.fixed
+    if s.fixed
     {
-        if b.overflow > 0 || b.cap <= b.len + 1 { return 0; }
-        usize room = b.cap - b.len - 1;
+        if s.overflow > 0 || s.cap <= s.len + 1 { return 0; }
+        usize room = s.cap - s.len - 1;
         return extra < room ? extra : room;
     }
-    usize need = b.len + extra;
-    if need <= b.cap { return extra; }
-    usize cap = b.cap == 0 ? cast(usize) 16 : b.cap * 2;
+    usize need = s.len + extra;
+    if need <= s.cap { return extra; }
+    usize cap = s.cap == 0 ? cast(usize) 16 : s.cap * 2;
     while cap < need { cap *= 2; }
-    builder_grow(b, cap);
+    string_grow(s, cap);
     return extra;
 }
 
-// The contents as a NUL-terminated string owned by the builder.
-pub const char* to_cstring(Builder* b)
+// The contents as a NUL-terminated string, owned by `s`.
+pub const char* string_to_cstring(DynamicString* s)
 {
-    if b.fixed
+    if s.fixed
     {
-        if b.cap == 0 { return ""; }
-        b.data[b.len] = '\0';
-        return b.data;
+        if s.cap == 0 { return ""; }
+        s.data[s.len] = '\0';
+        return s.data;
     }
-    reserve(b, 1);
-    b.data[b.len] = '\0';
-    return b.data;
+    reserve(s, 1);
+    s.data[s.len] = '\0';
+    return s.data;
 }
 
-pub void write_byte(Builder* b, char c)
+pub void string_write_byte(DynamicString* s, char c)
 {
-    if reserve(b, 1) == 0
+    if reserve(s, 1) == 0
     {
-        b.overflow++;
+        s.overflow++;
         return;
     }
-    b.data[b.len] = c;
-    b.len++;
+    s.data[s.len] = c;
+    s.len++;
 }
 
-pub void write_bytes(Builder* b, const char* bytes, usize n)
+pub void string_write_bytes(DynamicString* s, const char* bytes, usize n)
 {
     if n == 0 { return; }
-    usize fit = reserve(b, n);
+    usize fit = reserve(s, n);
     if fit < n
     {
         while fit > 0 && (cast(u8) bytes[fit] & 0xC0) == 0x80 { fit--; }
-        b.overflow += n - fit;
+        s.overflow += n - fit;
     }
     if fit == 0 { return; }
-    libc.string.memcpy(cast(void*) (b.data + b.len), cast(const void*) bytes, fit);
-    b.len += fit;
+    libc.string.memcpy(cast(void*) (s.data + s.len), cast(const void*) bytes, fit);
+    s.len += fit;
 }
 
 // Appends `text`.
-pub void append(Builder* b, const char* text)
+pub void string_append(DynamicString* s, const char* text)
 {
-    write_bytes(b, text, libc.string.strlen(text));
+    string_write_bytes(s, text, libc.string.strlen(text));
 }
 
 // Replaces the contents with `text`.
-pub void copy(Builder* b, const char* text)
+pub void string_copy(DynamicString* s, const char* text)
 {
-    clear(b);
-    append(b, text);
+    string_clear(s);
+    string_append(s, text);
 }
 
-pub void write_uint(Builder* b, u64 v)
+pub void string_write_uint(DynamicString* s, u64 v)
 {
     char[20] digits;
     usize i = 20;
@@ -178,18 +178,18 @@ pub void write_uint(Builder* b, u64 v)
         v = v / 10;
         if v == 0 { break; }
     }
-    write_bytes(b, cast(const char*) digits + i, 20 - i);
+    string_write_bytes(s, cast(const char*) digits + i, 20 - i);
 }
 
-pub void write_int(Builder* b, i64 v)
+pub void string_write_int(DynamicString* s, i64 v)
 {
     if v < 0
     {
-        write_byte(b, '-');
-        write_uint(b, cast(u64) (-(v + 1)) + 1);
+        string_write_byte(s, '-');
+        string_write_uint(s, cast(u64) (-(v + 1)) + 1);
         return;
     }
-    write_uint(b, cast(u64) v);
+    string_write_uint(s, cast(u64) v);
 }
 
 // Digits before the decimal point, at least 1 and at most `limit`.
@@ -206,7 +206,7 @@ i32 integer_digits(f64 v, i32 limit)
 }
 
 // The shortest text that reads back as the same value.
-pub void write_float(Builder* b, f64 v)
+pub void string_write_float(DynamicString* s, f64 v)
 {
     char[32] buf;
     i32 n = 0;
@@ -215,10 +215,10 @@ pub void write_float(Builder* b, f64 v)
         n = libc.stdio.snprintf(buf, 32, "%.*g", precision, v);
         if libc.stdlib.strtod(buf, null) == v { break; }
     }
-    write_bytes(b, cast(const char*) buf, cast(usize) n);
+    string_write_bytes(s, cast(const char*) buf, cast(usize) n);
 }
 
-void write_f32(Builder* b, f32 v)
+void write_f32(DynamicString* s, f32 v)
 {
     char[32] buf;
     i32 n = 0;
@@ -227,45 +227,45 @@ void write_f32(Builder* b, f32 v)
         n = libc.stdio.snprintf(buf, 32, "%.*g", precision, cast(f64) v);
         if cast(f32) libc.stdlib.strtod(buf, null) == v { break; }
     }
-    write_bytes(b, cast(const char*) buf, cast(usize) n);
+    string_write_bytes(s, cast(const char*) buf, cast(usize) n);
 }
 
-void write_any(Builder* b, any arg)
+void write_any(DynamicString* s, any arg)
 {
     match typeof(arg)
     {
         bool
         {
-            if cast(bool) arg { write_bytes(b, "true", 4); }
-            else { write_bytes(b, "false", 5); }
+            if cast(bool) arg { string_write_bytes(s, "true", 4); }
+            else { string_write_bytes(s, "false", 5); }
         }
-        char { write_byte(b, cast(char) arg); }
-        i8 { write_int(b, cast(i64) cast(i8) arg); }
-        i16 { write_int(b, cast(i64) cast(i16) arg); }
-        i32 { write_int(b, cast(i64) cast(i32) arg); }
-        i64 { write_int(b, cast(i64) arg); }
-        u8 { write_uint(b, cast(u64) cast(u8) arg); }
-        u16 { write_uint(b, cast(u64) cast(u16) arg); }
-        u32 { write_uint(b, cast(u64) cast(u32) arg); }
-        u64 { write_uint(b, cast(u64) arg); }
-        f32 { write_f32(b, cast(f32) arg); }
-        f64 { write_float(b, cast(f64) arg); }
-        typeof(char*) { append(b, cast(char*) arg); }
+        char { string_write_byte(s, cast(char) arg); }
+        i8 { string_write_int(s, cast(i64) cast(i8) arg); }
+        i16 { string_write_int(s, cast(i64) cast(i16) arg); }
+        i32 { string_write_int(s, cast(i64) cast(i32) arg); }
+        i64 { string_write_int(s, cast(i64) arg); }
+        u8 { string_write_uint(s, cast(u64) cast(u8) arg); }
+        u16 { string_write_uint(s, cast(u64) cast(u16) arg); }
+        u32 { string_write_uint(s, cast(u64) cast(u32) arg); }
+        u64 { string_write_uint(s, cast(u64) arg); }
+        f32 { write_f32(s, cast(f32) arg); }
+        f64 { string_write_float(s, cast(f64) arg); }
+        typeof(char*) { string_append(s, cast(char*) arg); }
         else
         {
             if typeof(arg) >> 63 == 1
             {
                 char[24] buf;
                 i32 n = libc.stdio.snprintf(buf, 24, "%p", cast(void*) arg);
-                write_bytes(b, cast(const char*) buf, cast(usize) n);
+                string_write_bytes(s, cast(const char*) buf, cast(usize) n);
             }
-            else { write_bytes(b, "{?}", 3); }
+            else { string_write_bytes(s, "{?}", 3); }
         }
     }
 }
 
 // Appends `fmt` with each `{}` replaced by the next argument.
-pub void append_format(Builder* b, const char* fmt, ..any args)
+pub void string_append_format(DynamicString* s, const char* fmt, ..any args)
 {
     usize i = 0;
     usize run = 0;
@@ -275,16 +275,16 @@ pub void append_format(Builder* b, const char* fmt, ..any args)
         char c = fmt[i];
         if (c == '{' && fmt[i + 1] == '{') || (c == '}' && fmt[i + 1] == '}')
         {
-            write_bytes(b, fmt + run, i - run + 1);
+            string_write_bytes(s, fmt + run, i - run + 1);
             i += 2;
             run = i;
             continue;
         }
         if c == '{' && fmt[i + 1] == '}'
         {
-            write_bytes(b, fmt + run, i - run);
-            if next < args.len { write_any(b, args[next]); }
-            else { write_bytes(b, "{}", 2); }
+            string_write_bytes(s, fmt + run, i - run);
+            if next < args.len { write_any(s, args[next]); }
+            else { string_write_bytes(s, "{}", 2); }
             next++;
             i += 2;
             run = i;
@@ -292,78 +292,78 @@ pub void append_format(Builder* b, const char* fmt, ..any args)
         }
         i++;
     }
-    write_bytes(b, fmt + run, i - run);
+    string_write_bytes(s, fmt + run, i - run);
 }
 
 // Replaces the contents with `fmt`, each `{}` replaced by the next argument.
-pub void format(Builder* b, const char* fmt, ..any args)
+pub void string_format(DynamicString* s, const char* fmt, ..any args)
 {
-    clear(b);
-    append_format(b, fmt, ..args);
+    string_clear(s);
+    string_append_format(s, fmt, ..args);
 }
 
 // Writes `fmt` with each `{}` replaced by the next argument into `buf`, cut short to fit.
 // Always NUL-terminated when `size` > 0. Returns the length the whole text needs: a result of `size` or more means it was cut short.
-pub usize format(char* buf, usize size, const char* fmt, ..any args)
+pub usize string_format(char* buf, usize size, const char* fmt, ..any args)
 {
-    Builder b = builder_from(buf, size);
-    append_format(&b, fmt, ..args);
-    to_cstring(&b);
-    return b.len + b.overflow;
+    DynamicString s = string_from(buf, size);
+    string_append_format(&s, fmt, ..args);
+    string_to_cstring(&s);
+    return s.len + s.overflow;
 }
 
 // A string of up to `N - 1` bytes stored inline, always NUL-terminated, so `data` can be passed as a `const char*`.
 // A zeroed one is empty. Text that does not fit is cut short at a character boundary.
-pub struct Fixed<usize N>
+pub struct FixedString<usize N>
 {
     char[N] data;
     usize len;
 }
 
-Builder fixed_builder<usize N>(Fixed<N>* s)
+DynamicString as_dynamic<usize N>(FixedString<N>* s)
 {
-    Builder b = { data: s.data, len: s.len, cap: N, fixed: true };
-    return b;
+    DynamicString dynamic = { data: s.data, len: s.len, cap: N, fixed: true };
+    return dynamic;
 }
 
-bool fixed_finish<usize N>(Fixed<N>* s, Builder* b)
+bool finish_fixed<usize N>(FixedString<N>* s, DynamicString* dynamic)
 {
-    to_cstring(b);
-    s.len = b.len;
-    return b.overflow == 0;
+    string_to_cstring(dynamic);
+    s.len = dynamic.len;
+    return dynamic.overflow == 0;
 }
 
 // Replaces the contents with `text`. Returns false when it was cut short.
-pub bool copy<usize N>(Fixed<N>* s, const char* text)
+pub bool string_copy<usize N>(FixedString<N>* s, const char* text)
 {
     s.len = 0;
-    return append(s, text);
+    return string_append(s, text);
 }
 
 // Appends `text`. Returns false when it was cut short.
-pub bool append<usize N>(Fixed<N>* s, const char* text)
+pub bool string_append<usize N>(FixedString<N>* s, const char* text)
 {
-    Builder b = fixed_builder(s);
-    append(&b, text);
-    return fixed_finish(s, &b);
+    DynamicString dynamic = as_dynamic(s);
+    string_append(&dynamic, text);
+    return finish_fixed(s, &dynamic);
 }
 
 // Replaces the contents with `fmt`, each `{}` replaced by the next argument. Returns false when it was cut short.
-pub bool format<usize N>(Fixed<N>* s, const char* fmt, ..any args)
+pub bool string_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
 {
     s.len = 0;
-    return append_format(s, fmt, ..args);
+    return string_append_format(s, fmt, ..args);
 }
 
 // Appends `fmt` with each `{}` replaced by the next argument. Returns false when it was cut short.
-pub bool append_format<usize N>(Fixed<N>* s, const char* fmt, ..any args)
+pub bool string_append_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
 {
-    Builder b = fixed_builder(s);
-    append_format(&b, fmt, ..args);
-    return fixed_finish(s, &b);
+    DynamicString dynamic = as_dynamic(s);
+    string_append_format(&dynamic, fmt, ..args);
+    return finish_fixed(s, &dynamic);
 }
 
-pub void clear<usize N>(Fixed<N>* s)
+pub void string_clear<usize N>(FixedString<N>* s)
 {
     s.len = 0;
     s.data[0] = '\0';

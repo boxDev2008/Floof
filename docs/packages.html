@@ -48,7 +48,7 @@ tailwind.config = {
     <p class="mt-3 text-lg text-dim leading-relaxed">Reference for the standard library: containers, string, math, hash, filesystem, threading and net.</p>
     <div class="contents xl:hidden"><div class="contents-title">Contents</div><a href="#containers" class="toc-link">containers</a><a href="#string" class="toc-link">string</a><a href="#math" class="toc-link">math</a><a href="#limits" class="toc-link">limits</a><a href="#hash" class="toc-link">hash</a><a href="#reflect" class="toc-link">reflect</a><a href="#filesystem" class="toc-link">filesystem</a><a href="#threading" class="toc-link">threading</a><a href="#net" class="toc-link">net</a></div>
     <article class="prose-floof">
-<p>The core packages live in <code>lib/core</code>. Use one with <code>import</code>, for example <code>import core.containers as *;</code>. Functions that return memory say so: release it with <code>free</code>.</p>
+<p>The core packages live in <code>lib/core</code>. Use one with <code>import</code>, for example <code>import core.containers;</code>. Functions that return memory say so: release it with <code>free</code>.</p>
 <h2 id="containers"><span><code class="pkg">containers</code></span> <a class="anchor" href="#containers">#</a></h2><p>Growable lists, hash maps and sorted maps, plus a list and a ring buffer that live inline with a fixed capacity and never allocate.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.containers;</code></pre></div>
 <h3 id="containers-type">Types <a class="anchor" href="#containers-type">#</a></h3>
@@ -129,50 +129,50 @@ tailwind.config = {
 <div class="ref" id="containers.map_remove"><a class="ref-name" href="#containers.map_remove">map_remove</a><pre><code class="lang-floof">bool map_remove&lt;K, V&gt;(Map&lt;K, V&gt;* map, K key)</code></pre><p class="ref-doc">Removes <code>key</code>. Returns false if it was not present.</p></div>
 <div class="ref" id="containers.map_clear"><a class="ref-name" href="#containers.map_clear">map_clear</a><pre><code class="lang-floof">map_clear&lt;K, V&gt;(Map&lt;K, V&gt;* map)</code></pre></div>
 <div class="ref" id="containers.map_free"><a class="ref-name" href="#containers.map_free">map_free</a><pre><code class="lang-floof">map_free&lt;K, V&gt;(Map&lt;K, V&gt;* map)</code></pre></div>
-<h2 id="string"><span><code class="pkg">string</code></span> <a class="anchor" href="#string">#</a></h2><p>Helpers for C strings and a string builder. Nothing here allocates on its own: text goes into a <code>Builder</code>, a <code>Fixed</code> or a buffer you pass with its size.</p>
-<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.string;</code></pre></div>
+<h2 id="string"><span><code class="pkg">string</code></span> <a class="anchor" href="#string">#</a></h2><p>Helpers for C strings, and two string types: <code>DynamicString</code> grows on the heap and <code>FixedString</code> is stored inline. Both work with <code>string_append</code>, <code>string_copy</code>, <code>string_format</code>, <code>string_append_format</code> and <code>string_clear</code>. Nothing here allocates on its own: text goes into one of them or a buffer you pass with its size.</p>
+<div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>string_copy</button></div><pre><code class="lang-floof">import core.string;</code></pre></div>
 <h3 id="string-type">Types <a class="anchor" href="#string-type">#</a></h3>
-<div class="ref" id="string.Builder"><a class="ref-name" href="#string.Builder">Builder</a><pre><code class="lang-floof">struct Builder
+<div class="ref" id="string.DynamicString"><a class="ref-name" href="#string.DynamicString">DynamicString</a><pre><code class="lang-floof">struct DynamicString
 {
     char* data;
     usize len;
     usize cap;
     usize overflow;
     bool fixed;
-}</code></pre><p class="ref-doc">A byte buffer for building strings. It grows on the heap, or with <code>builder_from</code> writes into a buffer you own and never allocates.</p></div>
-<div class="ref" id="string.Fixed"><a class="ref-name" href="#string.Fixed">Fixed</a><pre><code class="lang-floof">struct Fixed&lt;usize N&gt;
+}</code></pre><p class="ref-doc">A string that grows as you add to it. It lives on the heap, or with <code>string_from</code> writes into a buffer you own and never allocates.</p></div>
+<div class="ref" id="string.FixedString"><a class="ref-name" href="#string.FixedString">FixedString</a><pre><code class="lang-floof">struct FixedString&lt;usize N&gt;
 {
     char[N] data;
     usize len;
 }</code></pre><p class="ref-doc">A string of up to <code>N - 1</code> bytes stored inline, always NUL-terminated, so <code>data</code> can be passed as a <code>const char*</code>. A zeroed one is empty. Text that does not fit is cut short at a character boundary.</p></div>
 <h3 id="string-func">Functions <a class="anchor" href="#string-func">#</a></h3>
-<div class="ref" id="string.equal"><a class="ref-name" href="#string.equal">equal</a><pre><code class="lang-floof">bool equal(const char* a, const char* b)</code></pre></div>
-<div class="ref" id="string.has_prefix"><a class="ref-name" href="#string.has_prefix">has_prefix</a><pre><code class="lang-floof">bool has_prefix(const char* s, const char* prefix)</code></pre></div>
-<div class="ref" id="string.has_suffix"><a class="ref-name" href="#string.has_suffix">has_suffix</a><pre><code class="lang-floof">bool has_suffix(const char* s, const char* suffix)</code></pre></div>
-<div class="ref" id="string.index"><a class="ref-name" href="#string.index">index</a><pre><code class="lang-floof">ssize index(const char* s, const char* substr)</code></pre><p class="ref-doc">Byte offset of the first occurrence of <code>substr</code>, or -1.</p></div>
-<div class="ref" id="string.contains"><a class="ref-name" href="#string.contains">contains</a><pre><code class="lang-floof">bool contains(const char* s, const char* substr)</code></pre></div>
-<div class="ref" id="string.copy"><a class="ref-name" href="#string.copy">copy</a><pre><code class="lang-floof">usize copy(char* buf, usize size, const char* s)</code></pre><p class="ref-doc">Copies <code>s</code> into <code>buf</code>, cut short to fit. Always NUL-terminated when <code>size</code> &gt; 0. Returns the length of <code>s</code>: a result of <code>size</code> or more means it was cut short.</p></div>
-<div class="ref" id="string.builder_make"><a class="ref-name" href="#string.builder_make">builder_make</a><pre><code class="lang-floof">Builder builder_make(usize cap, bool fixed = false)</code></pre><p class="ref-doc">A builder with <code>cap</code> bytes allocated up front. A fixed one never grows past them: one byte is kept for the NUL, and text that does not fit is dropped and counted in <code>overflow</code>.</p></div>
-<div class="ref" id="string.builder_from"><a class="ref-name" href="#string.builder_from">builder_from</a><pre><code class="lang-floof">Builder builder_from(char* buf, usize size)</code></pre><p class="ref-doc">A builder that writes into <code>buf</code> and never allocates. One byte is kept for the NUL. Text that does not fit is dropped, and from then on every write only adds to <code>overflow</code>. It owns nothing, so empty it with <code>clear</code>, never <code>builder_destroy</code>.</p></div>
-<div class="ref" id="string.builder_destroy"><a class="ref-name" href="#string.builder_destroy">builder_destroy</a><pre><code class="lang-floof">builder_destroy(Builder* b)</code></pre><p class="ref-doc">Frees the builder's buffer. Not for a builder from <code>builder_from</code>, whose buffer is yours.</p></div>
-<div class="ref" id="string.clear"><a class="ref-name" href="#string.clear">clear</a><pre><code class="lang-floof">clear(Builder* b)</code></pre><p class="ref-doc">Empties the builder, keeping its buffer.</p></div>
-<div class="ref" id="string.builder_grow"><a class="ref-name" href="#string.builder_grow">builder_grow</a><pre><code class="lang-floof">builder_grow(Builder* b, usize cap)</code></pre><p class="ref-doc">Ensures room for at least <code>cap</code> bytes in total. Does nothing for a fixed builder.</p></div>
-<div class="ref" id="string.to_cstring"><a class="ref-name" href="#string.to_cstring">to_cstring</a><pre><code class="lang-floof">const char* to_cstring(Builder* b)</code></pre><p class="ref-doc">The contents as a NUL-terminated string owned by the builder.</p></div>
-<div class="ref" id="string.write_byte"><a class="ref-name" href="#string.write_byte">write_byte</a><pre><code class="lang-floof">write_byte(Builder* b, char c)</code></pre></div>
-<div class="ref" id="string.write_bytes"><a class="ref-name" href="#string.write_bytes">write_bytes</a><pre><code class="lang-floof">write_bytes(Builder* b, const char* bytes, usize n)</code></pre></div>
-<div class="ref" id="string.append"><a class="ref-name" href="#string.append">append</a><pre><code class="lang-floof">append(Builder* b, const char* text)</code></pre><p class="ref-doc">Appends <code>text</code>.</p></div>
-<div class="ref" id="string.copy-1"><a class="ref-name" href="#string.copy-1">copy</a><pre><code class="lang-floof">copy(Builder* b, const char* text)</code></pre><p class="ref-doc">Replaces the contents with <code>text</code>.</p></div>
-<div class="ref" id="string.write_uint"><a class="ref-name" href="#string.write_uint">write_uint</a><pre><code class="lang-floof">write_uint(Builder* b, u64 v)</code></pre></div>
-<div class="ref" id="string.write_int"><a class="ref-name" href="#string.write_int">write_int</a><pre><code class="lang-floof">write_int(Builder* b, i64 v)</code></pre></div>
-<div class="ref" id="string.write_float"><a class="ref-name" href="#string.write_float">write_float</a><pre><code class="lang-floof">write_float(Builder* b, f64 v)</code></pre><p class="ref-doc">The shortest text that reads back as the same value.</p></div>
-<div class="ref" id="string.append_format"><a class="ref-name" href="#string.append_format">append_format</a><pre><code class="lang-floof">append_format(Builder* b, const char* fmt, ..any args)</code></pre><p class="ref-doc">Appends <code>fmt</code> with each <code>{}</code> replaced by the next argument.</p></div>
-<div class="ref" id="string.format"><a class="ref-name" href="#string.format">format</a><pre><code class="lang-floof">format(Builder* b, const char* fmt, ..any args)</code></pre><p class="ref-doc">Replaces the contents with <code>fmt</code>, each <code>{}</code> replaced by the next argument.</p></div>
-<div class="ref" id="string.format-1"><a class="ref-name" href="#string.format-1">format</a><pre><code class="lang-floof">usize format(char* buf, usize size, const char* fmt, ..any args)</code></pre><p class="ref-doc">Writes <code>fmt</code> with each <code>{}</code> replaced by the next argument into <code>buf</code>, cut short to fit. Always NUL-terminated when <code>size</code> &gt; 0. Returns the length the whole text needs: a result of <code>size</code> or more means it was cut short.</p></div>
-<div class="ref" id="string.copy-2"><a class="ref-name" href="#string.copy-2">copy</a><pre><code class="lang-floof">bool copy&lt;usize N&gt;(Fixed&lt;N&gt;* s, const char* text)</code></pre><p class="ref-doc">Replaces the contents with <code>text</code>. Returns false when it was cut short.</p></div>
-<div class="ref" id="string.append-1"><a class="ref-name" href="#string.append-1">append</a><pre><code class="lang-floof">bool append&lt;usize N&gt;(Fixed&lt;N&gt;* s, const char* text)</code></pre><p class="ref-doc">Appends <code>text</code>. Returns false when it was cut short.</p></div>
-<div class="ref" id="string.format-2"><a class="ref-name" href="#string.format-2">format</a><pre><code class="lang-floof">bool format&lt;usize N&gt;(Fixed&lt;N&gt;* s, const char* fmt, ..any args)</code></pre><p class="ref-doc">Replaces the contents with <code>fmt</code>, each <code>{}</code> replaced by the next argument. Returns false when it was cut short.</p></div>
-<div class="ref" id="string.append_format-1"><a class="ref-name" href="#string.append_format-1">append_format</a><pre><code class="lang-floof">bool append_format&lt;usize N&gt;(Fixed&lt;N&gt;* s, const char* fmt, ..any args)</code></pre><p class="ref-doc">Appends <code>fmt</code> with each <code>{}</code> replaced by the next argument. Returns false when it was cut short.</p></div>
-<div class="ref" id="string.clear-1"><a class="ref-name" href="#string.clear-1">clear</a><pre><code class="lang-floof">void clear&lt;usize N&gt;(Fixed&lt;N&gt;* s)</code></pre></div>
+<div class="ref" id="string.string_equal"><a class="ref-name" href="#string.string_equal">string_equal</a><pre><code class="lang-floof">bool string_equal(const char* a, const char* b)</code></pre></div>
+<div class="ref" id="string.string_has_prefix"><a class="ref-name" href="#string.string_has_prefix">string_has_prefix</a><pre><code class="lang-floof">bool string_has_prefix(const char* s, const char* prefix)</code></pre></div>
+<div class="ref" id="string.string_has_suffix"><a class="ref-name" href="#string.string_has_suffix">string_has_suffix</a><pre><code class="lang-floof">bool string_has_suffix(const char* s, const char* suffix)</code></pre></div>
+<div class="ref" id="string.string_index"><a class="ref-name" href="#string.string_index">string_index</a><pre><code class="lang-floof">ssize string_index(const char* s, const char* substr)</code></pre><p class="ref-doc">Byte offset of the first occurrence of <code>substr</code>, or -1.</p></div>
+<div class="ref" id="string.string_contains"><a class="ref-name" href="#string.string_contains">string_contains</a><pre><code class="lang-floof">bool string_contains(const char* s, const char* substr)</code></pre></div>
+<div class="ref" id="string.string_copy"><a class="ref-name" href="#string.string_copy">string_copy</a><pre><code class="lang-floof">usize string_copy(char* buf, usize size, const char* s)</code></pre><p class="ref-doc">Copies <code>s</code> into <code>buf</code>, cut short to fit. Always NUL-terminated when <code>size</code> &gt; 0. Returns the length of <code>s</code>: a result of <code>size</code> or more means it was cut short.</p></div>
+<div class="ref" id="string.string_make"><a class="ref-name" href="#string.string_make">string_make</a><pre><code class="lang-floof">DynamicString string_make(usize cap, bool fixed = false)</code></pre><p class="ref-doc">A string with <code>cap</code> bytes allocated up front. A fixed one never grows past them: one byte is kept for the NUL, and text that does not fit is dropped and counted in <code>overflow</code>.</p></div>
+<div class="ref" id="string.string_from"><a class="ref-name" href="#string.string_from">string_from</a><pre><code class="lang-floof">DynamicString string_from(char* buf, usize size)</code></pre><p class="ref-doc">A string that writes into <code>buf</code> and never allocates. One byte is kept for the NUL. Text that does not fit is dropped, and from then on every write only adds to <code>overflow</code>. It owns nothing, so empty it with <code>string_clear</code>, never <code>string_destroy</code>.</p></div>
+<div class="ref" id="string.string_destroy"><a class="ref-name" href="#string.string_destroy">string_destroy</a><pre><code class="lang-floof">string_destroy(DynamicString* s)</code></pre><p class="ref-doc">Frees the string's buffer. Not for a string from <code>string_from</code>, whose buffer is yours.</p></div>
+<div class="ref" id="string.string_clear"><a class="ref-name" href="#string.string_clear">string_clear</a><pre><code class="lang-floof">string_clear(DynamicString* s)</code></pre><p class="ref-doc">Empties the string, keeping its buffer.</p></div>
+<div class="ref" id="string.string_grow"><a class="ref-name" href="#string.string_grow">string_grow</a><pre><code class="lang-floof">string_grow(DynamicString* s, usize cap)</code></pre><p class="ref-doc">Ensures room for at least <code>cap</code> bytes in total. Does nothing for a fixed one.</p></div>
+<div class="ref" id="string.string_to_cstring"><a class="ref-name" href="#string.string_to_cstring">string_to_cstring</a><pre><code class="lang-floof">const char* string_to_cstring(DynamicString* s)</code></pre><p class="ref-doc">The contents as a NUL-terminated string, owned by <code>s</code>.</p></div>
+<div class="ref" id="string.string_write_byte"><a class="ref-name" href="#string.string_write_byte">string_write_byte</a><pre><code class="lang-floof">string_write_byte(DynamicString* s, char c)</code></pre></div>
+<div class="ref" id="string.string_write_bytes"><a class="ref-name" href="#string.string_write_bytes">string_write_bytes</a><pre><code class="lang-floof">string_write_bytes(DynamicString* s, const char* bytes, usize n)</code></pre></div>
+<div class="ref" id="string.string_append"><a class="ref-name" href="#string.string_append">string_append</a><pre><code class="lang-floof">string_append(DynamicString* s, const char* text)</code></pre><p class="ref-doc">Appends <code>text</code>.</p></div>
+<div class="ref" id="string.string_copy-1"><a class="ref-name" href="#string.string_copy-1">string_copy</a><pre><code class="lang-floof">string_copy(DynamicString* s, const char* text)</code></pre><p class="ref-doc">Replaces the contents with <code>text</code>.</p></div>
+<div class="ref" id="string.string_write_uint"><a class="ref-name" href="#string.string_write_uint">string_write_uint</a><pre><code class="lang-floof">string_write_uint(DynamicString* s, u64 v)</code></pre></div>
+<div class="ref" id="string.string_write_int"><a class="ref-name" href="#string.string_write_int">string_write_int</a><pre><code class="lang-floof">string_write_int(DynamicString* s, i64 v)</code></pre></div>
+<div class="ref" id="string.string_write_float"><a class="ref-name" href="#string.string_write_float">string_write_float</a><pre><code class="lang-floof">string_write_float(DynamicString* s, f64 v)</code></pre><p class="ref-doc">The shortest text that reads back as the same value.</p></div>
+<div class="ref" id="string.string_append_format"><a class="ref-name" href="#string.string_append_format">string_append_format</a><pre><code class="lang-floof">string_append_format(DynamicString* s, const char* fmt, ..any args)</code></pre><p class="ref-doc">Appends <code>fmt</code> with each <code>{}</code> replaced by the next argument.</p></div>
+<div class="ref" id="string.string_format"><a class="ref-name" href="#string.string_format">string_format</a><pre><code class="lang-floof">string_format(DynamicString* s, const char* fmt, ..any args)</code></pre><p class="ref-doc">Replaces the contents with <code>fmt</code>, each <code>{}</code> replaced by the next argument.</p></div>
+<div class="ref" id="string.string_format-1"><a class="ref-name" href="#string.string_format-1">string_format</a><pre><code class="lang-floof">usize string_format(char* buf, usize size, const char* fmt, ..any args)</code></pre><p class="ref-doc">Writes <code>fmt</code> with each <code>{}</code> replaced by the next argument into <code>buf</code>, cut short to fit. Always NUL-terminated when <code>size</code> &gt; 0. Returns the length the whole text needs: a result of <code>size</code> or more means it was cut short.</p></div>
+<div class="ref" id="string.string_copy-2"><a class="ref-name" href="#string.string_copy-2">string_copy</a><pre><code class="lang-floof">bool string_copy&lt;usize N&gt;(FixedString&lt;N&gt;* s, const char* text)</code></pre><p class="ref-doc">Replaces the contents with <code>text</code>. Returns false when it was cut short.</p></div>
+<div class="ref" id="string.string_append-1"><a class="ref-name" href="#string.string_append-1">string_append</a><pre><code class="lang-floof">bool string_append&lt;usize N&gt;(FixedString&lt;N&gt;* s, const char* text)</code></pre><p class="ref-doc">Appends <code>text</code>. Returns false when it was cut short.</p></div>
+<div class="ref" id="string.string_format-2"><a class="ref-name" href="#string.string_format-2">string_format</a><pre><code class="lang-floof">bool string_format&lt;usize N&gt;(FixedString&lt;N&gt;* s, const char* fmt, ..any args)</code></pre><p class="ref-doc">Replaces the contents with <code>fmt</code>, each <code>{}</code> replaced by the next argument. Returns false when it was cut short.</p></div>
+<div class="ref" id="string.string_append_format-1"><a class="ref-name" href="#string.string_append_format-1">string_append_format</a><pre><code class="lang-floof">bool string_append_format&lt;usize N&gt;(FixedString&lt;N&gt;* s, const char* fmt, ..any args)</code></pre><p class="ref-doc">Appends <code>fmt</code> with each <code>{}</code> replaced by the next argument. Returns false when it was cut short.</p></div>
+<div class="ref" id="string.string_clear-1"><a class="ref-name" href="#string.string_clear-1">string_clear</a><pre><code class="lang-floof">void string_clear&lt;usize N&gt;(FixedString&lt;N&gt;* s)</code></pre></div>
 <h2 id="math"><span><code class="pkg">math</code></span> <a class="anchor" href="#math">#</a></h2><p>Vectors, matrices, quaternions, rectangles, random numbers and float helpers.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.math;</code></pre></div>
 <h3 id="math-const">Constants <a class="anchor" href="#math-const">#</a></h3>
@@ -494,7 +494,7 @@ const f64 F64_EPSILON = 2.2204460492503131e-16;</code></pre></div>
 <div class="ref" id="filesystem.path_dir"><a class="ref-name" href="#filesystem.path_dir">path_dir</a><pre><code class="lang-floof">char* path_dir(const char* path)</code></pre><p class="ref-doc">Everything before the last component: "a/b/c.txt" gives "a/b", "c.txt" gives ".". Release with <code>free</code>.</p></div>
 <h2 id="threading"><span><code class="pkg">threading</code></span> <a class="anchor" href="#threading">#</a></h2><p>Threads, locks, a thread pool and atomics, on Linux and Windows. The lock types are ready to use when zeroed: no init or destroy calls.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.threading;</code></pre></div>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.threading as *;
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.threading;
 
 struct Job { i32 index; i64 result; }
 
@@ -613,51 +613,51 @@ pub i32 main()
 <div class="ref" id="threading.atomic_compare_exchange"><a class="ref-name" href="#threading.atomic_compare_exchange">atomic_compare_exchange</a><pre><code class="lang-floof">bool atomic_compare_exchange(T* p, T expected, T desired)</code></pre><p class="ref-doc">Sets <code>*p</code> to <code>desired</code> if it equals <code>expected</code>. Returns whether it did.</p></div>
 <div class="ref" id="threading.atomic_add"><a class="ref-name" href="#threading.atomic_add">atomic_add</a><pre><code class="lang-floof">T atomic_add(T* p, T value)</code></pre><p class="ref-doc">Adds to <code>*p</code> and returns the old value. <code>atomic_sub</code>, <code>atomic_and</code>, <code>atomic_or</code> and <code>atomic_xor</code> work the same way (integers only).</p></div>
 <div class="ref" id="threading.atomic_fence"><a class="ref-name" href="#threading.atomic_fence">atomic_fence</a><pre><code class="lang-floof">atomic_fence()</code></pre><p class="ref-doc">A full memory barrier.</p></div>
-<h2 id="net"><span><code class="pkg">net</code></span> <a class="anchor" href="#net">#</a></h2><p>TCP and UDP sockets over IPv4 and IPv6, name lookup and <code>poll</code>, on Linux and Windows. A failed call returns -1, <code>false</code> or a socket that is not open, and <code>last_error</code> says why. Listening on a port with <code>tcp_listen(port)</code> or <code>udp_open(port)</code> accepts both IPv6 and IPv4, and IPv4 peers show up as plain IPv4 addresses.</p>
+<h2 id="net"><span><code class="pkg">net</code></span> <a class="anchor" href="#net">#</a></h2><p>TCP and UDP sockets over IPv4 and IPv6, name lookup and <code>socket_poll</code>, on Linux and Windows. A failed call returns -1, <code>false</code> or a socket that is not open, and <code>net_last_error</code> says why. Listening on a port with <code>tcp_listen(port)</code> or <code>udp_open(port)</code> accepts both IPv6 and IPv4, and IPv4 peers show up as plain IPv4 addresses.</p>
 <div class="code-block"><div class="code-head"><span class="label">import</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.net;</code></pre></div>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.net as net;
-import core.threading as threading;
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import core.net;
+import core.threading;
 
-void echo_one(net.Socket* listener)
+void echo_one(Socket* listener)
 {
-    net.Socket client = net.accept(*listener);
+    Socket client = socket_accept(*listener);
     char[256] buf;
-    ssize n = net.recv(client, cast(void*) &amp;buf[0], 256);
+    ssize n = socket_recv(client, cast(void*) &amp;buf[0], 256);
     while n &gt; 0
     {
-        net.send_all(client, cast(const void*) &amp;buf[0], cast(usize) n);
-        n = net.recv(client, cast(void*) &amp;buf[0], 256);
+        socket_send_all(client, cast(const void*) &amp;buf[0], cast(usize) n);
+        n = socket_recv(client, cast(void*) &amp;buf[0], 256);
     }
-    net.close(&amp;client);
+    socket_close(&amp;client);
 }
 
 pub i32 main()
 {
-    net.Socket server = net.tcp_listen(0);
-    u16 port = net.local_address(server).port;
-    threading.Thread t = threading.spawn(echo_one, &amp;server);
+    Socket server = tcp_listen(0);
+    u16 port = socket_local_address(server).port;
+    Thread t = spawn(echo_one, &amp;server);
 
-    net.Socket conn = net.tcp_connect("localhost", port, 1000);
-    if !net.is_open(conn)
+    Socket conn = tcp_connect("localhost", port, 1000);
+    if !socket_is_open(conn)
     {
-        println("connect failed: {}", net.last_error());
+        println("connect failed: {}", net_last_error());
         return 1;
     }
-    net.send_all(conn, "hello, network");
+    socket_send_all(conn, "hello, network");
 
     char[64] reply;
-    ssize n = net.recv(conn, cast(void*) &amp;reply[0], 63, 1000);
+    ssize n = socket_recv(conn, cast(void*) &amp;reply[0], 63, 1000);
     reply[n] = '\0';
     println("echoed {} bytes: {}", n, cast(const char*) &amp;reply[0]);
 
-    net.close(&amp;conn);
-    threading.join(t);
-    net.close(&amp;server);
+    socket_close(&amp;conn);
+    join(t);
+    socket_close(&amp;server);
     return 0;
 }</code></pre></div>
 <div class="code-output"><div class="out-head">output</div><pre>echoed 14 bytes: hello, network</pre></div>
 <h3 id="net-type">Types <a class="anchor" href="#net-type">#</a></h3>
-<div class="ref" id="net.Error"><a class="ref-name" href="#net.Error">Error</a><pre><code class="lang-floof">enum Error
+<div class="ref" id="net.NetError"><a class="ref-name" href="#net.NetError">NetError</a><pre><code class="lang-floof">enum NetError
 {
     None,
     WouldBlock,
@@ -670,7 +670,7 @@ pub i32 main()
     NotFound,
     Invalid,
     Other
-}</code></pre><p class="ref-doc">Why the last failed call on this thread failed, see <code>last_error</code>.</p></div>
+}</code></pre><p class="ref-doc">Why the last failed call on this thread failed, see <code>net_last_error</code>.</p></div>
 <div class="ref" id="net.Address"><a class="ref-name" href="#net.Address">Address</a><pre><code class="lang-floof">struct Address
 {
     u8[16] ip;
@@ -688,50 +688,50 @@ pub i32 main()
     Socket socket;
     u32 events;
     u32 ready;
-}</code></pre><p class="ref-doc">One socket for <code>poll</code>: set <code>events</code> to READABLE and/or WRITABLE, read <code>ready</code> afterwards.</p></div>
+}</code></pre><p class="ref-doc">One socket for <code>socket_poll</code>: set <code>events</code> to SOCKET_READABLE and/or SOCKET_WRITABLE, read <code>ready</code> afterwards.</p></div>
 <h3 id="net-const">Constants <a class="anchor" href="#net-const">#</a></h3><p>Flags for <code>PollEntry.events</code> and <code>PollEntry.ready</code>.</p>
-<div class="ref" id="net.READABLE"><a class="ref-name" href="#net.READABLE">READABLE</a><pre><code class="lang-floof">const u32 READABLE = 1;</code></pre></div>
-<div class="ref" id="net.WRITABLE"><a class="ref-name" href="#net.WRITABLE">WRITABLE</a><pre><code class="lang-floof">const u32 WRITABLE = 2;</code></pre></div>
-<div class="ref" id="net.FAILED"><a class="ref-name" href="#net.FAILED">FAILED</a><pre><code class="lang-floof">const u32 FAILED = 4;</code></pre></div>
-<div class="ref" id="net.HANGUP"><a class="ref-name" href="#net.HANGUP">HANGUP</a><pre><code class="lang-floof">const u32 HANGUP = 8;</code></pre></div>
+<div class="ref" id="net.SOCKET_READABLE"><a class="ref-name" href="#net.SOCKET_READABLE">SOCKET_READABLE</a><pre><code class="lang-floof">const u32 SOCKET_READABLE = 1;</code></pre></div>
+<div class="ref" id="net.SOCKET_WRITABLE"><a class="ref-name" href="#net.SOCKET_WRITABLE">SOCKET_WRITABLE</a><pre><code class="lang-floof">const u32 SOCKET_WRITABLE = 2;</code></pre></div>
+<div class="ref" id="net.SOCKET_FAILED"><a class="ref-name" href="#net.SOCKET_FAILED">SOCKET_FAILED</a><pre><code class="lang-floof">const u32 SOCKET_FAILED = 4;</code></pre></div>
+<div class="ref" id="net.SOCKET_HANGUP"><a class="ref-name" href="#net.SOCKET_HANGUP">SOCKET_HANGUP</a><pre><code class="lang-floof">const u32 SOCKET_HANGUP = 8;</code></pre></div>
 <h3 id="net-func">Functions <a class="anchor" href="#net-func">#</a></h3>
-<div class="ref" id="net.last_error"><a class="ref-name" href="#net.last_error">last_error</a><pre><code class="lang-floof">Error last_error()</code></pre><p class="ref-doc">Why the last failed call on this thread failed.</p></div>
-<div class="ref" id="net.is_open"><a class="ref-name" href="#net.is_open">is_open</a><pre><code class="lang-floof">bool is_open(Socket s)</code></pre></div>
+<div class="ref" id="net.net_last_error"><a class="ref-name" href="#net.net_last_error">net_last_error</a><pre><code class="lang-floof">NetError net_last_error()</code></pre><p class="ref-doc">Why the last failed call on this thread failed.</p></div>
+<div class="ref" id="net.socket_is_open"><a class="ref-name" href="#net.socket_is_open">socket_is_open</a><pre><code class="lang-floof">bool socket_is_open(Socket s)</code></pre></div>
 <div class="ref" id="net.ipv4"><a class="ref-name" href="#net.ipv4">ipv4</a><pre><code class="lang-floof">Address ipv4(u8 a, u8 b, u8 c, u8 d, u16 port)</code></pre></div>
 <div class="ref" id="net.ipv4_any"><a class="ref-name" href="#net.ipv4_any">ipv4_any</a><pre><code class="lang-floof">Address ipv4_any(u16 port)</code></pre><p class="ref-doc">0.0.0.0, every IPv4 interface.</p></div>
 <div class="ref" id="net.ipv4_loopback"><a class="ref-name" href="#net.ipv4_loopback">ipv4_loopback</a><pre><code class="lang-floof">Address ipv4_loopback(u16 port)</code></pre></div>
 <div class="ref" id="net.ipv6_any"><a class="ref-name" href="#net.ipv6_any">ipv6_any</a><pre><code class="lang-floof">Address ipv6_any(u16 port)</code></pre><p class="ref-doc">::, every interface. Listening on it also accepts IPv4.</p></div>
 <div class="ref" id="net.ipv6_loopback"><a class="ref-name" href="#net.ipv6_loopback">ipv6_loopback</a><pre><code class="lang-floof">Address ipv6_loopback(u16 port)</code></pre></div>
 <div class="ref" id="net.address_equal"><a class="ref-name" href="#net.address_equal">address_equal</a><pre><code class="lang-floof">bool address_equal(Address a, Address b)</code></pre></div>
-<div class="ref" id="net.parse_address"><a class="ref-name" href="#net.parse_address">parse_address</a><pre><code class="lang-floof">bool parse_address(const char* text, Address* out)</code></pre><p class="ref-doc">Parses "1.2.3.4", "1.2.3.4:80", "::1" or "[::1]:80". A missing port is 0. Hostnames need <code>resolve</code>.</p></div>
+<div class="ref" id="net.parse_address"><a class="ref-name" href="#net.parse_address">parse_address</a><pre><code class="lang-floof">bool parse_address(const char* text, Address* out)</code></pre><p class="ref-doc">Parses "1.2.3.4", "1.2.3.4:80", "::1" or "[::1]:80". A missing port is 0. Hostnames need <code>net_resolve</code>.</p></div>
 <div class="ref" id="net.address_string"><a class="ref-name" href="#net.address_string">address_string</a><pre><code class="lang-floof">char* address_string(Address a)</code></pre><p class="ref-doc">"1.2.3.4:80" or "[::1]:80". Release with <code>free</code>.</p></div>
-<div class="ref" id="net.resolve"><a class="ref-name" href="#net.resolve">resolve</a><pre><code class="lang-floof">usize resolve(const char* host, u16 port, Address* out, usize max)</code></pre><p class="ref-doc">Looks up <code>host</code> (a name or an IP) and stores up to <code>max</code> addresses in <code>out</code>, best first. Returns how many.</p></div>
-<div class="ref" id="net.resolve-1"><a class="ref-name" href="#net.resolve-1">resolve</a><pre><code class="lang-floof">bool resolve(const char* host, u16 port, Address* out)</code></pre><p class="ref-doc">Looks up <code>host</code> and stores its best address in <code>*out</code>.</p></div>
+<div class="ref" id="net.net_resolve"><a class="ref-name" href="#net.net_resolve">net_resolve</a><pre><code class="lang-floof">usize net_resolve(const char* host, u16 port, Address* out, usize max)</code></pre><p class="ref-doc">Looks up <code>host</code> (a name or an IP) and stores up to <code>max</code> addresses in <code>out</code>, best first. Returns how many.</p></div>
+<div class="ref" id="net.net_resolve-1"><a class="ref-name" href="#net.net_resolve-1">net_resolve</a><pre><code class="lang-floof">bool net_resolve(const char* host, u16 port, Address* out)</code></pre><p class="ref-doc">Looks up <code>host</code> and stores its best address in <code>*out</code>.</p></div>
 <div class="ref" id="net.tcp_connect"><a class="ref-name" href="#net.tcp_connect">tcp_connect</a><pre><code class="lang-floof">Socket tcp_connect(Address addr, i64 timeout_ms = -1)</code></pre><p class="ref-doc">Connects to <code>addr</code>, giving up after <code>timeout_ms</code> milliseconds (-1 waits as long as the OS does).</p></div>
 <div class="ref" id="net.tcp_connect-1"><a class="ref-name" href="#net.tcp_connect-1">tcp_connect</a><pre><code class="lang-floof">Socket tcp_connect(const char* host, u16 port, i64 timeout_ms = -1)</code></pre><p class="ref-doc">Looks up <code>host</code> and connects to the first of its addresses that answers.</p></div>
 <div class="ref" id="net.tcp_listen"><a class="ref-name" href="#net.tcp_listen">tcp_listen</a><pre><code class="lang-floof">Socket tcp_listen(Address addr)</code></pre><p class="ref-doc">Listens for TCP connections on <code>addr</code>.</p></div>
 <div class="ref" id="net.tcp_listen-1"><a class="ref-name" href="#net.tcp_listen-1">tcp_listen</a><pre><code class="lang-floof">Socket tcp_listen(u16 port)</code></pre><p class="ref-doc">Listens for TCP connections on every interface, IPv6 and IPv4.</p></div>
-<div class="ref" id="net.accept"><a class="ref-name" href="#net.accept">accept</a><pre><code class="lang-floof">Socket accept(Socket listener, Address* from = null)</code></pre><p class="ref-doc">Waits for a connection on a listening socket. The peer's address goes to <code>*from</code> unless it is null.</p></div>
+<div class="ref" id="net.socket_accept"><a class="ref-name" href="#net.socket_accept">socket_accept</a><pre><code class="lang-floof">Socket socket_accept(Socket listener, Address* from = null)</code></pre><p class="ref-doc">Waits for a connection on a listening socket. The peer's address goes to <code>*from</code> unless it is null.</p></div>
 <div class="ref" id="net.udp_open"><a class="ref-name" href="#net.udp_open">udp_open</a><pre><code class="lang-floof">Socket udp_open(Address local)</code></pre><p class="ref-doc">A UDP socket bound to <code>local</code>. Use port 0 to let the OS pick one.</p></div>
 <div class="ref" id="net.udp_open-1"><a class="ref-name" href="#net.udp_open-1">udp_open</a><pre><code class="lang-floof">Socket udp_open(u16 port = 0)</code></pre><p class="ref-doc">A UDP socket on every interface that can talk to IPv6 and IPv4 addresses.</p></div>
-<div class="ref" id="net.send"><a class="ref-name" href="#net.send">send</a><pre><code class="lang-floof">ssize send(Socket s, const void* data, usize size)</code></pre><p class="ref-doc">Sends some of <code>data</code>. Returns how many bytes went out, or -1.</p></div>
-<div class="ref" id="net.send_all"><a class="ref-name" href="#net.send_all">send_all</a><pre><code class="lang-floof">bool send_all(Socket s, const void* data, usize size)</code></pre><p class="ref-doc">Sends all of <code>data</code>, waiting whenever the socket is not ready.</p></div>
-<div class="ref" id="net.send_all-1"><a class="ref-name" href="#net.send_all-1">send_all</a><pre><code class="lang-floof">bool send_all(Socket s, const char* text)</code></pre></div>
-<div class="ref" id="net.recv"><a class="ref-name" href="#net.recv">recv</a><pre><code class="lang-floof">ssize recv(Socket s, void* buf, usize size)</code></pre><p class="ref-doc">Receives up to <code>size</code> bytes. Returns how many arrived, 0 when the peer closed the connection, or -1.</p></div>
-<div class="ref" id="net.recv-1"><a class="ref-name" href="#net.recv-1">recv</a><pre><code class="lang-floof">ssize recv(Socket s, void* buf, usize size, i64 timeout_ms)</code></pre><p class="ref-doc">Like <code>recv</code>, but fails with TimedOut if nothing arrives within <code>timeout_ms</code> milliseconds.</p></div>
-<div class="ref" id="net.send_to"><a class="ref-name" href="#net.send_to">send_to</a><pre><code class="lang-floof">ssize send_to(Socket s, const void* data, usize size, Address to)</code></pre><p class="ref-doc">Sends one UDP datagram to <code>to</code>. Returns how many bytes went out, or -1.</p></div>
-<div class="ref" id="net.recv_from"><a class="ref-name" href="#net.recv_from">recv_from</a><pre><code class="lang-floof">ssize recv_from(Socket s, void* buf, usize size, Address* from = null)</code></pre><p class="ref-doc">Receives one UDP datagram and stores the sender in <code>*from</code> unless it is null. Returns its size, or -1.</p></div>
-<div class="ref" id="net.set_blocking"><a class="ref-name" href="#net.set_blocking">set_blocking</a><pre><code class="lang-floof">bool set_blocking(Socket s, bool blocking)</code></pre><p class="ref-doc">In non-blocking mode calls fail with WouldBlock instead of waiting. Use <code>poll</code> to know when to retry.</p></div>
-<div class="ref" id="net.set_nodelay"><a class="ref-name" href="#net.set_nodelay">set_nodelay</a><pre><code class="lang-floof">bool set_nodelay(Socket s, bool on)</code></pre><p class="ref-doc">Sends small writes at once instead of batching them (turns off Nagle's algorithm).</p></div>
-<div class="ref" id="net.set_keepalive"><a class="ref-name" href="#net.set_keepalive">set_keepalive</a><pre><code class="lang-floof">bool set_keepalive(Socket s, bool on)</code></pre></div>
-<div class="ref" id="net.set_broadcast"><a class="ref-name" href="#net.set_broadcast">set_broadcast</a><pre><code class="lang-floof">bool set_broadcast(Socket s, bool on)</code></pre><p class="ref-doc">Allows UDP datagrams to broadcast addresses such as 255.255.255.255.</p></div>
-<div class="ref" id="net.local_address"><a class="ref-name" href="#net.local_address">local_address</a><pre><code class="lang-floof">Address local_address(Socket s)</code></pre><p class="ref-doc">The address the socket is bound to, useful after binding port 0.</p></div>
-<div class="ref" id="net.peer_address"><a class="ref-name" href="#net.peer_address">peer_address</a><pre><code class="lang-floof">Address peer_address(Socket s)</code></pre><p class="ref-doc">The address of the other end of a connected socket.</p></div>
-<div class="ref" id="net.shutdown"><a class="ref-name" href="#net.shutdown">shutdown</a><pre><code class="lang-floof">bool shutdown(Socket s)</code></pre><p class="ref-doc">Stops sending and receiving, so the peer sees the connection close. The socket still needs <code>close</code>.</p></div>
-<div class="ref" id="net.close"><a class="ref-name" href="#net.close">close</a><pre><code class="lang-floof">close(Socket* s)</code></pre><p class="ref-doc">Closes the socket and sets its handle to -1.</p></div>
-<div class="ref" id="net.poll"><a class="ref-name" href="#net.poll">poll</a><pre><code class="lang-floof">i32 poll(PollEntry* entries, usize count, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until one of the sockets is ready or <code>timeout_ms</code> passes (-1 waits forever). Returns how many are ready, 0 on timeout, or -1.</p></div>
-<div class="ref" id="net.wait_readable"><a class="ref-name" href="#net.wait_readable">wait_readable</a><pre><code class="lang-floof">bool wait_readable(Socket s, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until data can be read, or the connection closed. False on timeout or error.</p></div>
-<div class="ref" id="net.wait_writable"><a class="ref-name" href="#net.wait_writable">wait_writable</a><pre><code class="lang-floof">bool wait_writable(Socket s, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until data can be sent, or a connection attempt finished. False on timeout or error.</p></div>
+<div class="ref" id="net.socket_send"><a class="ref-name" href="#net.socket_send">socket_send</a><pre><code class="lang-floof">ssize socket_send(Socket s, const void* data, usize size)</code></pre><p class="ref-doc">Sends some of <code>data</code>. Returns how many bytes went out, or -1.</p></div>
+<div class="ref" id="net.socket_send_all"><a class="ref-name" href="#net.socket_send_all">socket_send_all</a><pre><code class="lang-floof">bool socket_send_all(Socket s, const void* data, usize size)</code></pre><p class="ref-doc">Sends all of <code>data</code>, waiting whenever the socket is not ready.</p></div>
+<div class="ref" id="net.socket_send_all-1"><a class="ref-name" href="#net.socket_send_all-1">socket_send_all</a><pre><code class="lang-floof">bool socket_send_all(Socket s, const char* text)</code></pre></div>
+<div class="ref" id="net.socket_recv"><a class="ref-name" href="#net.socket_recv">socket_recv</a><pre><code class="lang-floof">ssize socket_recv(Socket s, void* buf, usize size)</code></pre><p class="ref-doc">Receives up to <code>size</code> bytes. Returns how many arrived, 0 when the peer closed the connection, or -1.</p></div>
+<div class="ref" id="net.socket_recv-1"><a class="ref-name" href="#net.socket_recv-1">socket_recv</a><pre><code class="lang-floof">ssize socket_recv(Socket s, void* buf, usize size, i64 timeout_ms)</code></pre><p class="ref-doc">Like <code>socket_recv</code>, but fails with TimedOut if nothing arrives within <code>timeout_ms</code> milliseconds.</p></div>
+<div class="ref" id="net.socket_send_to"><a class="ref-name" href="#net.socket_send_to">socket_send_to</a><pre><code class="lang-floof">ssize socket_send_to(Socket s, const void* data, usize size, Address to)</code></pre><p class="ref-doc">Sends one UDP datagram to <code>to</code>. Returns how many bytes went out, or -1.</p></div>
+<div class="ref" id="net.socket_recv_from"><a class="ref-name" href="#net.socket_recv_from">socket_recv_from</a><pre><code class="lang-floof">ssize socket_recv_from(Socket s, void* buf, usize size, Address* from = null)</code></pre><p class="ref-doc">Receives one UDP datagram and stores the sender in <code>*from</code> unless it is null. Returns its size, or -1.</p></div>
+<div class="ref" id="net.socket_set_blocking"><a class="ref-name" href="#net.socket_set_blocking">socket_set_blocking</a><pre><code class="lang-floof">bool socket_set_blocking(Socket s, bool blocking)</code></pre><p class="ref-doc">In non-blocking mode calls fail with WouldBlock instead of waiting. Use <code>socket_poll</code> to know when to retry.</p></div>
+<div class="ref" id="net.socket_set_nodelay"><a class="ref-name" href="#net.socket_set_nodelay">socket_set_nodelay</a><pre><code class="lang-floof">bool socket_set_nodelay(Socket s, bool on)</code></pre><p class="ref-doc">Sends small writes at once instead of batching them (turns off Nagle's algorithm).</p></div>
+<div class="ref" id="net.socket_set_keepalive"><a class="ref-name" href="#net.socket_set_keepalive">socket_set_keepalive</a><pre><code class="lang-floof">bool socket_set_keepalive(Socket s, bool on)</code></pre></div>
+<div class="ref" id="net.socket_set_broadcast"><a class="ref-name" href="#net.socket_set_broadcast">socket_set_broadcast</a><pre><code class="lang-floof">bool socket_set_broadcast(Socket s, bool on)</code></pre><p class="ref-doc">Allows UDP datagrams to broadcast addresses such as 255.255.255.255.</p></div>
+<div class="ref" id="net.socket_local_address"><a class="ref-name" href="#net.socket_local_address">socket_local_address</a><pre><code class="lang-floof">Address socket_local_address(Socket s)</code></pre><p class="ref-doc">The address the socket is bound to, useful after binding port 0.</p></div>
+<div class="ref" id="net.socket_peer_address"><a class="ref-name" href="#net.socket_peer_address">socket_peer_address</a><pre><code class="lang-floof">Address socket_peer_address(Socket s)</code></pre><p class="ref-doc">The address of the other end of a connected socket.</p></div>
+<div class="ref" id="net.socket_shutdown"><a class="ref-name" href="#net.socket_shutdown">socket_shutdown</a><pre><code class="lang-floof">bool socket_shutdown(Socket s)</code></pre><p class="ref-doc">Stops sending and receiving, so the peer sees the connection close. The socket still needs <code>socket_close</code>.</p></div>
+<div class="ref" id="net.socket_close"><a class="ref-name" href="#net.socket_close">socket_close</a><pre><code class="lang-floof">socket_close(Socket* s)</code></pre><p class="ref-doc">Closes the socket and sets its handle to -1.</p></div>
+<div class="ref" id="net.socket_poll"><a class="ref-name" href="#net.socket_poll">socket_poll</a><pre><code class="lang-floof">i32 socket_poll(PollEntry* entries, usize count, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until one of the sockets is ready or <code>timeout_ms</code> passes (-1 waits forever). Returns how many are ready, 0 on timeout, or -1.</p></div>
+<div class="ref" id="net.socket_wait_readable"><a class="ref-name" href="#net.socket_wait_readable">socket_wait_readable</a><pre><code class="lang-floof">bool socket_wait_readable(Socket s, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until data can be read, or the connection closed. False on timeout or error.</p></div>
+<div class="ref" id="net.socket_wait_writable"><a class="ref-name" href="#net.socket_wait_writable">socket_wait_writable</a><pre><code class="lang-floof">bool socket_wait_writable(Socket s, i64 timeout_ms)</code></pre><p class="ref-doc">Waits until data can be sent, or a connection attempt finished. False on timeout or error.</p></div>
     </article>
     <div class="mt-16 pt-6 border-t border-line flex justify-between gap-6"><a href="examples.html" class="pager"><span>Previous</span>Examples</a><a href="vendor.html" class="pager text-right"><span>Next</span>Vendor Libraries</a></div>
   </main>

@@ -3748,7 +3748,10 @@ private:
         std::map<std::string, std::string> roots;
 
         for (const auto& [alias, module] : context.scope->all_aliases())
-            roots.emplace(alias.substr(0, alias.find('.')), module);
+            roots.emplace(alias, module);
+
+        for (const auto& module : context.scope->all_usings())
+            roots.emplace(module.substr(0, module.find('.')), module);
 
         for (const auto& [alias, module] : roots)
             list.add(make_completion(alias, CompletionKind_Module, "module " + module).set("sortText", "3" + alias));

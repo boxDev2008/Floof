@@ -490,6 +490,8 @@ struct UsingDeclaration : ASTNode
     std::string name;
     std::string alias;
     bool is_pub = false;
+
+    bool opens_module() const { return alias.empty(); }
 };
 
 struct RequireDeclaration : ASTNode
@@ -558,7 +560,7 @@ void inherit_usings(ModuleAST& module, const Lookup& find_module, const Conflict
 
                 pending.push_back(use->name);
 
-                if (use->alias == "*")
+                if (use->opens_module())
                 {
                     if (use->name != scope.path && !scope.opens(use->name))
                         scope.inherited_usings.push_back(use->name);
@@ -1629,22 +1631,19 @@ public:
         expect(';', "Expected ';' after the attributes of the file");
     }
 
-    std::string parse_import_alias(const std::string& module_name)
+    std::string parse_import_alias(void)
     {
         if (!match("as"))
-            return module_name;
+            return {};
 
-        if (match('*'))
-            return "*";
-
-        expect(TokenType_Identifier, "Expected a name or '*' after 'as'");
+        expect(TokenType_Identifier, "Expected a name after 'as'");
 
         return std::string(m_last.value);
     }
 
     void bring_into_scope(const UsingDeclaration& use, const Token& line)
     {
-        if (use.alias == "*")
+        if (use.opens_module())
         {
             auto& usings = m_module_scope->usings;
             if (std::find(usings.begin(), usings.end(), use.name) == usings.end())
@@ -1668,14 +1667,14 @@ public:
 
         if (at_word("namespace") && peek_is(TokenType_Identifier))
             fail(
-                "Namespaces were replaced by modules: write 'import m;' to use a module as 'm.name', "
-                "or 'import m as *;' to use its names directly",
+                "Namespaces were replaced by modules: write 'import m;' to use a module's names directly, "
+                "or 'import m as n;' to use them as 'n.name'",
                 line
             );
 
         use->name = parse_module_name();
         mark(*use, m_last);
-        use->alias = parse_import_alias(use->name);
+        use->alias = parse_import_alias();
         expect(';', "Expected ';' after import declaration");
 
         bring_into_scope(*use, line);

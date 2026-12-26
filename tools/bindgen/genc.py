@@ -846,7 +846,7 @@ if args.sizes:
             + [wrapper_source(), "int main(void) {"]
         c += [f'  printf("{p.name} %zu\\n", sizeof({p.root_ctype}));' for p in plans]
         open(args.sizes + suffix + ".c", "w").write("\n".join(c + ["  return 0; }"]) + "\n")
-        fl = [f"import {module_path(args.out)} as *;", "", "pub i32 main()", "{"] \
+        fl = [f"import {module_path(args.out)};", "", "pub i32 main()", "{"] \
             + [f'    println("{p.name} {{}}", sizeof({renames.get(p.name, p.name)}));' for p in plans]
         open(args.sizes + suffix + ".floof", "w").write("\n".join(fl + ["    return 0;", "}"]) + "\n")
 
