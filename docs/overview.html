@@ -762,24 +762,24 @@ pub i32 main()
 32 headers, 160 bytes</pre></div>
 <h2 id="13-making-a-game-with-raylib"><span class="num">13.</span><span>Making a game with raylib</span> <a class="anchor" href="#13-making-a-game-with-raylib">#</a></h2>
 <p>The <code>vendor</code> library has ready-made bindings for <strong>raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui</strong> and the <strong>stb</strong> libraries. Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:</p>
-<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import "vendor/raylib" as *;
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import "vendor/raylib" as rl;
 import "core/containers" as *;
 
 struct Ball
 {
-    Vector2 pos;
-    Vector2 vel;
+    rl.Vector2 pos;
+    rl.Vector2 vel;
     f32 radius;
-    Color color;
+    rl.Color color;
 }
 
-void spawn(List&lt;Ball&gt;* balls, Vector2 at)
+void spawn(List&lt;Ball&gt;* balls, rl.Vector2 at)
 {
     Ball ball = {
         pos: at,
-        vel: { cast(f32) GetRandomValue(-300, 300), cast(f32) GetRandomValue(-500, -200) },
-        radius: cast(f32) GetRandomValue(8, 24),
-        color: ColorFromHSV(cast(f32) GetRandomValue(0, 360), 0.7, 0.95)
+        vel: { cast(f32) rl.GetRandomValue(-300, 300), cast(f32) rl.GetRandomValue(-500, -200) },
+        radius: cast(f32) rl.GetRandomValue(8, 24),
+        color: rl.ColorFromHSV(cast(f32) rl.GetRandomValue(0, 360), 0.7, 0.95)
     };
     list_push(balls, ball);
 }
@@ -790,13 +790,13 @@ void update(Ball* b, f32 dt)
     b.pos.x += b.vel.x * dt;
     b.pos.y += b.vel.y * dt;
 
-    f32 floor = cast(f32) GetScreenHeight() - b.radius;
+    f32 floor = cast(f32) rl.GetScreenHeight() - b.radius;
     if b.pos.y &gt; floor
     {
         b.pos.y = floor;
         b.vel.y = -b.vel.y * 0.8;
     }
-    if b.pos.x &lt; b.radius || b.pos.x &gt; cast(f32) GetScreenWidth() - b.radius
+    if b.pos.x &lt; b.radius || b.pos.x &gt; cast(f32) rl.GetScreenWidth() - b.radius
     {
         b.vel.x = -b.vel.x;
     }
@@ -804,37 +804,37 @@ void update(Ball* b, f32 dt)
 
 pub i32 main()
 {
-    InitWindow(800, 600, "Floof balls");
-    SetTargetFPS(60);
+    rl.InitWindow(800, 600, "Floof balls");
+    rl.SetTargetFPS(60);
 
     List&lt;Ball&gt; balls;
 
-    while !WindowShouldClose()
+    while !rl.WindowShouldClose()
     {
-        if IsMouseButtonDown(MouseButton.MOUSE_BUTTON_LEFT)
+        if rl.IsMouseButtonDown(rl.MouseButton.MOUSE_BUTTON_LEFT)
         {
-            spawn(&amp;balls, GetMousePosition());
+            spawn(&amp;balls, rl.GetMousePosition());
         }
 
-        f32 dt = GetFrameTime();
+        f32 dt = rl.GetFrameTime();
         for usize i = 0; i &lt; balls.size; i++
         {
             update(&amp;balls.data[i], dt);
         }
 
-        BeginDrawing();
-        ClearBackground(Color{ 24, 24, 32, 255 });
+        rl.BeginDrawing();
+        rl.ClearBackground(rl.Color{ 24, 24, 32, 255 });
         for usize i = 0; i &lt; balls.size; i++
         {
             Ball b = balls.data[i];
-            DrawCircleV(b.pos, b.radius, b.color);
+            rl.DrawCircleV(b.pos, b.radius, b.color);
         }
-        DrawText("Hold the left mouse button", 20, 20, 20, RAYWHITE);
-        EndDrawing();
+        rl.DrawText("Hold the left mouse button", 20, 20, 20, rl.RAYWHITE);
+        rl.EndDrawing();
     }
 
     list_free(&amp;balls);
-    CloseWindow();
+    rl.CloseWindow();
     return 0;
 }</code></pre></div>
 <p>Each library is its own module: <code>vendor/raylib</code>, <code>vendor/glfw</code>, <code>vendor/vulkan</code>, <code>vendor/sqlite</code>, <code>vendor/lua</code>, <code>vendor/box2d</code>, <code>vendor/miniaudio</code> and <code>vendor/imgui</code>, and one per stb library, named after its header: <code>vendor/stb/image</code>, <code>vendor/stb/truetype</code>, <code>vendor/stb/rect_pack</code>, and so on.</p>

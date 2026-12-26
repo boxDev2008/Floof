@@ -50,9 +50,9 @@ tailwind.config = {
     <article class="prose-floof">
 <h2 id="using-a-library"><span>Using a library</span> <a class="anchor" href="#using-a-library">#</a></h2>
 <p>Every library is its own module. Use it like any other module, with or without a prefix:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import "vendor/raylib" as *;          // InitWindow(...)
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import "vendor/raylib" as rl;         // rl.InitWindow(...)
 import "vendor/sqlite";               // sqlite.sqlite3_open(...)
-import "vendor/stb/image" as img;     // img.stbi_load(...)</code></pre></div>
+import "vendor/stb/image" as *;       // stbi_load(...)</code></pre></div>
 <p>Each binding declares the C library it needs with <code>require</code>, so nothing else is needed on the command line. Names are the same as in the C headers.</p>
 <h2 id="libraries"><span>Libraries</span> <a class="anchor" href="#libraries">#</a></h2>
 <table><thead><tr><th>Module</th><th>Library</th><th>What it is for</th><th>Provided by</th></tr></thead><tbody><tr><td><code>raylib</code></td><td>raylib</td><td>Games and graphics programming</td><td>your package manager</td></tr><tr><td><code>glfw</code></td><td>GLFW</td><td>Windows, input and OpenGL/Vulkan contexts</td><td>your package manager</td></tr><tr><td><code>vulkan</code></td><td>Vulkan</td><td>The Vulkan graphics API</td><td>your package manager</td></tr><tr><td><code>sqlite</code></td><td>SQLite</td><td>Embedded SQL database</td><td>your package manager</td></tr><tr><td><code>lua</code></td><td>Lua</td><td>Embeddable scripting language</td><td>your package manager</td></tr><tr><td><code>box2d</code></td><td>Box2D</td><td>2D physics</td><td><code>tools/thirdparty/build.py</code></td></tr><tr><td><code>miniaudio</code></td><td>miniaudio</td><td>Audio playback and capture</td><td><code>tools/thirdparty/build.py</code></td></tr><tr><td><code>imgui</code></td><td>Dear ImGui</td><td>Immediate-mode GUI (through cimgui)</td><td><code>tools/thirdparty/build.py</code></td></tr></tbody></table>
@@ -65,22 +65,22 @@ import "vendor/stb/image" as img;     // img.stbi_load(...)</code></pre></div>
 <p>Only the Vulkan loader comes from the system (<code>libvulkan</code> on Linux, <code>vulkan-1.dll</code> on Windows), because it is meant to be shared with the GPU drivers. On Linux, raylib and GLFW also use the system's X11, Wayland and OpenGL libraries, which every desktop already has.</p>
 <h2 id="example"><span>Example</span> <a class="anchor" href="#example">#</a></h2>
 <p>A window with raylib:</p>
-<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import "vendor/raylib" as *;
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">import "vendor/raylib" as rl;
 
 pub i32 main()
 {
-    InitWindow(800, 450, "Hello raylib");
-    SetTargetFPS(60);
+    rl.InitWindow(800, 450, "Hello raylib");
+    rl.SetTargetFPS(60);
 
-    while !WindowShouldClose()
+    while !rl.WindowShouldClose()
     {
-        BeginDrawing();
-        ClearBackground(RAYWHITE);
-        DrawText("Hello from Floof!", 280, 200, 24, DARKGRAY);
-        EndDrawing();
+        rl.BeginDrawing();
+        rl.ClearBackground(rl.RAYWHITE);
+        rl.DrawText("Hello from Floof!", 280, 200, 24, rl.DARKGRAY);
+        rl.EndDrawing();
     }
 
-    CloseWindow();
+    rl.CloseWindow();
     return 0;
 }</code></pre></div>
 <p>See <a href="overview.html#13-making-a-game-with-raylib">Making a game with raylib</a> for a bigger program.</p>

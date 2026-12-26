@@ -1,4 +1,4 @@
-import "vendor/raylib" as *;
+import "vendor/raylib" as rl;
 import "core/math";
 
 const i32 TRAIL_LENGTH = 24;
@@ -7,8 +7,8 @@ const f32 BALL_SPEED = 600.0;
 
 struct Ball
 {
-    Vector2 position;
-    Vector2 velocity;
+    rl.Vector2 position;
+    rl.Vector2 velocity;
 }
 
 f32 bounce(f32 position, f32 velocity, f32 limit)
@@ -20,54 +20,54 @@ f32 bounce(f32 position, f32 velocity, f32 limit)
 
 void update_ball(Ball* ball, f32 seconds)
 {
-    if IsMouseButtonDown(MouseButton.MOUSE_BUTTON_LEFT)
+    if rl.IsMouseButtonDown(rl.MouseButton.MOUSE_BUTTON_LEFT)
     {
-        ball.position = GetMousePosition();
+        ball.position = rl.GetMousePosition();
         return;
     }
 
     ball.position.x += ball.velocity.x * seconds;
     ball.position.y += ball.velocity.y * seconds;
-    ball.velocity.x = bounce(ball.position.x, ball.velocity.x, cast(f32) GetScreenWidth());
-    ball.velocity.y = bounce(ball.position.y, ball.velocity.y, cast(f32) GetScreenHeight());
+    ball.velocity.x = bounce(ball.position.x, ball.velocity.x, cast(f32) rl.GetScreenWidth());
+    ball.velocity.y = bounce(ball.position.y, ball.velocity.y, cast(f32) rl.GetScreenHeight());
 }
 
-void push_trail(Vector2* trail, Vector2 position)
+void push_trail(rl.Vector2* trail, rl.Vector2 position)
 {
     for i32 i = TRAIL_LENGTH - 1; i > 0; i-- { trail[i] = trail[i - 1]; }
     trail[0] = position;
 }
 
-void draw_trail(Vector2* trail)
+void draw_trail(rl.Vector2* trail)
 {
     for i32 i = TRAIL_LENGTH - 1; i >= 0; i--
     {
         f32 strength = 1.0 - cast(f32) i / cast(f32) TRAIL_LENGTH;
-        DrawCircleV(trail[i], BALL_RADIUS * strength, Fade(VIOLET, strength));
+        rl.DrawCircleV(trail[i], BALL_RADIUS * strength, rl.Fade(rl.VIOLET, strength));
     }
 }
 
 pub i32 main()
 {
-    InitWindow(0, 0, "Floof on Android");
-    SetTargetFPS(60);
+    rl.InitWindow(0, 0, "Floof on Android");
+    rl.SetTargetFPS(60);
 
-    Ball ball = Ball{ position: Vector2{ 200.0, 200.0 }, velocity: Vector2{ BALL_SPEED, BALL_SPEED } };
-    Vector2[TRAIL_LENGTH] trail;
+    Ball ball = Ball{ position: rl.Vector2{ 200.0, 200.0 }, velocity: rl.Vector2{ BALL_SPEED, BALL_SPEED } };
+    rl.Vector2[TRAIL_LENGTH] trail;
     for i32 i = 0; i < TRAIL_LENGTH; i++ { trail[i] = ball.position; }
 
-    while !WindowShouldClose()
+    while !rl.WindowShouldClose()
     {
-        update_ball(&ball, GetFrameTime());
+        update_ball(&ball, rl.GetFrameTime());
         push_trail(trail, ball.position);
 
-        BeginDrawing();
-        ClearBackground(RAYWHITE);
+        rl.BeginDrawing();
+        rl.ClearBackground(rl.RAYWHITE);
         draw_trail(trail);
-        DrawText("Hello from Floof! Drag the ball", 60, 60, 48, DARKGRAY);
-        EndDrawing();
+        rl.DrawText("Hello from Floof! Drag the ball", 60, 60, 48, rl.DARKGRAY);
+        rl.EndDrawing();
     }
 
-    CloseWindow();
+    rl.CloseWindow();
     return 0;
 }
