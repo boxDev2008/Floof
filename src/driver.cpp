@@ -297,12 +297,10 @@ namespace driver
 
         void resolve_modules(const std::map<std::string, fs::path>& available)
         {
-            std::set<std::string> names;
-
             for (const auto& [module, path] : available)
-                names.insert(module);
+                m_available.insert(module);
 
-            ModuleResolver(m_modules, BUILTIN_MODULE_NAME, std::move(names)).resolve_all();
+            ModuleResolver(m_modules, BUILTIN_MODULE_NAME, m_available).resolve_all();
             AttributeResolver(m_modules, BUILTIN_MODULE_NAME).resolve_all();
             AttributeFilter filter(m_options.flags);
 
@@ -451,7 +449,7 @@ namespace driver
         std::vector<CompileTask> compile_reachable(const std::vector<std::string>& roots, const fs::path& object_directory)
         {
             auto start_time = Clock::now();
-            const DeclarationIndex index(m_modules);
+            const DeclarationIndex index(m_modules, m_available);
             std::vector<CompileTask> all;
             std::set<std::string> scheduled;
             std::vector<std::string> wave = roots;
@@ -549,6 +547,7 @@ namespace driver
         diag::SourceMap m_sources;
         std::unique_ptr<llvm::TargetMachine> m_machine;
         ModuleMap m_modules;
+        std::set<std::string> m_available;
         std::set<uint64_t> m_reflected;
     };
 }

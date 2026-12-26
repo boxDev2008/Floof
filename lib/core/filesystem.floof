@@ -1,10 +1,10 @@
-import libc.dirent;
-import libc.stdio;
-import libc.stdlib;
-import libc.string;
-import libc.sys.stat;
-import libc.unistd;
-import libc.windows;
+import "libc/dirent";
+import "libc/stdio";
+import "libc/stdlib";
+import "libc/string";
+import "libc/sys/stat";
+import "libc/unistd";
+import "libc/windows";
 
 // One entry of a directory listing.
 pub struct DirEntry

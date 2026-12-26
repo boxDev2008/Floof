@@ -1,6 +1,6 @@
-import libc.stdlib;
-import libc.string;
-import core.hash;
+import "libc/stdlib";
+import "libc/string";
+import "core/hash";
 
 // Ordering used by Map: negative, zero or positive. For your own key types, declare a `pub` overload next to the type.
 pub i32 compare<T: integer | float>(T a, T b)

@@ -43,10 +43,10 @@
   function highlightFloof(src) {
     const tokens = tokenize(src);
     const modules = new Set(["libc", "core", "vendor"]);
-    for (const m of src.matchAll(/^\s*import\s+([\w.]+)(?:\s+as\s+(\w+))?/gm)) {
-      const parts = m[1].split(".");
+    for (const m of src.matchAll(/^\s*(?:pub\s+)?import\s+"([\w\/]+)"(?:\s+as\s+(\w+))?/gm)) {
+      const parts = m[1].split("/");
       parts.forEach((_, i) => modules.add(parts.slice(0, i + 1).join(".")));
-      if (m[2]) modules.add(m[2]);
+      modules.add(m[2] || parts[parts.length - 1]);
     }
 
     const next = (k) => {
@@ -98,7 +98,7 @@
         else if (LITERALS.has(t)) cls = "tk-literal";
         else if (PRIMITIVES.has(t)) cls = "tk-primitive";
         else if (CONSTRAINTS.has(t) && angle > 0) cls = "tk-builtin";
-        else if (p === "import" || p === "as") cls = "tk-module";
+        else if (p === "as") cls = "tk-module";
         else if (modules.has(pathAt(k)) && (n === "." || p === ".")) cls = "tk-module";
         else if (/^[A-Z][A-Z0-9_]+$/.test(t)) cls = "tk-const";
         else if (/^[A-Z]/.test(t) && p === "." && /^[A-Z]/.test(textAt(prev(prev(k))))) cls = "tk-variant";

@@ -17,7 +17,8 @@ public:
         bool is_pub;
     };
 
-    explicit DeclarationIndex(const ModuleMap& modules)
+    explicit DeclarationIndex(const ModuleMap& modules, std::set<std::string> available = {})
+        : m_module_names(std::move(available))
     {
         for (const auto& [name, module] : modules)
         {
@@ -26,6 +27,7 @@ public:
             add_all(name, module->aliases, Kind::Alias);
             add_all(name, module->globals, Kind::Global);
             add_all(name, module->procedures, Kind::Procedure);
+            m_module_names.insert(module->scope->path);
         }
     }
 
@@ -38,6 +40,13 @@ public:
     }
 
     const NameMap<std::vector<Entry>>& entries(void) const { return m_entries; }
+
+    std::string import_help(const std::string& name) const
+    {
+        const std::string module = find_module_called(m_module_names, name);
+
+        return "add " + import_line(module.empty() ? name : module) + " at the top of the file";
+    }
 
 private:
     template <typename Declarations>
@@ -52,6 +61,7 @@ private:
     }
 
     NameMap<std::vector<Entry>> m_entries;
+    std::set<std::string> m_module_names;
 };
 
 class CodeGenerator
@@ -620,13 +630,9 @@ private:
     {
         const std::string first(first_key);
         const std::string second(second_key);
-        const std::string second_module = second.substr(0, second.size() - name.size() - 1);
 
         throw make_error("'" + std::string(name) + "' is ambiguous between '" + first + "' and '" + second + "'")
-            .with_help(
-                "write the full name, such as '" + first + "', or put one module under its own name with 'import " +
-                second_module + " as name;'"
-            );
+            .with_help("write the full name, such as '" + first + "', or import one of the modules without 'as *'");
     }
 
     template <typename Table>
@@ -812,21 +818,21 @@ private:
                     continue;
 
                 if (!imported)
-                    return "add 'import " + module + ";' at the top of the file";
+                    return m_declaration_index.import_help(module);
 
                 if (!member.empty() && key == module + "." + member && !entry.is_pub)
                     return "'" + member + "' is not pub in module '" + module + "'; mark it 'pub' to use it here";
             }
 
         if (known.empty() && prefix.find('.') != std::string::npos)
-            return "add 'import " + prefix + ";' at the top of the file";
+            return m_declaration_index.import_help(prefix);
 
         if (dot == std::string::npos)
             for (const auto& [use, target] : m_module_scope->all_aliases())
                 for (const auto& entry : m_declaration_index.find(join_name(target, name).str()))
                     if (is_from_other_module(entry) && entry.is_pub)
-                        return "did you mean '" + use + "." + name + "'? Write 'import " + target +
-                            ";' to use it without the prefix";
+                        return "did you mean '" + use + "." + name + "'? Write 'import \"" + import_path(target) +
+                            "\" as *;' to use it without the prefix";
 
         return "";
     }
@@ -7979,7 +7985,7 @@ private:
         if (m_module_scope->module_called(module).empty())
             throw make_error("Unknown type '" + node.name + "'", node)
                 .with_label("module '" + module + "' is not imported")
-                .with_help("add 'import " + module + ";' at the top of the file");
+                .with_help(m_declaration_index.import_help(module));
     }
 
     TypeInfo resolve_bound_type(TypeNode* node, const TypeInfo& binding)

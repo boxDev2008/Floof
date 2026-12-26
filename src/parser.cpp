@@ -73,6 +73,34 @@ inline std::string qualify_name(const ModuleScope* module_scope, const std::stri
     return (!module_scope || module_scope->path.empty()) ? name : module_scope->path + "." + name;
 }
 
+inline std::string import_path(std::string module)
+{
+    std::replace(module.begin(), module.end(), '.', '/');
+    return module;
+}
+
+inline std::string import_line(const std::string& module)
+{
+    return "'import \"" + import_path(module) + "\";'";
+}
+
+inline std::string short_module_name(const std::string& module)
+{
+    return module.substr(module.rfind('.') + 1);
+}
+
+inline std::string find_module_called(const std::set<std::string>& modules, const std::string& name)
+{
+    if (modules.count(name))
+        return name;
+
+    for (const auto& module : modules)
+        if (module.ends_with("." + name))
+            return module;
+
+    return {};
+}
+
 struct AttributeArgument
 {
     TokenType type;
@@ -491,7 +519,7 @@ struct UsingDeclaration : ASTNode
     std::string alias;
     bool is_pub = false;
 
-    bool opens_module() const { return alias.empty(); }
+    bool opens_module() const { return alias == "*"; }
 };
 
 struct RequireDeclaration : ASTNode
@@ -1069,6 +1097,7 @@ private:
     std::vector<std::set<std::string>> m_locals;
     const ModuleScope* m_scope = nullptr;
     std::map<std::string, std::map<std::string, bool>> m_globals;
+    std::set<std::string> m_type_names;
     const std::string* m_unit_name = nullptr;
 
     [[noreturn]] void fail(const std::string& message, const SourceLocation& location) const
@@ -1087,27 +1116,31 @@ private:
 
     [[noreturn]] void fail_not_imported(const std::string& module, const SourceLocation& location) const
     {
-        const std::string help = m_available.count(module)
-            ? "add 'import " + module + ";' at the top of the file"
-            : unknown_module_help(module);
+        const std::string found = find_module_called(m_available, module);
+        const std::string help = found.empty()
+            ? unknown_module_help(module)
+            : "add " + import_line(found) + " at the top of the file";
 
         throw diag::Error("Module '" + module + "' is not imported", location, *m_unit_name).with_help(help);
     }
 
     std::string unknown_module_help(const std::string& name) const
     {
-        for (const auto& module : m_available)
-            if (module.size() > name.size() &&
-                module.compare(module.size() - name.size() - 1, std::string::npos, "." + name) == 0)
-                return "did you mean 'import " + module + ";'?";
+        const std::string found = find_module_called(m_available, name);
+        if (!found.empty())
+            return "did you mean " + import_line(found) + "?";
 
         for (const auto& module : m_available)
             if (module.rfind(name + ".", 0) == 0)
-                return "'" + name + "' is a folder; name a module in it, such as 'import " + module + ";'";
+                return "'" + import_path(name) + "' is a folder; name a module in it, such as " + import_line(module);
 
-        std::string hint = diag::did_you_mean(name, m_available);
-        std::string path = name;
-        std::replace(path.begin(), path.end(), '.', '/');
+        std::set<std::string> paths;
+
+        for (const auto& module : m_available)
+            paths.insert(import_path(module));
+
+        const std::string path = import_path(name);
+        const std::string hint = diag::did_you_mean(path, paths);
 
         return hint.empty() ? "a module is named by its file: no '" + path + ".floof' was given to the compiler" : hint;
     }
@@ -1148,6 +1181,15 @@ private:
 
             for (const auto& declaration : module->globals)
                 m_globals[path][declaration->name] |= declaration->is_pub;
+
+            for (const auto& declaration : module->structs)
+                m_type_names.insert(declaration->name);
+
+            for (const auto& declaration : module->enums)
+                m_type_names.insert(declaration->name);
+
+            for (const auto& declaration : module->aliases)
+                m_type_names.insert(declaration->name);
         }
 
         return known;
@@ -1157,7 +1199,7 @@ private:
     {
         for (const auto& use : module.usings)
             if (!known.count(use->name))
-                throw diag::Error("Unknown module '" + use->name + "'", *use, *m_unit_name)
+                throw diag::Error("Unknown module '" + import_path(use->name) + "'", *use, *m_unit_name)
                     .with_label("not found")
                     .with_help(unknown_module_help(use->name));
     }
@@ -1182,7 +1224,7 @@ private:
 
             throw diag::Error(message, use, *m_unit_name)
                 .with_label("brings in another '" + alias + "'")
-                .with_help("choose one with 'import " + first_module + " as " + alias + ";' in this file");
+                .with_help("choose one with 'import \"" + import_path(first_module) + "\" as " + alias + ";' in this file");
         };
 
         inherit_usings(module, find_module, fail_conflict);
@@ -1238,6 +1280,10 @@ private:
         for (size_t i = prefixes.size(); i-- > 1;)
             if (m_available.count(prefixes[i]))
                 fail_not_imported(prefixes[i], *chain[i]);
+
+        const std::string& root = prefixes[0];
+        if (!m_type_names.count(root) && !find_module_called(m_available, root).empty())
+            fail_not_imported(root, *chain[0]->object);
     }
 
     void collapse_qualified_name(std::unique_ptr<ExpressionNode>& expression)
@@ -1602,15 +1648,13 @@ public:
 
     std::string parse_module_name(void)
     {
-        expect(TokenType_Identifier, "Expected module name after 'import'");
+        expect(TokenType_String, "Expected a module path in quotes after 'import'");
         std::string name(m_last.value);
 
-        while (match('.'))
-        {
-            expect(TokenType_Identifier, "Expected a name after '" + name + ".'");
-            name += '.';
-            name += m_last.value;
-        }
+        if (name.empty() || name.find('.') != std::string::npos)
+            fail("A module path looks like \"core/string\"", m_last);
+
+        std::replace(name.begin(), name.end(), '/', '.');
 
         return name;
     }
@@ -1631,12 +1675,15 @@ public:
         expect(';', "Expected ';' after the attributes of the file");
     }
 
-    std::string parse_import_alias(void)
+    std::string parse_import_alias(const std::string& module_name)
     {
         if (!match("as"))
-            return {};
+            return short_module_name(module_name);
 
-        expect(TokenType_Identifier, "Expected a name after 'as'");
+        if (match('*'))
+            return "*";
+
+        expect(TokenType_Identifier, "Expected a name or '*' after 'as'");
 
         return std::string(m_last.value);
     }
@@ -1655,8 +1702,8 @@ public:
         auto [found, inserted] = m_module_scope->aliases.emplace(use.alias, use.name);
         if (!inserted && found->second != use.name)
             fail(
-                "'" + use.alias + "' already refers to module '" + found->second + "'; pick another name with 'import " +
-                use.name + " as name;'",
+                "'" + use.alias + "' already refers to module '" + import_path(found->second) +
+                    "'; pick another name with 'import \"" + import_path(use.name) + "\" as name;'",
                 line
             );
     }
@@ -1665,40 +1712,14 @@ public:
     {
         auto use = std::make_unique<UsingDeclaration>();
 
-        if (at_word("namespace") && peek_is(TokenType_Identifier))
-            fail(
-                "Namespaces were replaced by modules: write 'import m;' to use a module's names directly, "
-                "or 'import m as n;' to use them as 'n.name'",
-                line
-            );
-
         use->name = parse_module_name();
         mark(*use, m_last);
-        use->alias = parse_import_alias();
+        use->alias = parse_import_alias(use->name);
         expect(';', "Expected ';' after import declaration");
 
         bring_into_scope(*use, line);
 
         return use;
-    }
-
-    void reject_using(void)
-    {
-        if (at_word("using") && peek_is(TokenType_Identifier))
-            fail_here("'using' was renamed to 'import'", "write 'import' in its place, e.g. 'import core.string;'");
-    }
-
-    void reject_old_module_syntax(void)
-    {
-        if (at_word("module") && peek_is(TokenType_Identifier))
-            fail_here("A file's module is named by its path, not declared",
-                "remove this line; 'game/shop.floof' is the module 'game.shop'");
-    }
-
-    void reject_namespace(void)
-    {
-        if (at_word("namespace") && peek_is(TokenType_Identifier))
-            fail("Namespaces were replaced by modules: a file is the module named by its path", m_current);
     }
 
     bool match_c_abi(void)
@@ -1820,7 +1841,6 @@ public:
     {
         const Token start = m_current;
         const bool is_pub = match("pub");
-        reject_using();
         const bool is_extern = match("extern");
         const bool is_c_abi = is_extern && match_c_abi();
 
@@ -1850,15 +1870,11 @@ public:
 
     void parse_top_level(ModuleAST& module)
     {
-        reject_old_module_syntax();
-
         if (check('@'))
         {
             parse_file_attributes(module);
             return;
         }
-
-        reject_namespace();
 
         if (!check(TokenType_Identifier) && !check('('))
             fail_here("Unexpected " + describe(m_current) + " at module level");
@@ -2805,10 +2821,8 @@ public:
     {
         const Token start = m_current;
 
-        if (at_word("import") && peek_is(TokenType_Identifier))
+        if (at_word("import") && peek_is(TokenType_String))
             fail("'import' goes at the top of the file", start);
-
-        reject_using();
 
         if (at_word("static_assert") && peek_is('('))
         {

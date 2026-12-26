@@ -11,6 +11,7 @@ constexpr int MAX_PARSE_ATTEMPTS = 12;
 constexpr size_t MAX_HOVER_DECLARATIONS = 4;
 constexpr size_t MAX_WORKSPACE_SYMBOLS = 500;
 constexpr size_t INPUT_BUFFER_SIZE = 65536;
+constexpr size_t QUOTES_LENGTH = 2;
 constexpr int DEBOUNCE_MILLISECONDS = 300;
 
 constexpr int ERROR_PARSE = -32700;
@@ -1175,7 +1176,7 @@ private:
         sync.set("openClose", true).set("change", 1).set("save", Json::object().set("includeText", false));
 
         Json completion;
-        completion.set("triggerCharacters", Json(Json::ArrayType{".", "@"}));
+        completion.set("triggerCharacters", Json(Json::ArrayType{".", "@", "/", "\""}));
 
         Json signature;
         signature.set("triggerCharacters", Json(Json::ArrayType{"(", ","}));
@@ -3207,32 +3208,29 @@ private:
 
     static std::string imported_module_at(const SourceFile& file, int token_index)
     {
-        auto follows_name_and_dot = [&](int token)
-        {
-            return token_type(file, token - 1) == '.' && token_type(file, token - 2) == TokenType_Identifier;
-        };
-
-        int path_start = token_index;
-        while (follows_name_and_dot(path_start))
-            path_start -= 2;
-
-        const bool is_import = path_start >= 1 && file.tokens[path_start - 1].type == TokenType_Identifier &&
-            file.tokens[path_start - 1].value == "import";
+        const bool is_import = token_type(file, token_index) == TokenType_String &&
+            token_type(file, token_index - 1) == TokenType_Identifier && file.tokens[token_index - 1].value == "import";
 
         if (!is_import)
             return "";
 
-        std::string module;
-
-        for (size_t i = path_start; i < file.tokens.size(); i++)
-        {
-            if (file.tokens[i].type == ';' || file.tokens[i].value == "as")
-                break;
-
-            module += token_text(file.tokens[i]);
-        }
+        std::string module(file.tokens[token_index].value);
+        std::replace(module.begin(), module.end(), '/', '.');
 
         return module;
+    }
+
+    static int import_path_at(const SourceFile& file, size_t offset)
+    {
+        for (int i = 1; i < (int)file.tokens.size(); i++)
+        {
+            const Token& path = file.tokens[i];
+            const bool is_under_cursor = path.offset <= offset && offset <= path.offset + path.value.size() + QUOTES_LENGTH;
+            if (is_under_cursor && !imported_module_at(file, i).empty())
+                return i;
+        }
+
+        return -1;
     }
 
     Json module_locations(Project& project, const std::string& module)
@@ -3260,7 +3258,8 @@ private:
         SourceFile& file = *context.file;
         const int token_index = token_at(file, context.offset);
 
-        const std::string module = token_index < 0 ? "" : imported_module_at(file, token_index);
+        const int path_index = import_path_at(file, context.offset);
+        const std::string module = path_index < 0 ? "" : imported_module_at(file, path_index);
         if (!module.empty() && context.project)
         {
             Json locations = module_locations(*context.project, module);
@@ -3573,25 +3572,32 @@ private:
         return is_being_typed ? count - 1 : count;
     }
 
-    static std::optional<std::string> typed_import_path(const SourceFile& file, int end)
+    static std::optional<std::string> typed_import_path(const Context& context)
     {
-        int cursor = end - 1;
-        while (cursor >= 1 && file.tokens[cursor].type == '.' && file.tokens[cursor - 1].type == TokenType_Identifier)
-            cursor -= 2;
+        const size_t line_start = context.file->offset(context.line, 0);
+        const std::string typed_line = context.file->line(context.line).substr(0, context.offset - line_start);
 
-        if (cursor < 0 || file.tokens[cursor].type != TokenType_Identifier || file.tokens[cursor].value != "import")
+        const size_t quote = typed_line.find('"');
+        const bool is_open = quote != std::string::npos && typed_line.find('"', quote + 1) == std::string::npos;
+        if (!is_open)
             return std::nullopt;
 
-        std::string typed;
+        std::istringstream words(typed_line.substr(0, quote));
+        std::string word;
+        words >> word;
 
-        for (int i = cursor + 1; i < end; i++)
-            typed += token_text(file.tokens[i]);
+        if (word == "pub")
+            words >> word;
 
-        return typed;
+        if (word != "import")
+            return std::nullopt;
+
+        return typed_line.substr(quote + 1);
     }
 
     void complete_import(const Context& context, const std::string& typed, CompletionList& list) const
     {
+        const std::string folder = typed.substr(0, typed.rfind('/') + 1);
         std::set<std::string> modules;
 
         for (const SourceFile* file : context.files)
@@ -3601,8 +3607,11 @@ private:
         modules.erase(context.scope->path);
 
         for (const auto& module : modules)
-            if (module.rfind(typed, 0) == 0)
-                list.add(make_completion(module.substr(typed.size()), CompletionKind_Module, "module " + module));
+        {
+            const std::string path = import_path(module);
+            if (path.starts_with(folder))
+                list.add(make_completion(path.substr(folder.size()), CompletionKind_Module, "module " + path));
+        }
     }
 
     static void complete_module_parts(const Context& context, const std::string& path, CompletionList& list)
@@ -3745,15 +3754,7 @@ private:
                     list.add(completion_for(declaration, score == RANK_OWN ? "1" : "2"));
             }
 
-        std::map<std::string, std::string> roots;
-
         for (const auto& [alias, module] : context.scope->all_aliases())
-            roots.emplace(alias, module);
-
-        for (const auto& module : context.scope->all_usings())
-            roots.emplace(module.substr(0, module.find('.')), module);
-
-        for (const auto& [alias, module] : roots)
             list.add(make_completion(alias, CompletionKind_Module, "module " + module).set("sortText", "3" + alias));
     }
 
@@ -3772,16 +3773,22 @@ private:
         const SourceFile& file = *context.file;
         CompletionList list;
 
-        if (in_string_or_comment(context))
+        if (const auto typed = typed_import_path(context))
+        {
+            complete_import(context, *typed, list);
+            return list.items;
+        }
+
+        const std::string trigger = parameters["context"]["triggerCharacter"].as_string();
+        const bool is_import_trigger = trigger == "/" || trigger == "\"";
+        if (is_import_trigger || in_string_or_comment(context))
             return list.items;
 
         const int end = completed_tokens_before(file, context.offset);
         const int previous = token_type(file, end - 1);
         const bool is_range = previous == '.' && token_type(file, end - 2) == '.';
 
-        if (const auto typed = typed_import_path(file, end))
-            complete_import(context, *typed, list);
-        else if (previous == '.' && !is_range)
+        if (previous == '.' && !is_range)
             complete_after_dot(context, end - 1, list);
         else if (previous == '@')
             complete_attributes(context, list);
