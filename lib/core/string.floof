@@ -314,19 +314,19 @@ pub usize format(char* buf, usize size, const char* fmt, ..any args)
 
 // A string of up to `N - 1` bytes stored inline, always NUL-terminated, so `data` can be passed as a `const char*`.
 // A zeroed one is empty. Text that does not fit is cut short at a character boundary.
-pub struct FixedString<usize N>
+pub struct Fixed<usize N>
 {
     char[N] data;
     usize len;
 }
 
-Builder fixed_string_builder<usize N>(FixedString<N>* s)
+Builder fixed_builder<usize N>(Fixed<N>* s)
 {
     Builder b = { data: s.data, len: s.len, cap: N, fixed: true };
     return b;
 }
 
-bool fixed_string_finish<usize N>(FixedString<N>* s, Builder* b)
+bool fixed_finish<usize N>(Fixed<N>* s, Builder* b)
 {
     to_cstring(b);
     s.len = b.len;
@@ -334,36 +334,36 @@ bool fixed_string_finish<usize N>(FixedString<N>* s, Builder* b)
 }
 
 // Replaces the contents with `text`. Returns false when it was cut short.
-pub bool copy<usize N>(FixedString<N>* s, const char* text)
+pub bool copy<usize N>(Fixed<N>* s, const char* text)
 {
     s.len = 0;
     return append(s, text);
 }
 
 // Appends `text`. Returns false when it was cut short.
-pub bool append<usize N>(FixedString<N>* s, const char* text)
+pub bool append<usize N>(Fixed<N>* s, const char* text)
 {
-    Builder b = fixed_string_builder(s);
+    Builder b = fixed_builder(s);
     append(&b, text);
-    return fixed_string_finish(s, &b);
+    return fixed_finish(s, &b);
 }
 
 // Replaces the contents with `fmt`, each `{}` replaced by the next argument. Returns false when it was cut short.
-pub bool format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
+pub bool format<usize N>(Fixed<N>* s, const char* fmt, ..any args)
 {
     s.len = 0;
     return append_format(s, fmt, ..args);
 }
 
 // Appends `fmt` with each `{}` replaced by the next argument. Returns false when it was cut short.
-pub bool append_format<usize N>(FixedString<N>* s, const char* fmt, ..any args)
+pub bool append_format<usize N>(Fixed<N>* s, const char* fmt, ..any args)
 {
-    Builder b = fixed_string_builder(s);
+    Builder b = fixed_builder(s);
     append_format(&b, fmt, ..args);
-    return fixed_string_finish(s, &b);
+    return fixed_finish(s, &b);
 }
 
-pub void clear<usize N>(FixedString<N>* s)
+pub void clear<usize N>(Fixed<N>* s)
 {
     s.len = 0;
     s.data[0] = '\0';
