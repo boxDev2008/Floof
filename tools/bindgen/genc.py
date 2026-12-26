@@ -44,7 +44,7 @@ TARGETS = {
 }
 
 RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "cast", "sizeof",
-            "typeof", "true", "false", "null", "import", "struct", "enum", "pub", "extern",
+            "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern",
             "typename", "attrdef", "require", "const", "free", "any", "typeid"}
 FLOOF_BUILTINS = {"void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "ssize",
                   "f32", "f64", "typeid", "any"}
@@ -835,7 +835,7 @@ opaque = sorted(set(p.name for t in targets for p in results[t.name][2] if p.opa
 
 def module_path(path):
     parts = path.removesuffix(".floof").split("/")
-    return "/".join(parts[parts.index("vendor"):]) if "vendor" in parts else parts[-1]
+    return ".".join(parts[parts.index("vendor"):]) if "vendor" in parts else parts[-1]
 
 
 if args.sizes:
@@ -846,7 +846,7 @@ if args.sizes:
             + [wrapper_source(), "int main(void) {"]
         c += [f'  printf("{p.name} %zu\\n", sizeof({p.root_ctype}));' for p in plans]
         open(args.sizes + suffix + ".c", "w").write("\n".join(c + ["  return 0; }"]) + "\n")
-        fl = [f'import "{module_path(args.out)}" as *;', "", "pub i32 main()", "{"] \
+        fl = [f"using {module_path(args.out)};", "", "pub i32 main()", "{"] \
             + [f'    println("{p.name} {{}}", sizeof({renames.get(p.name, p.name)}));' for p in plans]
         open(args.sizes + suffix + ".floof", "w").write("\n".join(fl + ["    return 0;", "}"]) + "\n")
 

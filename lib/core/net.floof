@@ -1,13 +1,13 @@
-import "libc/errno";
-import "libc/fcntl";
-import "libc/socket";
-import "libc/stdio";
-import "libc/stdlib";
-import "libc/string";
-import "libc/unistd";
+using libc.errno;
+using libc.fcntl;
+using libc.socket;
+using libc.stdio;
+using libc.stdlib;
+using libc.string;
+using libc.unistd;
 
-// Why the last failed call on this thread failed, see `last_error`.
-pub enum Error
+// Why the last failed call on this thread failed, see `net_last_error`.
+pub enum NetError
 {
     None,
     WouldBlock,
@@ -38,12 +38,12 @@ pub struct Socket
     bool v6;
 }
 
-pub const u32 READABLE = 1;
-pub const u32 WRITABLE = 2;
-pub const u32 FAILED = 4;
-pub const u32 HANGUP = 8;
+pub const u32 SOCKET_READABLE = 1;
+pub const u32 SOCKET_WRITABLE = 2;
+pub const u32 SOCKET_FAILED = 4;
+pub const u32 SOCKET_HANGUP = 8;
 
-// One socket for `poll`: set `events` to READABLE and/or WRITABLE, read `ready` afterwards.
+// One socket for `socket_poll`: set `events` to SOCKET_READABLE and/or SOCKET_WRITABLE, read `ready` afterwards.
 pub struct PollEntry
 {
     Socket socket;
@@ -51,15 +51,15 @@ pub struct PollEntry
     u32 ready;
 }
 
-Error last @thread_local = Error.None;
+NetError last @thread_local = NetError.None;
 
 // Why the last failed call on this thread failed.
-pub Error last_error()
+pub NetError net_last_error()
 {
     return last;
 }
 
-pub bool is_open(Socket s)
+pub bool socket_is_open(Socket s)
 {
     return s.handle >= 0;
 }
@@ -106,14 +106,14 @@ pub bool address_equal(Address a, Address b)
 {
     if a.v6 != b.v6 || a.port != b.port || a.scope != b.scope { return false; }
     usize n = a.v6 ? 16 : 4;
-    return libc.string.memcmp(cast(const void*) a.ip, cast(const void*) b.ip, n) == 0;
+    return memcmp(cast(const void*) a.ip, cast(const void*) b.ip, n) == 0;
 }
 
 bool parse_port(const char* text, u16* port)
 {
     if text[0] < '0' || text[0] > '9' { return false; }
     char* end = null;
-    i64 n = libc.stdlib.strtoll(text, &end, 10);
+    i64 n = strtoll(text, &end, 10);
     if *end != '\0' || n > 65535 { return false; }
     *port = cast(u16) n;
     return true;
@@ -123,25 +123,25 @@ bool parse_ip(const char* text, bool v6, Address* out)
 {
     startup();
     Address r;
-    if libc.socket.inet_pton(v6 ? libc.socket.AF_INET6 : libc.socket.AF_INET, text, cast(void*) r.ip) != 1 { return false; }
+    if inet_pton(v6 ? AF_INET6 : AF_INET, text, cast(void*) r.ip) != 1 { return false; }
     r.v6 = v6;
     *out = r;
     return true;
 }
 
-// Parses "1.2.3.4", "1.2.3.4:80", "::1" or "[::1]:80". A missing port is 0. Hostnames need `resolve`.
+// Parses "1.2.3.4", "1.2.3.4:80", "::1" or "[::1]:80". A missing port is 0. Hostnames need `net_resolve`.
 pub bool parse_address(const char* text, Address* out)
 {
     char[64] buf;
-    usize n = libc.string.strlen(text);
+    usize n = strlen(text);
     if n >= 64 { return false; }
-    libc.string.memcpy(cast(void*) buf, cast(const void*) text, n + 1);
+    memcpy(cast(void*) buf, cast(const void*) text, n + 1);
 
     u16 port = 0;
     Address r;
     if buf[0] == '['
     {
-        char* close_bracket = libc.string.strchr(buf, ']');
+        char* close_bracket = strchr(buf, ']');
         if close_bracket == null { return false; }
         *close_bracket = '\0';
         const char* rest = close_bracket + 1;
@@ -154,8 +154,8 @@ pub bool parse_address(const char* text, Address* out)
     }
     else
     {
-        char* colon = libc.string.strchr(buf, ':');
-        bool v6 = colon != null && libc.string.strchr(colon + 1, ':') != null;
+        char* colon = strchr(buf, ':');
+        bool v6 = colon != null && strchr(colon + 1, ':') != null;
         if colon != null && !v6
         {
             *colon = '\0';
@@ -173,29 +173,29 @@ pub char* address_string(Address a)
 {
     startup();
     char[64] ip;
-    libc.socket.inet_ntop(a.v6 ? libc.socket.AF_INET6 : libc.socket.AF_INET, cast(const void*) a.ip, ip, 64);
-    char* r = cast(char*) libc.stdlib.malloc(72);
-    if a.v6 { libc.stdio.snprintf(r, 72, "[%s]:%u", ip, cast(u32) a.port); }
-    else { libc.stdio.snprintf(r, 72, "%s:%u", ip, cast(u32) a.port); }
+    inet_ntop(a.v6 ? AF_INET6 : AF_INET, cast(const void*) a.ip, ip, 64);
+    char* r = cast(char*) malloc(72);
+    if a.v6 { snprintf(r, 72, "[%s]:%u", ip, cast(u32) a.port); }
+    else { snprintf(r, 72, "%s:%u", ip, cast(u32) a.port); }
     return r;
 }
 
 usize encode(Address a, bool v6_socket, u8* sa)
 {
-    libc.string.memset(cast(void*) sa, 0, 28);
+    memset(cast(void*) sa, 0, 28);
     sa[2] = cast(u8) (a.port >> 8);
     sa[3] = cast(u8) a.port;
     if !a.v6 && !v6_socket
     {
-        sa[0] = cast(u8) libc.socket.AF_INET;
-        libc.string.memcpy(cast(void*) (sa + 4), cast(const void*) a.ip, 4);
+        sa[0] = cast(u8) AF_INET;
+        memcpy(cast(void*) (sa + 4), cast(const void*) a.ip, 4);
         return 16;
     }
 
-    sa[0] = cast(u8) libc.socket.AF_INET6;
+    sa[0] = cast(u8) AF_INET6;
     if a.v6
     {
-        libc.string.memcpy(cast(void*) (sa + 8), cast(const void*) a.ip, 16);
+        memcpy(cast(void*) (sa + 8), cast(const void*) a.ip, 16);
         sa[24] = cast(u8) a.scope;
         sa[25] = cast(u8) (a.scope >> 8);
         sa[26] = cast(u8) (a.scope >> 16);
@@ -205,7 +205,7 @@ usize encode(Address a, bool v6_socket, u8* sa)
     {
         sa[18] = 255;
         sa[19] = 255;
-        libc.string.memcpy(cast(void*) (sa + 20), cast(const void*) a.ip, 4);
+        memcpy(cast(void*) (sa + 20), cast(const void*) a.ip, 4);
     }
     return 28;
 }
@@ -224,28 +224,28 @@ Address decode(const u8* sa)
     Address r;
     r.port = (cast(u16) sa[2] << 8) | cast(u16) sa[3];
     i32 family = cast(i32) sa[0] | (cast(i32) sa[1] << 8);
-    if family == libc.socket.AF_INET6
+    if family == AF_INET6
     {
         const u8* ip = sa + 8;
         if is_v4_mapped(ip)
         {
-            libc.string.memcpy(cast(void*) r.ip, cast(const void*) (ip + 12), 4);
+            memcpy(cast(void*) r.ip, cast(const void*) (ip + 12), 4);
             return r;
         }
         r.v6 = true;
-        libc.string.memcpy(cast(void*) r.ip, cast(const void*) ip, 16);
+        memcpy(cast(void*) r.ip, cast(const void*) ip, 16);
         r.scope = cast(u32) sa[24] | (cast(u32) sa[25] << 8) | (cast(u32) sa[26] << 16) | (cast(u32) sa[27] << 24);
         return r;
     }
-    libc.string.memcpy(cast(void*) r.ip, cast(const void*) (sa + 4), 4);
+    memcpy(cast(void*) r.ip, cast(const void*) (sa + 4), 4);
     return r;
 }
 
 // Looks up `host` (a name or an IP) and stores up to `max` addresses in `out`, best first. Returns how many.
-pub usize resolve(const char* host, u16 port, Address* out, usize max)
+pub usize net_resolve(const char* host, u16 port, Address* out, usize max)
 {
     Address literal;
-    if parse_ip(host, libc.string.strchr(host, ':') != null, &literal)
+    if parse_ip(host, strchr(host, ':') != null, &literal)
     {
         if max == 0 { return 0; }
         literal.port = port;
@@ -254,20 +254,20 @@ pub usize resolve(const char* host, u16 port, Address* out, usize max)
     }
 
     startup();
-    libc.socket.addrinfo hints;
-    hints.ai_socktype = libc.socket.SOCK_STREAM;
-    libc.socket.addrinfo* list = null;
-    if libc.socket.getaddrinfo(host, null, &hints, &list) != 0 || list == null
+    addrinfo hints;
+    hints.ai_socktype = SOCK_STREAM;
+    addrinfo* list = null;
+    if getaddrinfo(host, null, &hints, &list) != 0 || list == null
     {
-        last = Error.NotFound;
+        last = NetError.NotFound;
         return 0;
     }
 
     usize n = 0;
-    libc.socket.addrinfo* p = list;
+    addrinfo* p = list;
     while p != null && n < max
     {
-        if p.ai_family == libc.socket.AF_INET || p.ai_family == libc.socket.AF_INET6
+        if p.ai_family == AF_INET || p.ai_family == AF_INET6
         {
             Address a = decode(cast(const u8*) p.ai_addr);
             a.port = port;
@@ -276,27 +276,27 @@ pub usize resolve(const char* host, u16 port, Address* out, usize max)
         }
         p = p.ai_next;
     }
-    libc.socket.freeaddrinfo(list);
-    if n == 0 { last = Error.NotFound; }
+    freeaddrinfo(list);
+    if n == 0 { last = NetError.NotFound; }
     return n;
 }
 
 // Looks up `host` and stores its best address in `*out`.
-pub bool resolve(const char* host, u16 port, Address* out)
+pub bool net_resolve(const char* host, u16 port, Address* out)
 {
-    return resolve(host, port, out, 1) == 1;
+    return net_resolve(host, port, out, 1) == 1;
 }
 
 Socket open_socket(bool v6, i32 type, i32 protocol)
 {
-    i64 h = sys_open(v6 ? libc.socket.AF_INET6 : libc.socket.AF_INET, type, protocol);
+    i64 h = sys_open(v6 ? AF_INET6 : AF_INET, type, protocol);
     return Socket{h, v6};
 }
 
 // Connects to `addr`, giving up after `timeout_ms` milliseconds (-1 waits as long as the OS does).
 pub Socket tcp_connect(Address addr, i64 timeout_ms = -1)
 {
-    Socket s = open_socket(addr.v6, libc.socket.SOCK_STREAM, libc.socket.IPPROTO_TCP);
+    Socket s = open_socket(addr.v6, SOCK_STREAM, IPPROTO_TCP);
     if s.handle < 0 { return s; }
 
     u8[28] sa;
@@ -305,7 +305,7 @@ pub Socket tcp_connect(Address addr, i64 timeout_ms = -1)
     {
         if !sys_connect(s.handle, sa, len)
         {
-            close(&s);
+            socket_close(&s);
         }
         return s;
     }
@@ -313,22 +313,22 @@ pub Socket tcp_connect(Address addr, i64 timeout_ms = -1)
     sys_set_blocking(s.handle, false);
     if !sys_connect(s.handle, sa, len)
     {
-        if last != Error.WouldBlock
+        if last != NetError.WouldBlock
         {
-            close(&s);
+            socket_close(&s);
             return s;
         }
-        if !wait_writable(s, timeout_ms)
+        if !socket_wait_writable(s, timeout_ms)
         {
-            if last == Error.None { last = Error.TimedOut; }
-            close(&s);
+            if last == NetError.None { last = NetError.TimedOut; }
+            socket_close(&s);
             return s;
         }
-        i32 code = sys_get_option(s.handle, libc.socket.SOL_SOCKET, libc.socket.SO_ERROR);
+        i32 code = sys_get_option(s.handle, SOL_SOCKET, SO_ERROR);
         if code != 0
         {
             last = map_error(code);
-            close(&s);
+            socket_close(&s);
             return s;
         }
     }
@@ -340,7 +340,7 @@ pub Socket tcp_connect(Address addr, i64 timeout_ms = -1)
 pub Socket tcp_connect(const char* host, u16 port, i64 timeout_ms = -1)
 {
     Address[8] addrs;
-    usize n = resolve(host, port, addrs, 8);
+    usize n = net_resolve(host, port, addrs, 8);
     Socket s;
     for usize i = 0; i < n; i++
     {
@@ -352,22 +352,22 @@ pub Socket tcp_connect(const char* host, u16 port, i64 timeout_ms = -1)
 
 bool bind_socket(Socket* s, Address addr)
 {
-    if s.v6 { sys_set_option(s.handle, libc.socket.IPPROTO_IPV6, libc.socket.IPV6_V6ONLY, 0); }
+    if s.v6 { sys_set_option(s.handle, IPPROTO_IPV6, IPV6_V6ONLY, 0); }
     u8[28] sa;
     usize len = encode(addr, s.v6, sa);
     if sys_bind(s.handle, sa, len) { return true; }
-    close(s);
+    socket_close(s);
     return false;
 }
 
 // Listens for TCP connections on `addr`.
 pub Socket tcp_listen(Address addr)
 {
-    Socket s = open_socket(addr.v6, libc.socket.SOCK_STREAM, libc.socket.IPPROTO_TCP);
+    Socket s = open_socket(addr.v6, SOCK_STREAM, IPPROTO_TCP);
     if s.handle < 0 { return s; }
     sys_prepare_listener(s.handle);
     if !bind_socket(&s, addr) { return s; }
-    if !sys_listen(s.handle, libc.socket.SOMAXCONN) { close(&s); }
+    if !sys_listen(s.handle, SOMAXCONN) { socket_close(&s); }
     return s;
 }
 
@@ -375,12 +375,12 @@ pub Socket tcp_listen(Address addr)
 pub Socket tcp_listen(u16 port)
 {
     Socket s = tcp_listen(ipv6_any(port));
-    if s.handle >= 0 || last == Error.AddressInUse { return s; }
+    if s.handle >= 0 || last == NetError.AddressInUse { return s; }
     return tcp_listen(ipv4_any(port));
 }
 
 // Waits for a connection on a listening socket. The peer's address goes to `*from` unless it is null.
-pub Socket accept(Socket listener, Address* from = null)
+pub Socket socket_accept(Socket listener, Address* from = null)
 {
     u8[128] sa;
     usize len = 128;
@@ -392,7 +392,7 @@ pub Socket accept(Socket listener, Address* from = null)
 // A UDP socket bound to `local`. Use port 0 to let the OS pick one.
 pub Socket udp_open(Address local)
 {
-    Socket s = open_socket(local.v6, libc.socket.SOCK_DGRAM, libc.socket.IPPROTO_UDP);
+    Socket s = open_socket(local.v6, SOCK_DGRAM, IPPROTO_UDP);
     if s.handle < 0 { return s; }
     bind_socket(&s, local);
     return s;
@@ -402,18 +402,18 @@ pub Socket udp_open(Address local)
 pub Socket udp_open(u16 port = 0)
 {
     Socket s = udp_open(ipv6_any(port));
-    if s.handle >= 0 || last == Error.AddressInUse { return s; }
+    if s.handle >= 0 || last == NetError.AddressInUse { return s; }
     return udp_open(ipv4_any(port));
 }
 
 // Sends some of `data`. Returns how many bytes went out, or -1.
-pub ssize send(Socket s, const void* data, usize size)
+pub ssize socket_send(Socket s, const void* data, usize size)
 {
     return sys_send(s.handle, data, size);
 }
 
 // Sends all of `data`, waiting whenever the socket is not ready.
-pub bool send_all(Socket s, const void* data, usize size)
+pub bool socket_send_all(Socket s, const void* data, usize size)
 {
     const u8* p = cast(const u8*) data;
     usize sent = 0;
@@ -422,7 +422,7 @@ pub bool send_all(Socket s, const void* data, usize size)
         ssize n = sys_send(s.handle, cast(const void*) (p + sent), size - sent);
         if n < 0
         {
-            if last != Error.WouldBlock || !wait_writable(s, -1) { return false; }
+            if last != NetError.WouldBlock || !socket_wait_writable(s, -1) { return false; }
             continue;
         }
         sent += cast(usize) n;
@@ -430,30 +430,30 @@ pub bool send_all(Socket s, const void* data, usize size)
     return true;
 }
 
-pub bool send_all(Socket s, const char* text)
+pub bool socket_send_all(Socket s, const char* text)
 {
-    return send_all(s, cast(const void*) text, libc.string.strlen(text));
+    return socket_send_all(s, cast(const void*) text, strlen(text));
 }
 
 // Receives up to `size` bytes. Returns how many arrived, 0 when the peer closed the connection, or -1.
-pub ssize recv(Socket s, void* buf, usize size)
+pub ssize socket_recv(Socket s, void* buf, usize size)
 {
     return sys_recv(s.handle, buf, size);
 }
 
-// Like `recv`, but fails with TimedOut if nothing arrives within `timeout_ms` milliseconds.
-pub ssize recv(Socket s, void* buf, usize size, i64 timeout_ms)
+// Like `socket_recv`, but fails with TimedOut if nothing arrives within `timeout_ms` milliseconds.
+pub ssize socket_recv(Socket s, void* buf, usize size, i64 timeout_ms)
 {
-    if !wait_readable(s, timeout_ms)
+    if !socket_wait_readable(s, timeout_ms)
     {
-        if last == Error.None { last = Error.TimedOut; }
+        if last == NetError.None { last = NetError.TimedOut; }
         return -1;
     }
     return sys_recv(s.handle, buf, size);
 }
 
 // Sends one UDP datagram to `to`. Returns how many bytes went out, or -1.
-pub ssize send_to(Socket s, const void* data, usize size, Address to)
+pub ssize socket_send_to(Socket s, const void* data, usize size, Address to)
 {
     u8[28] sa;
     usize len = encode(to, s.v6, sa);
@@ -461,7 +461,7 @@ pub ssize send_to(Socket s, const void* data, usize size, Address to)
 }
 
 // Receives one UDP datagram and stores the sender in `*from` unless it is null. Returns its size, or -1.
-pub ssize recv_from(Socket s, void* buf, usize size, Address* from = null)
+pub ssize socket_recv_from(Socket s, void* buf, usize size, Address* from = null)
 {
     u8[128] sa;
     usize len = 128;
@@ -470,31 +470,31 @@ pub ssize recv_from(Socket s, void* buf, usize size, Address* from = null)
     return n;
 }
 
-// In non-blocking mode calls fail with WouldBlock instead of waiting. Use `poll` to know when to retry.
-pub bool set_blocking(Socket s, bool blocking)
+// In non-blocking mode calls fail with WouldBlock instead of waiting. Use `socket_poll` to know when to retry.
+pub bool socket_set_blocking(Socket s, bool blocking)
 {
     return sys_set_blocking(s.handle, blocking);
 }
 
 // Sends small writes at once instead of batching them (turns off Nagle's algorithm).
-pub bool set_nodelay(Socket s, bool on)
+pub bool socket_set_nodelay(Socket s, bool on)
 {
-    return sys_set_option(s.handle, libc.socket.IPPROTO_TCP, libc.socket.TCP_NODELAY, on ? 1 : 0);
+    return sys_set_option(s.handle, IPPROTO_TCP, TCP_NODELAY, on ? 1 : 0);
 }
 
-pub bool set_keepalive(Socket s, bool on)
+pub bool socket_set_keepalive(Socket s, bool on)
 {
-    return sys_set_option(s.handle, libc.socket.SOL_SOCKET, libc.socket.SO_KEEPALIVE, on ? 1 : 0);
+    return sys_set_option(s.handle, SOL_SOCKET, SO_KEEPALIVE, on ? 1 : 0);
 }
 
 // Allows UDP datagrams to broadcast addresses such as 255.255.255.255.
-pub bool set_broadcast(Socket s, bool on)
+pub bool socket_set_broadcast(Socket s, bool on)
 {
-    return sys_set_option(s.handle, libc.socket.SOL_SOCKET, libc.socket.SO_BROADCAST, on ? 1 : 0);
+    return sys_set_option(s.handle, SOL_SOCKET, SO_BROADCAST, on ? 1 : 0);
 }
 
 // The address the socket is bound to, useful after binding port 0.
-pub Address local_address(Socket s)
+pub Address socket_local_address(Socket s)
 {
     u8[128] sa;
     usize len = 128;
@@ -503,7 +503,7 @@ pub Address local_address(Socket s)
 }
 
 // The address of the other end of a connected socket.
-pub Address peer_address(Socket s)
+pub Address socket_peer_address(Socket s)
 {
     u8[128] sa;
     usize len = 128;
@@ -511,14 +511,14 @@ pub Address peer_address(Socket s)
     return decode(sa);
 }
 
-// Stops sending and receiving, so the peer sees the connection close. The socket still needs `close`.
-pub bool shutdown(Socket s)
+// Stops sending and receiving, so the peer sees the connection close. The socket still needs `socket_close`.
+pub bool socket_shutdown(Socket s)
 {
     return sys_shutdown(s.handle);
 }
 
 // Closes the socket and sets its handle to -1.
-pub void close(Socket* s)
+pub void socket_close(Socket* s)
 {
     if s.handle >= 0 { sys_close(s.handle); }
     s.handle = -1;
@@ -526,58 +526,58 @@ pub void close(Socket* s)
 
 // Waits until one of the sockets is ready or `timeout_ms` passes (-1 waits forever).
 // Returns how many are ready, 0 on timeout, or -1.
-pub i32 poll(PollEntry* entries, usize count, i64 timeout_ms)
+pub i32 socket_poll(PollEntry* entries, usize count, i64 timeout_ms)
 {
     i32 ms = timeout_ms < 0 ? -1 : (timeout_ms > 2147483647 ? 2147483647 : cast(i32) timeout_ms);
     return sys_poll(entries, count, ms);
 }
 
 // Waits until data can be read, or the connection closed. False on timeout or error.
-pub bool wait_readable(Socket s, i64 timeout_ms)
+pub bool socket_wait_readable(Socket s, i64 timeout_ms)
 {
-    PollEntry e = { socket: s, events: READABLE };
-    last = Error.None;
-    return poll(&e, 1, timeout_ms) == 1;
+    PollEntry e = { socket: s, events: SOCKET_READABLE };
+    last = NetError.None;
+    return socket_poll(&e, 1, timeout_ms) == 1;
 }
 
 // Waits until data can be sent, or a connection attempt finished. False on timeout or error.
-pub bool wait_writable(Socket s, i64 timeout_ms)
+pub bool socket_wait_writable(Socket s, i64 timeout_ms)
 {
-    PollEntry e = { socket: s, events: WRITABLE };
-    last = Error.None;
-    return poll(&e, 1, timeout_ms) == 1;
+    PollEntry e = { socket: s, events: SOCKET_WRITABLE };
+    last = NetError.None;
+    return socket_poll(&e, 1, timeout_ms) == 1;
 }
 
 void startup() @feat(LINUX)
 {
 }
 
-Error map_error(i32 code) @feat(LINUX)
+NetError map_error(i32 code) @feat(LINUX)
 {
-    if code == libc.errno.EAGAIN || code == libc.errno.EINPROGRESS { return Error.WouldBlock; }
-    if code == libc.errno.ETIMEDOUT { return Error.TimedOut; }
-    if code == libc.errno.ECONNREFUSED { return Error.Refused; }
-    if code == libc.errno.ECONNRESET || code == libc.errno.ECONNABORTED || code == libc.errno.EPIPE || code == libc.errno.ENOTCONN { return Error.Reset; }
-    if code == libc.errno.EADDRINUSE { return Error.AddressInUse; }
-    if code == libc.errno.EADDRNOTAVAIL { return Error.AddressUnavailable; }
-    if code == libc.errno.ENETUNREACH || code == libc.errno.EHOSTUNREACH { return Error.Unreachable; }
-    return Error.Other;
+    if code == EAGAIN || code == EINPROGRESS { return NetError.WouldBlock; }
+    if code == ETIMEDOUT { return NetError.TimedOut; }
+    if code == ECONNREFUSED { return NetError.Refused; }
+    if code == ECONNRESET || code == ECONNABORTED || code == EPIPE || code == ENOTCONN { return NetError.Reset; }
+    if code == EADDRINUSE { return NetError.AddressInUse; }
+    if code == EADDRNOTAVAIL { return NetError.AddressUnavailable; }
+    if code == ENETUNREACH || code == EHOSTUNREACH { return NetError.Unreachable; }
+    return NetError.Other;
 }
 
 bool interrupted() @feat(LINUX)
 {
-    return *libc.errno.errno_address() == libc.errno.EINTR;
+    return *errno_address() == EINTR;
 }
 
 bool failed() @feat(LINUX)
 {
-    last = map_error(*libc.errno.errno_address());
+    last = map_error(*errno_address());
     return false;
 }
 
 i64 sys_open(i32 family, i32 type, i32 protocol) @feat(LINUX)
 {
-    i32 fd = libc.socket.socket(family, type | libc.socket.SOCK_CLOEXEC, protocol);
+    i32 fd = libc.socket.socket(family, type | SOCK_CLOEXEC, protocol);
     if fd < 0
     {
         failed();
@@ -588,39 +588,39 @@ i64 sys_open(i32 family, i32 type, i32 protocol) @feat(LINUX)
 
 void sys_close(i64 h) @feat(LINUX)
 {
-    libc.unistd.close(cast(i32) h);
+    close(cast(i32) h);
 }
 
 void sys_prepare_listener(i64 h) @feat(LINUX)
 {
-    sys_set_option(h, libc.socket.SOL_SOCKET, libc.socket.SO_REUSEADDR, 1);
+    sys_set_option(h, SOL_SOCKET, SO_REUSEADDR, 1);
 }
 
 bool sys_bind(i64 h, const u8* sa, usize len) @feat(LINUX)
 {
-    if libc.socket.bind(cast(i32) h, cast(const void*) sa, cast(u32) len) != 0 { return failed(); }
+    if bind(cast(i32) h, cast(const void*) sa, cast(u32) len) != 0 { return failed(); }
     return true;
 }
 
 bool sys_connect(i64 h, const u8* sa, usize len) @feat(LINUX)
 {
-    if libc.socket.connect(cast(i32) h, cast(const void*) sa, cast(u32) len) != 0 { return failed(); }
+    if connect(cast(i32) h, cast(const void*) sa, cast(u32) len) != 0 { return failed(); }
     return true;
 }
 
 bool sys_listen(i64 h, i32 backlog) @feat(LINUX)
 {
-    if libc.socket.listen(cast(i32) h, backlog) != 0 { return failed(); }
+    if listen(cast(i32) h, backlog) != 0 { return failed(); }
     return true;
 }
 
 i64 sys_accept(i64 h, u8* sa, usize* len) @feat(LINUX)
 {
     u32 n = cast(u32) *len;
-    i32 fd = libc.socket.accept4(cast(i32) h, cast(void*) sa, &n, libc.socket.SOCK_CLOEXEC);
+    i32 fd = accept4(cast(i32) h, cast(void*) sa, &n, SOCK_CLOEXEC);
     while fd < 0 && interrupted()
     {
-        fd = libc.socket.accept4(cast(i32) h, cast(void*) sa, &n, libc.socket.SOCK_CLOEXEC);
+        fd = accept4(cast(i32) h, cast(void*) sa, &n, SOCK_CLOEXEC);
     }
     if fd < 0
     {
@@ -633,10 +633,10 @@ i64 sys_accept(i64 h, u8* sa, usize* len) @feat(LINUX)
 
 ssize sys_send(i64 h, const void* data, usize size) @feat(LINUX)
 {
-    ssize n = libc.socket.send(cast(i32) h, data, size, libc.socket.MSG_NOSIGNAL);
+    ssize n = send(cast(i32) h, data, size, MSG_NOSIGNAL);
     while n < 0 && interrupted()
     {
-        n = libc.socket.send(cast(i32) h, data, size, libc.socket.MSG_NOSIGNAL);
+        n = send(cast(i32) h, data, size, MSG_NOSIGNAL);
     }
     if n < 0 { failed(); }
     return n;
@@ -644,10 +644,10 @@ ssize sys_send(i64 h, const void* data, usize size) @feat(LINUX)
 
 ssize sys_recv(i64 h, void* buf, usize size) @feat(LINUX)
 {
-    ssize n = libc.socket.recv(cast(i32) h, buf, size, 0);
+    ssize n = recv(cast(i32) h, buf, size, 0);
     while n < 0 && interrupted()
     {
-        n = libc.socket.recv(cast(i32) h, buf, size, 0);
+        n = recv(cast(i32) h, buf, size, 0);
     }
     if n < 0 { failed(); }
     return n;
@@ -655,7 +655,7 @@ ssize sys_recv(i64 h, void* buf, usize size) @feat(LINUX)
 
 ssize sys_send_to(i64 h, const void* data, usize size, const u8* sa, usize len) @feat(LINUX)
 {
-    ssize n = libc.socket.sendto(cast(i32) h, data, size, libc.socket.MSG_NOSIGNAL, cast(const void*) sa, cast(u32) len);
+    ssize n = sendto(cast(i32) h, data, size, MSG_NOSIGNAL, cast(const void*) sa, cast(u32) len);
     if n < 0 { failed(); }
     return n;
 }
@@ -663,10 +663,10 @@ ssize sys_send_to(i64 h, const void* data, usize size, const u8* sa, usize len) 
 ssize sys_recv_from(i64 h, void* buf, usize size, u8* sa, usize* len) @feat(LINUX)
 {
     u32 n32 = cast(u32) *len;
-    ssize n = libc.socket.recvfrom(cast(i32) h, buf, size, 0, cast(void*) sa, &n32);
+    ssize n = recvfrom(cast(i32) h, buf, size, 0, cast(void*) sa, &n32);
     while n < 0 && interrupted()
     {
-        n = libc.socket.recvfrom(cast(i32) h, buf, size, 0, cast(void*) sa, &n32);
+        n = recvfrom(cast(i32) h, buf, size, 0, cast(void*) sa, &n32);
     }
     if n < 0 { failed(); }
     *len = cast(usize) n32;
@@ -675,7 +675,7 @@ ssize sys_recv_from(i64 h, void* buf, usize size, u8* sa, usize* len) @feat(LINU
 
 bool sys_set_option(i64 h, i32 level, i32 name, i32 value) @feat(LINUX)
 {
-    if libc.socket.setsockopt(cast(i32) h, level, name, cast(const void*) &value, 4) != 0 { return failed(); }
+    if setsockopt(cast(i32) h, level, name, cast(const void*) &value, 4) != 0 { return failed(); }
     return true;
 }
 
@@ -683,23 +683,23 @@ i32 sys_get_option(i64 h, i32 level, i32 name) @feat(LINUX)
 {
     i32 value = 0;
     u32 len = 4;
-    if libc.socket.getsockopt(cast(i32) h, level, name, cast(void*) &value, &len) != 0 { return -1; }
+    if getsockopt(cast(i32) h, level, name, cast(void*) &value, &len) != 0 { return -1; }
     return value;
 }
 
 bool sys_set_blocking(i64 h, bool blocking) @feat(LINUX)
 {
-    i32 flags = libc.fcntl.fcntl(cast(i32) h, libc.fcntl.F_GETFL);
+    i32 flags = fcntl(cast(i32) h, F_GETFL);
     if flags < 0 { return failed(); }
-    flags = blocking ? flags & ~libc.fcntl.O_NONBLOCK : flags | libc.fcntl.O_NONBLOCK;
-    if libc.fcntl.fcntl(cast(i32) h, libc.fcntl.F_SETFL, flags) != 0 { return failed(); }
+    flags = blocking ? flags & ~O_NONBLOCK : flags | O_NONBLOCK;
+    if fcntl(cast(i32) h, F_SETFL, flags) != 0 { return failed(); }
     return true;
 }
 
 bool sys_name(i64 h, u8* sa, usize* len, bool peer) @feat(LINUX)
 {
     u32 n = cast(u32) *len;
-    i32 r = peer ? libc.socket.getpeername(cast(i32) h, cast(void*) sa, &n) : libc.socket.getsockname(cast(i32) h, cast(void*) sa, &n);
+    i32 r = peer ? getpeername(cast(i32) h, cast(void*) sa, &n) : getsockname(cast(i32) h, cast(void*) sa, &n);
     if r != 0 { return failed(); }
     *len = cast(usize) n;
     return true;
@@ -707,25 +707,25 @@ bool sys_name(i64 h, u8* sa, usize* len, bool peer) @feat(LINUX)
 
 bool sys_shutdown(i64 h) @feat(LINUX)
 {
-    if libc.socket.shutdown(cast(i32) h, libc.socket.SHUT_RDWR) != 0 { return failed(); }
+    if shutdown(cast(i32) h, SHUT_RDWR) != 0 { return failed(); }
     return true;
 }
 
 i32 sys_poll(PollEntry* entries, usize count, i32 ms) @feat(LINUX)
 {
-    libc.socket.pollfd* fds = new libc.socket.pollfd[count];
+    pollfd* fds = new pollfd[count];
     for usize i = 0; i < count; i++
     {
         i16 events = 0;
-        if (entries[i].events & READABLE) != 0 { events |= libc.socket.POLLIN; }
-        if (entries[i].events & WRITABLE) != 0 { events |= libc.socket.POLLOUT; }
-        fds[i] = libc.socket.pollfd{cast(i32) entries[i].socket.handle, events, 0};
+        if (entries[i].events & SOCKET_READABLE) != 0 { events |= POLLIN; }
+        if (entries[i].events & SOCKET_WRITABLE) != 0 { events |= POLLOUT; }
+        fds[i] = pollfd{cast(i32) entries[i].socket.handle, events, 0};
     }
 
-    i32 n = libc.socket.poll(fds, cast(u64) count, ms);
+    i32 n = poll(fds, cast(u64) count, ms);
     while n < 0 && interrupted()
     {
-        n = libc.socket.poll(fds, cast(u64) count, ms);
+        n = poll(fds, cast(u64) count, ms);
     }
     if n < 0 { failed(); }
 
@@ -733,10 +733,10 @@ i32 sys_poll(PollEntry* entries, usize count, i32 ms) @feat(LINUX)
     {
         i16 r = fds[i].revents;
         u32 ready = 0;
-        if (r & libc.socket.POLLIN) != 0 { ready |= READABLE; }
-        if (r & libc.socket.POLLOUT) != 0 { ready |= WRITABLE; }
-        if (r & (libc.socket.POLLERR | libc.socket.POLLNVAL)) != 0 { ready |= FAILED; }
-        if (r & libc.socket.POLLHUP) != 0 { ready |= HANGUP; }
+        if (r & POLLIN) != 0 { ready |= SOCKET_READABLE; }
+        if (r & POLLOUT) != 0 { ready |= SOCKET_WRITABLE; }
+        if (r & (POLLERR | POLLNVAL)) != 0 { ready |= SOCKET_FAILED; }
+        if (r & POLLHUP) != 0 { ready |= SOCKET_HANGUP; }
         entries[i].ready = ready;
     }
     free fds;
@@ -751,24 +751,24 @@ void startup() @feat(WIN32)
 {
     if atomic_load(&started) != 0 { return; }
     u8[512] data;
-    if libc.socket.WSAStartup(514, cast(void*) data) == 0 { atomic_store(&started, 1); }
+    if WSAStartup(514, cast(void*) data) == 0 { atomic_store(&started, 1); }
 }
 
-Error map_error(i32 code) @feat(WIN32)
+NetError map_error(i32 code) @feat(WIN32)
 {
-    if code == libc.socket.WSAEWOULDBLOCK || code == libc.socket.WSAEINPROGRESS { return Error.WouldBlock; }
-    if code == libc.socket.WSAETIMEDOUT { return Error.TimedOut; }
-    if code == libc.socket.WSAECONNREFUSED { return Error.Refused; }
-    if code == libc.socket.WSAECONNRESET || code == libc.socket.WSAECONNABORTED || code == libc.socket.WSAESHUTDOWN || code == libc.socket.WSAENOTCONN { return Error.Reset; }
-    if code == libc.socket.WSAEADDRINUSE { return Error.AddressInUse; }
-    if code == libc.socket.WSAEADDRNOTAVAIL { return Error.AddressUnavailable; }
-    if code == libc.socket.WSAENETUNREACH || code == libc.socket.WSAEHOSTUNREACH { return Error.Unreachable; }
-    return Error.Other;
+    if code == WSAEWOULDBLOCK || code == WSAEINPROGRESS { return NetError.WouldBlock; }
+    if code == WSAETIMEDOUT { return NetError.TimedOut; }
+    if code == WSAECONNREFUSED { return NetError.Refused; }
+    if code == WSAECONNRESET || code == WSAECONNABORTED || code == WSAESHUTDOWN || code == WSAENOTCONN { return NetError.Reset; }
+    if code == WSAEADDRINUSE { return NetError.AddressInUse; }
+    if code == WSAEADDRNOTAVAIL { return NetError.AddressUnavailable; }
+    if code == WSAENETUNREACH || code == WSAEHOSTUNREACH { return NetError.Unreachable; }
+    return NetError.Other;
 }
 
 bool failed() @feat(WIN32)
 {
-    last = map_error(libc.socket.WSAGetLastError());
+    last = map_error(WSAGetLastError());
     return false;
 }
 
@@ -781,7 +781,7 @@ i64 sys_open(i32 family, i32 type, i32 protocol) @feat(WIN32)
 {
     startup();
     u64 s = libc.socket.socket(family, type, protocol);
-    if s == libc.socket.INVALID_SOCKET
+    if s == INVALID_SOCKET
     {
         failed();
         return -1;
@@ -791,37 +791,37 @@ i64 sys_open(i32 family, i32 type, i32 protocol) @feat(WIN32)
 
 void sys_close(i64 h) @feat(WIN32)
 {
-    libc.socket.closesocket(cast(u64) h);
+    closesocket(cast(u64) h);
 }
 
 void sys_prepare_listener(i64 h) @feat(WIN32)
 {
-    sys_set_option(h, libc.socket.SOL_SOCKET, libc.socket.SO_EXCLUSIVEADDRUSE, 1);
+    sys_set_option(h, SOL_SOCKET, SO_EXCLUSIVEADDRUSE, 1);
 }
 
 bool sys_bind(i64 h, const u8* sa, usize len) @feat(WIN32)
 {
-    if libc.socket.bind(cast(u64) h, cast(const void*) sa, cast(i32) len) != 0 { return failed(); }
+    if bind(cast(u64) h, cast(const void*) sa, cast(i32) len) != 0 { return failed(); }
     return true;
 }
 
 bool sys_connect(i64 h, const u8* sa, usize len) @feat(WIN32)
 {
-    if libc.socket.connect(cast(u64) h, cast(const void*) sa, cast(i32) len) != 0 { return failed(); }
+    if connect(cast(u64) h, cast(const void*) sa, cast(i32) len) != 0 { return failed(); }
     return true;
 }
 
 bool sys_listen(i64 h, i32 backlog) @feat(WIN32)
 {
-    if libc.socket.listen(cast(u64) h, backlog) != 0 { return failed(); }
+    if listen(cast(u64) h, backlog) != 0 { return failed(); }
     return true;
 }
 
 i64 sys_accept(i64 h, u8* sa, usize* len) @feat(WIN32)
 {
     i32 n = cast(i32) *len;
-    u64 s = libc.socket.accept(cast(u64) h, cast(void*) sa, &n);
-    if s == libc.socket.INVALID_SOCKET
+    u64 s = accept(cast(u64) h, cast(void*) sa, &n);
+    if s == INVALID_SOCKET
     {
         failed();
         return -1;
@@ -832,21 +832,21 @@ i64 sys_accept(i64 h, u8* sa, usize* len) @feat(WIN32)
 
 ssize sys_send(i64 h, const void* data, usize size) @feat(WIN32)
 {
-    i32 n = libc.socket.send(cast(u64) h, data, clamp_size(size), 0);
+    i32 n = send(cast(u64) h, data, clamp_size(size), 0);
     if n < 0 { failed(); }
     return cast(ssize) n;
 }
 
 ssize sys_recv(i64 h, void* buf, usize size) @feat(WIN32)
 {
-    i32 n = libc.socket.recv(cast(u64) h, buf, clamp_size(size), 0);
+    i32 n = recv(cast(u64) h, buf, clamp_size(size), 0);
     if n < 0 { failed(); }
     return cast(ssize) n;
 }
 
 ssize sys_send_to(i64 h, const void* data, usize size, const u8* sa, usize len) @feat(WIN32)
 {
-    i32 n = libc.socket.sendto(cast(u64) h, data, clamp_size(size), 0, cast(const void*) sa, cast(i32) len);
+    i32 n = sendto(cast(u64) h, data, clamp_size(size), 0, cast(const void*) sa, cast(i32) len);
     if n < 0 { failed(); }
     return cast(ssize) n;
 }
@@ -854,7 +854,7 @@ ssize sys_send_to(i64 h, const void* data, usize size, const u8* sa, usize len) 
 ssize sys_recv_from(i64 h, void* buf, usize size, u8* sa, usize* len) @feat(WIN32)
 {
     i32 n32 = cast(i32) *len;
-    i32 n = libc.socket.recvfrom(cast(u64) h, buf, clamp_size(size), 0, cast(void*) sa, &n32);
+    i32 n = recvfrom(cast(u64) h, buf, clamp_size(size), 0, cast(void*) sa, &n32);
     if n < 0 { failed(); }
     *len = cast(usize) n32;
     return cast(ssize) n;
@@ -862,7 +862,7 @@ ssize sys_recv_from(i64 h, void* buf, usize size, u8* sa, usize* len) @feat(WIN3
 
 bool sys_set_option(i64 h, i32 level, i32 name, i32 value) @feat(WIN32)
 {
-    if libc.socket.setsockopt(cast(u64) h, level, name, cast(const void*) &value, 4) != 0 { return failed(); }
+    if setsockopt(cast(u64) h, level, name, cast(const void*) &value, 4) != 0 { return failed(); }
     return true;
 }
 
@@ -870,21 +870,21 @@ i32 sys_get_option(i64 h, i32 level, i32 name) @feat(WIN32)
 {
     i32 value = 0;
     i32 len = 4;
-    if libc.socket.getsockopt(cast(u64) h, level, name, cast(void*) &value, &len) != 0 { return -1; }
+    if getsockopt(cast(u64) h, level, name, cast(void*) &value, &len) != 0 { return -1; }
     return value;
 }
 
 bool sys_set_blocking(i64 h, bool blocking) @feat(WIN32)
 {
     u32 mode = blocking ? 0 : 1;
-    if libc.socket.ioctlsocket(cast(u64) h, libc.socket.FIONBIO, &mode) != 0 { return failed(); }
+    if ioctlsocket(cast(u64) h, FIONBIO, &mode) != 0 { return failed(); }
     return true;
 }
 
 bool sys_name(i64 h, u8* sa, usize* len, bool peer) @feat(WIN32)
 {
     i32 n = cast(i32) *len;
-    i32 r = peer ? libc.socket.getpeername(cast(u64) h, cast(void*) sa, &n) : libc.socket.getsockname(cast(u64) h, cast(void*) sa, &n);
+    i32 r = peer ? getpeername(cast(u64) h, cast(void*) sa, &n) : getsockname(cast(u64) h, cast(void*) sa, &n);
     if r != 0 { return failed(); }
     *len = cast(usize) n;
     return true;
@@ -892,32 +892,32 @@ bool sys_name(i64 h, u8* sa, usize* len, bool peer) @feat(WIN32)
 
 bool sys_shutdown(i64 h) @feat(WIN32)
 {
-    if libc.socket.shutdown(cast(u64) h, libc.socket.SD_BOTH) != 0 { return failed(); }
+    if shutdown(cast(u64) h, SD_BOTH) != 0 { return failed(); }
     return true;
 }
 
 i32 sys_poll(PollEntry* entries, usize count, i32 ms) @feat(WIN32)
 {
-    libc.socket.pollfd* fds = new libc.socket.pollfd[count];
+    pollfd* fds = new pollfd[count];
     for usize i = 0; i < count; i++
     {
         i16 events = 0;
-        if (entries[i].events & READABLE) != 0 { events |= libc.socket.POLLIN; }
-        if (entries[i].events & WRITABLE) != 0 { events |= libc.socket.POLLOUT; }
-        fds[i] = libc.socket.pollfd{cast(u64) entries[i].socket.handle, events, 0};
+        if (entries[i].events & SOCKET_READABLE) != 0 { events |= POLLIN; }
+        if (entries[i].events & SOCKET_WRITABLE) != 0 { events |= POLLOUT; }
+        fds[i] = pollfd{cast(u64) entries[i].socket.handle, events, 0};
     }
 
-    i32 n = libc.socket.WSAPoll(fds, cast(u32) count, ms);
+    i32 n = WSAPoll(fds, cast(u32) count, ms);
     if n < 0 { failed(); }
 
     for usize i = 0; i < count; i++
     {
         i16 r = fds[i].revents;
         u32 ready = 0;
-        if (r & libc.socket.POLLIN) != 0 { ready |= READABLE; }
-        if (r & libc.socket.POLLOUT) != 0 { ready |= WRITABLE; }
-        if (r & (libc.socket.POLLERR | libc.socket.POLLNVAL)) != 0 { ready |= FAILED; }
-        if (r & libc.socket.POLLHUP) != 0 { ready |= HANGUP; }
+        if (r & POLLIN) != 0 { ready |= SOCKET_READABLE; }
+        if (r & POLLOUT) != 0 { ready |= SOCKET_WRITABLE; }
+        if (r & (POLLERR | POLLNVAL)) != 0 { ready |= SOCKET_FAILED; }
+        if (r & POLLHUP) != 0 { ready |= SOCKET_HANGUP; }
         entries[i].ready = ready;
     }
     free fds;

@@ -99,7 +99,7 @@ f32 cube(f32 x) @hot { return x * x * x; }</code></pre></div>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">require "sqlite3";</code></pre></div>
 <p>For libraries without a <code>require</code>, use <code>-L</code> and <code>-l</code> on the command line.</p>
 <h2 id="standard-library-lookup"><span>Standard library lookup</span> <a class="anchor" href="#standard-library-lookup">#</a></h2>
-<p>The compiler finds its standard library in the closest <code>lib/</code> folder, next to the executable or in a folder above it, or in <code>$FLOOF_HOME/lib</code>. The whole library (<code>libc</code>, <code>core</code>, <code>vendor</code>) is always available, only the modules your program reaches through <code>import</code> are read, and of those only the ones it actually uses are compiled.</p>
+<p>The compiler finds its standard library in the closest <code>lib/</code> folder, next to the executable or in a folder above it, or in <code>$FLOOF_HOME/lib</code>. The whole library (<code>libc</code>, <code>core</code>, <code>vendor</code>) is always available, only the modules your program names are read, and of those only the ones it actually uses are compiled.</p>
 <h2 id="language-server"><span>Language server</span> <a class="anchor" href="#language-server">#</a></h2>
 <p><code>floof lsp</code> starts a language server over standard input and output. It treats each workspace folder as one program.</p>
 <h3 id="vs-code">VS Code <a class="anchor" href="#vs-code">#</a></h3>

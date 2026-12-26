@@ -22,7 +22,7 @@
 Floof is a small compiled language that feels like C, with some modern additions: modules, generics, overloading, `match` and easy printing. It compiles to native code through LLVM and calls C libraries directly.
 
 ```rust
-import "core/containers" as *;
+using core.containers;
 
 struct Point
 {
@@ -49,7 +49,7 @@ pub i32 main()
 ## Features
 
 - **C-like syntax**: `Type name = value;`, pointers and structs work the way you expect
-- **Modules**: every file is a module named by its path, `import "game/shop";` to use one, `pub` to share from it, no headers
+- **Modules**: every file is a module named by its path, `game.shop.open()` to use one, `using` to shorten it, `pub` to share from it, no headers
 - **Generics and overloading** for functions and structs
 - **`match`** on enums
 - **Variadic printing**: `println("{} + {} = {}", a, b, a + b)` works with any type

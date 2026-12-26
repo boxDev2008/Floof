@@ -256,10 +256,13 @@ namespace driver
             std::vector<std::string> wanted;
         };
 
-        void request_imports(const std::string& name, ParseQueue& queue)
+        void request_modules(const std::string& name, ParseQueue& queue)
         {
             for (const auto& use : m_modules.at(name)->usings)
                 queue.wanted.push_back(use->name);
+
+            for (const auto& path : m_modules.at(name)->paths)
+                queue.wanted.push_back(path);
         }
 
         void parse_file(const std::string& name, const fs::path& path, ParseQueue& queue)
@@ -275,7 +278,7 @@ namespace driver
 
             parse_unit(name, display_path(path), read_file(path));
             queue.parsed.emplace_back(name, path);
-            request_imports(name, queue);
+            request_modules(name, queue);
         }
 
         void parse_wanted_modules(const std::map<std::string, fs::path>& available, ParseQueue& queue)
@@ -297,10 +300,12 @@ namespace driver
 
         void resolve_modules(const std::map<std::string, fs::path>& available)
         {
-            for (const auto& [module, path] : available)
-                m_available.insert(module);
+            std::set<std::string> names;
 
-            ModuleResolver(m_modules, BUILTIN_MODULE_NAME, m_available).resolve_all();
+            for (const auto& [module, path] : available)
+                names.insert(module);
+
+            ModuleResolver(m_modules, BUILTIN_MODULE_NAME, std::move(names)).resolve_all();
             AttributeResolver(m_modules, BUILTIN_MODULE_NAME).resolve_all();
             AttributeFilter filter(m_options.flags);
 
@@ -314,7 +319,7 @@ namespace driver
         {
             ParseQueue queue;
             parse_unit(BUILTIN_MODULE_NAME, "<builtin>", BUILTIN_MODULE_SOURCE);
-            request_imports(BUILTIN_MODULE_NAME, queue);
+            request_modules(BUILTIN_MODULE_NAME, queue);
 
             std::set<fs::path> seen;
 
@@ -449,7 +454,7 @@ namespace driver
         std::vector<CompileTask> compile_reachable(const std::vector<std::string>& roots, const fs::path& object_directory)
         {
             auto start_time = Clock::now();
-            const DeclarationIndex index(m_modules, m_available);
+            const DeclarationIndex index(m_modules);
             std::vector<CompileTask> all;
             std::set<std::string> scheduled;
             std::vector<std::string> wave = roots;
@@ -547,7 +552,6 @@ namespace driver
         diag::SourceMap m_sources;
         std::unique_ptr<llvm::TargetMachine> m_machine;
         ModuleMap m_modules;
-        std::set<std::string> m_available;
         std::set<uint64_t> m_reflected;
     };
 }

@@ -1,4 +1,4 @@
-import "libc/string";
+using libc.string;
 
 // Hash used by HashMap. For your own key types, declare a `pub` overload next to the type.
 pub u64 hash<T: integer>(T x)
@@ -32,5 +32,5 @@ pub bool equal<T: integer | float>(T a, T b)
 
 pub bool equal(const char* a, const char* b)
 {
-    return libc.string.strcmp(a, b) == 0;
+    return strcmp(a, b) == 0;
 }

@@ -1,10 +1,10 @@
-import "libc/errno";
-import "libc/pthread";
-import "libc/sched";
-import "libc/sys/syscall";
-import "libc/time";
-import "libc/unistd";
-import "libc/windows";
+using libc.errno;
+using libc.pthread;
+using libc.sched;
+using libc.sys.syscall;
+using libc.time;
+using libc.unistd;
+using libc.windows;
 
 // A running thread. `handle` is null if it failed to start.
 pub struct Thread
@@ -372,25 +372,25 @@ void* thread_entry(void* p) @feat(LINUX)
 // Blocks while `*addr == expected`. May return spuriously.
 void wait_on(u32* addr, u32 expected) @feat(LINUX)
 {
-    libc.sys.syscall.syscall(libc.sys.syscall.SYS_futex, cast(void*) addr, cast(i64) libc.sys.syscall.FUTEX_WAIT_PRIVATE, cast(i64) expected, null, null, cast(i64) 0);
+    syscall(SYS_futex, cast(void*) addr, cast(i64) FUTEX_WAIT_PRIVATE, cast(i64) expected, null, null, cast(i64) 0);
 }
 
 // Like `wait_on`, giving up after `ms` milliseconds. Returns true if it timed out.
 bool wait_on(u32* addr, u32 expected, u64 ms) @feat(LINUX)
 {
-    libc.time.timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
-    i64 r = libc.sys.syscall.syscall(libc.sys.syscall.SYS_futex, cast(void*) addr, cast(i64) libc.sys.syscall.FUTEX_WAIT_PRIVATE, cast(i64) expected, cast(void*) &t, null, cast(i64) 0);
-    return r != 0 && *libc.errno.errno_address() == libc.errno.ETIMEDOUT;
+    timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
+    i64 r = syscall(SYS_futex, cast(void*) addr, cast(i64) FUTEX_WAIT_PRIVATE, cast(i64) expected, cast(void*) &t, null, cast(i64) 0);
+    return r != 0 && *errno_address() == ETIMEDOUT;
 }
 
 void wake_one(u32* addr) @feat(LINUX)
 {
-    libc.sys.syscall.syscall(libc.sys.syscall.SYS_futex, cast(void*) addr, cast(i64) libc.sys.syscall.FUTEX_WAKE_PRIVATE, cast(i64) 1);
+    syscall(SYS_futex, cast(void*) addr, cast(i64) FUTEX_WAKE_PRIVATE, cast(i64) 1);
 }
 
 void wake_all(u32* addr) @feat(LINUX)
 {
-    libc.sys.syscall.syscall(libc.sys.syscall.SYS_futex, cast(void*) addr, cast(i64) libc.sys.syscall.FUTEX_WAKE_PRIVATE, cast(i64) 2147483647);
+    syscall(SYS_futex, cast(void*) addr, cast(i64) FUTEX_WAKE_PRIVATE, cast(i64) 2147483647);
 }
 
 // Starts a thread running `fn(arg)`.
@@ -398,7 +398,7 @@ pub Thread spawn(void (void*) fn, void* arg) @feat(LINUX)
 {
     Start* s = make_start(fn, arg);
     u64 id = 0;
-    if libc.pthread.pthread_create(&id, null, thread_entry, cast(void*) s) != 0
+    if pthread_create(&id, null, thread_entry, cast(void*) s) != 0
     {
         free s;
         return Thread{null};
@@ -410,46 +410,46 @@ pub Thread spawn(void (void*) fn, void* arg) @feat(LINUX)
 pub bool join(Thread t) @feat(LINUX)
 {
     if t.handle == null { return false; }
-    return libc.pthread.pthread_join(cast(u64) t.handle, null) == 0;
+    return pthread_join(cast(u64) t.handle, null) == 0;
 }
 
 // Lets the thread run on its own; it is released when it finishes.
 pub void detach(Thread t) @feat(LINUX)
 {
-    if t.handle != null { libc.pthread.pthread_detach(cast(u64) t.handle); }
+    if t.handle != null { pthread_detach(cast(u64) t.handle); }
 }
 
 // The calling thread's OS id.
 pub u64 thread_id() @feat(LINUX)
 {
-    return cast(u64) libc.sys.syscall.syscall(libc.sys.syscall.SYS_gettid);
+    return cast(u64) syscall(SYS_gettid);
 }
 
 // Sleeps the calling thread for `ms` milliseconds.
 pub void sleep(u64 ms) @feat(LINUX)
 {
-    libc.time.timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
-    while libc.time.nanosleep(&t, &t) != 0 { }
+    timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
+    while nanosleep(&t, &t) != 0 { }
 }
 
 // Milliseconds from a monotonic clock, for measuring elapsed time.
 pub u64 ticks_ms() @feat(LINUX)
 {
-    libc.time.timespec t;
-    libc.time.clock_gettime(libc.time.CLOCK_MONOTONIC, &t);
+    timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
     return cast(u64) t.tv_sec * 1000 + cast(u64) t.tv_nsec / 1000000;
 }
 
 // Gives the rest of the time slice to another thread.
 pub void yield() @feat(LINUX)
 {
-    libc.sched.sched_yield();
+    sched_yield();
 }
 
 // Number of logical CPUs, at least 1.
 pub u32 cpu_count() @feat(LINUX)
 {
-    i64 n = libc.unistd.sysconf(libc.unistd._SC_NPROCESSORS_ONLN);
+    i64 n = sysconf(_SC_NPROCESSORS_ONLN);
     return n < 1 ? 1 : cast(u32) n;
 }
 
@@ -464,31 +464,31 @@ u32 thread_entry(void* p) @feat(WIN32)
 void wait_on(u32* addr, u32 expected) @feat(WIN32)
 {
     u32 cmp = expected;
-    libc.windows.WaitOnAddress(cast(void*) addr, cast(void*) &cmp, 4, libc.windows.INFINITE);
+    WaitOnAddress(cast(void*) addr, cast(void*) &cmp, 4, INFINITE);
 }
 
 bool wait_on(u32* addr, u32 expected, u64 ms) @feat(WIN32)
 {
     u32 cmp = expected;
-    u32 limit = ms >= cast(u64) libc.windows.INFINITE ? libc.windows.INFINITE - 1 : cast(u32) ms;
-    return libc.windows.WaitOnAddress(cast(void*) addr, cast(void*) &cmp, 4, limit) == 0 && libc.windows.GetLastError() == libc.windows.ERROR_TIMEOUT;
+    u32 limit = ms >= cast(u64) INFINITE ? INFINITE - 1 : cast(u32) ms;
+    return WaitOnAddress(cast(void*) addr, cast(void*) &cmp, 4, limit) == 0 && GetLastError() == ERROR_TIMEOUT;
 }
 
 void wake_one(u32* addr) @feat(WIN32)
 {
-    libc.windows.WakeByAddressSingle(cast(void*) addr);
+    WakeByAddressSingle(cast(void*) addr);
 }
 
 void wake_all(u32* addr) @feat(WIN32)
 {
-    libc.windows.WakeByAddressAll(cast(void*) addr);
+    WakeByAddressAll(cast(void*) addr);
 }
 
 // Starts a thread running `fn(arg)`.
 pub Thread spawn(void (void*) fn, void* arg) @feat(WIN32)
 {
     Start* s = make_start(fn, arg);
-    void* handle = libc.windows.CreateThread(null, 0, thread_entry, cast(void*) s, 0, null);
+    void* handle = CreateThread(null, 0, thread_entry, cast(void*) s, 0, null);
     if handle == null { free s; }
     return Thread{handle};
 }
@@ -497,44 +497,44 @@ pub Thread spawn(void (void*) fn, void* arg) @feat(WIN32)
 pub bool join(Thread t) @feat(WIN32)
 {
     if t.handle == null { return false; }
-    bool ok = libc.windows.WaitForSingleObject(t.handle, libc.windows.INFINITE) == 0;
-    libc.windows.CloseHandle(t.handle);
+    bool ok = WaitForSingleObject(t.handle, INFINITE) == 0;
+    CloseHandle(t.handle);
     return ok;
 }
 
 // Lets the thread run on its own; it is released when it finishes.
 pub void detach(Thread t) @feat(WIN32)
 {
-    if t.handle != null { libc.windows.CloseHandle(t.handle); }
+    if t.handle != null { CloseHandle(t.handle); }
 }
 
 // The calling thread's OS id.
 pub u64 thread_id() @feat(WIN32)
 {
-    return cast(u64) libc.windows.GetCurrentThreadId();
+    return cast(u64) GetCurrentThreadId();
 }
 
 // Sleeps the calling thread for `ms` milliseconds.
 pub void sleep(u64 ms) @feat(WIN32)
 {
-    libc.windows.Sleep(cast(u32) ms);
+    Sleep(cast(u32) ms);
 }
 
 // Milliseconds from a monotonic clock, for measuring elapsed time.
 pub u64 ticks_ms() @feat(WIN32)
 {
-    return libc.windows.GetTickCount64();
+    return GetTickCount64();
 }
 
 // Gives the rest of the time slice to another thread.
 pub void yield() @feat(WIN32)
 {
-    libc.windows.SwitchToThread();
+    SwitchToThread();
 }
 
 // Number of logical CPUs, at least 1.
 pub u32 cpu_count() @feat(WIN32)
 {
-    u32 n = libc.windows.GetActiveProcessorCount(libc.windows.ALL_PROCESSOR_GROUPS);
+    u32 n = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
     return n < 1 ? 1 : n;
 }

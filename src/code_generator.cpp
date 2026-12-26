@@ -17,8 +17,7 @@ public:
         bool is_pub;
     };
 
-    explicit DeclarationIndex(const ModuleMap& modules, std::set<std::string> available = {})
-        : m_module_names(std::move(available))
+    explicit DeclarationIndex(const ModuleMap& modules)
     {
         for (const auto& [name, module] : modules)
         {
@@ -27,7 +26,6 @@ public:
             add_all(name, module->aliases, Kind::Alias);
             add_all(name, module->globals, Kind::Global);
             add_all(name, module->procedures, Kind::Procedure);
-            m_module_names.insert(module->scope->path);
         }
     }
 
@@ -40,13 +38,6 @@ public:
     }
 
     const NameMap<std::vector<Entry>>& entries(void) const { return m_entries; }
-
-    std::string import_help(const std::string& name) const
-    {
-        const std::string module = find_module_called(m_module_names, name);
-
-        return "add " + import_line(module.empty() ? name : module) + " at the top of the file";
-    }
 
 private:
     template <typename Declarations>
@@ -61,7 +52,6 @@ private:
     }
 
     NameMap<std::vector<Entry>> m_entries;
-    std::set<std::string> m_module_names;
 };
 
 class CodeGenerator
@@ -352,7 +342,7 @@ private:
         if (!module.empty() && module == m_module_scope->path)
             return true;
 
-        return is_pub && (module.empty() || m_module_scope->imports(module));
+        return is_pub;
     }
 
     void import_indexed(std::string_view key, DeclarationKind kind)
@@ -632,7 +622,7 @@ private:
         const std::string second(second_key);
 
         throw make_error("'" + std::string(name) + "' is ambiguous between '" + first + "' and '" + second + "'")
-            .with_help("write the full name, such as '" + first + "', or import one of the modules without 'as *'");
+            .with_help("write the full name, such as '" + first + "'");
     }
 
     template <typename Table>
@@ -704,6 +694,9 @@ private:
         for (const auto& [alias, target] : m_module_scope->all_aliases())
             if (target == module)
                 out.push_back(alias + "." + name);
+
+        if (out.empty())
+            out.push_back(key);
 
         return out;
     }
@@ -794,45 +787,32 @@ private:
 
     std::string lookup_hint(const std::string& name, bool want_types) const
     {
-        std::string hint = import_hint(name);
+        std::string hint = module_hint(name);
         if (!hint.empty())
             return hint;
 
         return diag::did_you_mean(name, candidate_names(want_types));
     }
 
-    std::string import_hint(const std::string& name) const
+    std::string module_hint(const std::string& name) const
     {
-        size_t dot = name.rfind('.');
-        std::string prefix = dot == std::string::npos ? name : name.substr(0, dot);
-        std::string member = dot == std::string::npos ? "" : name.substr(dot + 1);
-        const std::string known(m_module_scope->module_called(prefix));
-        const std::string module = known.empty() ? prefix : known;
+        const size_t dot = name.rfind('.');
+        if (dot != std::string::npos)
+        {
+            const std::string module(m_module_scope->module_called(name.substr(0, dot)));
+            const std::string member = name.substr(dot + 1);
 
-        const bool imported = m_module_scope->imports(module);
-
-        for (const auto& [key, entries] : m_declaration_index.entries())
-            for (const auto& entry : entries)
-            {
-                if (!is_from_other_module(entry) || *entry.module != module)
-                    continue;
-
-                if (!imported)
-                    return m_declaration_index.import_help(module);
-
-                if (!member.empty() && key == module + "." + member && !entry.is_pub)
+            for (const auto& entry : m_declaration_index.find(join_name(module, member).str()))
+                if (is_from_other_module(entry) && !entry.is_pub)
                     return "'" + member + "' is not pub in module '" + module + "'; mark it 'pub' to use it here";
-            }
 
-        if (known.empty() && prefix.find('.') != std::string::npos)
-            return m_declaration_index.import_help(prefix);
+            return "";
+        }
 
-        if (dot == std::string::npos)
-            for (const auto& [use, target] : m_module_scope->all_aliases())
-                for (const auto& entry : m_declaration_index.find(join_name(target, name).str()))
-                    if (is_from_other_module(entry) && entry.is_pub)
-                        return "did you mean '" + use + "." + name + "'? Write 'import \"" + import_path(target) +
-                            "\" as *;' to use it without the prefix";
+        for (const auto& [use, target] : m_module_scope->all_aliases())
+            for (const auto& entry : m_declaration_index.find(join_name(target, name).str()))
+                if (is_from_other_module(entry) && entry.is_pub)
+                    return "did you mean '" + use + "." + name + "'?";
 
         return "";
     }
@@ -4921,6 +4901,8 @@ private:
             else if (auto* match_statement = dynamic_cast<MatchStatement*>(statement.get()))
                 for (auto& match_case : match_statement->cases)
                     hoist_child_block(match_case->body.get());
+            else if (auto* child_block = dynamic_cast<BlockStatement*>(statement.get()))
+                hoist_child_block(child_block);
         }
     }
 
@@ -4943,6 +4925,8 @@ private:
             generate_in_child_scope([&] { generate_do_while(do_while_statement, return_type); });
         else if (auto* for_statement = dynamic_cast<ForStatement*>(statement))
             generate_in_child_scope([&] { generate_for(for_statement, return_type); });
+        else if (auto* child_block = dynamic_cast<BlockStatement*>(statement))
+            generate_in_child_scope([&] { generate_block(child_block, return_type); });
         else if (auto* match_statement = dynamic_cast<MatchStatement*>(statement))
         {
             const uint32_t parent = m_function_state.current_scope;
@@ -7975,19 +7959,6 @@ private:
         return resolved;
     }
 
-    void reject_unimported_module(const TypeNode& node)
-    {
-        const size_t dot = node.name.rfind('.');
-        if (dot == std::string::npos)
-            return;
-
-        const std::string module = node.name.substr(0, dot);
-        if (m_module_scope->module_called(module).empty())
-            throw make_error("Unknown type '" + node.name + "'", node)
-                .with_label("module '" + module + "' is not imported")
-                .with_help(m_declaration_index.import_help(module));
-    }
-
     TypeInfo resolve_bound_type(TypeNode* node, const TypeInfo& binding)
     {
         if (binding.generic_value)
@@ -8049,8 +8020,6 @@ private:
 
     TypeInfo resolve_simple_type(TypeNode* node)
     {
-        reject_unimported_module(*node);
-
         if (!node->generic_arguments.empty())
             if (Type* instance = instantiate_named_type(node))
                 return apply_type_qualifiers(*node, instance, false);
