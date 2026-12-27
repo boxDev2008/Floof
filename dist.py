@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds one release folder, dist/floof/, and dist/floof.zip: the compiler for every platform in bin/<platform>/,
-sharing lib/, which holds the standard library and lib/build/<platform>/ with the runtime and the static third-party
-libraries, so any compiler can build for any platform.
+"""Builds one release archive per compiler, dist/floof-<platform>.zip. Each has a floof/ folder with the compiler for that
+platform and all of lib/: the standard library and lib/build/<platform>/ for every platform, with the runtime and the
+static third-party libraries, so any compiler can build for any platform.
 
 The compilers link LLVM statically, from the official LLVM release archives cached in dist/.cache. There is none for
 riscv64, so floof can build riscv64 programs but does not run there itself. linux-arm64 is cross-compiled against a
@@ -18,6 +18,7 @@ import os
 import shutil
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
@@ -26,7 +27,8 @@ from buildtools import (ROOT, BuildError, copy, digest, download, fetch_debs, gi
 
 DIST = ROOT / "dist"
 CACHE = DIST / ".cache"
-OUT = DIST / "floof"
+COMMON = CACHE / "stage/common"  # what every archive contains
+BIN = CACHE / "stage/bin"
 COMPILERS = ["linux-x64", "linux-arm64", "windows-x64", "windows-arm64"]
 LIB_PLATFORMS = ["linux-x64", "linux-arm64", "linux-riscv64", "windows-x64", "windows-arm64"]
 
@@ -99,7 +101,7 @@ def fetch_arm64_sysroot(job, root):
 
 
 def build_linux(job, arch):
-    llvm, deps, out = CACHE / f"llvm-linux-{arch}", CACHE / f"linux-{arch}-deps", OUT / f"bin/linux-{arch}"
+    llvm, deps, out = CACHE / f"llvm-linux-{arch}", CACHE / f"linux-{arch}-deps", BIN / f"linux-{arch}"
     target = []
     if arch == "arm64":
         fetch_arm64_sysroot(job, CACHE / "sysroot-arm64")
@@ -131,13 +133,13 @@ def build_linux(job, arch):
     if arch == "x64":  # tools/thirdparty/build.py already puts clang's runtime for the other platforms into lib/build
         runtime = next(path.parent for path in llvm.glob("lib/clang/*/lib/*x86_64*/libclang_rt.builtins.a"))
         copy([runtime / name for name in ["libclang_rt.builtins.a", "clang_rt.crtbegin.o", "clang_rt.crtend.o"]],
-             OUT / "lib/build/linux-x64/runtime")
+             ROOT / "lib/build/linux-x64/runtime")
 
 
 # ---- Windows
 
 def build_windows(job, arch):
-    llvm, deps, out = CACHE / f"llvm-windows-{arch}", CACHE / f"windows-{arch}-deps", OUT / f"bin/windows-{arch}"
+    llvm, deps, out = CACHE / f"llvm-windows-{arch}", CACHE / f"windows-{arch}-deps", BIN / f"windows-{arch}"
     machine = {"x64": "x86_64", "arm64": "aarch64"}[arch]
     if not (XWIN_DIR / f"crt/lib/{machine}").is_dir() or not (XWIN_DIR / f"sdk/lib/um/{machine}").is_dir():
         raise BuildError(f"no MSVC CRT/SDK for {machine} at {XWIN_DIR}; run: xwin --accept-license --manifest-version 18 "
@@ -173,32 +175,38 @@ def build_windows(job, arch):
         remove(out / leftover)
 
 
-# ---- The release folder
+# ---- The release archives
 
 def stage():
-    remake_dir(OUT / "lib")
-    shutil.copy(ROOT / "LICENSE", OUT)
+    remake_dir(COMMON)
+    shutil.copy(ROOT / "LICENSE", COMMON)
     for name in ["core", "libc", "vendor"]:
-        shutil.copytree(ROOT / "lib" / name, OUT / "lib" / name)
+        shutil.copytree(ROOT / "lib" / name, COMMON / "lib" / name)
+    for platform in LIB_PLATFORMS:
+        shutil.copytree(ROOT / "lib/build" / platform, COMMON / "lib/build" / platform)
+
+
+def check_libs():
     for platform in LIB_PLATFORMS:
         if not (ROOT / f"lib/build/{platform}/third_party").is_dir():
             raise BuildError(f"missing lib/build/{platform}: run tools/thirdparty/build.py")
-        shutil.copytree(ROOT / "lib/build" / platform, OUT / "lib/build" / platform)
 
 
-def package():
-    path = DIST / "floof.zip"
-    remove(path)
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
-        for file in sorted(OUT.rglob("*")):
-            archive.write(file, file.relative_to(DIST))
-    print(f"built dist/floof.zip ({path.stat().st_size / 1e6:.0f} MB)")
+def package(name):
+    path = DIST / f"floof-{name}.zip"
+    part = path.with_name(path.name + ".part")
+    with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as archive:
+        for folder in [BIN / name, COMMON]:
+            for file in sorted(folder.rglob("*")):
+                archive.write(file, "floof" / file.relative_to(folder))
+    part.replace(path)
+    return f"built dist/{path.name} ({path.stat().st_size / 1e6:.0f} MB)"
 
 
 def dist():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("compilers", nargs="*", metavar="compiler",
-                        help=f"build only these, the folder keeps the others: {', '.join(COMPILERS)} (default: all)")
+                        help=f"build only the archives for these: {', '.join(COMPILERS)} (default: all)")
     compilers = list(dict.fromkeys(parser.parse_args().compilers)) or COMPILERS
     if set(compilers) - set(COMPILERS):
         parser.error(f"expected {', '.join(COMPILERS)}")
@@ -212,11 +220,15 @@ def dist():
         system, arch = job.name.split("-")
         (build_linux if system == "linux" else build_windows)(job, arch)
 
-    stage()
+    check_libs()
     fetch_source("madler/zlib", "zlib", ZLIB_TAG)
     fetch_source("facebook/zstd", "zstd", ZSTD_TAG)
     run_parallel(build_compiler, compilers, CACHE / "logs")
-    package()
+    if not (ROOT / "lib/build/linux-x64/runtime/libclang_rt.builtins.a").is_file():
+        raise BuildError("missing clang's runtime in lib/build/linux-x64: build the linux-x64 compiler once")
+    stage()
+    with ThreadPoolExecutor(len(compilers)) as pool:
+        print(*pool.map(package, compilers), sep="\n")
 
 
 if __name__ == "__main__":
