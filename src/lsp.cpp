@@ -1726,19 +1726,21 @@ private:
             return nullptr;
 
         auto use = std::make_unique<UsingDeclaration>();
-        use->name = file.tokens[++cursor].value;
+        cursor++;
+
+        if (token_type(file, cursor + 1) == '=' && token_type(file, cursor + 2) == TokenType_Identifier)
+        {
+            use->alias = file.tokens[cursor].value;
+            cursor += 2;
+        }
+
+        use->name = file.tokens[cursor].value;
         cursor++;
 
         while (token_type(file, cursor) == '.' && token_type(file, cursor + 1) == TokenType_Identifier)
         {
             use->name += '.';
             use->name += file.tokens[cursor + 1].value;
-            cursor += 2;
-        }
-
-        if (is_word(file, cursor, "as") && token_type(file, cursor + 1) == TokenType_Identifier)
-        {
-            use->alias = file.tokens[cursor + 1].value;
             cursor += 2;
         }
 
@@ -3211,7 +3213,7 @@ private:
     {
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "new", "free",
-            "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "as", "struct", "enum", "pub",
+            "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "struct", "enum", "pub",
             "extern", "typename", "attrdef", "require", "const", "volatile",
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange", "atomic_add", "atomic_sub",
             "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"
@@ -3309,6 +3311,15 @@ private:
         return content;
     }
 
+    static bool precedes_using_path(const SourceFile& file, int token)
+    {
+        if (is_word(file, token, "using"))
+            return true;
+
+        return token_type(file, token) == '=' && token_type(file, token - 1) == TokenType_Identifier &&
+            is_word(file, token - 2, "using");
+    }
+
     static std::string used_module_at(const SourceFile& file, int token_index)
     {
         auto follows_name_and_dot = [&](int token)
@@ -3320,17 +3331,18 @@ private:
         while (follows_name_and_dot(path_start))
             path_start -= 2;
 
-        const bool is_using = path_start >= 1 && file.tokens[path_start - 1].type == TokenType_Identifier &&
-            file.tokens[path_start - 1].value == "using";
-
-        if (!is_using)
+        if (!precedes_using_path(file, path_start - 1))
             return "";
+
+        const bool is_alias = token_type(file, path_start + 1) == '=';
+        if (is_alias)
+            path_start += 2;
 
         std::string module;
 
         for (size_t i = path_start; i < file.tokens.size(); i++)
         {
-            if (file.tokens[i].type == ';' || file.tokens[i].value == "as")
+            if (file.tokens[i].type == ';')
                 break;
 
             module += token_text(file.tokens[i]);
@@ -3685,7 +3697,7 @@ private:
         while (cursor >= 1 && file.tokens[cursor].type == '.' && file.tokens[cursor - 1].type == TokenType_Identifier)
             cursor -= 2;
 
-        if (cursor < 0 || file.tokens[cursor].type != TokenType_Identifier || file.tokens[cursor].value != "using")
+        if (!precedes_using_path(file, cursor))
             return std::nullopt;
 
         std::string typed;

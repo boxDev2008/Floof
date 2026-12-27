@@ -603,8 +603,8 @@ void inherit_module_usings(ModuleAST& module, const Lookup& find_module, const C
 
 inline std::string alias_conflict_message(const UsingDeclaration& use, const std::string& taken_by)
 {
-    return "'" + use.alias + "' already refers to module '" + taken_by + "'; pick another name with 'using " +
-        use.name + " as name;'";
+    return "'" + use.alias + "' already refers to module '" + taken_by + "'; pick another name with 'using name = " +
+        use.name + ";'";
 }
 
 class AttributeResolver
@@ -1223,7 +1223,7 @@ private:
 
             throw diag::Error(message, use, *m_unit_name)
                 .with_label("brings in another '" + alias + "'")
-                .with_help("choose one with 'using " + first_module + " as " + alias + ";' in this file");
+                .with_help("choose one with 'using " + alias + " = " + first_module + ";' in this file");
         };
 
         inherit_usings(scope, usings, find_module, fail_conflict);
@@ -1684,21 +1684,33 @@ public:
 
     std::string parse_using_alias(void)
     {
-        if (!match("as"))
+        if (!check(TokenType_Identifier) || !peek_is('='))
             return {};
 
-        expect(TokenType_Identifier, "Expected a name after 'as'");
+        std::string alias(m_current.value);
+        advance();
+        expect('=', "Expected '=' after the alias");
 
-        return std::string(m_last.value);
+        return alias;
+    }
+
+    void reject_trailing_alias(const std::string& module)
+    {
+        if (!at_word("as"))
+            return;
+
+        const std::string alias = peek_is(TokenType_Identifier) ? std::string(peek_next().value) : "name";
+        fail_here("The alias goes before the module", "write 'using " + alias + " = " + module + ";'");
     }
 
     std::unique_ptr<UsingDeclaration> parse_using(void)
     {
         auto use = std::make_unique<UsingDeclaration>();
 
+        use->alias = parse_using_alias();
         use->name = parse_module_name();
         mark(*use, m_last);
-        use->alias = parse_using_alias();
+        reject_trailing_alias(use->name);
         expect(';', "Expected ';' after using declaration");
 
         return use;

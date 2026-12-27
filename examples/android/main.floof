@@ -1,4 +1,4 @@
-using vendor.raylib as rl;
+using rl = vendor.raylib;
 using core.math;
 
 const i32 TRAIL_LENGTH = 24;

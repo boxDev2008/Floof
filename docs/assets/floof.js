@@ -1,6 +1,6 @@
 (() => {
   const CONTROL = new Set(["if", "else", "while", "for", "match", "is", "break", "continue", "return", "do"]);
-  const KEYWORDS = new Set(["using", "as", "require", "pub", "struct", "enum", "const", "volatile", "extern", "typename", "new", "free", "attrdef"]);
+  const KEYWORDS = new Set(["using", "require", "pub", "struct", "enum", "const", "volatile", "extern", "typename", "new", "free", "attrdef"]);
   const BUILTINS = new Set(["sizeof", "typeof", "static_assert"]);
   const LITERALS = new Set(["true", "false", "null"]);
   const PRIMITIVES = new Set(["void", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "bool", "char", "usize", "ssize", "any", "typeid"]);
@@ -43,10 +43,10 @@
   function highlightFloof(src) {
     const tokens = tokenize(src);
     const modules = new Set(["libc", "core", "vendor"]);
-    for (const m of src.matchAll(/^\s*(?:pub\s+)?using\s+([\w.]+)(?:\s+as\s+(\w+))?/gm)) {
-      const parts = m[1].split(".");
+    for (const m of src.matchAll(/^\s*(?:pub\s+)?using\s+(?:(\w+)\s*=\s*)?([\w.]+)/gm)) {
+      const parts = m[2].split(".");
       parts.forEach((_, i) => modules.add(parts.slice(0, i + 1).join(".")));
-      if (m[2]) modules.add(m[2]);
+      if (m[1]) modules.add(m[1]);
     }
 
     const next = (k) => {
@@ -98,7 +98,7 @@
         else if (LITERALS.has(t)) cls = "tk-literal";
         else if (PRIMITIVES.has(t)) cls = "tk-primitive";
         else if (CONSTRAINTS.has(t) && angle > 0) cls = "tk-builtin";
-        else if (p === "using" || p === "as") cls = "tk-module";
+        else if (p === "using" || (p === "=" && textAt(prev(prev(prev(k)))) === "using")) cls = "tk-module";
         else if (modules.has(pathAt(k)) && (n === "." || p === ".")) cls = "tk-module";
         else if (/^[A-Z][A-Z0-9_]+$/.test(t)) cls = "tk-const";
         else if (/^[A-Z]/.test(t) && p === "." && /^[A-Z]/.test(textAt(prev(prev(k))))) cls = "tk-variant";

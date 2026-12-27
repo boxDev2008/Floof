@@ -581,7 +581,7 @@ something else</pre></div>
 <ul><li><code>..i32 numbers</code> takes any number of <code>i32</code>s. Inside the function, <code>numbers.len</code> is the count and <code>numbers[i]</code> is each value.</li><li><code>..any args</code> accepts values of any type. This is how <code>println</code> itself works.</li><li><code>..args</code> passes them all on to another function, as <code>log</code> does with <code>println</code>.</li><li>An <code>any</code> remembers its type: <code>typeof(value)</code> tells you which one, and <code>(T) value</code> gets the value back.</li></ul>
 <h3 id="looking-inside-types">Looking inside types <a class="anchor" href="#looking-inside-types">#</a></h3>
 <p><code>typeinfo(T)</code> describes a type while the program runs: its name, size and what it is made of. It takes a type, a <code>typeid</code> or an <code>any</code>. For the type of any other value, write <code>typeinfo(typeof(x))</code>. This is also how <code>println</code> prints structs and enums.</p>
-<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using core.reflect as reflect;
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using reflect = core.reflect;
 
 struct Player
 {
@@ -697,7 +697,7 @@ pub i32 total() { return visits; }</code></pre></div>
 }</code></pre></div>
 <div class="file-label">src/main.floof</div>
 <div class="code-block"><div class="code-head"><span class="label">src/main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using zoo.cat;
-using zoo.visits as visits;
+using visits = zoo.visits;
 using util;
 
 pub i32 main()
@@ -713,7 +713,7 @@ pub i32 main()
 Tom says meow (9 lives left)
 1 visit</pre></div>
 <p>How it fits together:</p>
-<ul><li>A folder becomes a dot: <code>game/shop.floof</code> is <code>game.shop</code>. A file passed on its own (<code>floof shop.floof</code>) is just <code>shop</code>.</li><li>Other files only see what a file marks <code>pub</code>.</li><li>Any module can be used by its full path, with nothing to declare: <code>zoo.visits.count()</code>.</li><li><code>using zoo.cat;</code> lets you write its names directly: <code>Cat</code>, <code>speak(...)</code>.</li><li><code>using zoo.visits as visits;</code> gives the module a shorter name instead: <code>visits.total()</code>.</li><li>Names in your own file come first. If two modules you are <code>using</code> share a name, write its full path.</li><li>A <code>using</code> at the top of a <code>{ }</code> block only affects that block: <code>void draw() { using vendor.raylib; ... }</code>.</li><li>A file's <code>using</code> lines only affect that file. <code>pub using engine.gfx;</code> also applies to files that are <code>using</code> this one, which is handy for a file that bundles several modules.</li><li>Two files can use each other.</li><li><code>using</code> lines go at the top of the file or block.</li><li>The standard library works the same way: <code>core.string</code>, <code>libc.stdio</code>, <code>vendor.raylib</code>.</li></ul>
+<ul><li>A folder becomes a dot: <code>game/shop.floof</code> is <code>game.shop</code>. A file passed on its own (<code>floof shop.floof</code>) is just <code>shop</code>.</li><li>Other files only see what a file marks <code>pub</code>.</li><li>Any module can be used by its full path, with nothing to declare: <code>zoo.visits.count()</code>.</li><li><code>using zoo.cat;</code> lets you write its names directly: <code>Cat</code>, <code>speak(...)</code>.</li><li><code>using visits = zoo.visits;</code> gives the module a shorter name instead: <code>visits.total()</code>.</li><li>Names in your own file come first. If two modules you are <code>using</code> share a name, write its full path.</li><li>A <code>using</code> at the top of a <code>{ }</code> block only affects that block: <code>void draw() { using vendor.raylib; ... }</code>.</li><li>A file's <code>using</code> lines only affect that file. <code>pub using engine.gfx;</code> also applies to files that are <code>using</code> this one, which is handy for a file that bundles several modules.</li><li>Two files can use each other.</li><li><code>using</code> lines go at the top of the file or block.</li><li>The standard library works the same way: <code>core.string</code>, <code>libc.stdio</code>, <code>vendor.raylib</code>.</li></ul>
 <h2 id="12-calling-c"><span class="num">12.</span><span>Calling C</span> <a class="anchor" href="#12-calling-c">#</a></h2>
 <p>You can declare any C function with <code>extern</code> and call it:</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">extern i32 puts(const char* s);
@@ -760,7 +760,7 @@ pub i32 main()
 32 headers, 160 bytes</pre></div>
 <h2 id="13-making-a-game-with-raylib"><span class="num">13.</span><span>Making a game with raylib</span> <a class="anchor" href="#13-making-a-game-with-raylib">#</a></h2>
 <p>The <code>vendor</code> library has ready-made bindings for <strong>raylib, GLFW, Vulkan, SQLite, Lua, Box2D, miniaudio, Dear ImGui</strong> and the <strong>stb</strong> libraries. Here is a complete little toy that uses raylib. Hold the mouse button to spawn bouncing balls:</p>
-<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using vendor.raylib as rl;
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using rl = vendor.raylib;
 using core.containers;
 
 struct Ball
@@ -881,7 +881,7 @@ floof mygame extra.o                  # other files go straight to the linker</c
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">// modules
 game.shop.open();                   // game/shop.floof, by its full path
 using core.math;                    Vec2 v;
-using core.math as m;               m.Vec2 v;
+using m = core.math;                m.Vec2 v;
 pub using core.math;                also for files using this one
 { using core.math; ... }           only inside this block
 
