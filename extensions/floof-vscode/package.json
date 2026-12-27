@@ -1,5 +1,5 @@
 {
-  "name": "floof-lang-syntax",
+  "name": "floof-vscode",
   "displayName": "Floof Language",
   "description": "Syntax highlighting and language server support for the Floof language",
   "version": "0.1.0",

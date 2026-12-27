@@ -876,7 +876,7 @@ floof mygame extra.o                  # other files go straight to the linker</c
 <p>Libraries named by a module's <code>require</code> are linked for you.</p>
 <p>The whole standard library (<code>libc</code>, <code>core</code>, <code>vendor</code>) is always available; Floof only compiles the modules your program actually uses.</p>
 <p>The compiler finds its standard library in the <code>lib/</code> folder next to it, or in <code>$FLOOF_HOME/lib</code>.</p>
-<p>For editor support, run <code>floof lsp</code> as a language server. <code>extensions/floof-lang-syntax</code> contains a VS Code extension. The server treats each workspace folder as one program; set <code>floof.defines</code> to the <code>-D</code> flags you build with.</p>
+<p>For editor support, run <code>floof lsp</code> as a language server. <code>extensions/floof-vscode</code> contains a VS Code extension. The server treats each workspace folder as one program; set <code>floof.defines</code> to the <code>-D</code> flags you build with.</p>
 <h2 id="cheat-sheet"><span>Cheat sheet</span> <a class="anchor" href="#cheat-sheet">#</a></h2>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">// modules
 game.shop.open();                   // game/shop.floof, by its full path

@@ -123,7 +123,7 @@ The [**documentation**](https://boxdev2008.github.io/Floof/docs.html) on the web
 
 ## Editor support
 
-[`extensions/floof-lang-syntax`](extensions/floof-lang-syntax) is a VS Code extension that adds:
+[`extensions/floof-vscode`](extensions/floof-vscode) is a VS Code extension that adds:
 
 - syntax highlighting
 - a file icon for `.floof` files
