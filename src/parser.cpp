@@ -58,6 +58,22 @@ struct ModuleScope
         return all;
     }
 
+    const std::string* bring_in(const std::string& module, const std::string& alias)
+    {
+        if (alias.empty())
+        {
+            if (std::find(usings.begin(), usings.end(), module) == usings.end())
+                usings.push_back(module);
+
+            return nullptr;
+        }
+
+        auto [found, inserted] = aliases.emplace(alias, module);
+        const bool is_taken = !inserted && found->second != module;
+
+        return is_taken ? &found->second : nullptr;
+    }
+
     std::string_view module_called(std::string_view name) const
     {
         for (const auto* names : {&aliases, &inherited_aliases})
@@ -313,8 +329,21 @@ struct BreakStatement : StatementNode { };
 
 struct ContinueStatement : StatementNode { };
 
+struct UsingDeclaration : ASTNode
+{
+    std::string name;
+    std::string alias;
+    bool is_pub = false;
+
+    bool opens_module() const { return alias.empty(); }
+};
+
+using UsingList = std::vector<std::unique_ptr<UsingDeclaration>>;
+
 struct BlockStatement : StatementNode
 {
+    UsingList usings;
+    std::unique_ptr<ModuleScope> scope;
     std::vector<std::unique_ptr<StatementNode>> statements;
 };
 
@@ -485,15 +514,6 @@ struct ProcedureDeclaration : ASTNode
     bool has_variadic_parameter() const { return !parameters.empty() && parameters.back().is_variadic; }
 };
 
-struct UsingDeclaration : ASTNode
-{
-    std::string name;
-    std::string alias;
-    bool is_pub = false;
-
-    bool opens_module() const { return alias.empty(); }
-};
-
 struct RequireDeclaration : ASTNode
 {
     std::string library;
@@ -520,7 +540,7 @@ struct AttributeDefinition : ASTNode
 struct ModuleAST : ASTNode
 {
     std::unique_ptr<ModuleScope> scope;
-    std::vector<std::unique_ptr<UsingDeclaration>> usings;
+    UsingList usings;
     std::set<std::string> paths;
     std::vector<std::unique_ptr<StructDeclaration>> structs;
     std::vector<std::unique_ptr<EnumDeclaration>> enums;
@@ -534,15 +554,11 @@ struct ModuleAST : ASTNode
 };
 
 template <typename Lookup, typename Conflict>
-void inherit_usings(ModuleAST& module, const Lookup& find_module, const Conflict& on_conflict)
+void inherit_usings(ModuleScope& scope, const UsingList& usings, const Lookup& find_module, const Conflict& on_conflict)
 {
-    ModuleScope& scope = *module.scope;
-    scope.inherited_usings.clear();
-    scope.inherited_aliases.clear();
-
     std::set<std::string> visited = {scope.path};
 
-    for (const auto& own : module.usings)
+    for (const auto& own : usings)
     {
         std::vector<std::string> pending = {own->name};
         while (!pending.empty())
@@ -575,6 +591,20 @@ void inherit_usings(ModuleAST& module, const Lookup& find_module, const Conflict
             }
         }
     }
+}
+
+template <typename Lookup, typename Conflict>
+void inherit_module_usings(ModuleAST& module, const Lookup& find_module, const Conflict& on_conflict)
+{
+    module.scope->inherited_usings.clear();
+    module.scope->inherited_aliases.clear();
+    inherit_usings(*module.scope, module.usings, find_module, on_conflict);
+}
+
+inline std::string alias_conflict_message(const UsingDeclaration& use, const std::string& taken_by)
+{
+    return "'" + use.alias + "' already refers to module '" + taken_by + "'; pick another name with 'using " +
+        use.name + " as name;'";
 }
 
 class AttributeResolver
@@ -1012,8 +1042,8 @@ public:
         {
             m_unit_name = &name;
             m_scope = module->scope.get();
-            check_usings(*module);
-            inherit_module_usings(*module);
+            check_usings(module->usings);
+            inherit_known_usings(*module->scope, module->usings);
             rewrite_module(*module);
         }
     }
@@ -1166,14 +1196,14 @@ private:
         }
     }
 
-    void check_usings(const ModuleAST& module) const
+    void check_usings(const UsingList& usings) const
     {
-        for (const auto& use : module.usings)
+        for (const auto& use : usings)
             if (!m_known.count(use->name))
                 fail_unknown_module(use->name, *use);
     }
 
-    void inherit_module_usings(ModuleAST& module)
+    void inherit_known_usings(ModuleScope& scope, const UsingList& usings)
     {
         auto find_module = [&](const std::string& path) -> const ModuleAST*
         {
@@ -1196,7 +1226,7 @@ private:
                 .with_help("choose one with 'using " + first_module + " as " + alias + ";' in this file");
         };
 
-        inherit_usings(module, find_module, fail_conflict);
+        inherit_usings(scope, usings, find_module, fail_conflict);
     }
 
     void rewrite_module(ModuleAST& module)
@@ -1380,17 +1410,36 @@ private:
         return names;
     }
 
+    void open_block_usings(BlockStatement& block)
+    {
+        if (block.usings.empty())
+            return;
+
+        check_usings(block.usings);
+        block.scope = std::make_unique<ModuleScope>(*m_scope);
+
+        for (const auto& use : block.usings)
+            if (const std::string* taken_by = block.scope->bring_in(use->name, use->alias))
+                fail(alias_conflict_message(*use, *taken_by), *use);
+
+        inherit_known_usings(*block.scope, block.usings);
+        m_scope = block.scope.get();
+    }
+
     void rewrite_block(BlockStatement* block)
     {
         if (!block)
             return;
 
+        const ModuleScope* outer_scope = m_scope;
+        open_block_usings(*block);
         m_locals.emplace_back();
 
         for (auto& statement : block->statements)
             rewrite_statement(statement.get());
 
         m_locals.pop_back();
+        m_scope = outer_scope;
     }
 
     void rewrite_variable_declaration(VariableDeclaration* declaration)
@@ -1643,27 +1692,7 @@ public:
         return std::string(m_last.value);
     }
 
-    void bring_into_scope(const UsingDeclaration& use, const Token& line)
-    {
-        if (use.opens_module())
-        {
-            auto& usings = m_module_scope->usings;
-            if (std::find(usings.begin(), usings.end(), use.name) == usings.end())
-                usings.push_back(use.name);
-
-            return;
-        }
-
-        auto [found, inserted] = m_module_scope->aliases.emplace(use.alias, use.name);
-        if (!inserted && found->second != use.name)
-            fail(
-                "'" + use.alias + "' already refers to module '" + found->second + "'; pick another name with 'using " +
-                use.name + " as name;'",
-                line
-            );
-    }
-
-    std::unique_ptr<UsingDeclaration> parse_using(const Token& line)
+    std::unique_ptr<UsingDeclaration> parse_using(void)
     {
         auto use = std::make_unique<UsingDeclaration>();
 
@@ -1672,9 +1701,33 @@ public:
         use->alias = parse_using_alias();
         expect(';', "Expected ';' after using declaration");
 
-        bring_into_scope(*use, line);
-
         return use;
+    }
+
+    void parse_module_using(ModuleAST& module, const Token& line, bool is_pub)
+    {
+        auto use = parse_using();
+        use->is_pub = is_pub;
+
+        if (const std::string* taken_by = m_module_scope->bring_in(use->name, use->alias))
+            fail(alias_conflict_message(*use, *taken_by), line);
+
+        module.usings.push_back(std::move(use));
+    }
+
+    bool at_using(void)
+    {
+        return at_word("using") && peek_is(TokenType_Identifier);
+    }
+
+    void parse_block_usings(BlockStatement& block)
+    {
+        while (at_using())
+        {
+            advance();
+            block.usings.push_back(parse_using());
+            m_paths.insert(block.usings.back()->name);
+        }
     }
 
     bool match_c_abi(void)
@@ -1809,10 +1862,7 @@ public:
             module.attribute_definitions.back()->is_pub = is_pub;
         }
         else if (match("using"))
-        {
-            module.usings.push_back(parse_using(start));
-            module.usings.back()->is_pub = is_pub;
-        }
+            parse_module_using(module, start, is_pub);
         else if (at_word("static_assert") && peek_is('('))
             module.static_asserts.push_back(parse_top_level_static_assert(start, is_pub));
         else if (match("require"))
@@ -2776,8 +2826,8 @@ public:
     {
         const Token start = m_current;
 
-        if (at_word("using") && peek_is(TokenType_Identifier))
-            fail("'using' goes at the top of the file", start);
+        if (at_using())
+            fail("'using' goes at the top of the file or of a '{ }' block, before other statements", start);
 
         if (at_word("static_assert") && peek_is('('))
         {
@@ -2815,6 +2865,7 @@ public:
 
         auto block = std::make_unique<BlockStatement>();
         mark(*block, block_line);
+        parse_block_usings(*block);
 
         while (!check('}') && m_current.type != TokenType_EOF)
         {

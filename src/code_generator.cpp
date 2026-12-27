@@ -4879,7 +4879,7 @@ private:
 
     void hoist_allocations(BlockStatement* block)
     {
-        ScopeGuard guard(*this, nullptr);
+        ScopeGuard guard(*this, block->scope.get());
 
         for (const auto& statement : block->statements)
         {
@@ -4962,7 +4962,7 @@ private:
 
     void generate_block(BlockStatement* block, const TypeInfo& return_type)
     {
-        ScopeGuard guard(*this, nullptr);
+        ScopeGuard guard(*this, block->scope.get());
 
         for (const auto& statement : block->statements)
         {

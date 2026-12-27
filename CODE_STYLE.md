@@ -27,8 +27,8 @@ Pull meaningful numbers into named constants, for example `MAX_PARSE_ATTEMPTS`, 
   {
       m_unit_name = &name;
       m_scope = module->scope.get();
-      check_usings(*module);
-      inherit_module_usings(*module);
+      check_usings(module->usings);
+      inherit_known_usings(*module->scope, module->usings);
       rewrite_module(*module);
   }
   ```

@@ -613,6 +613,13 @@ struct ProcedureScope
     std::vector<Declaration> locals;
 };
 
+struct BlockUsings
+{
+    size_t start_offset;
+    size_t end_offset;
+    UsingList usings;
+};
+
 struct TokenizedText
 {
     std::string text;
@@ -639,6 +646,7 @@ struct SourceFile
     std::string last_good_text;
     std::vector<Declaration> declarations;
     std::vector<ProcedureScope> procedures;
+    std::vector<BlockUsings> block_usings;
 
     std::string line(int line_number) const
     {
@@ -1704,6 +1712,62 @@ private:
         file.ast = std::move(ast);
 
         build_declarations(file);
+        find_block_usings(file);
+    }
+
+    static bool is_word(const SourceFile& file, int token, const char* word)
+    {
+        return token_type(file, token) == TokenType_Identifier && file.tokens[token].value == word;
+    }
+
+    static std::unique_ptr<UsingDeclaration> read_using(const SourceFile& file, int& cursor)
+    {
+        if (!is_word(file, cursor, "using") || token_type(file, cursor + 1) != TokenType_Identifier)
+            return nullptr;
+
+        auto use = std::make_unique<UsingDeclaration>();
+        use->name = file.tokens[++cursor].value;
+        cursor++;
+
+        while (token_type(file, cursor) == '.' && token_type(file, cursor + 1) == TokenType_Identifier)
+        {
+            use->name += '.';
+            use->name += file.tokens[cursor + 1].value;
+            cursor += 2;
+        }
+
+        if (is_word(file, cursor, "as") && token_type(file, cursor + 1) == TokenType_Identifier)
+        {
+            use->alias = file.tokens[cursor + 1].value;
+            cursor += 2;
+        }
+
+        if (token_type(file, cursor) == ';')
+            cursor++;
+
+        return use;
+    }
+
+    static void find_block_usings(SourceFile& file)
+    {
+        file.block_usings.clear();
+
+        for (int open = 0; open < (int)file.tokens.size(); open++)
+        {
+            if (file.tokens[open].type != '{' || !is_word(file, open + 1, "using"))
+                continue;
+
+            BlockUsings block = {
+                .start_offset = file.tokens[open].offset,
+                .end_offset = file.tokens[match_forward(file, open)].offset
+            };
+
+            int cursor = open + 1;
+            while (auto use = read_using(file, cursor))
+                block.usings.push_back(std::move(use));
+
+            file.block_usings.push_back(std::move(block));
+        }
     }
 
     static int find_identifier(
@@ -2332,28 +2396,29 @@ private:
         return file.ast && file.ast->scope ? *file.ast->scope : empty;
     }
 
+    const ModuleAST* find_module(const std::vector<SourceFile*>& files, const std::string& path)
+    {
+        for (SourceFile* file : files)
+        {
+            if (file->module != path)
+                continue;
+
+            ensure_indexed(*file);
+
+            return file->ast.get();
+        }
+
+        return nullptr;
+    }
+
     const ModuleScope& full_scope(const std::vector<SourceFile*>& files, SourceFile& file)
     {
         if (!file.ast || !file.ast->scope)
             return scope_of(file);
 
-        auto find_module = [&](const std::string& path) -> const ModuleAST*
-        {
-            for (SourceFile* other : files)
-            {
-                if (other->module != path)
-                    continue;
-
-                ensure_indexed(*other);
-
-                return other->ast.get();
-            }
-
-            return nullptr;
-        };
-
+        auto find = [&](const std::string& path) { return find_module(files, path); };
         auto ignore_conflict = [](const auto&...) {};
-        inherit_usings(*file.ast, find_module, ignore_conflict);
+        inherit_module_usings(*file.ast, find, ignore_conflict);
 
         return scope_of(file);
     }
@@ -2363,10 +2428,42 @@ private:
         Project* project = nullptr;
         SourceFile* file = nullptr;
         std::vector<SourceFile*> files;
+        const ModuleScope* file_scope = nullptr;
+        std::shared_ptr<ModuleScope> block_scope;
         const ModuleScope* scope = nullptr;
         int line = 0;
         size_t offset = 0;
     };
+
+    void enter_file(Context& context, SourceFile& file)
+    {
+        context.file = &file;
+        context.file_scope = &full_scope(context.files, file);
+        context.scope = context.file_scope;
+    }
+
+    void enter_blocks_at(Context& context, size_t offset)
+    {
+        context.scope = context.file_scope;
+
+        auto find = [&](const std::string& path) { return find_module(context.files, path); };
+        auto ignore_conflict = [](const auto&...) {};
+
+        for (const auto& block : context.file->block_usings)
+        {
+            if (offset <= block.start_offset || offset > block.end_offset)
+                continue;
+
+            auto scope = std::make_shared<ModuleScope>(*context.scope);
+
+            for (const auto& use : block.usings)
+                scope->bring_in(use->name, use->alias);
+
+            inherit_usings(*scope, block.usings, find, ignore_conflict);
+            context.block_scope = std::move(scope);
+            context.scope = context.block_scope.get();
+        }
+    }
 
     Context make_context(const Json& parameters)
     {
@@ -2374,12 +2471,13 @@ private:
         context.file = file_for(parameters["textDocument"]["uri"].as_string(), &context.project);
         context.files = all_files(context.project);
         ensure_indexed(*context.file);
-        context.scope = &full_scope(context.files, *context.file);
+        enter_file(context, *context.file);
 
         if (parameters.has("position"))
         {
             context.offset = position_to_offset(*context.file, parameters["position"]);
             context.line = parameters["position"]["line"].as_int() + 1;
+            enter_blocks_at(context, context.offset);
         }
 
         return context;
@@ -3324,8 +3422,7 @@ private:
                 continue;
 
             Context file_context = context;
-            file_context.file = file;
-            file_context.scope = &full_scope(context.files, *file);
+            enter_file(file_context, *file);
 
             int start_token = 0;
             int end_token = (int)file->tokens.size();
@@ -3338,8 +3435,12 @@ private:
             }
 
             for (int i = start_token; i < end_token; i++)
+            {
+                enter_blocks_at(file_context, file->tokens[i].offset);
+
                 if (refers_to(file_context, *file, i, target))
                     out.push_back({file, i});
+            }
         }
 
         return out;
@@ -3999,7 +4100,7 @@ private:
 
     Json inlay_hints(const Json& parameters)
     {
-        const Context context = make_context(parameters);
+        Context context = make_context(parameters);
         const SourceFile& file = *context.file;
         const Json& range = parameters["range"];
         const int from_line = range["start"]["line"].as_int() + 1;
@@ -4018,6 +4119,8 @@ private:
             const std::optional<CallSite> site = read_call_site(file, open);
             if (!site)
                 continue;
+
+            enter_blocks_at(context, file.tokens[open].offset);
 
             if (bracket == '{')
                 add_field_hints(request, *site);
