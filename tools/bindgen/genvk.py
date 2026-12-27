@@ -39,7 +39,7 @@ EXTERNAL = {
 }
 SIZES = {"void": (0, 1), "char": (1, 1), "f32": (4, 4), "f64": (8, 8), "i8": (1, 1), "u8": (1, 1),
          "i16": (2, 2), "u16": (2, 2), "i32": (4, 4), "u32": (4, 4), "i64": (8, 8), "u64": (8, 8), "usize": (8, 8)}
-RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "cast", "sizeof",
+RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "sizeof",
             "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern",
             "typename", "attrdef", "require", "const", "free", "any", "typeid"}
 
@@ -55,7 +55,7 @@ def ident(name):
 
 def lit(v):
     if isinstance(v, int) and v >= 2**63:
-        return f"((cast(u64) {v >> 32} << 32) | {v & 0xFFFFFFFF})"
+        return f"(((u64) {v >> 32} << 32) | {v & 0xFFFFFFFF})"
     return str(v)
 
 

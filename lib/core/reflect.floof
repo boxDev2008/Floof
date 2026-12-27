@@ -30,10 +30,10 @@ pub i64 enum_tag(any value)
         if base.kind is TypeKind.Integer(s) { signed = s; }
         match base.size
         {
-            1 { return signed ? cast(i64) *cast(i8*) p : cast(i64) *cast(i8*) p & 255; }
-            2 { return signed ? cast(i64) *cast(i16*) p : cast(i64) *cast(i16*) p & 65535; }
-            4 { return signed ? cast(i64) *cast(i32*) p : cast(i64) *cast(i32*) p & ((cast(i64) 1 << 32) - 1); }
-            else { return *cast(i64*) p; }
+            1 { return signed ? (i64) *(i8*) p : (i64) *(i8*) p & 255; }
+            2 { return signed ? (i64) *(i16*) p : (i64) *(i16*) p & 65535; }
+            4 { return signed ? (i64) *(i32*) p : (i64) *(i32*) p & (((i64) 1 << 32) - 1); }
+            else { return *(i64*) p; }
         }
     }
     return 0;

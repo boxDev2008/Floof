@@ -1085,4 +1085,4 @@ pub struct sqlite3_index_orderby { }
 
 pub typename sqlite3_destructor_type = void*;
 pub const void* SQLITE_STATIC = null;
-pub const void* SQLITE_TRANSIENT = cast(void*) -1;
+pub const void* SQLITE_TRANSIENT = (void*) -1;

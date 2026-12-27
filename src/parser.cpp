@@ -1847,6 +1847,8 @@ public:
 
     void parse_declaration(ModuleAST& module)
     {
+        m_type_parameters.clear();
+
         const Token start = m_current;
         const bool is_pub = match("pub");
         const bool is_extern = match("extern");
@@ -2498,12 +2500,11 @@ public:
         return sizeof_expression;
     }
 
-    std::unique_ptr<ExpressionNode> parse_cast(const Token& start)
+    std::unique_ptr<ExpressionNode> parse_cast(const Token& start, std::unique_ptr<TypeNode> target_type)
     {
         auto cast = std::make_unique<CastExpression>();
         mark(*cast, start);
-        cast->target_type = parse_type();
-        expect(')', "Expected ')' after cast type");
+        cast->target_type = std::move(target_type);
         cast->operand = parse_unary();
 
         return cast;
@@ -2558,9 +2559,6 @@ public:
         if (name == "sizeof" && match('('))
             return parse_sizeof(start);
 
-        if (name == "cast" && match('('))
-            return parse_cast(start);
-
         if (name == "new" && check(TokenType_Identifier))
             return parse_new(start);
 
@@ -2600,7 +2598,12 @@ public:
             return parse_char_literal(start);
 
         if (match('('))
+        {
+            if (auto target_type = try_parse_cast_type())
+                return parse_cast(start, std::move(target_type));
+
             return parse_parenthesized();
+        }
 
         if (match('{'))
             return parse_struct_initializer(start);
@@ -3298,7 +3301,7 @@ private:
     {
         static const std::unordered_set<std::string_view> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "static_assert",
-            "new", "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "struct",
+            "new", "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "struct",
             "enum", "pub", "extern", "typename", "attrdef", "require"
         };
 
@@ -3370,6 +3373,9 @@ private:
                 fail("Duplicate generic parameter '" + std::string(m_last.value) + "'", m_last);
 
             parameters.emplace_back(m_last.value);
+
+            if (!value_type)
+                m_type_parameters.insert(parameters.back());
 
             out_constraints.push_back(parse_generic_constraint(value_type != nullptr));
             out_value_types.push_back(std::move(value_type));
@@ -3502,9 +3508,24 @@ private:
             peek_is('(') || peek_is('-'));
     }
 
+    bool at_certain_cast(void)
+    {
+        const State start = save_state();
+
+        advance();
+        const auto type = try_parse_cast_type();
+        const bool is_cast = type && (cannot_be_value(*type) || !check('('));
+        restore_state(start);
+
+        return is_cast;
+    }
+
     bool can_follow_generic_arguments(void)
     {
-        return check('(') || check(')') || check(',') || check(';') || check('.') || (check('{') && !m_parsing_statement);
+        if (check('('))
+            return !at_certain_cast();
+
+        return check(')') || check(',') || check(';') || check('.') || (check('{') && !m_parsing_statement);
     }
 
     bool try_parse_generic_arguments(std::vector<std::unique_ptr<TypeNode>>& out)
@@ -3532,14 +3553,19 @@ private:
         return false;
     }
 
-    static bool is_certainly_type(const TypeNode& type)
+    static bool is_builtin_type(std::string_view name)
     {
         static const std::unordered_set<std::string_view> builtins = {
             "void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "ssize", "f32", "f64",
             "any", "typeid"
         };
 
-        return type.pointer_depth > 0 || type.is_const || !type.generic_arguments.empty() || builtins.count(type.name) > 0;
+        return builtins.count(name) > 0;
+    }
+
+    static bool is_certainly_type(const TypeNode& type)
+    {
+        return type.pointer_depth > 0 || type.is_const || !type.generic_arguments.empty() || is_builtin_type(type.name);
     }
 
     static bool can_only_be_type(const TypeNode& type)
@@ -3550,11 +3576,129 @@ private:
         return type.pointer_depth > 0 || type.is_const || !type.generic_arguments.empty();
     }
 
-    std::unique_ptr<TypeNode> try_parse_operand_type(void)
+    bool mentions_known_type(const TypeNode& type) const
+    {
+        if (!type.is_function_type)
+            return type.is_const || type.is_volatile || is_builtin_type(type.name) || m_type_parameters.count(type.name) > 0;
+
+        if (!type.return_type || mentions_known_type(*type.return_type))
+            return true;
+
+        return std::any_of(type.parameter_types.begin(), type.parameter_types.end(), [&](const auto& parameter)
+        {
+            return mentions_known_type(*parameter);
+        });
+    }
+
+    bool cannot_be_value(const TypeNode& type) const
+    {
+        const bool is_pointer = !type.is_function_type && type.pointer_depth > 0;
+
+        return is_pointer || mentions_known_type(type);
+    }
+
+    bool at_cast_operand(const TypeNode& type)
+    {
+        if (check(TokenType_Identifier))
+            return !at_word("is");
+
+        if (check('{'))
+            return !m_parsing_statement;
+
+        if (check(TokenType_Number) || check(TokenType_String) || check(TokenType_Char) || check('!') || check('~'))
+            return true;
+
+        if (check('('))
+            return cannot_be_value(type) || !type.is_function_type;
+
+        const bool at_prefix_operator = check('-') || check('&') || check('*') || check(TokenType_PlusPlus) ||
+            check(TokenType_MinusMinus);
+
+        return at_prefix_operator && cannot_be_value(type);
+    }
+
+    enum class TypeShape
+    {
+        Matches,
+        Differs,
+        Unknown
+    };
+
+    TypeShape skip_parameter_types(void)
+    {
+        if (match(')'))
+            return TypeShape::Matches;
+
+        do
+        {
+            const TypeShape shape = skip_type();
+            if (shape != TypeShape::Matches)
+                return shape;
+
+            match(TokenType_Identifier);
+        } while (match(','));
+
+        return match(')') ? TypeShape::Matches : TypeShape::Differs;
+    }
+
+    TypeShape skip_type(void)
+    {
+        parse_qualifiers();
+
+        do
+        {
+            if (!match(TokenType_Identifier))
+                return TypeShape::Differs;
+        } while (match('.'));
+
+        if (check('<'))
+            return TypeShape::Unknown;
+
+        while (match('*'))
+            parse_qualifiers();
+
+        while (match('('))
+        {
+            const TypeShape shape = skip_parameter_types();
+            if (shape != TypeShape::Matches)
+                return shape;
+        }
+
+        return check('[') ? TypeShape::Unknown : TypeShape::Matches;
+    }
+
+    bool may_hold_type(void)
+    {
+        const State start = save_state();
+
+        const TypeShape shape = skip_type();
+        const bool is_closed = check(')');
+        restore_state(start);
+
+        return shape == TypeShape::Unknown || (shape == TypeShape::Matches && is_closed);
+    }
+
+    std::unique_ptr<TypeNode> try_parse_cast_type(void)
+    {
+        if (!check(TokenType_Identifier) || is_reserved_word(m_current.value) || !may_hold_type())
+            return nullptr;
+
+        const State start = save_state();
+
+        auto type = try_parse_operand_type(false);
+        if (type && match(')') && at_cast_operand(*type))
+            return type;
+
+        restore_state(start);
+
+        return nullptr;
+    }
+
+    std::unique_ptr<TypeNode> try_parse_operand_type(bool allow_array_dimensions = true)
     {
         try
         {
-            auto type = parse_type();
+            auto type = parse_type(allow_array_dimensions);
 
             if (check(')'))
                 return type;
@@ -3753,6 +3897,7 @@ private:
     Token m_previous{TokenType_EOF, "", 0};
     std::string m_path;
     std::set<std::string> m_paths;
+    std::set<std::string> m_type_parameters;
     bool m_has_next = false;
     bool m_parsing_statement = false;
     bool m_in_generic_argument = false;

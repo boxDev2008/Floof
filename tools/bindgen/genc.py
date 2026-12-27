@@ -43,7 +43,7 @@ TARGETS = {
     "win32": {"triple": "x86_64-w64-windows-gnu", "feat": "WIN32", "long": "i32", "ulong": "u32", "wchar": "u16"},
 }
 
-RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "cast", "sizeof",
+RESERVED = {"return", "break", "continue", "if", "else", "while", "do", "for", "match", "new", "sizeof",
             "typeof", "true", "false", "null", "using", "struct", "enum", "pub", "extern",
             "typename", "attrdef", "require", "const", "free", "any", "typeid"}
 FLOOF_BUILTINS = {"void", "bool", "char", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "usize", "ssize",
@@ -788,7 +788,7 @@ if macros:
         elif k == 2:
             v = int(rest)
             if v >= 2**63:
-                consts.append(f"    pub const u64 {name} = ((cast(u64) {v >> 32} << 32) | {v & 0xFFFFFFFF});")
+                consts.append(f"    pub const u64 {name} = (((u64) {v >> 32} << 32) | {v & 0xFFFFFFFF});")
             else:
                 consts.append(f"    pub const {'u32' if v < 2**32 else 'u64'} {name} = {v};")
         elif k in (5, 6):

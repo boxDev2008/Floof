@@ -20,7 +20,7 @@ pub const f32 B2_TIME_TO_SLEEP = 0.5;
 pub const i32 B2_MAX_RESTITUTION_ITERATIONS = 63;
 pub const f32 B2_PI = 3.1415927410125732;
 pub const i32 B2_DEFAULT_CATEGORY_BITS = 1;
-pub const u64 B2_DEFAULT_MASK_BITS = ((cast(u64) 4294967295 << 32) | 4294967295);
+pub const u64 B2_DEFAULT_MASK_BITS = (((u64) 4294967295 << 32) | 4294967295);
 
 pub typename b2AllocCallbackFcn = void* (usize, i32);
 pub typename b2FreeCallbackFcn = void (void*, usize);

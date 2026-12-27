@@ -28,8 +28,8 @@ void update_ball(Ball* ball, f32 seconds)
 
     ball.position.x += ball.velocity.x * seconds;
     ball.position.y += ball.velocity.y * seconds;
-    ball.velocity.x = bounce(ball.position.x, ball.velocity.x, cast(f32) rl.GetScreenWidth());
-    ball.velocity.y = bounce(ball.position.y, ball.velocity.y, cast(f32) rl.GetScreenHeight());
+    ball.velocity.x = bounce(ball.position.x, ball.velocity.x, (f32) rl.GetScreenWidth());
+    ball.velocity.y = bounce(ball.position.y, ball.velocity.y, (f32) rl.GetScreenHeight());
 }
 
 void push_trail(rl.Vector2* trail, rl.Vector2 position)
@@ -42,7 +42,7 @@ void draw_trail(rl.Vector2* trail)
 {
     for i32 i = TRAIL_LENGTH - 1; i >= 0; i--
     {
-        f32 strength = 1.0 - cast(f32) i / cast(f32) TRAIL_LENGTH;
+        f32 strength = 1.0 - (f32) i / (f32) TRAIL_LENGTH;
         rl.DrawCircleV(trail[i], BALL_RADIUS * strength, rl.Fade(rl.VIOLET, strength));
     }
 }

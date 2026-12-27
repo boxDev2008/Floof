@@ -1839,8 +1839,31 @@ private:
         return comparison_predicates(operation) || operation == TokenType_AndAnd || operation == TokenType_OrOr;
     }
 
+    void reject_type_operand(BinaryExpression* binary, ExpressionNode* operand)
+    {
+        auto* id = dynamic_cast<Identifier*>(operand);
+        if (!id || is_value_name(id->name) || !is_type_name(id->name))
+            return;
+
+        const std::string symbol = operator_text(binary->operation);
+        throw make_error("Cannot apply '" + symbol + "' to the type '" + id->name + "'", *id)
+            .with_label("this is a type, not a value")
+            .with_help("to cast, put the operand in parentheses: '(" + id->name + ") (value)'");
+    }
+
+    void reject_type_arithmetic(BinaryExpression* binary)
+    {
+        if (is_logical_result(binary->operation))
+            return;
+
+        reject_type_operand(binary, binary->left.get());
+        reject_type_operand(binary, binary->right.get());
+    }
+
     TypedValue evaluate_constant_binary(BinaryExpression* binary, const TypeInfo* expected_type)
     {
+        reject_type_arithmetic(binary);
+
         TypedValue left = evaluate_constant_expression(binary->left.get());
         TypedValue right = evaluate_constant_expression(binary->right.get());
 
@@ -7617,6 +7640,8 @@ private:
 
     TypedValue evaluate_operands(BinaryExpression* binary)
     {
+        reject_type_arithmetic(binary);
+
         const int operation = binary->operation;
         TypedValue left = evaluate_r_value(binary->left.get());
         TypedValue right = evaluate_r_value(binary->right.get());

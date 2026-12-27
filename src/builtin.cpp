@@ -58,10 +58,10 @@ void write_float(f64 value, bool is_f32)
     while precision <= 17
     {
         snprintf(buf, 32, "%.*g", precision, value);
-        f64 parsed = strtod(buf, cast(char**) 0);
+        f64 parsed = strtod(buf, (char**) 0);
         if is_f32
         {
-            if cast(f32) parsed == cast(f32) value { break; }
+            if (f32) parsed == (f32) value { break; }
         }
         else
         {
@@ -76,7 +76,7 @@ void write_text(const char* text, usize len)
 {
     if len > 0
     {
-        printf("%.*s", cast(i32) len, text);
+        printf("%.*s", (i32) len, text);
     }
 }
 
@@ -85,10 +85,10 @@ i64 read_int(u8* p, usize size, bool signed)
     i64 v = 0;
     match size
     {
-        1 { v = cast(i64) *cast(i8*) p; if !signed { v = v & 255; } }
-        2 { v = cast(i64) *cast(i16*) p; if !signed { v = v & 65535; } }
-        4 { v = cast(i64) *cast(i32*) p; if !signed { v = v & ((cast(i64) 1 << 32) - 1); } }
-        else { v = *cast(i64*) p; }
+        1 { v = (i64) *(i8*) p; if !signed { v = v & 255; } }
+        2 { v = (i64) *(i16*) p; if !signed { v = v & 65535; } }
+        4 { v = (i64) *(i32*) p; if !signed { v = v & (((i64) 1 << 32) - 1); } }
+        else { v = *(i64*) p; }
     }
     return v;
 }
@@ -158,8 +158,8 @@ void write_reflected(any arg)
         }
         TypeKind.Enum(base, values, count, tag_offset) { write_enum(arg, info, base, values, count, tag_offset); }
         TypeKind.Array(elem, count) { write_items(arg.data, elem, count); }
-        TypeKind.Pack(elem) { write_items(*cast(u8**) arg.data, elem, *cast(usize*) (arg.data + 8)); }
-        TypeKind.Any { write_value(*cast(any*) arg.data, true); }
+        TypeKind.Pack(elem) { write_items(*(u8**) arg.data, elem, *(usize*) (arg.data + 8)); }
+        TypeKind.Any { write_value(*(any*) arg.data, true); }
         else { printf("{?}"); }
     }
 }
@@ -170,26 +170,26 @@ void write_value(any arg, bool nested = false)
     {
         bool
         {
-            if cast(bool) arg { printf("true"); }
+            if (bool) arg { printf("true"); }
             else { printf("false"); }
         }
         char
         {
-            if nested { printf("'%c'", cast(char) arg); }
-            else { putchar(cast(char) arg); }
+            if nested { printf("'%c'", (char) arg); }
+            else { putchar((char) arg); }
         }
-        i16 { printf("%d", cast(i16) arg); }
-        i32 { printf("%d", cast(i32) arg); }
-        i64 { printf("%lld", cast(i64) arg); }
-        u8 { printf("%u", cast(u8) arg); }
-        u16 { printf("%u", cast(u16) arg); }
-        u32 { printf("%u", cast(u32) arg); }
-        u64 { printf("%llu", cast(u64) arg); }
-        f32 { write_float(cast(f32) arg, true); }
-        f64 { write_float(cast(f64) arg, false); }
+        i16 { printf("%d", (i16) arg); }
+        i32 { printf("%d", (i32) arg); }
+        i64 { printf("%lld", (i64) arg); }
+        u8 { printf("%u", (u8) arg); }
+        u16 { printf("%u", (u16) arg); }
+        u32 { printf("%u", (u32) arg); }
+        u64 { printf("%llu", (u64) arg); }
+        f32 { write_float((f32) arg, true); }
+        f64 { write_float((f64) arg, false); }
         typeof(char*)
         {
-            char* text = cast(char*) arg;
+            char* text = (char*) arg;
             if text == null { printf("null"); }
             else if nested { printf("\"%s\"", text); }
             else { printf("%s", text); }
@@ -198,7 +198,7 @@ void write_value(any arg, bool nested = false)
         {
             if typeof(arg) >> 63 == 1
             {
-                void* p = cast(void*) arg;
+                void* p = (void*) arg;
                 if p == null { printf("null"); }
                 else { printf("%p", p); }
             }

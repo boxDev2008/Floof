@@ -394,7 +394,7 @@ inline std::string operation_to_string(const ExpressionNode* expression, int dep
 inline std::string type_expression_to_string(const ExpressionNode* expression, int depth)
 {
     if (auto* cast_expression = dynamic_cast<const CastExpression*>(expression))
-        return "cast(" + type_to_string(cast_expression->target_type.get()) + ") " +
+        return "(" + type_to_string(cast_expression->target_type.get()) + ") " +
             expression_to_string(cast_expression->operand.get(), depth);
 
     if (auto* sizeof_expression = dynamic_cast<const SizeofExpression*>(expression))
@@ -3211,7 +3211,7 @@ private:
     {
         static const std::vector<std::string> words = {
             "return", "break", "continue", "if", "else", "while", "do", "for", "match", "is", "new", "free",
-            "cast", "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "as", "struct", "enum", "pub",
+            "sizeof", "typeof", "typeinfo", "true", "false", "null", "using", "as", "struct", "enum", "pub",
             "extern", "typename", "attrdef", "require", "const", "volatile",
             "atomic_load", "atomic_store", "atomic_exchange", "atomic_compare_exchange", "atomic_add", "atomic_sub",
             "atomic_and", "atomic_or", "atomic_xor", "atomic_fence"

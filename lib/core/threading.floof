@@ -89,7 +89,7 @@ Start* make_start(void (void*) fn, void* arg)
 
 void run_start(void* p)
 {
-    Start* s = cast(Start*) p;
+    Start* s = (Start*) p;
     void (void*) fn = s.fn;
     void* arg = s.arg;
     free s;
@@ -99,7 +99,7 @@ void run_start(void* p)
 // Starts a thread running `fn(arg)` with a typed argument.
 pub Thread spawn<T>(void (T*) fn, T* arg)
 {
-    return spawn(cast(void (void*)) fn, cast(void*) arg);
+    return spawn((void (void*)) fn, (void*) arg);
 }
 
 pub bool try_lock(Mutex* m)
@@ -340,7 +340,7 @@ pub void pool_submit(Pool* p, void (void*) fn, void* arg)
 
 pub void pool_submit<T>(Pool* p, void (T*) fn, T* arg)
 {
-    pool_submit(p, cast(void (void*)) fn, cast(void*) arg);
+    pool_submit(p, (void (void*)) fn, (void*) arg);
 }
 
 // Blocks until every submitted task has finished.
@@ -372,25 +372,25 @@ void* thread_entry(void* p) @feat(LINUX)
 // Blocks while `*addr == expected`. May return spuriously.
 void wait_on(u32* addr, u32 expected) @feat(LINUX)
 {
-    syscall(SYS_futex, cast(void*) addr, cast(i64) FUTEX_WAIT_PRIVATE, cast(i64) expected, null, null, cast(i64) 0);
+    syscall(SYS_futex, (void*) addr, (i64) FUTEX_WAIT_PRIVATE, (i64) expected, null, null, (i64) 0);
 }
 
 // Like `wait_on`, giving up after `ms` milliseconds. Returns true if it timed out.
 bool wait_on(u32* addr, u32 expected, u64 ms) @feat(LINUX)
 {
-    timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
-    i64 r = syscall(SYS_futex, cast(void*) addr, cast(i64) FUTEX_WAIT_PRIVATE, cast(i64) expected, cast(void*) &t, null, cast(i64) 0);
+    timespec t = { tv_sec: (i64) (ms / 1000), tv_nsec: (i64) (ms % 1000) * 1000000 };
+    i64 r = syscall(SYS_futex, (void*) addr, (i64) FUTEX_WAIT_PRIVATE, (i64) expected, (void*) &t, null, (i64) 0);
     return r != 0 && *errno_address() == ETIMEDOUT;
 }
 
 void wake_one(u32* addr) @feat(LINUX)
 {
-    syscall(SYS_futex, cast(void*) addr, cast(i64) FUTEX_WAKE_PRIVATE, cast(i64) 1);
+    syscall(SYS_futex, (void*) addr, (i64) FUTEX_WAKE_PRIVATE, (i64) 1);
 }
 
 void wake_all(u32* addr) @feat(LINUX)
 {
-    syscall(SYS_futex, cast(void*) addr, cast(i64) FUTEX_WAKE_PRIVATE, cast(i64) 2147483647);
+    syscall(SYS_futex, (void*) addr, (i64) FUTEX_WAKE_PRIVATE, (i64) 2147483647);
 }
 
 // Starts a thread running `fn(arg)`.
@@ -398,37 +398,37 @@ pub Thread spawn(void (void*) fn, void* arg) @feat(LINUX)
 {
     Start* s = make_start(fn, arg);
     u64 id = 0;
-    if pthread_create(&id, null, thread_entry, cast(void*) s) != 0
+    if pthread_create(&id, null, thread_entry, (void*) s) != 0
     {
         free s;
         return Thread{null};
     }
-    return Thread{cast(void*) id};
+    return Thread{(void*) id};
 }
 
 // Waits for the thread to finish and releases it.
 pub bool join(Thread t) @feat(LINUX)
 {
     if t.handle == null { return false; }
-    return pthread_join(cast(u64) t.handle, null) == 0;
+    return pthread_join((u64) t.handle, null) == 0;
 }
 
 // Lets the thread run on its own; it is released when it finishes.
 pub void detach(Thread t) @feat(LINUX)
 {
-    if t.handle != null { pthread_detach(cast(u64) t.handle); }
+    if t.handle != null { pthread_detach((u64) t.handle); }
 }
 
 // The calling thread's OS id.
 pub u64 thread_id() @feat(LINUX)
 {
-    return cast(u64) syscall(SYS_gettid);
+    return (u64) syscall(SYS_gettid);
 }
 
 // Sleeps the calling thread for `ms` milliseconds.
 pub void sleep(u64 ms) @feat(LINUX)
 {
-    timespec t = { tv_sec: cast(i64) (ms / 1000), tv_nsec: cast(i64) (ms % 1000) * 1000000 };
+    timespec t = { tv_sec: (i64) (ms / 1000), tv_nsec: (i64) (ms % 1000) * 1000000 };
     while nanosleep(&t, &t) != 0 { }
 }
 
@@ -437,7 +437,7 @@ pub u64 ticks_ms() @feat(LINUX)
 {
     timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
-    return cast(u64) t.tv_sec * 1000 + cast(u64) t.tv_nsec / 1000000;
+    return (u64) t.tv_sec * 1000 + (u64) t.tv_nsec / 1000000;
 }
 
 // Gives the rest of the time slice to another thread.
@@ -450,7 +450,7 @@ pub void yield() @feat(LINUX)
 pub u32 cpu_count() @feat(LINUX)
 {
     i64 n = sysconf(_SC_NPROCESSORS_ONLN);
-    return n < 1 ? 1 : cast(u32) n;
+    return n < 1 ? 1 : (u32) n;
 }
 
 require "synchronization" @feat(WIN32);
@@ -464,31 +464,31 @@ u32 thread_entry(void* p) @feat(WIN32)
 void wait_on(u32* addr, u32 expected) @feat(WIN32)
 {
     u32 cmp = expected;
-    WaitOnAddress(cast(void*) addr, cast(void*) &cmp, 4, INFINITE);
+    WaitOnAddress((void*) addr, (void*) &cmp, 4, INFINITE);
 }
 
 bool wait_on(u32* addr, u32 expected, u64 ms) @feat(WIN32)
 {
     u32 cmp = expected;
-    u32 limit = ms >= cast(u64) INFINITE ? INFINITE - 1 : cast(u32) ms;
-    return WaitOnAddress(cast(void*) addr, cast(void*) &cmp, 4, limit) == 0 && GetLastError() == ERROR_TIMEOUT;
+    u32 limit = ms >= (u64) INFINITE ? INFINITE - 1 : (u32) ms;
+    return WaitOnAddress((void*) addr, (void*) &cmp, 4, limit) == 0 && GetLastError() == ERROR_TIMEOUT;
 }
 
 void wake_one(u32* addr) @feat(WIN32)
 {
-    WakeByAddressSingle(cast(void*) addr);
+    WakeByAddressSingle((void*) addr);
 }
 
 void wake_all(u32* addr) @feat(WIN32)
 {
-    WakeByAddressAll(cast(void*) addr);
+    WakeByAddressAll((void*) addr);
 }
 
 // Starts a thread running `fn(arg)`.
 pub Thread spawn(void (void*) fn, void* arg) @feat(WIN32)
 {
     Start* s = make_start(fn, arg);
-    void* handle = CreateThread(null, 0, thread_entry, cast(void*) s, 0, null);
+    void* handle = CreateThread(null, 0, thread_entry, (void*) s, 0, null);
     if handle == null { free s; }
     return Thread{handle};
 }
@@ -511,13 +511,13 @@ pub void detach(Thread t) @feat(WIN32)
 // The calling thread's OS id.
 pub u64 thread_id() @feat(WIN32)
 {
-    return cast(u64) GetCurrentThreadId();
+    return (u64) GetCurrentThreadId();
 }
 
 // Sleeps the calling thread for `ms` milliseconds.
 pub void sleep(u64 ms) @feat(WIN32)
 {
-    Sleep(cast(u32) ms);
+    Sleep((u32) ms);
 }
 
 // Milliseconds from a monotonic clock, for measuring elapsed time.

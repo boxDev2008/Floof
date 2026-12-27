@@ -5,7 +5,7 @@ endif
 syn keyword floofConditional if else match is
 syn keyword floofRepeat while for do
 syn keyword floofStatement return break continue
-syn keyword floofKeyword new free cast sizeof typeof typeinfo
+syn keyword floofKeyword new free sizeof typeof typeinfo
 syn keyword floofStructure struct enum
 syn keyword floofStorage pub extern const typename attrdef
 syn keyword floofInclude using as require

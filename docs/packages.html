@@ -498,7 +498,7 @@ const f64 F64_EPSILON = 2.2204460492503131e-16;</code></pre></div>
 
 struct Job { i32 index; i64 result; }
 
-void square(Job* job) { job.result = cast(i64) job.index * job.index; }
+void square(Job* job) { job.result = (i64) job.index * job.index; }
 
 i64 total = 0;
 Mutex total_lock;
@@ -622,11 +622,11 @@ void echo_one(Socket* listener)
 {
     Socket client = socket_accept(*listener);
     char[256] buf;
-    ssize n = socket_recv(client, cast(void*) &amp;buf[0], 256);
+    ssize n = socket_recv(client, (void*) &amp;buf[0], 256);
     while n &gt; 0
     {
-        socket_send_all(client, cast(const void*) &amp;buf[0], cast(usize) n);
-        n = socket_recv(client, cast(void*) &amp;buf[0], 256);
+        socket_send_all(client, (const void*) &amp;buf[0], (usize) n);
+        n = socket_recv(client, (void*) &amp;buf[0], 256);
     }
     socket_close(&amp;client);
 }
@@ -646,9 +646,9 @@ pub i32 main()
     socket_send_all(conn, "hello, network");
 
     char[64] reply;
-    ssize n = socket_recv(conn, cast(void*) &amp;reply[0], 63, 1000);
+    ssize n = socket_recv(conn, (void*) &amp;reply[0], 63, 1000);
     reply[n] = '\0';
-    println("echoed {} bytes: {}", n, cast(const char*) &amp;reply[0]);
+    println("echoed {} bytes: {}", n, (const char*) &amp;reply[0]);
 
     socket_close(&amp;conn);
     join(t);

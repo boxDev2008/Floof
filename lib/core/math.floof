@@ -1240,28 +1240,28 @@ u64 random_inc @thread_local = 0;
 u64 os_seed() @feat(LINUX)
 {
     u64 seed = 0;
-    getrandom(cast(void*) &seed, sizeof(u64), 0);
+    getrandom((void*) &seed, sizeof(u64), 0);
     return seed;
 }
 
 u64 os_seed() @feat(WIN32)
 {
     u64 seed = 0;
-    BCryptGenRandom(null, cast(u8*) &seed, sizeof(u64), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
+    BCryptGenRandom(null, (u8*) &seed, sizeof(u64), BCRYPT_USE_SYSTEM_PREFERRED_RNG);
     return seed;
 }
 
 u64 os_seed() @feat(DARWIN)
 {
     u64 seed = 0;
-    arc4random_buf(cast(void*) &seed, sizeof(u64));
+    arc4random_buf((void*) &seed, sizeof(u64));
     return seed;
 }
 
 u64 os_seed() @feat(BSD_FAMILY)
 {
     u64 seed = 0;
-    arc4random_buf(cast(void*) &seed, sizeof(u64));
+    arc4random_buf((void*) &seed, sizeof(u64));
     return seed;
 }
 
@@ -1280,20 +1280,20 @@ pub u32 random_u32()
     if random_inc == 0 { random_seed(os_seed()); }
     u64 old = random_state;
     random_state = old * 6364136223846793005 + random_inc;
-    u32 xorshifted = cast(u32) (((old >> 18) ^ old) >> 27);
-    u32 rot = cast(u32) (old >> 59);
+    u32 xorshifted = (u32) (((old >> 18) ^ old) >> 27);
+    u32 rot = (u32) (old >> 59);
     return (xorshifted >> rot) | (xorshifted << ((32 - rot) & 31));
 }
 
 pub u64 random_u64()
 {
-    return (cast(u64) random_u32() << 32) | cast(u64) random_u32();
+    return ((u64) random_u32() << 32) | (u64) random_u32();
 }
 
 // Uniform in [0, 1).
 pub f32 random_f32()
 {
-    return cast(f32) (random_u32() >> 8) * (1.0f / 16777216.0f);
+    return (f32) (random_u32() >> 8) * (1.0f / 16777216.0f);
 }
 
 // Uniform in [lo, hi).
@@ -1305,15 +1305,15 @@ pub f32 random_range(f32 lo, f32 hi)
 // Uniform in [lo, hi], both inclusive.
 pub i32 random_range(i32 lo, i32 hi)
 {
-    u32 span = cast(u32) hi - cast(u32) lo + 1;
-    if span == 0 { return cast(i32) random_u32(); }
+    u32 span = (u32) hi - (u32) lo + 1;
+    if span == 0 { return (i32) random_u32(); }
     u32 limit = (~span + 1) % span;
     u32 x = random_u32();
     while x < limit
     {
         x = random_u32();
     }
-    return cast(i32) (cast(u32) lo + x % span);
+    return (i32) ((u32) lo + x % span);
 }
 
 pub bool random_bool()
@@ -1349,7 +1349,7 @@ pub Vec2 random_in_circle(f32 radius)
 
 u32 noise_hash(i32 x, i32 y)
 {
-    u32 h = cast(u32) x * 374761393 + cast(u32) y * 668265263;
+    u32 h = (u32) x * 374761393 + (u32) y * 668265263;
     h = (h ^ (h >> 13)) * 1274126177;
     return h ^ (h >> 16);
 }
@@ -1372,8 +1372,8 @@ pub f32 perlin(f32 x, f32 y)
 {
     f32 fx = floorf(x);
     f32 fy = floorf(y);
-    i32 ix = cast(i32) fx;
-    i32 iy = cast(i32) fy;
+    i32 ix = (i32) fx;
+    i32 iy = (i32) fy;
     f32 dx = x - fx;
     f32 dy = y - fy;
     f32 u = dx * dx * dx * (dx * (dx * 6.0f - 15.0f) + 10.0f);

@@ -1,7 +1,7 @@
 (() => {
   const CONTROL = new Set(["if", "else", "while", "for", "match", "is", "break", "continue", "return", "do"]);
   const KEYWORDS = new Set(["using", "as", "require", "pub", "struct", "enum", "const", "volatile", "extern", "typename", "new", "free", "attrdef"]);
-  const BUILTINS = new Set(["cast", "sizeof", "typeof", "static_assert"]);
+  const BUILTINS = new Set(["sizeof", "typeof", "static_assert"]);
   const LITERALS = new Set(["true", "false", "null"]);
   const PRIMITIVES = new Set(["void", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f32", "f64", "bool", "char", "usize", "ssize", "any", "typeid"]);
   const CONSTRAINTS = new Set(["integer", "signed", "unsigned", "float", "numeric", "pointer"]);

@@ -63,9 +63,9 @@ void spawn(List&lt;Ball&gt;* balls, rl.Vector2 at)
 {
     Ball ball = {
         pos: at,
-        vel: { cast(f32) rl.GetRandomValue(-300, 300), cast(f32) rl.GetRandomValue(-500, -200) },
-        radius: cast(f32) rl.GetRandomValue(8, 24),
-        color: rl.ColorFromHSV(cast(f32) rl.GetRandomValue(0, 360), 0.7, 0.95)
+        vel: { (f32) rl.GetRandomValue(-300, 300), (f32) rl.GetRandomValue(-500, -200) },
+        radius: (f32) rl.GetRandomValue(8, 24),
+        color: rl.ColorFromHSV((f32) rl.GetRandomValue(0, 360), 0.7, 0.95)
     };
     list_push(balls, ball);
 }
@@ -76,13 +76,13 @@ void update(Ball* b, f32 dt)
     b.pos.x += b.vel.x * dt;
     b.pos.y += b.vel.y * dt;
 
-    f32 floor = cast(f32) rl.GetScreenHeight() - b.radius;
+    f32 floor = (f32) rl.GetScreenHeight() - b.radius;
     if b.pos.y &gt; floor
     {
         b.pos.y = floor;
         b.vel.y = -b.vel.y * 0.8;
     }
-    if b.pos.x &lt; b.radius || b.pos.x &gt; cast(f32) rl.GetScreenWidth() - b.radius
+    if b.pos.x &lt; b.radius || b.pos.x &gt; (f32) rl.GetScreenWidth() - b.radius
     {
         b.vel.x = -b.vel.x;
     }
@@ -337,9 +337,9 @@ void describe(any value)
 {
     match typeof(value)
     {
-        i32  { println("an i32: {}", cast(i32) value); }
-        f32  { println("an f32: {}", cast(f32) value); }
-        bool { println("a bool: {}", cast(bool) value); }
+        i32  { println("an i32: {}", (i32) value); }
+        f32  { println("an f32: {}", (f32) value); }
+        bool { println("a bool: {}", (bool) value); }
         else { println("something else"); }
     }
 }

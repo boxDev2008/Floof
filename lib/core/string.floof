@@ -16,7 +16,7 @@ pub bool string_has_suffix(const char* s, const char* suffix)
 {
     usize n = strlen(s);
     usize m = strlen(suffix);
-    return n >= m && memcmp(cast(const void*) (s + (n - m)), cast(const void*) suffix, m) == 0;
+    return n >= m && memcmp((const void*) (s + (n - m)), (const void*) suffix, m) == 0;
 }
 
 // Byte offset of the first occurrence of `substr`, or -1.
@@ -24,7 +24,7 @@ pub ssize string_index(const char* s, const char* substr)
 {
     char* found = strstr(s, substr);
     if found == null { return -1; }
-    return cast(ssize) (found - s);
+    return (ssize) (found - s);
 }
 
 pub bool string_contains(const char* s, const char* substr)
@@ -94,7 +94,7 @@ pub void string_clear(DynamicString* s)
 pub void string_grow(DynamicString* s, usize cap)
 {
     if s.fixed || cap <= s.cap { return; }
-    s.data = cast(char*) realloc(cast(void*) s.data, cap);
+    s.data = (char*) realloc((void*) s.data, cap);
     s.cap = cap;
 }
 
@@ -109,7 +109,7 @@ usize reserve(DynamicString* s, usize extra)
     }
     usize need = s.len + extra;
     if need <= s.cap { return extra; }
-    usize cap = s.cap == 0 ? cast(usize) 16 : s.cap * 2;
+    usize cap = s.cap == 0 ? (usize) 16 : s.cap * 2;
     while cap < need { cap *= 2; }
     string_grow(s, cap);
     return extra;
@@ -146,11 +146,11 @@ pub void string_write_bytes(DynamicString* s, const char* bytes, usize n)
     usize fit = reserve(s, n);
     if fit < n
     {
-        while fit > 0 && (cast(u8) bytes[fit] & 0xC0) == 0x80 { fit--; }
+        while fit > 0 && ((u8) bytes[fit] & 0xC0) == 0x80 { fit--; }
         s.overflow += n - fit;
     }
     if fit == 0 { return; }
-    memcpy(cast(void*) (s.data + s.len), cast(const void*) bytes, fit);
+    memcpy((void*) (s.data + s.len), (const void*) bytes, fit);
     s.len += fit;
 }
 
@@ -174,11 +174,11 @@ pub void string_write_uint(DynamicString* s, u64 v)
     while true
     {
         i--;
-        digits[i] = cast(char) (cast(u64) '0' + v % 10);
+        digits[i] = (char) ((u64) '0' + v % 10);
         v = v / 10;
         if v == 0 { break; }
     }
-    string_write_bytes(s, cast(const char*) digits + i, 20 - i);
+    string_write_bytes(s, (const char*) digits + i, 20 - i);
 }
 
 pub void string_write_int(DynamicString* s, i64 v)
@@ -186,10 +186,10 @@ pub void string_write_int(DynamicString* s, i64 v)
     if v < 0
     {
         string_write_byte(s, '-');
-        string_write_uint(s, cast(u64) (-(v + 1)) + 1);
+        string_write_uint(s, (u64) (-(v + 1)) + 1);
         return;
     }
-    string_write_uint(s, cast(u64) v);
+    string_write_uint(s, (u64) v);
 }
 
 // Digits before the decimal point, at least 1 and at most `limit`.
@@ -215,19 +215,19 @@ pub void string_write_float(DynamicString* s, f64 v)
         n = snprintf(buf, 32, "%.*g", precision, v);
         if strtod(buf, null) == v { break; }
     }
-    string_write_bytes(s, cast(const char*) buf, cast(usize) n);
+    string_write_bytes(s, (const char*) buf, (usize) n);
 }
 
 void write_f32(DynamicString* s, f32 v)
 {
     char[32] buf;
     i32 n = 0;
-    for i32 precision = integer_digits(cast(f64) v, 9); precision <= 9; precision++
+    for i32 precision = integer_digits((f64) v, 9); precision <= 9; precision++
     {
-        n = snprintf(buf, 32, "%.*g", precision, cast(f64) v);
-        if cast(f32) strtod(buf, null) == v { break; }
+        n = snprintf(buf, 32, "%.*g", precision, (f64) v);
+        if (f32) strtod(buf, null) == v { break; }
     }
-    string_write_bytes(s, cast(const char*) buf, cast(usize) n);
+    string_write_bytes(s, (const char*) buf, (usize) n);
 }
 
 void write_any(DynamicString* s, any arg)
@@ -236,28 +236,28 @@ void write_any(DynamicString* s, any arg)
     {
         bool
         {
-            if cast(bool) arg { string_write_bytes(s, "true", 4); }
+            if (bool) arg { string_write_bytes(s, "true", 4); }
             else { string_write_bytes(s, "false", 5); }
         }
-        char { string_write_byte(s, cast(char) arg); }
-        i8 { string_write_int(s, cast(i64) cast(i8) arg); }
-        i16 { string_write_int(s, cast(i64) cast(i16) arg); }
-        i32 { string_write_int(s, cast(i64) cast(i32) arg); }
-        i64 { string_write_int(s, cast(i64) arg); }
-        u8 { string_write_uint(s, cast(u64) cast(u8) arg); }
-        u16 { string_write_uint(s, cast(u64) cast(u16) arg); }
-        u32 { string_write_uint(s, cast(u64) cast(u32) arg); }
-        u64 { string_write_uint(s, cast(u64) arg); }
-        f32 { write_f32(s, cast(f32) arg); }
-        f64 { string_write_float(s, cast(f64) arg); }
-        typeof(char*) { string_append(s, cast(char*) arg); }
+        char { string_write_byte(s, (char) arg); }
+        i8 { string_write_int(s, (i64) (i8) arg); }
+        i16 { string_write_int(s, (i64) (i16) arg); }
+        i32 { string_write_int(s, (i64) (i32) arg); }
+        i64 { string_write_int(s, (i64) arg); }
+        u8 { string_write_uint(s, (u64) (u8) arg); }
+        u16 { string_write_uint(s, (u64) (u16) arg); }
+        u32 { string_write_uint(s, (u64) (u32) arg); }
+        u64 { string_write_uint(s, (u64) arg); }
+        f32 { write_f32(s, (f32) arg); }
+        f64 { string_write_float(s, (f64) arg); }
+        typeof(char*) { string_append(s, (char*) arg); }
         else
         {
             if typeof(arg) >> 63 == 1
             {
                 char[24] buf;
-                i32 n = snprintf(buf, 24, "%p", cast(void*) arg);
-                string_write_bytes(s, cast(const char*) buf, cast(usize) n);
+                i32 n = snprintf(buf, 24, "%p", (void*) arg);
+                string_write_bytes(s, (const char*) buf, (usize) n);
             }
             else { string_write_bytes(s, "{?}", 3); }
         }

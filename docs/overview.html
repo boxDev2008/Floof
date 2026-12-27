@@ -81,7 +81,7 @@ tailwind.config = {
 <p><code>println</code> replaces each <code>{}</code> with the next argument, whatever its type. <code>print</code> does the same without the newline. To print a literal brace, write <code>{{</code> or <code>}}</code>.</p>
 <p>The types you'll use most:</p>
 <div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">bool   char   i8  i16  i32  i64   u8  u16  u32  u64   usize  ssize   f32  f64</code></pre></div>
-<p>Text is <code>const char*</code>, a C string. It is read-only: passing or assigning it where a <code>char*</code> is expected is a compile error. Copy it into a buffer first (<code>string_copy</code>), or write <code>cast(char*)</code> if you know the memory is writable. Strings and characters understand the escapes <code>\n \t \r \0 \a \b \f \v \e \\ \' \"</code>, <code>\xHH</code> for a byte, and <code>\u{1F43E}</code> for a Unicode character (stored as UTF-8). Numbers can be written in hex (<code>0xFF</code>), binary (<code>0b1010</code>) or octal (<code>0o17</code>), with <code>_</code> between digits to group them (<code>1_000_000</code>). Hex floats such as <code>0x1.8p3</code> work like in C. Strings written next to each other are joined into one, so <code>"ab" "cd"</code> is <code>"abcd"</code>, which helps split long text over several lines.</p>
+<p>Text is <code>const char*</code>, a C string. It is read-only: passing or assigning it where a <code>char*</code> is expected is a compile error. Copy it into a buffer first (<code>string_copy</code>), or write <code>(char*)</code> if you know the memory is writable. Strings and characters understand the escapes <code>\n \t \r \0 \a \b \f \v \e \\ \' \"</code>, <code>\xHH</code> for a byte, and <code>\u{1F43E}</code> for a Unicode character (stored as UTF-8). Numbers can be written in hex (<code>0xFF</code>), binary (<code>0b1010</code>) or octal (<code>0o17</code>), with <code>_</code> between digits to group them (<code>1_000_000</code>). Hex floats such as <code>0x1.8p3</code> work like in C. Strings written next to each other are joined into one, so <code>"ab" "cd"</code> is <code>"abcd"</code>, which helps split long text over several lines.</p>
 <h2 id="3-loops-and-conditions"><span class="num">3.</span><span>Loops and conditions</span> <a class="anchor" href="#3-loops-and-conditions">#</a></h2>
 <p><code>if</code>, <code>while</code> and <code>for</code> take no parentheses around the condition, but the body always needs <code>{ }</code>.</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">pub i32 main()
@@ -427,9 +427,10 @@ pub i32 main()
 }</code></pre></div>
 <div class="code-output"><div class="out-head">output</div><pre>50 40 30 20 10
 7 squared is 49</pre></div>
-<ul><li><code>new T</code> gives you one zeroed <code>T</code>, with the struct's field defaults applied.</li><li><code>new T[n]</code> gives you <code>n</code> of them.</li><li><code>free ptr;</code> releases memory from <code>new</code>, from <code>malloc</code>, or from any standard library function that says "Release with <code>free</code>".</li><li><code>&amp;x</code> takes an address and <code>*p</code> dereferences, just like C.</li><li><code>p + n</code> moves <code>n</code> elements forward, and <code>q - p</code> counts the elements between two pointers.</li><li><code>const T* p</code> can read the data but not change it, so <code>*p = x</code>, <code>p[i] = x</code> and <code>p.field = x</code> are errors. <code>T* const p</code> is the other way around: the pointer can't change, the data can. A <code>const T*</code> can't be passed or assigned as a <code>T*</code> without a <code>cast</code>. As in C, a conversion may only add <code>const</code> right under the outer pointer: <code>char**</code> becomes <code>char* const*</code> but not <code>const char**</code>.</li></ul>
+<ul><li><code>new T</code> gives you one zeroed <code>T</code>, with the struct's field defaults applied.</li><li><code>new T[n]</code> gives you <code>n</code> of them.</li><li><code>free ptr;</code> releases memory from <code>new</code>, from <code>malloc</code>, or from any standard library function that says "Release with <code>free</code>".</li><li><code>&amp;x</code> takes an address and <code>*p</code> dereferences, just like C.</li><li><code>p + n</code> moves <code>n</code> elements forward, and <code>q - p</code> counts the elements between two pointers.</li><li><code>const T* p</code> can read the data but not change it, so <code>*p = x</code>, <code>p[i] = x</code> and <code>p.field = x</code> are errors. <code>T* const p</code> is the other way around: the pointer can't change, the data can. A <code>const T*</code> can't be passed or assigned as a <code>T*</code> without a cast. As in C, a conversion may only add <code>const</code> right under the outer pointer: <code>char**</code> becomes <code>char* const*</code> but not <code>const char**</code>.</li></ul>
+<p>A cast is written like in C: <code>(f32) count</code>, <code>(u8*) data</code>. It applies to the value right after it, so <code>(i32) a * b</code> casts only <code>a</code>. When you cast to a type you named yourself and the value starts with <code>-</code>, <code>*</code> or <code>&amp;</code>, put the value in parentheses, as in <code>(Id) (-1)</code>, because <code>(Id) -1</code> reads as a subtraction. Built-in types, pointer types and generic parameters don't need them.</p>
 <p><code>volatile</code> works like in C. Every read and write through a volatile value really happens, in program order, and the optimizer never merges or removes them. Use it for memory-mapped hardware registers and for flags that a signal handler changes. Put it before the type when the thing a pointer points to is volatile (<code>volatile u32* reg</code>), or after a <code>*</code> when the pointer itself is (<code>u32* volatile p</code>). Struct fields can be volatile too. Here the loop reads the register again on every pass:</p>
-<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">volatile u32* status = cast(volatile u32*) 0x40021000;
+<div class="code-block"><div class="code-head"><span class="label">floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">volatile u32* status = (volatile u32*) 0x40021000;
 *status = 1;
 while (*status &amp; 2) == 0 { }</code></pre></div>
 <p><code>volatile</code> is not a lock. For data shared between threads, use the atomics or a <code>Mutex</code> from <code>threading</code>.</p>
@@ -551,9 +552,9 @@ void describe(any value)
 {
     match typeof(value)
     {
-        i32  { println("an i32: {}", cast(i32) value); }
-        f32  { println("an f32: {}", cast(f32) value); }
-        bool { println("a bool: {}", cast(bool) value); }
+        i32  { println("an i32: {}", (i32) value); }
+        f32  { println("an f32: {}", (f32) value); }
+        bool { println("a bool: {}", (bool) value); }
         else { println("something else"); }
     }
 }
@@ -577,7 +578,7 @@ an i32: 42
 an f32: 1.5
 a bool: true
 something else</pre></div>
-<ul><li><code>..i32 numbers</code> takes any number of <code>i32</code>s. Inside the function, <code>numbers.len</code> is the count and <code>numbers[i]</code> is each value.</li><li><code>..any args</code> accepts values of any type. This is how <code>println</code> itself works.</li><li><code>..args</code> passes them all on to another function, as <code>log</code> does with <code>println</code>.</li><li>An <code>any</code> remembers its type: <code>typeof(value)</code> tells you which one, and <code>cast(T) value</code> gets the value back.</li></ul>
+<ul><li><code>..i32 numbers</code> takes any number of <code>i32</code>s. Inside the function, <code>numbers.len</code> is the count and <code>numbers[i]</code> is each value.</li><li><code>..any args</code> accepts values of any type. This is how <code>println</code> itself works.</li><li><code>..args</code> passes them all on to another function, as <code>log</code> does with <code>println</code>.</li><li>An <code>any</code> remembers its type: <code>typeof(value)</code> tells you which one, and <code>(T) value</code> gets the value back.</li></ul>
 <h3 id="looking-inside-types">Looking inside types <a class="anchor" href="#looking-inside-types">#</a></h3>
 <p><code>typeinfo(T)</code> describes a type while the program runs: its name, size and what it is made of. It takes a type, a <code>typeid</code> or an <code>any</code>. For the type of any other value, write <code>typeinfo(typeof(x))</code>. This is also how <code>println</code> prints structs and enums.</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using core.reflect as reflect;
@@ -616,7 +617,7 @@ Shape.Circle(2) Shape.Empty
 char* name = Hero
 i32 health = 100
 Player is 16 bytes</pre></div>
-<ul><li><code>typeinfo</code> gives a <code>TypeInfo*</code> with <code>id</code>, <code>name</code>, <code>size</code>, <code>align</code> and <code>kind</code>. <code>kind</code> is an enum that holds data, so <code>match</code> or <code>is</code> takes it apart: <code>Void</code>, <code>Bool</code>, <code>Integer(signed)</code>, <code>Float</code>, <code>Pointer(elem)</code>, <code>Array(elem, count)</code>, <code>Pack(elem)</code>, <code>Struct(fields, count, packed)</code>, <code>Enum(base, values, count, tag_offset)</code>, <code>Function(ret, params, count)</code> and <code>Any</code>.</li><li>A <code>StructField</code> has a <code>name</code>, a <code>type</code> and its byte <code>offset</code>. An <code>EnumValue</code> has a <code>name</code>, its <code>tag</code> number, and <code>fields</code> and <code>count</code> for the data it holds. Their offsets count from the start of the enum.</li><li>The <code>core.reflect</code> module has helpers: <code>field_value</code> gives a field of a value as an <code>any</code>, <code>find_field</code> looks a field up by name, and <code>enum_tag</code> and <code>enum_value</code> tell you which value an enum holds.</li><li>Enums have their own <code>typeid</code>, so <code>typeof(Color.Red)</code> is <code>Color</code>, not <code>i32</code>, and they print by name. Write <code>cast(i32) color</code> to get the number.</li></ul>
+<ul><li><code>typeinfo</code> gives a <code>TypeInfo*</code> with <code>id</code>, <code>name</code>, <code>size</code>, <code>align</code> and <code>kind</code>. <code>kind</code> is an enum that holds data, so <code>match</code> or <code>is</code> takes it apart: <code>Void</code>, <code>Bool</code>, <code>Integer(signed)</code>, <code>Float</code>, <code>Pointer(elem)</code>, <code>Array(elem, count)</code>, <code>Pack(elem)</code>, <code>Struct(fields, count, packed)</code>, <code>Enum(base, values, count, tag_offset)</code>, <code>Function(ret, params, count)</code> and <code>Any</code>.</li><li>A <code>StructField</code> has a <code>name</code>, a <code>type</code> and its byte <code>offset</code>. An <code>EnumValue</code> has a <code>name</code>, its <code>tag</code> number, and <code>fields</code> and <code>count</code> for the data it holds. Their offsets count from the start of the enum.</li><li>The <code>core.reflect</code> module has helpers: <code>field_value</code> gives a field of a value as an <code>any</code>, <code>find_field</code> looks a field up by name, and <code>enum_tag</code> and <code>enum_value</code> tell you which value an enum holds.</li><li>Enums have their own <code>typeid</code>, so <code>typeof(Color.Red)</code> is <code>Color</code>, not <code>i32</code>, and they print by name. Write <code>(i32) color</code> to get the number.</li></ul>
 <h2 id="10-lists-maps-and-strings"><span class="num">10.</span><span>Lists, maps and strings</span> <a class="anchor" href="#10-lists-maps-and-strings">#</a></h2>
 <p>The <code>core</code> library has the basics you'll want in every program.</p>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">using core.containers;
@@ -750,7 +751,7 @@ Header* first = &amp;headers[0];
 
 pub i32 main()
 {
-    i32 (const char*) c_puts = cast(i32 (const char*)) dlsym(null, "puts");
+    i32 (const char*) c_puts = (i32 (const char*)) dlsym(null, "puts");
     c_puts("called through dlsym");
     println("{} headers, {} bytes", sizeof(headers) / sizeof(headers[0]), sizeof(headers));
     return 0;
@@ -774,9 +775,9 @@ void spawn(List&lt;Ball&gt;* balls, rl.Vector2 at)
 {
     Ball ball = {
         pos: at,
-        vel: { cast(f32) rl.GetRandomValue(-300, 300), cast(f32) rl.GetRandomValue(-500, -200) },
-        radius: cast(f32) rl.GetRandomValue(8, 24),
-        color: rl.ColorFromHSV(cast(f32) rl.GetRandomValue(0, 360), 0.7, 0.95)
+        vel: { (f32) rl.GetRandomValue(-300, 300), (f32) rl.GetRandomValue(-500, -200) },
+        radius: (f32) rl.GetRandomValue(8, 24),
+        color: rl.ColorFromHSV((f32) rl.GetRandomValue(0, 360), 0.7, 0.95)
     };
     list_push(balls, ball);
 }
@@ -787,13 +788,13 @@ void update(Ball* b, f32 dt)
     b.pos.x += b.vel.x * dt;
     b.pos.y += b.vel.y * dt;
 
-    f32 floor = cast(f32) rl.GetScreenHeight() - b.radius;
+    f32 floor = (f32) rl.GetScreenHeight() - b.radius;
     if b.pos.y &gt; floor
     {
         b.pos.y = floor;
         b.vel.y = -b.vel.y * 0.8;
     }
-    if b.pos.x &lt; b.radius || b.pos.x &gt; cast(f32) rl.GetScreenWidth() - b.radius
+    if b.pos.x &lt; b.radius || b.pos.x &gt; (f32) rl.GetScreenWidth() - b.radius
     {
         b.vel.x = -b.vel.x;
     }
@@ -902,10 +903,10 @@ enum Dir { Up, Down }               Dir d = Dir.Up;
 enum Msg { Quit, Move(i32 x, i32 y) }   Msg m = Msg.Move(1, 2);
 
 // expressions
-cast(f32) count      sizeof(Vec2)      sizeof(x)      typeof(x) == i32      a &gt; b ? a : b
+(f32) count      sizeof(Vec2)      sizeof(x)      typeof(x) == i32      a &gt; b ? a : b
 0b1010_0101          0o17              0x1.8p3        "joined " "string"
-static_assert(sizeof(Vec2) == 8, "Vec2 layout");      i32 (i32) fn = cast(i32 (i32)) raw_ptr;
-volatile u32* reg = cast(volatile u32*) 0x40021000;    u32* volatile p = &amp;x;
+static_assert(sizeof(Vec2) == 8, "Vec2 layout");      i32 (i32) fn = (i32 (i32)) raw_ptr;
+volatile u32* reg = (volatile u32*) 0x40021000;    u32* volatile p = &amp;x;
 typeinfo(Vec2).size  typeinfo(typeof(x)).name                 typeinfo(boxed).kind
 flags |= BIT;        mask &amp;= 0xFF;     x &lt;&lt;= 2;              "tab\t\x41\u{e9}"
 atomic_add(&amp;hits, 1)              atomic_compare_exchange(&amp;state, 0, 1)
