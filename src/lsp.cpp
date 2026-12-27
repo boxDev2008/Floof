@@ -1715,7 +1715,7 @@ private:
         find_block_usings(file);
     }
 
-    static bool is_word(const SourceFile& file, int token, const char* word)
+    static bool is_word(const SourceFile& file, int token, std::string_view word)
     {
         return token_type(file, token) == TokenType_Identifier && file.tokens[token].value == word;
     }
@@ -3398,10 +3398,6 @@ private:
 
     bool refers_to(const Context& context, SourceFile& file, int token_index, const Declaration& target)
     {
-        const Token& token = file.tokens[token_index];
-        if (token.type != TokenType_Identifier || token.value != target.name)
-            return false;
-
         const auto declarations = resolve_token(context, file, token_index);
 
         return std::any_of(declarations.begin(), declarations.end(),
@@ -3436,6 +3432,9 @@ private:
 
             for (int i = start_token; i < end_token; i++)
             {
+                if (!is_word(*file, i, target.name))
+                    continue;
+
                 enter_blocks_at(file_context, file->tokens[i].offset);
 
                 if (refers_to(file_context, *file, i, target))

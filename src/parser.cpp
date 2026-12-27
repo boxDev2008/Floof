@@ -2826,6 +2826,9 @@ public:
     {
         const Token start = m_current;
 
+        if (at_word("pub") && peek_next().value == "using")
+            fail_here("'using' inside a block cannot be 'pub'", "remove 'pub', or move the line to the top of the file");
+
         if (at_using())
             fail("'using' goes at the top of the file or of a '{ }' block, before other statements", start);
 
