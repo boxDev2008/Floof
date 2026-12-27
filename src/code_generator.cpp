@@ -4744,7 +4744,9 @@ private:
         TypeInfo base_type = resolve_simple_type(node);
         Type* array_type = ArrayType::get(base_type.llvm_type, inferred_size);
 
-        return TypeInfo(array_type, base_type.is_unsigned, false, base_type.pointee_type, nullptr, base_type.pointer_const);
+        return TypeInfo(
+            array_type, base_type.is_unsigned, false, base_type.pointee_type, base_type.function_info, base_type.pointer_const
+        );
     }
 
     TypeInfo infer_expression_type(ExpressionNode* expression, bool storage = false)
@@ -7905,7 +7907,9 @@ private:
             return base_type;
 
         Type* type = wrap_in_arrays(base_type.llvm_type, node);
-        TypeInfo array(type, base_type.is_unsigned, false, base_type.pointee_type, nullptr, base_type.pointer_const);
+        TypeInfo array(
+            type, base_type.is_unsigned, false, base_type.pointee_type, base_type.function_info, base_type.pointer_const
+        );
         array.base_const = base_type.base_const;
 
         return array;
