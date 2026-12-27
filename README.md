@@ -123,7 +123,7 @@ The [**documentation**](https://boxdev2008.github.io/Floof/docs.html) on the web
 
 ## Editor support
 
-[`extensions/floof-vscode`](extensions/floof-vscode) is a VS Code extension that adds:
+Install [Floof Language](https://marketplace.visualstudio.com/items?itemName=boxDev2008.floof-vscode) from the VS Code Marketplace, or run `code --install-extension boxDev2008.floof-vscode`. The source is in [`extensions/floof-vscode`](extensions/floof-vscode). It adds:
 
 - syntax highlighting
 - a file icon for `.floof` files

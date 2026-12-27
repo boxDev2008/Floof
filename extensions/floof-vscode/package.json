@@ -3,36 +3,60 @@
   "displayName": "Floof Language",
   "description": "Syntax highlighting and language server support for the Floof language",
   "version": "0.1.0",
-  "license": "Apache-2.0",
+  "publisher": "boxDev2008",
+  "icon": "icons/floof.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/boxDev2008/Floof.git"
+    "url": "https://github.com/boxDev2008/Floof.git",
+    "directory": "extensions/floof-vscode"
+  },
+  "homepage": "https://boxdev2008.github.io/Floof/",
+  "bugs": {
+    "url": "https://github.com/boxDev2008/Floof/issues"
   },
   "engines": {
     "vscode": "^1.91.0"
   },
-  "categories": ["Programming Languages"],
-  "main": "./extension.js",
+  "categories": [
+    "Programming Languages"
+  ],
+  "keywords": [
+    "floof",
+    "flooflang",
+    "language server",
+    "syntax highlighting"
+  ],
+  "main": "./out/extension.js",
   "activationEvents": [
     "onLanguage:flooflang",
     "workspaceContains:**/*.floof"
   ],
   "contributes": {
-    "languages": [{
-      "id": "flooflang",
-      "aliases": ["FloofLang", "flooflang"],
-      "extensions": [".floof"],
-      "icon": {
-        "light": "./icons/floof.svg",
-        "dark": "./icons/floof.svg"
-      },
-      "configuration": "./language-configuration.json"
-    }],
-    "grammars": [{
-      "language": "flooflang",
-      "scopeName": "source.flooflang",
-      "path": "./syntaxes/flooflang.tmLanguage.json"
-    }],
+    "languages": [
+      {
+        "id": "flooflang",
+        "aliases": [
+          "Floof",
+          "FloofLang",
+          "flooflang"
+        ],
+        "extensions": [
+          ".floof"
+        ],
+        "icon": {
+          "light": "./icons/floof.svg",
+          "dark": "./icons/floof.svg"
+        },
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "flooflang",
+        "scopeName": "source.flooflang",
+        "path": "./syntaxes/flooflang.tmLanguage.json"
+      }
+    ],
     "configuration": {
       "title": "Floof",
       "properties": {
@@ -48,24 +72,39 @@
         },
         "floof.defines": {
           "type": "array",
-          "items": { "type": "string" },
+          "items": {
+            "type": "string"
+          },
           "default": [],
           "markdownDescription": "`@feat` flags the language server treats as defined, like `-D` on the command line (for example `DEBUG` or `VERBOSE`)."
         },
         "floof.trace.server": {
           "type": "string",
-          "enum": ["off", "messages", "verbose"],
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
           "default": "off",
           "description": "Log the messages between VS Code and the Floof language server to the output panel."
         }
       }
     },
-    "commands": [{
-      "command": "floof.restartServer",
-      "title": "Floof: Restart Language Server"
-    }]
+    "commands": [
+      {
+        "command": "floof.restartServer",
+        "title": "Floof: Restart Language Server"
+      }
+    ]
   },
-  "dependencies": {
+  "scripts": {
+    "build": "esbuild extension.js --bundle --platform=node --target=node20 --external:vscode --minify --outfile=out/extension.js",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package --skip-license"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
     "vscode-languageclient": "^9.0.1"
   }
 }

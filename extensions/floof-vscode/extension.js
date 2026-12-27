@@ -34,12 +34,16 @@ async function start(context) {
 
     const command = resolveServerPath();
     if (!command) {
-        const choice = await vscode.window.showErrorMessage(
+        // Not awaited, so activation does not hang until the message is dismissed
+        vscode.window.showErrorMessage(
             `Floof: could not find the compiler ('${config.get("server.path")}'). ` +
-            "Set 'floof.server.path' to the floof executable to enable the language server.",
-            "Open Settings");
-        if (choice === "Open Settings")
-            vscode.commands.executeCommand("workbench.action.openSettings", "floof.server.path");
+            "Install it and add it to your PATH, or set 'floof.server.path' to the floof executable.",
+            "Install Floof", "Open Settings").then((choice) => {
+                if (choice === "Install Floof")
+                    vscode.env.openExternal(vscode.Uri.parse("https://boxdev2008.github.io/Floof/install.html"));
+                else if (choice === "Open Settings")
+                    vscode.commands.executeCommand("workbench.action.openSettings", "floof.server.path");
+            });
         return;
     }
 
