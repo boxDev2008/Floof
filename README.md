@@ -86,9 +86,13 @@ This is one small CPU-bound program, so treat it as a rough picture, not a verdi
 | Windows  | x86_64, arm64 | Supported (arm64 untested) |
 | macOS    | —            | Untested  |
 
-## Building
+## Installing
 
-You need **Python** 3.9 or newer, **clang** and the **LLVM** and **LLD** libraries. Compiled Floof programs are linked by an LLD built into the compiler, so using Floof needs no clang, only the system C libraries (libc development files on Linux, the MSVC build tools and Windows SDK on Windows).
+Download the archive for your platform from [GitHub Releases](https://github.com/boxDev2008/Floof/releases), unzip it and put the `floof` folder on your `PATH`. It has everything needed to build programs for Linux and Windows. See [Getting Started](https://boxdev2008.github.io/Floof/install.html) for the commands.
+
+## Building from source
+
+You need **Python** 3.9 or newer, **clang** and the **LLVM** and **LLD** libraries. Compiled Floof programs are linked by an LLD built into the compiler, so using Floof needs no clang. The C runtimes for Linux and Windows come with the release in `lib/build`; when building from source, `tools/thirdparty/build.py` sets them up (Linux only).
 
 **Linux**
 
