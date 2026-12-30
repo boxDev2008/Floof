@@ -1509,7 +1509,10 @@ private:
         TypedValue condition = evaluate_constant_expression(ternary->condition.get());
         TypedValue then_value = evaluate_constant_expression(ternary->then_expression.get());
         TypedValue else_value = evaluate_constant_expression(ternary->else_expression.get());
-        else_value = convert_constant(else_value, &then_value.type, *ternary->else_expression);
+
+        const TypeInfo type = ternary_type(then_value, else_value);
+        then_value = convert_constant(then_value, &type, *ternary->then_expression);
+        else_value = convert_constant(else_value, &type, *ternary->else_expression);
 
         Constant* result = llvm::ConstantFoldSelectInstruction(
             cast<Constant>(condition.value), cast<Constant>(then_value.value), cast<Constant>(else_value.value)
@@ -1518,7 +1521,7 @@ private:
         if (!result)
             error("Could not constant-fold ternary expression", *ternary);
 
-        return TypedValue(result, then_value.type);
+        return TypedValue(result, type);
     }
 
     TypedValue evaluate_constant_negation(UnaryExpression* unary, const TypeInfo* expected_type)
@@ -3365,9 +3368,16 @@ private:
             info.pack_element = find_pack_info(info.parameter_types.back())->pack_element;
     }
 
+    static bool same_type_ignoring_const(TypeInfo left, const TypeInfo& right)
+    {
+        left.is_const = right.is_const;
+        return left == right;
+    }
+
     int score_argument_match(const TypeInfo& argument_type, const TypeInfo& parameter_type) const
     {
-        if (argument_type == parameter_type)
+        const bool is_copied = !argument_type.llvm_type->isPointerTy();
+        if (argument_type == parameter_type || (is_copied && same_type_ignoring_const(argument_type, parameter_type)))
             return 0;
 
         if (is_any_type(parameter_type))
@@ -7331,7 +7341,7 @@ private:
         array_type.pointee_type = element_type.pointee_type;
         array_type.function_info = element_type.function_info;
 
-        auto* storage = m_builder.CreateAlloca(llvm_type, nullptr, "array_tmp");
+        Value* storage = create_entry_alloca(llvm_type, "array_tmp");
         initialize_array_in_place(storage, array_type, initializer);
 
         return TypedValue(m_builder.CreateLoad(llvm_type, storage), array_type);
@@ -7340,13 +7350,39 @@ private:
     TypedValue evaluate_struct_initializer(StructInitializer* initializer, const TypeInfo* expected_type = nullptr)
     {
         const StructInfo& info = initialized_struct(initializer, expected_type);
-        auto* alloca = m_builder.CreateAlloca(info.type, nullptr, "struct_tmp");
+        Value* alloca = create_entry_alloca(info.type, "struct_tmp");
 
         initialize_struct_in_place(alloca, TypeInfo(info.type, false), initializer);
 
         auto* struct_value = m_builder.CreateLoad(info.type, alloca);
 
         return TypedValue(struct_value, TypeInfo(info.type, false));
+    }
+
+    static bool is_constant_that_fits(const TypedValue& value, const TypeInfo& type)
+    {
+        auto* integer = dyn_cast<ConstantInt>(value.value);
+        if (!integer || !type.llvm_type->isIntegerTy())
+            return isa<Constant>(value.value) && type.llvm_type->isFloatingPointTy();
+
+        const unsigned bits = type.llvm_type->getIntegerBitWidth();
+        return type.is_unsigned ? integer->getValue().isIntN(bits) : integer->getValue().isSignedIntN(bits);
+    }
+
+    TypeInfo ternary_type(const TypedValue& then_value, const TypedValue& else_value)
+    {
+        Type* then_type = then_value.type.llvm_type;
+        Type* else_type = else_value.type.llvm_type;
+        const bool has_bool = then_type->isIntegerTy(1) || else_type->isIntegerTy(1);
+        const bool has_numbers =
+            (then_type->isIntegerTy() || then_type->isFloatingPointTy()) &&
+            (else_type->isIntegerTy() || else_type->isFloatingPointTy());
+
+        if (has_bool || !has_numbers || is_constant_that_fits(else_value, then_value.type))
+            return then_value.type;
+
+        const TypeInfo common_type = promote_to_common_type(then_value.type, else_value.type);
+        return common_type.llvm_type == then_type ? then_value.type : common_type;
     }
 
     TypedValue evaluate_ternary(TernaryExpression* ternary, const TypeInfo* expected_type = nullptr)
@@ -7371,11 +7407,13 @@ private:
         if (else_value.type.base_const)
             then_value.type.base_const = true;
 
-        else_value = convert(else_value, then_value.type, *ternary->else_expression);
+        const TypeInfo type = ternary_type(then_value, else_value);
+        else_value = convert(else_value, type, *ternary->else_expression);
         else_block = m_builder.GetInsertBlock();
         m_builder.CreateBr(end_block);
 
         m_builder.SetInsertPoint(then_block);
+        then_value = cast_if_needed(then_value, type, *ternary->then_expression);
         m_builder.CreateBr(end_block);
 
         m_builder.SetInsertPoint(end_block);
@@ -7383,7 +7421,7 @@ private:
         phi->addIncoming(then_value.value, then_block);
         phi->addIncoming(else_value.value, else_block);
 
-        return TypedValue(phi, then_value.type);
+        return TypedValue(phi, type);
     }
 
     TypedValue evaluate_increment_decrement_expression(IncrementDecrementExpression* increment_decrement)
@@ -7581,7 +7619,7 @@ private:
 
         if (is_r_value)
         {
-            auto* temporary = m_builder.CreateAlloca(source.type.llvm_type, nullptr, "temp_aggregate");
+            Value* temporary = create_entry_alloca(source.type.llvm_type, "temp_aggregate");
             m_builder.CreateStore(source.value, temporary);
             source.value = temporary;
         }
