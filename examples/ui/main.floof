@@ -1,0 +1,259 @@
+using ui = vendor.leafui;
+using rl = vendor.raylib;
+using core.containers;
+using core.string;
+
+const ui.Color BACKGROUND = { 24, 22, 32, 255 };
+const ui.Color PANEL = { 36, 33, 48, 255 };
+const ui.Color CARD = { 50, 46, 66, 255 };
+const ui.Color OUTLINE = { 78, 72, 102, 255 };
+const ui.Color ACCENT = { 154, 110, 240, 255 };
+const ui.Color ACCENT_LIGHT = { 180, 140, 255, 255 };
+const ui.Color DIM = { 160, 152, 180, 255 };
+const ui.Color SHADOW = { 0, 0, 0, 120 };
+
+const char*[] TRACKS = { "Kick", "Snare", "Hi-hat", "Bass", "Lead", "Pad", "Strings", "Vocals", "Choir", "Noise" };
+const i32 TRACK_COUNT = 10;
+const f32 SCROLL_SPEED = 30;
+const i32 MENU_BAR_HEIGHT = 48;
+
+const char* ABOUT = "This is leaf, ported to Floof. Every block is an anonymous function, and this text wraps to fit its card.";
+
+const char* open_menu;
+i32 selected_track = 0;
+i32 scroll = 0;
+i32 count = 0;
+bool is_running = true;
+
+bool clicked(ui.ID id)
+{
+    return rl.IsMouseButtonPressed(rl.MouseButton.MOUSE_BUTTON_LEFT) && ui.hovered_clipped(id);
+}
+
+// False while a menu is open, so that nothing under it reacts.
+bool is_active(ui.ID id)
+{
+    return open_menu == null && ui.hovered_clipped(id);
+}
+
+void label(const char* value, i32 size, ui.Color color)
+{
+    ui.text(value, { font_size: ui.size_fixed(size), color: color, wrap_mode: ui.TextWrap.Word });
+}
+
+void button(const char* name, void () on_click)
+{
+    const ui.ID id = ui.id(name);
+
+    ui.element({
+        id: id,
+        padding: ui.padding_axes(18, 10),
+        color: is_active(id) ? ACCENT_LIGHT : ACCENT,
+        rounding: ui.rounding_fixed(8)
+    }, {
+        label(name, 20, ui.WHITE);
+    });
+
+    if is_active(id) && clicked(id) { on_click(); }
+}
+
+void card(const char* title, void () body)
+{
+    ui.element({
+        size: { width: ui.SIZE_GROW },
+        padding: ui.padding_all(16),
+        child_gap: 12,
+        color: CARD,
+        border: { 1, ui.SIDE_ALL, OUTLINE },
+        rounding: ui.rounding_fixed(12)
+    }, {
+        label(title, 24, ui.WHITE);
+        body();
+    });
+}
+
+void menu(const char* name, void () items)
+{
+    const ui.ID id = ui.id(name);
+    const bool is_open = open_menu == name;
+    const bool was_clicked = clicked(id);
+
+    ui.element({
+        id: id,
+        padding: ui.padding_axes(12, 8),
+        color: is_open || ui.hovered(id) ? CARD : PANEL,
+        rounding: ui.rounding_fixed(6)
+    }, {
+        label(name, 20, ui.WHITE);
+        if !is_open { return; }
+
+        ui.element({
+            positioning: ui.Positioning.FloatingToParent,
+            floating: { parent_alignment: { ui.AlignX.Left, ui.AlignY.Bottom }, offset: { 0, 6 } },
+            padding: ui.padding_all(6),
+            uniform_children: ui.UniformSizing.Width,
+            color: CARD,
+            border: { 1, ui.SIDE_ALL, OUTLINE },
+            shadow: { blur_radius: 12, offset: { 0, 4 }, color: SHADOW },
+            rounding: ui.rounding_fixed(8)
+        }, items);
+    });
+
+    if was_clicked { open_menu = is_open ? null : name; }
+}
+
+void menu_item(const char* name, void () on_click)
+{
+    const ui.ID id = ui.id(name);
+
+    ui.element({
+        id: id,
+        padding: ui.padding_axes(14, 8),
+        color: ui.hovered(id) ? ACCENT : CARD,
+        rounding: ui.rounding_fixed(6)
+    }, {
+        label(name, 20, ui.WHITE);
+    });
+
+    if clicked(id) { on_click(); }
+}
+
+// Elements are drawn in the order they are declared, so this comes last to put its menus above the rest.
+void menu_bar()
+{
+    ui.element({
+        positioning: ui.Positioning.FloatingToParent,
+        size: { ui.SIZE_FULL, ui.size_fixed(MENU_BAR_HEIGHT) },
+        child_alignment: { y: ui.AlignY.Center },
+        child_gap: 4,
+        direction: ui.Direction.Horizontal,
+        color: PANEL,
+        border: { 1, ui.SIDE_BOTTOM, OUTLINE }
+    }, {
+        menu("File", {
+            menu_item("Reset counter", { count = 0; });
+            menu_item("Quit", { is_running = false; });
+        });
+
+        menu("Track", {
+            menu_item("Select first", { selected_track = 0; });
+            menu_item("Select last", { selected_track = TRACK_COUNT - 1; });
+        });
+    });
+}
+
+void track_list()
+{
+    const ui.ID list = ui.id("tracks");
+    const i32 hidden_height = ui.bounding_box(ui.id("track content")).height - ui.bounding_box(list).height;
+
+    if ui.hovered(list) { scroll -= (i32) (rl.GetMouseWheelMove() * SCROLL_SPEED); }
+    if scroll > hidden_height { scroll = hidden_height; }
+    if scroll < 0 { scroll = 0; }
+
+    ui.element({
+        id: list,
+        size: { ui.size_fixed(200), ui.SIZE_GROW },
+        color: PANEL,
+        rounding: ui.rounding_fixed(12),
+        child_offset: { 0, scroll },
+        clip_children: true
+    }, {
+        ui.element({
+            id: ui.id("track content"),
+            size: { width: ui.SIZE_GROW },
+            padding: ui.padding_all(12),
+            child_gap: 8
+        }, {
+            for i32 i = 0; i < TRACK_COUNT; i++ { track(i); }
+        });
+    });
+}
+
+void track(i32 index)
+{
+    const ui.ID id = ui.id("track", (u64) index);
+    const bool is_selected = index == selected_track;
+
+    ui.element({
+        id: id,
+        size: { width: ui.SIZE_GROW },
+        padding: ui.padding_axes(12, 10),
+        color: is_selected || is_active(id) ? CARD : PANEL,
+        rounding: ui.rounding_fixed(8)
+    }, {
+        label(TRACKS[index], 20, is_selected ? ACCENT_LIGHT : DIM);
+    });
+
+    if is_active(id) && clicked(id) { selected_track = index; }
+}
+
+void content()
+{
+    ui.element({ size: { ui.SIZE_GROW, ui.SIZE_GROW }, child_gap: 16 }, {
+        card(TRACKS[selected_track], {
+            label(ABOUT, 20, DIM);
+        });
+
+        card("Counter", {
+            char[64] text;
+            string_format(text, 64, "Clicked {} times", count);
+            label(text, 20, DIM);
+
+            ui.element({ direction: ui.Direction.Horizontal, child_gap: 8 }, {
+                button("Add", { count++; });
+                button("Remove", { count--; });
+            });
+        });
+    });
+}
+
+pub void app()
+{
+    const char* menu_before = open_menu;
+
+    ui.element({
+        size: { ui.SIZE_GROW, ui.SIZE_GROW },
+        padding: { top: MENU_BAR_HEIGHT },
+        color: BACKGROUND
+    }, {
+        ui.element({
+            size: { ui.SIZE_GROW, ui.SIZE_GROW },
+            padding: ui.padding_all(16),
+            child_gap: 16,
+            direction: ui.Direction.Horizontal
+        }, {
+            track_list();
+            content();
+        });
+
+        menu_bar();
+    });
+
+    const bool is_click_outside = rl.IsMouseButtonPressed(rl.MouseButton.MOUSE_BUTTON_LEFT) && open_menu == menu_before;
+    if is_click_outside { open_menu = null; }
+}
+
+void draw_frame()
+{
+    ui.set_pointer_position(rl.GetMouseX(), rl.GetMouseY());
+    List<ui.RenderCommand>* commands = ui.frame(rl.GetScreenWidth(), rl.GetScreenHeight(), app);
+
+    rl.BeginDrawing();
+    rl.ClearBackground(rl.BLACK);
+    raylib_renderer.render(commands);
+    rl.EndDrawing();
+}
+
+pub i32 main()
+{
+    rl.SetConfigFlags((u32) rl.ConfigFlags.FLAG_WINDOW_RESIZABLE);
+    rl.InitWindow(960, 540, "leafui");
+    rl.SetTargetFPS(60);
+    ui.set_measure_text(raylib_renderer.measure_text);
+
+    while is_running && !rl.WindowShouldClose() { draw_frame(); }
+
+    rl.CloseWindow();
+    return 0;
+}

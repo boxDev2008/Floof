@@ -1,0 +1,989 @@
+using core.containers;
+using core.hash;
+using libc.math;
+using libc.string;
+
+const usize ARENA_CHUNK_SIZE = 1 << 20;
+const usize ARENA_ALIGNMENT = 8;
+const u64 MAX_LAYOUT_ENTRIES = 1 << 14;
+const i32 REFERENCE_FONT_SIZE = 16;
+const f32 ONE_PERCENT = 0.01;
+
+pub enum Direction { Vertical, Horizontal }
+pub enum Positioning { Relative, FloatingToParent, FloatingToRoot }
+pub enum AlignX { Left, Right, Center }
+pub enum AlignY { Top, Bottom, Center }
+pub enum SizeType { Fit, Grow, Percent, Fixed, Derived }
+pub enum UniformSizing { None, Width, Height, Both }
+pub enum RoundingType { Fixed, Percent }
+pub enum TextAlign { Left, Center, Right }
+pub enum TextWrap { None, Char, Word }
+
+pub const u8 SIDE_TOP = 1;
+pub const u8 SIDE_RIGHT = 2;
+pub const u8 SIDE_BOTTOM = 4;
+pub const u8 SIDE_LEFT = 8;
+pub const u8 SIDE_ALL = 15;
+
+pub const u8 CORNER_TOP_LEFT = 1;
+pub const u8 CORNER_TOP_RIGHT = 2;
+pub const u8 CORNER_BOTTOM_RIGHT = 4;
+pub const u8 CORNER_BOTTOM_LEFT = 8;
+pub const u8 CORNER_ALL = 15;
+
+pub struct ID { u64 value; const char* label; }
+pub struct Vec2 { i32 x; i32 y; }
+pub struct Dimensions { f32 width; f32 height; }
+pub struct Color { u8 r; u8 g; u8 b; u8 a; }
+pub struct BoundingBox { i32 x; i32 y; i32 width; i32 height; }
+pub struct Alignment { AlignX x; AlignY y; }
+pub struct Padding { i32 left; i32 right; i32 top; i32 bottom; }
+pub struct SizeAxis { SizeType type; i32 min; i32 max; f32 percent; }
+pub struct Size { SizeAxis width; SizeAxis height; }
+pub struct Border { i32 width; u8 sides; Color color; }
+pub struct Rounding { i32 value; u8 corners; RoundingType type; }
+pub struct Shadow { i32 blur_radius; Vec2 offset; Color color; }
+pub struct Floating { Alignment parent_alignment; Alignment self_alignment; Vec2 offset; }
+pub struct DataSlice { void* data; usize size; }
+
+pub const Color WHITE = { 255, 255, 255, 255 };
+pub const Color BLACK = { 0, 0, 0, 255 };
+pub const Color TRANSPARENT = { 0, 0, 0, 0 };
+
+pub const SizeAxis SIZE_FIT = { type: SizeType.Fit };
+pub const SizeAxis SIZE_GROW = { type: SizeType.Grow };
+pub const SizeAxis SIZE_FULL = { type: SizeType.Percent, percent: 1 };
+pub const SizeAxis SIZE_DERIVED = { type: SizeType.Derived };
+
+pub struct ElementConfig
+{
+    ID id;
+    void* image;
+
+    // Runs while the commands are drawn, so it can't use local variables. Pass what it needs in custom_draw_data.
+    void (BoundingBox box, void* data) custom_draw;
+    DataSlice custom_draw_data;
+
+    Size size;
+    Padding padding;
+    Border border;
+    Color color;
+    Vec2 child_offset;
+    Alignment child_alignment;
+
+    Floating floating;
+    f32 transparency;
+    Shadow shadow;
+    Rounding rounding;
+
+    i32 child_gap;
+    i32 child_cross_gap;
+    f32 aspect_ratio;
+
+    UniformSizing uniform_children;
+    Direction direction;
+    Positioning positioning;
+
+    bool clip_children;
+    bool wrap_children;
+}
+
+pub struct TextConfig
+{
+    Color color;
+    SizeAxis font_size;
+    u32 font_id;
+    TextAlign alignment;
+    TextWrap wrap_mode;
+}
+
+pub enum DrawType
+{
+    Rect(i32 rounding, u8 corners),
+    RectLines(i32 line_width, u8 sides, i32 rounding, u8 corners),
+    Text(const char* text, i32 font_size, u32 font_id),
+    Image(void* handle, i32 rounding, u8 corners),
+    Shadow(Vec2 offset, i32 blur_radius, i32 rounding, u8 corners),
+    Custom(void (BoundingBox box, void* data) draw, void* data),
+    ScissorPush,
+    ScissorPop
+}
+
+pub struct RenderCommand
+{
+    DrawType type;
+    BoundingBox box;
+    Color color;
+    f32 opacity;
+}
+
+struct LayoutBox { f32 x; f32 y; f32 width; f32 height; }
+
+struct Node
+{
+    ElementConfig config;
+    void* custom_data;
+    i32 relative_child_count;
+
+    const char* text;
+    usize text_length;
+    TextConfig text_config;
+    i32 font_size;
+
+    LayoutBox box;
+    f32 opacity;
+    f32 row_cross_offset;
+    f32 row_cross_size;
+
+    Node* parent;
+    Node* first_child;
+    Node* last_child;
+    Node* next_sibling;
+}
+
+struct LayoutEntry
+{
+    u64 id;
+    u32 frame;
+    BoundingBox box;
+    BoundingBox clip_box;
+}
+
+struct ArenaChunk
+{
+    ArenaChunk* next;
+    u8* data;
+    usize used;
+    usize size;
+}
+
+ArenaChunk* first_chunk;
+ArenaChunk* current_chunk;
+
+LayoutEntry[MAX_LAYOUT_ENTRIES] layout_entries;
+List<RenderCommand> render_commands;
+
+Node* root;
+Node* current;
+u32 frame_number = 1;
+
+Vec2 pointer_position;
+Dimensions (const char* text, usize length, i32 font_size, const TextConfig* config) measure_text;
+
+pub Color rgb(u8 r, u8 g, u8 b) { return { r, g, b, 255 }; }
+pub Color rgba(u8 r, u8 g, u8 b, u8 a) { return { r, g, b, a }; }
+pub Color hex(u32 value) { return { (u8) (value >> 16), (u8) (value >> 8), (u8) value, 255 }; }
+pub Color hexa(u32 value) { return { (u8) (value >> 24), (u8) (value >> 16), (u8) (value >> 8), (u8) value }; }
+
+pub Padding padding_all(i32 value) { return { value, value, value, value }; }
+pub Padding padding_axes(i32 horizontal, i32 vertical) { return { horizontal, horizontal, vertical, vertical }; }
+
+pub Rounding rounding_fixed(i32 value, u8 corners = CORNER_ALL) { return { value, corners, RoundingType.Fixed }; }
+pub Rounding rounding_percent(i32 value, u8 corners = CORNER_ALL) { return { value, corners, RoundingType.Percent }; }
+pub Rounding rounding_full(u8 corners = CORNER_ALL) { return rounding_percent(100, corners); }
+
+// For these, a `max` of 0 means no limit.
+pub SizeAxis size_fixed(i32 value) { return { type: SizeType.Fixed, min: value }; }
+pub SizeAxis size_fit(i32 min) { return { type: SizeType.Fit, min: min }; }
+pub SizeAxis size_grow(i32 min, i32 max = 0) { return { type: SizeType.Grow, min: min, max: max }; }
+
+pub SizeAxis size_percent(f32 percent, i32 min = 0, i32 max = 0)
+{
+    return { type: SizeType.Percent, percent: percent, min: min, max: max };
+}
+
+pub DataSlice data_slice<T>(T* value) { return { (void*) value, sizeof(T) }; }
+
+pub ID id(const char* label)
+{
+    const u64 value = hash(label);
+    return { value != 0 ? value : 1, label };
+}
+
+pub ID id(const char* label, u64 index)
+{
+    const u64 value = hash<u64>(hash(label) + index);
+    return { value != 0 ? value : 1, label };
+}
+
+pub bool id_is_valid(ID id) { return id.value != 0; }
+
+pub void set_measure_text(Dimensions (const char* text, usize length, i32 font_size, const TextConfig* config) measure)
+{
+    measure_text = measure;
+}
+
+pub void set_pointer_position(i32 x, i32 y)
+{
+    pointer_position = { x, y };
+}
+
+// Lays out everything declared in `body`. The commands stay valid until the next frame.
+pub List<RenderCommand>* frame(i32 width, i32 height, void () body)
+{
+    begin_frame(width, height);
+    body();
+    return end_frame();
+}
+
+// Adds an element, with everything declared in `body` inside it.
+pub void element(ElementConfig config, void () body = {})
+{
+    begin_element(config);
+    body();
+    end_element();
+}
+
+// Adds a text. It is copied, so it can come from a local buffer.
+pub void text(const char* value, TextConfig config = {})
+{
+    Node* node = create_node();
+    node.text_length = strlen(value);
+    node.text = copy_text(value, node.text_length);
+    node.text_config = config;
+    node.font_size = resolve_font_size(node, current);
+    measure_node(node);
+    append_child(current, node);
+}
+
+pub void begin_frame(i32 width, i32 height)
+{
+    reset_arena();
+    frame_number++;
+
+    current = null;
+    root = create_node();
+    root.box.width = (f32) width;
+    root.box.height = (f32) height;
+    root.config.size = { size_fixed(width), size_fixed(height) };
+    current = root;
+}
+
+pub List<RenderCommand>* end_frame()
+{
+    list_clear(&render_commands);
+    size_children(root);
+    place_children(root, root.box);
+    return &render_commands;
+}
+
+pub void begin_element(ElementConfig config)
+{
+    Node* node = create_node();
+    node.config = config;
+    node.opacity *= 1 - limit(config.transparency, 0, 1);
+
+    if config.size.width.type == SizeType.Fixed { node.box.width = (f32) config.size.width.min; }
+    if config.size.height.type == SizeType.Fixed { node.box.height = (f32) config.size.height.min; }
+
+    if config.custom_draw_data.size > 0
+    {
+        node.custom_data = allocate(config.custom_draw_data.size);
+        memcpy(node.custom_data, config.custom_draw_data.data, config.custom_draw_data.size);
+    }
+
+    node.parent = current;
+    current = node;
+}
+
+pub void end_element()
+{
+    Node* node = current;
+
+    if node.config.size.width.type != SizeType.Fit { node.box.width += padding_x(node); }
+    if node.config.size.height.type != SizeType.Fit { node.box.height += padding_y(node); }
+
+    fit_to_children(node);
+    apply_uniform_sizing(node);
+    append_child(node.parent, node);
+    current = node.parent;
+}
+
+// Frees all memory. Only needed if the program goes on without the interface.
+pub void shutdown()
+{
+    while first_chunk != null
+    {
+        ArenaChunk* next = first_chunk.next;
+        free first_chunk.data;
+        free first_chunk;
+        first_chunk = next;
+    }
+
+    current_chunk = null;
+    list_free(&render_commands);
+}
+
+pub BoundingBox bounding_box(ID id)
+{
+    return find_layout_entry(id).box;
+}
+
+pub bool hovered(ID id)
+{
+    return contains_pointer(bounding_box(id));
+}
+
+// Like `hovered`, but false where a parent with `clip_children` hides the element.
+pub bool hovered_clipped(ID id)
+{
+    const LayoutEntry entry = find_layout_entry(id);
+    return contains_pointer(entry.box) && contains_pointer(entry.clip_box);
+}
+
+bool contains_pointer(BoundingBox box)
+{
+    return pointer_position.x > box.x && pointer_position.x <= box.x + box.width &&
+        pointer_position.y > box.y && pointer_position.y <= box.y + box.height;
+}
+
+LayoutEntry find_layout_entry(ID id)
+{
+    for u64 i = 0; i < MAX_LAYOUT_ENTRIES; i++
+    {
+        const LayoutEntry* entry = &layout_entries[(id.value + i) % MAX_LAYOUT_ENTRIES];
+        if entry.id == 0 { break; }
+        if entry.id == id.value && entry.frame == frame_number - 1 { return *entry; }
+    }
+
+    return {};
+}
+
+void remember_layout(Node* node, LayoutBox clip)
+{
+    const u64 id = node.config.id.value;
+    if id == 0 { return; }
+
+    for u64 i = 0; i < MAX_LAYOUT_ENTRIES; i++
+    {
+        LayoutEntry* entry = &layout_entries[(id + i) % MAX_LAYOUT_ENTRIES];
+        const bool is_taken = entry.frame == frame_number && entry.id != id;
+        if is_taken { continue; }
+
+        *entry = { id: id, frame: frame_number, box: snap_box(node.box), clip_box: snap_box(clip) };
+        return;
+    }
+}
+
+ArenaChunk* create_chunk(usize size)
+{
+    ArenaChunk* chunk = new ArenaChunk;
+    chunk.data = new u8[size];
+    chunk.size = size;
+    return chunk;
+}
+
+void reset_arena()
+{
+    if first_chunk == null { first_chunk = create_chunk(ARENA_CHUNK_SIZE); }
+
+    current_chunk = first_chunk;
+    current_chunk.used = 0;
+}
+
+void* allocate(usize size)
+{
+    const usize aligned_size = (size + ARENA_ALIGNMENT - 1) / ARENA_ALIGNMENT * ARENA_ALIGNMENT;
+
+    if current_chunk.used + aligned_size > current_chunk.size
+    {
+        ArenaChunk* next = current_chunk.next;
+
+        if next == null || next.size < aligned_size
+        {
+            ArenaChunk* created = create_chunk(aligned_size > ARENA_CHUNK_SIZE ? aligned_size : ARENA_CHUNK_SIZE);
+            created.next = next;
+            current_chunk.next = created;
+            next = created;
+        }
+
+        next.used = 0;
+        current_chunk = next;
+    }
+
+    void* memory = (void*) (current_chunk.data + current_chunk.used);
+    current_chunk.used += aligned_size;
+    return memory;
+}
+
+const char* copy_text(const char* value, usize length)
+{
+    char* copy = (char*) allocate(length + 1);
+    memcpy((void*) copy, (const void*) value, length);
+    copy[length] = '\0';
+    return copy;
+}
+
+Node* create_node()
+{
+    Node* node = (Node*) allocate(sizeof(Node));
+    memset((void*) node, 0, sizeof(Node));
+    node.opacity = current != null ? current.opacity : 1;
+    return node;
+}
+
+void append_child(Node* parent, Node* child)
+{
+    child.parent = parent;
+    if is_relative(child) { parent.relative_child_count++; }
+
+    if parent.first_child == null { parent.first_child = child; }
+    else { parent.last_child.next_sibling = child; }
+    parent.last_child = child;
+}
+
+f32 larger(f32 a, f32 b) { return a > b ? a : b; }
+f32 smaller(f32 a, f32 b) { return a < b ? a : b; }
+f32 limit(f32 value, f32 low, f32 high) { return value < low ? low : (value > high ? high : value); }
+i32 round(f32 value) { return (i32) floorf(value + 0.5); }
+
+bool is_relative(Node* node) { return node.config.positioning == Positioning.Relative; }
+bool is_horizontal(Node* node) { return node.config.direction == Direction.Horizontal; }
+
+f32 padding_x(Node* node) { return (f32) (node.config.padding.left + node.config.padding.right); }
+f32 padding_y(Node* node) { return (f32) (node.config.padding.top + node.config.padding.bottom); }
+f32 inner_width(Node* node) { return node.box.width - (f32) node.config.padding.left - (f32) node.config.padding.right; }
+f32 inner_height(Node* node) { return node.box.height - (f32) node.config.padding.top - (f32) node.config.padding.bottom; }
+
+f32 main_size(Node* parent, Node* child) { return is_horizontal(parent) ? child.box.width : child.box.height; }
+f32 cross_size(Node* parent, Node* child) { return is_horizontal(parent) ? child.box.height : child.box.width; }
+f32 inner_main_size(Node* parent) { return main_size(parent, parent) - main_size_of_padding(parent); }
+f32 inner_cross_size(Node* parent) { return cross_size(parent, parent) - cross_size_of_padding(parent); }
+f32 main_size_of_padding(Node* parent) { return is_horizontal(parent) ? padding_x(parent) : padding_y(parent); }
+f32 cross_size_of_padding(Node* parent) { return is_horizontal(parent) ? padding_y(parent) : padding_x(parent); }
+
+f32 total_gap(Node* parent, i32 child_count)
+{
+    return child_count > 1 ? (f32) ((child_count - 1) * parent.config.child_gap) : 0;
+}
+
+f32 align_factor_x(AlignX align) { return align == AlignX.Right ? 1.0 : (align == AlignX.Center ? 0.5 : 0.0); }
+f32 align_factor_y(AlignY align) { return align == AlignY.Bottom ? 1.0 : (align == AlignY.Center ? 0.5 : 0.0); }
+
+f32 main_align_factor(Node* parent)
+{
+    const Alignment alignment = parent.config.child_alignment;
+    return is_horizontal(parent) ? align_factor_x(alignment.x) : align_factor_y(alignment.y);
+}
+
+f32 cross_align_factor(Node* parent)
+{
+    const Alignment alignment = parent.config.child_alignment;
+    return is_horizontal(parent) ? align_factor_y(alignment.y) : align_factor_x(alignment.x);
+}
+
+BoundingBox snap_box(LayoutBox box)
+{
+    const i32 left = round(box.x);
+    const i32 top = round(box.y);
+    const i32 right = round(box.x + box.width);
+    const i32 bottom = round(box.y + box.height);
+    return { left, top, right > left ? right - left : 0, bottom > top ? bottom - top : 0 };
+}
+
+LayoutBox intersect_boxes(LayoutBox a, LayoutBox b)
+{
+    const f32 left = larger(a.x, b.x);
+    const f32 top = larger(a.y, b.y);
+    const f32 right = smaller(a.x + a.width, b.x + b.width);
+    const f32 bottom = smaller(a.y + a.height, b.y + b.height);
+    return { left, top, larger(right - left, 0), larger(bottom - top, 0) };
+}
+
+void measure_node(Node* node)
+{
+    const Dimensions size = measure_text(node.text, node.text_length, node.font_size, &node.text_config);
+    node.box.width = size.width;
+    node.box.height = size.height;
+}
+
+i32 resolve_font_size(Node* node, Node* parent)
+{
+    const SizeAxis font_size = node.text_config.font_size;
+    const bool is_flexible = font_size.type == SizeType.Percent || font_size.type == SizeType.Grow;
+    if !is_flexible { return font_size.min; }
+
+    f32 target = smaller(larger(inner_width(parent), 0), larger(inner_height(parent), 0));
+    if font_size.type == SizeType.Percent { target *= font_size.percent; }
+
+    const Dimensions reference = measure_text(node.text, node.text_length, REFERENCE_FONT_SIZE, &node.text_config);
+    const f32 longest_side = larger(reference.width, reference.height);
+    const i32 resolved = round(longest_side > 0 ? (f32) REFERENCE_FONT_SIZE * (target / longest_side) : target);
+    return (i32) limit_size(font_size, (f32) resolved);
+}
+
+usize character_size(char character)
+{
+    const u8 first_byte = (u8) character;
+    if first_byte < 0x80 { return 1; }
+    if first_byte < 0xE0 { return 2; }
+    return first_byte < 0xF0 ? 3 : 4;
+}
+
+usize find_line_end(const Node* node, usize start, f32 available_width)
+{
+    const bool breaks_at_words = node.text_config.wrap_mode == TextWrap.Word;
+    usize line_end = start;
+    usize word_end = start;
+    usize i = start;
+
+    while i <= node.text_length
+    {
+        if breaks_at_words && (i == node.text_length || node.text[i] == ' ') { word_end = i; }
+
+        const Dimensions size = measure_text(node.text + start, i - start, node.font_size, &node.text_config);
+        if size.width > available_width { return word_end > start ? word_end : i; }
+
+        line_end = i;
+        i += i < node.text_length ? character_size(node.text[i]) : 1;
+    }
+
+    return line_end;
+}
+
+Node* wrap_text(Node* parent, Node* node, f32 available_width)
+{
+    const Node whole = *node;
+    const bool breaks_at_words = whole.text_config.wrap_mode == TextWrap.Word;
+    Node* line = node;
+    usize start = 0;
+
+    while start < whole.text_length
+    {
+        const usize line_end = find_line_end(&whole, start, available_width);
+
+        if start > 0
+        {
+            Node* next_line = create_node();
+            *next_line = whole;
+            next_line.next_sibling = line.next_sibling;
+            line.next_sibling = next_line;
+            line = next_line;
+            parent.relative_child_count++;
+        }
+
+        const bool skips_space = breaks_at_words && start > 0 && whole.text[start] == ' ';
+        const usize text_start = skips_space ? start + 1 : start;
+        line.text_length = line_end > text_start ? line_end - text_start : 0;
+        line.text = copy_text(whole.text + text_start, line.text_length);
+        measure_node(line);
+
+        usize next_start = line_end;
+        if breaks_at_words && next_start < whole.text_length && whole.text[next_start] == ' ' { next_start++; }
+        if next_start <= start { next_start = start + character_size(whole.text[start]); }
+
+        start = next_start;
+    }
+
+    return line;
+}
+
+void wrap_text_children(Node* parent)
+{
+    const f32 available_width = inner_width(parent);
+
+    for Node* child = parent.first_child; child != null; child = child.next_sibling
+    {
+        const bool can_wrap = child.text != null && child.text_config.wrap_mode != TextWrap.None;
+        if can_wrap && child.box.width > available_width { child = wrap_text(parent, child, available_width); }
+    }
+}
+
+f32 limit_size(SizeAxis axis, f32 size)
+{
+    const f32 at_least = axis.min > 0 ? larger(size, (f32) axis.min) : size;
+    return axis.max > 0 ? smaller(at_least, (f32) axis.max) : at_least;
+}
+
+void apply_limits(Node* node)
+{
+    node.box.width = limit_size(node.config.size.width, node.box.width);
+    node.box.height = limit_size(node.config.size.height, node.box.height);
+}
+
+void apply_aspect_ratio(Node* node)
+{
+    const f32 ratio = node.config.aspect_ratio;
+    if ratio <= 0 { return; }
+
+    const bool derives_width = node.config.size.width.type == SizeType.Derived;
+    const bool derives_height = node.config.size.height.type == SizeType.Derived;
+
+    if derives_width && !derives_height { node.box.width = node.box.height * ratio; }
+    if derives_height && !derives_width { node.box.height = node.box.width / ratio; }
+}
+
+f32 wrapped_cross_size(Node* parent)
+{
+    const f32 available = inner_main_size(parent);
+    f32 total = 0;
+    f32 row_main = 0;
+    f32 row_cross = 0;
+    bool is_in_row = false;
+
+    for Node* child = parent.first_child; child != null; child = child.next_sibling
+    {
+        if !is_relative(child) { continue; }
+
+        const f32 size = main_size(parent, child);
+        const f32 gap = (f32) parent.config.child_gap;
+        const bool starts_row = is_in_row && row_main + gap + size > available;
+
+        if starts_row { total += row_cross + (f32) parent.config.child_cross_gap; }
+
+        row_main = is_in_row && !starts_row ? row_main + (gap + size) : size;
+        row_cross = larger(starts_row ? 0.0 : row_cross, cross_size(parent, child));
+        is_in_row = true;
+    }
+
+    return total + row_cross;
+}
+
+void fit_to_wrapped_children(Node* node, bool fits_height)
+{
+    const f32 cross = wrapped_cross_size(node);
+
+    if !is_horizontal(node) { node.box.width = cross + padding_x(node); }
+    else if fits_height { node.box.height = cross + padding_y(node); }
+}
+
+void fit_to_children(Node* node)
+{
+    const bool fits_width = node.config.size.width.type == SizeType.Fit;
+    const bool fits_height = node.config.size.height.type == SizeType.Fit;
+    if !fits_width && !fits_height { return; }
+
+    if fits_width { node.box.width = padding_x(node); }
+    if fits_height { node.box.height = padding_y(node); }
+
+    if node.config.wrap_children
+    {
+        fit_to_wrapped_children(node, fits_height);
+        return;
+    }
+
+    f32 total_width = padding_x(node);
+    f32 total_height = padding_y(node);
+    f32 max_width = 0;
+    f32 max_height = 0;
+
+    for Node* child = node.first_child; child != null; child = child.next_sibling
+    {
+        if !is_relative(child) { continue; }
+
+        total_width += child.box.width;
+        total_height += child.box.height;
+        max_width = larger(max_width, child.box.width);
+        max_height = larger(max_height, child.box.height);
+    }
+
+    const f32 gap = total_gap(node, node.relative_child_count);
+    if fits_width { node.box.width = is_horizontal(node) ? total_width + gap : max_width + padding_x(node); }
+    if fits_height { node.box.height = is_horizontal(node) ? max_height + padding_y(node) : total_height + gap; }
+}
+
+bool can_be_uniform(SizeAxis axis)
+{
+    return axis.type != SizeType.Grow && axis.type != SizeType.Percent;
+}
+
+void apply_uniform_sizing(Node* parent)
+{
+    const UniformSizing uniform = parent.config.uniform_children;
+    if uniform == UniformSizing.None { return; }
+
+    const bool has_same_width = uniform != UniformSizing.Height;
+    const bool has_same_height = uniform != UniformSizing.Width;
+    f32 max_width = 0;
+    f32 max_height = 0;
+
+    for Node* child = parent.first_child; child != null; child = child.next_sibling
+    {
+        if child.text != null || !is_relative(child) { continue; }
+
+        max_width = larger(max_width, child.box.width);
+        max_height = larger(max_height, child.box.height);
+    }
+
+    for Node* child = parent.first_child; child != null; child = child.next_sibling
+    {
+        if child.text != null || !is_relative(child) { continue; }
+
+        const bool sets_width = has_same_width && can_be_uniform(child.config.size.width);
+        const bool sets_height = has_same_height && can_be_uniform(child.config.size.height);
+        if sets_width { child.box.width = max_width; }
+        if sets_height { child.box.height = max_height; }
+        if sets_width || sets_height { apply_limits(child); }
+    }
+
+    const i32 count = parent.relative_child_count;
+    const f32 gap = total_gap(parent, count);
+
+    if has_same_width && is_horizontal(parent) && parent.config.size.width.type == SizeType.Fit
+    {
+        parent.box.width = max_width * (f32) count + gap + padding_x(parent);
+    }
+
+    if has_same_height && !is_horizontal(parent) && parent.config.size.height.type == SizeType.Fit
+    {
+        parent.box.height = max_height * (f32) count + gap + padding_y(parent);
+    }
+}
+
+void apply_percent_sizes(Node* parent, Node* child)
+{
+    const Size size = child.config.size;
+    if size.width.type == SizeType.Percent { child.box.width = inner_width(parent) * size.width.percent; }
+    if size.height.type == SizeType.Percent { child.box.height = inner_height(parent) * size.height.percent; }
+    apply_aspect_ratio(child);
+}
+
+void share_free_space(Node* parent)
+{
+    const f32 gap = total_gap(parent, parent.relative_child_count);
+    f32 free_width = parent.box.width - (is_horizontal(parent) ? gap : 0.0) - padding_x(parent);
+    f32 free_height = parent.box.height - (is_horizontal(parent) ? 0.0 : gap) - padding_y(parent);
+    i32 growing_width_count = 0;
+    i32 growing_height_count = 0;
+
+    for Node* child = parent.first_child; child != null; child = child.next_sibling
+    {
+        apply_percent_sizes(parent, child);
+        if !is_relative(child) { continue; }
+
+        if child.config.size.width.type == SizeType.Grow { growing_width_count++; }
+        else if is_horizontal(parent) { free_width -= child.box.width; }
+
+        if child.config.size.height.type == SizeType.Grow { growing_height_count++; }
+        else if !is_horizontal(parent) { free_height -= child.box.height; }
+    }
+
+    if is_horizontal(parent) && growing_width_count > 0 { free_width /= (f32) growing_width_count; }
+    if !is_horizontal(parent) && growing_height_count > 0 { free_height /= (f32) growing_height_count; }
+
+    for Node* child = parent.first_child; child != null; child = child.next_sibling
+    {
+        const Size size = child.config.size;
+        if is_relative(child) && size.width.type == SizeType.Grow { child.box.width = free_width; }
+        if is_relative(child) && size.height.type == SizeType.Grow { child.box.height = free_height; }
+        apply_limits(child);
+    }
+}
+
+void size_text(Node* parent, Node* node)
+{
+    const i32 font_size = resolve_font_size(node, parent);
+    if font_size == node.font_size { return; }
+
+    node.font_size = font_size;
+    measure_node(node);
+}
+
+void size_children(Node* parent)
+{
+    apply_aspect_ratio(parent);
+    share_free_space(parent);
+
+    for Node* child = parent.first_child; child != null; child = child.next_sibling
+    {
+        if child.text != null { size_text(parent, child); }
+        else { size_children(child); }
+    }
+
+    wrap_text_children(parent);
+    apply_aspect_ratio(parent);
+    fit_to_children(parent);
+    apply_uniform_sizing(parent);
+}
+
+void set_row(Node* first, Node* end, f32 cross_offset, f32 cross)
+{
+    for Node* node = first; node != end; node = node.next_sibling
+    {
+        node.row_cross_offset = cross_offset;
+        node.row_cross_size = cross;
+    }
+}
+
+void assign_rows(Node* parent)
+{
+    if !parent.config.wrap_children
+    {
+        set_row(parent.first_child, null, 0, inner_cross_size(parent));
+        return;
+    }
+
+    const f32 available = inner_main_size(parent);
+    const f32 total = wrapped_cross_size(parent);
+    const f32 align = cross_align_factor(parent);
+    const f32 start = (inner_cross_size(parent) - total) * align;
+    const bool is_reversed = align == 1;
+
+    f32 cursor = 0;
+    Node* row = parent.first_child;
+
+    while row != null
+    {
+        f32 row_main = 0;
+        f32 row_cross = 0;
+        bool is_empty = true;
+        Node* child = row;
+
+        while child != null
+        {
+            if is_relative(child)
+            {
+                const f32 size = main_size(parent, child);
+                const f32 gap = is_empty ? 0.0 : (f32) parent.config.child_gap;
+                if !is_empty && row_main + gap + size > available { break; }
+
+                row_main += gap + size;
+                row_cross = larger(row_cross, cross_size(parent, child));
+                is_empty = false;
+            }
+
+            child = child.next_sibling;
+        }
+
+        set_row(row, child, start + (is_reversed ? total - cursor - row_cross : cursor), row_cross);
+        cursor += row_cross + (f32) parent.config.child_cross_gap;
+        row = child;
+    }
+}
+
+f32 row_start(Node* parent, Node* first)
+{
+    f32 total = 0;
+    i32 count = 0;
+
+    for Node* node = first; node != null; node = node.next_sibling
+    {
+        if !is_relative(node) { continue; }
+        if node.row_cross_offset != first.row_cross_offset { break; }
+
+        total += main_size(parent, node);
+        count++;
+    }
+
+    const f32 free_space = inner_main_size(parent) - (total + total_gap(parent, count));
+    const i32 padding = is_horizontal(parent) ? parent.config.padding.left : parent.config.padding.top;
+    return (f32) padding + free_space * main_align_factor(parent);
+}
+
+void place_in_row(Node* parent, Node* child, f32 main_offset)
+{
+    const f32 free_space = child.row_cross_size - cross_size(parent, child);
+    const i32 padding = is_horizontal(parent) ? parent.config.padding.top : parent.config.padding.left;
+    const f32 cross_offset = (f32) padding + child.row_cross_offset + free_space * cross_align_factor(parent);
+
+    const f32 x = is_horizontal(parent) ? main_offset : cross_offset;
+    const f32 y = is_horizontal(parent) ? cross_offset : main_offset;
+    child.box.x = parent.box.x + x - (f32) parent.config.child_offset.x;
+    child.box.y = parent.box.y + y - (f32) parent.config.child_offset.y;
+}
+
+void place_floating(Node* parent, Node* child)
+{
+    const Floating floating = child.config.floating;
+    const LayoutBox anchor = child.config.positioning == Positioning.FloatingToParent ? parent.box : root.box;
+
+    child.box.x = anchor.x + anchor.width * align_factor_x(floating.parent_alignment.x) -
+        child.box.width * align_factor_x(floating.self_alignment.x) + (f32) floating.offset.x;
+    child.box.y = anchor.y + anchor.height * align_factor_y(floating.parent_alignment.y) -
+        child.box.height * align_factor_y(floating.self_alignment.y) + (f32) floating.offset.y;
+}
+
+void place_children(Node* parent, LayoutBox outer_clip)
+{
+    const LayoutBox clip = parent.config.clip_children ? intersect_boxes(outer_clip, parent.box) : outer_clip;
+    Node* row = null;
+    f32 main_offset = 0;
+
+    assign_rows(parent);
+
+    for Node* child = parent.first_child; child != null; child = child.next_sibling
+    {
+        if is_relative(child)
+        {
+            if row == null || child.row_cross_offset != row.row_cross_offset
+            {
+                row = child;
+                main_offset = row_start(parent, row);
+            }
+
+            place_in_row(parent, child, main_offset);
+            main_offset += main_size(parent, child) + (f32) parent.config.child_gap;
+        }
+        else { place_floating(parent, child); }
+
+        render_node(child);
+        if child.text != null { continue; }
+
+        if child.config.clip_children { push_command(child, DrawType.ScissorPush, TRANSPARENT); }
+        place_children(child, clip);
+        if child.config.clip_children { push_command(child, DrawType.ScissorPop, TRANSPARENT); }
+    }
+
+    remember_layout(parent, outer_clip);
+}
+
+void push_command(Node* node, DrawType type, Color color)
+{
+    const RenderCommand command = { type: type, box: snap_box(node.box), color: color, opacity: node.opacity };
+    list_push(&render_commands, command);
+}
+
+bool is_visible(Node* node)
+{
+    const LayoutBox box = node.box;
+    const LayoutBox screen = root.box;
+
+    return node.opacity > 0 && box.width > 0 && box.height > 0 &&
+        box.x + box.width > screen.x && box.x < screen.x + screen.width &&
+        box.y + box.height > screen.y && box.y < screen.y + screen.height;
+}
+
+i32 resolve_rounding(Node* node)
+{
+    const Rounding rounding = node.config.rounding;
+    const f32 max_radius = smaller(node.box.width, node.box.height) * 0.5;
+    const f32 value = (f32) rounding.value;
+    const f32 radius = rounding.type == RoundingType.Fixed ? value : max_radius * value * ONE_PERCENT;
+    return round(limit(radius, 0, max_radius));
+}
+
+void render_node(Node* node)
+{
+    if !is_visible(node) { return; }
+
+    if node.text != null
+    {
+        const TextConfig config = node.text_config;
+        if config.color.a > 0 { push_command(node, DrawType.Text(node.text, node.font_size, config.font_id), config.color); }
+        return;
+    }
+
+    const ElementConfig* config = &node.config;
+    const Shadow shadow = config.shadow;
+    const Border border = config.border;
+    const u8 corners = config.rounding.corners;
+    const i32 rounding = resolve_rounding(node);
+
+    if shadow.color.a > 0
+    {
+        push_command(node, DrawType.Shadow(shadow.offset, shadow.blur_radius, rounding, corners), shadow.color);
+    }
+
+    if config.color.a > 0
+    {
+        if config.image != null { push_command(node, DrawType.Image(config.image, rounding, corners), config.color); }
+        else { push_command(node, DrawType.Rect(rounding, corners), config.color); }
+    }
+
+    if config.custom_draw != null { push_command(node, DrawType.Custom(config.custom_draw, node.custom_data), WHITE); }
+
+    if border.color.a > 0
+    {
+        push_command(node, DrawType.RectLines(border.width, border.sides, rounding, corners), border.color);
+    }
+}

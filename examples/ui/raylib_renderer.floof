@@ -1,0 +1,149 @@
+using rl = vendor.raylib;
+using ui = vendor.leafui;
+using core.containers;
+using libc.string;
+
+const usize MAX_LINE = 1024;
+const i32 MAX_CLIP_DEPTH = 64;
+const i32 CORNER_SEGMENTS = 8;
+const i32 SHADOW_LAYERS = 6;
+
+ui.BoundingBox[MAX_CLIP_DEPTH] clip_boxes;
+i32 clip_depth = 0;
+
+pub ui.Dimensions measure_text(const char* text, usize length, i32 font_size, const ui.TextConfig* config)
+{
+    char[MAX_LINE] line;
+    const usize copied = length < MAX_LINE ? length : MAX_LINE - 1;
+    memcpy((void*) line, (const void*) text, copied);
+    line[copied] = '\0';
+    return { (f32) rl.MeasureText(line, font_size), (f32) font_size };
+}
+
+pub void render(List<ui.RenderCommand>* commands)
+{
+    for usize i = 0; i < commands.size; i++ { draw(&commands.data[i]); }
+}
+
+void draw(ui.RenderCommand* command)
+{
+    const ui.BoundingBox box = command.box;
+    const rl.Color color = to_raylib_color(command.color, command.opacity);
+
+    match command.type
+    {
+        ui.DrawType.Rect(rounding, corners) { fill_rect(box, rounding, corners, color); }
+        ui.DrawType.RectLines(line_width, sides, rounding, _) { draw_border(box, line_width, sides, rounding, color); }
+        ui.DrawType.Text(text, font_size, _) { rl.DrawText(text, box.x, box.y, font_size, color); }
+        ui.DrawType.Image(handle, _, _) { draw_image((rl.Texture2D*) handle, box, color); }
+        ui.DrawType.Custom(custom_draw, data) { custom_draw(box, data); }
+        ui.DrawType.ScissorPush { push_clip(box); }
+        ui.DrawType.ScissorPop { pop_clip(); }
+
+        ui.DrawType.Shadow(offset, blur_radius, rounding, corners)
+        {
+            const ui.BoundingBox moved = { box.x + offset.x, box.y + offset.y, box.width, box.height };
+            draw_shadow(moved, blur_radius, rounding, corners, color);
+        }
+    }
+}
+
+rl.Color to_raylib_color(ui.Color color, f32 opacity)
+{
+    return { color.r, color.g, color.b, (u8) ((f32) color.a * opacity) };
+}
+
+rl.Rectangle to_rectangle(ui.BoundingBox box)
+{
+    return { (f32) box.x, (f32) box.y, (f32) box.width, (f32) box.height };
+}
+
+f32 roundness_of(ui.BoundingBox box, i32 rounding)
+{
+    const i32 shortest_side = box.width < box.height ? box.width : box.height;
+    return shortest_side > 0 ? (f32) (rounding * 2) / (f32) shortest_side : 0;
+}
+
+void fill_rect(ui.BoundingBox box, i32 rounding, u8 corners, rl.Color color)
+{
+    const bool is_rounded = rounding > 0 && corners != 0;
+    if !is_rounded { rl.DrawRectangle(box.x, box.y, box.width, box.height, color); return; }
+
+    rl.DrawRectangleRounded(to_rectangle(box), roundness_of(box, rounding), CORNER_SEGMENTS, color);
+
+    const i32 right = box.x + box.width - rounding;
+    const i32 bottom = box.y + box.height - rounding;
+    if corners & ui.CORNER_TOP_LEFT == 0 { rl.DrawRectangle(box.x, box.y, rounding, rounding, color); }
+    if corners & ui.CORNER_TOP_RIGHT == 0 { rl.DrawRectangle(right, box.y, rounding, rounding, color); }
+    if corners & ui.CORNER_BOTTOM_RIGHT == 0 { rl.DrawRectangle(right, bottom, rounding, rounding, color); }
+    if corners & ui.CORNER_BOTTOM_LEFT == 0 { rl.DrawRectangle(box.x, bottom, rounding, rounding, color); }
+}
+
+void draw_border(ui.BoundingBox box, i32 line_width, u8 sides, i32 rounding, rl.Color color)
+{
+    if sides == ui.SIDE_ALL
+    {
+        const ui.BoundingBox inner = {
+            box.x + line_width, box.y + line_width, box.width - line_width * 2, box.height - line_width * 2
+        };
+        const f32 roundness = roundness_of(inner, rounding - line_width);
+        rl.DrawRectangleRoundedLinesEx(to_rectangle(inner), roundness, CORNER_SEGMENTS, (f32) line_width, color);
+        return;
+    }
+
+    const i32 right = box.x + box.width - line_width;
+    const i32 bottom = box.y + box.height - line_width;
+    if sides & ui.SIDE_TOP != 0 { rl.DrawRectangle(box.x, box.y, box.width, line_width, color); }
+    if sides & ui.SIDE_RIGHT != 0 { rl.DrawRectangle(right, box.y, line_width, box.height, color); }
+    if sides & ui.SIDE_BOTTOM != 0 { rl.DrawRectangle(box.x, bottom, box.width, line_width, color); }
+    if sides & ui.SIDE_LEFT != 0 { rl.DrawRectangle(box.x, box.y, line_width, box.height, color); }
+}
+
+void draw_shadow(ui.BoundingBox box, i32 blur_radius, i32 rounding, u8 corners, rl.Color color)
+{
+    rl.Color layer_color = color;
+    layer_color.a = (u8) ((i32) color.a / SHADOW_LAYERS);
+
+    for i32 i = 0; i < SHADOW_LAYERS; i++
+    {
+        const i32 spread = blur_radius * i / SHADOW_LAYERS;
+        const ui.BoundingBox layer = { box.x - spread, box.y - spread, box.width + spread * 2, box.height + spread * 2 };
+        fill_rect(layer, rounding + spread, corners, layer_color);
+    }
+}
+
+void draw_image(rl.Texture2D* texture, ui.BoundingBox box, rl.Color color)
+{
+    const rl.Rectangle source = { 0, 0, (f32) texture.width, (f32) texture.height };
+    rl.DrawTexturePro(*texture, source, to_rectangle(box), { 0, 0 }, 0, color);
+}
+
+i32 larger(i32 a, i32 b) { return a > b ? a : b; }
+i32 smaller(i32 a, i32 b) { return a < b ? a : b; }
+
+ui.BoundingBox intersect(ui.BoundingBox a, ui.BoundingBox b)
+{
+    const i32 left = larger(a.x, b.x);
+    const i32 top = larger(a.y, b.y);
+    const i32 right = smaller(a.x + a.width, b.x + b.width);
+    const i32 bottom = smaller(a.y + a.height, b.y + b.height);
+    return { left, top, larger(right - left, 0), larger(bottom - top, 0) };
+}
+
+void push_clip(ui.BoundingBox box)
+{
+    const ui.BoundingBox clip = clip_depth > 0 ? intersect(clip_boxes[clip_depth - 1], box) : box;
+    clip_boxes[clip_depth] = clip;
+    clip_depth++;
+    rl.BeginScissorMode(clip.x, clip.y, clip.width, clip.height);
+}
+
+void pop_clip()
+{
+    clip_depth--;
+    rl.EndScissorMode();
+    if clip_depth == 0 { return; }
+
+    const ui.BoundingBox clip = clip_boxes[clip_depth - 1];
+    rl.BeginScissorMode(clip.x, clip.y, clip.width, clip.height);
+}
