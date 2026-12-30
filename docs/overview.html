@@ -172,6 +172,45 @@ pub i32 main()
 <div class="code-output"><div class="out-head">output</div><pre>sum 10
 product 24</pre></div>
 <p>Arrays are written as <code>type[size] name</code>. With <code>i32[] values = { ... }</code>, the size is counted for you. The size can be any constant expression, so <code>const i32 N = 4;</code> lets you write <code>i32[N * 2] buffer;</code>. Arrays work like in C: wherever an array is used as a value, including a struct field such as <code>s.items</code>, it turns into a pointer to its first element, so you can pass it straight to an <code>i32*</code> parameter. A parameter written as <code>i32[4] a</code> is really <code>i32* a</code>. Arrays are never copied: you cannot assign one array to another or return an array from a function. To copy one, wrap it in a struct. As the last field of a struct, <code>T[]</code> is a flexible array like in C: it takes no space, and you allocate room for the elements yourself with <code>libc.stdlib.malloc(sizeof(S) + n * sizeof(T))</code>.</p>
+<h3 id="anonymous-functions">Anonymous functions <a class="anchor" href="#anonymous-functions">#</a></h3>
+<p>Where a function type is expected, you can write the function in place: <code>{ ... }</code>, or <code>(i32 index) { ... }</code> if it takes parameters.</p>
+<div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">void repeat(i32 count, void (i32) body)
+{
+    for i32 i = 0; i &lt; count; i++ { body(i); }
+}
+
+void menu(const char* title, void () body)
+{
+    println("[{}]", title);
+    body();
+}
+
+pub i32 main()
+{
+    i32 items = 0;
+
+    menu("File", {
+        println("Open");
+        println("Save");
+        items += 2;
+    });
+
+    repeat(2, (i32 index) {
+        println("item {}", index);
+        items++;
+    });
+
+    println("{} items", items);
+
+    return 0;
+}</code></pre></div>
+<div class="code-output"><div class="out-head">output</div><pre>[File]
+Open
+Save
+item 0
+item 1
+4 items</pre></div>
+<p>It can use and change the local variables around it, as long as it is called before the function that contains it returns, and on the same thread. <code>return</code> leaves only the anonymous function. If the function around it calls itself, its anonymous functions always see the variables of the newest call. An empty <code>{}</code> does nothing.</p>
 <h2 id="5-structs"><span class="num">5.</span><span>Structs</span> <a class="anchor" href="#5-structs">#</a></h2>
 <div class="code-block"><div class="code-head"><span class="label">main.floof</span><button class="copy-btn" data-copy>copy</button></div><pre><code class="lang-floof">struct Vec2
 {

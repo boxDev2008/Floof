@@ -60,6 +60,7 @@ class CodeGenerator
     static constexpr size_t MAX_LISTED_FIELDS = 8;
 
     struct FunctionInfo;
+    struct FunctionState;
     struct TypeInfo
     {
         Type* llvm_type;
@@ -135,6 +136,7 @@ class CodeGenerator
         Value* storage;
         bool is_const;
         bool by_pointer = false;
+        GlobalVariable* shared_address = nullptr;
         SourceLocation declaration;
 
         Variable() = default;
@@ -4639,12 +4641,17 @@ private:
         }
     }
 
-    void define_function_body(const ProcedureDeclaration* procedure, const FunctionInfo& function_info)
+    void define_function_body(
+        const ProcedureDeclaration* procedure,
+        const FunctionInfo& function_info,
+        FunctionState* enclosing = nullptr
+    )
     {
         ScopeGuard guard(*this, procedure->module_scope);
         m_function_state = {
             .scopes = {Scope{-1, 0}},
-            .declaration = procedure
+            .declaration = procedure,
+            .enclosing = enclosing
         };
 
         auto* entry = BasicBlock::Create(m_context, "entry", function_info.function);
@@ -4678,26 +4685,69 @@ private:
                     .with_label("returns '" + type_display_name(function_info.return_type) + "'")
                     .with_help("add a 'return' at the end of '" + procedure->name + "', or make it return 'void'");
         }
+
+        restore_shared_addresses(function_info.function);
     }
 
     bool is_local_variable(const std::string& name)
     {
-        return !m_function_state.scopes.empty() && is_variable_accessible_in_current_scope(name);
+        return is_variable_accessible_in_current_scope(name);
     }
 
-    bool is_variable_accessible_in_current_scope(const std::string& name)
+    static Variable* find_local(FunctionState& state, const std::string& name)
     {
-        int32_t scope_index = m_function_state.current_scope;
+        int32_t scope_index = state.scopes.empty() ? -1 : (int32_t)state.current_scope;
         while (scope_index >= 0)
         {
-            Scope& scope = m_function_state.scopes[scope_index];
-            if (m_function_state.locals.find(name + '.' + std::to_string(scope.id)) != m_function_state.locals.end())
-                return true;
+            const Scope& scope = state.scopes[scope_index];
+            auto found = state.locals.find(name + '.' + std::to_string(scope.id));
+            if (found != state.locals.end())
+                return &found->second;
 
             scope_index = scope.parent;
         }
 
+        return nullptr;
+    }
+
+    bool is_variable_accessible_in_current_scope(const std::string& name)
+    {
+        for (FunctionState* state = &m_function_state; state; state = state->enclosing)
+            if (find_local(*state, name))
+                return true;
+
         return false;
+    }
+
+    Value* load_shared_address(FunctionState& owner, Variable& variable)
+    {
+        Type* pointer_type = m_builder.getPtrTy();
+
+        if (!variable.shared_address)
+        {
+            auto* storage = cast<AllocaInst>(variable.storage);
+            variable.shared_address = new GlobalVariable(
+                *m_module, pointer_type, false, GlobalValue::InternalLinkage, Constant::getNullValue(pointer_type),
+                storage->getName() + ".shared", nullptr, GlobalValue::GeneralDynamicTLSModel
+            );
+
+            IRBuilder<> owner_entry(storage->getParent(), std::next(storage->getIterator()));
+            owner.previous_addresses.push_back(owner_entry.CreateLoad(pointer_type, variable.shared_address));
+            owner_entry.CreateStore(storage, variable.shared_address);
+        }
+
+        BasicBlock& entry_block = m_builder.GetInsertBlock()->getParent()->getEntryBlock();
+        IRBuilder<> entry(&entry_block, entry_block.begin());
+
+        return entry.CreateLoad(pointer_type, variable.shared_address);
+    }
+
+    void restore_shared_addresses(Function* function)
+    {
+        for (BasicBlock& block : *function)
+            if (auto* return_instruction = dyn_cast_or_null<ReturnInst>(block.getTerminatorOrNull()))
+                for (LoadInst* previous : m_function_state.previous_addresses)
+                    IRBuilder<>(return_instruction).CreateStore(previous, previous->getPointerOperand());
     }
 
     bool has_inferred_dimension(TypeNode* node)
@@ -6094,6 +6144,52 @@ private:
         return load_place(evaluate_l_value(member));
     }
 
+    TypedValue evaluate_anonymous_function(const ProcedureDeclaration& procedure, const TypeInfo* expected_type)
+    {
+        if (!expected_type || !expected_type->function_info || !expected_type->llvm_type->isPointerTy())
+            error("An anonymous function can only be used where a single function type is expected", procedure);
+
+        const TypeInfo type = *expected_type;
+        FunctionInfo info = *type.function_info;
+        std::vector<TypeInfo> parameter_types;
+
+        for (const auto& parameter : procedure.parameters)
+            parameter_types.push_back(resolve_parameter_type(parameter));
+
+        if (!signatures_conflict(parameter_types, info.parameter_types))
+            error("The parameters of this anonymous function do not match '" + type_display_name(type) + "'", procedure);
+
+        auto* function_type = cast<FunctionType>(type.pointee_type);
+        info.function = Function::Create(function_type, Function::InternalLinkage, "anonymous", m_module.get());
+        name_function_arguments(info.function, &procedure);
+
+        IRBuilderBase::InsertPointGuard insert_point(m_builder);
+        FunctionState enclosing = std::move(m_function_state);
+        define_function_body(&procedure, info, &enclosing);
+        m_function_state = std::move(enclosing);
+
+        return TypedValue(info.function, type);
+    }
+
+    static bool is_empty_function(ExpressionNode* node, const TypeInfo* expected_type)
+    {
+        const bool expects_function =
+            expected_type && expected_type->function_info && expected_type->llvm_type->isPointerTy();
+
+        return expects_function && is_anonymous_struct_initializer(node) &&
+            static_cast<StructInitializer*>(node)->fields.empty();
+    }
+
+    TypedValue evaluate_empty_function(const SourceLocation& location, const TypeInfo* expected_type)
+    {
+        ProcedureDeclaration procedure;
+        static_cast<SourceLocation&>(procedure) = location;
+        procedure.name = "anonymous function";
+        procedure.body = std::make_unique<BlockStatement>();
+
+        return evaluate_anonymous_function(procedure, expected_type);
+    }
+
     TypedValue evaluate_call(CallExpression* call, const TypeInfo* expected_type)
     {
         if (auto value = try_enum_construct(call, expected_type))
@@ -6136,6 +6232,12 @@ private:
 
         if (auto* call = dynamic_cast<CallExpression*>(node))
             return locate_errors(*call->callee, [&] { return evaluate_call(call, expected_type); });
+
+        if (auto* function = dynamic_cast<AnonymousFunction*>(node))
+            return evaluate_anonymous_function(function->procedure, expected_type);
+
+        if (is_empty_function(node, expected_type))
+            return evaluate_empty_function(*node, expected_type);
 
         if (auto* array_initializer = as_array_literal(node, expected_type))
             return evaluate_array_initializer(array_initializer, expected_type);
@@ -6420,7 +6522,7 @@ private:
 
         ScopeGuard guard(*this, function.module_scope);
 
-        return evaluate_r_value(function.default_values[index]);
+        return evaluate_r_value(function.default_values[index], &function.parameter_types[index]);
     }
 
     Value* build_fixed_argument(const FunctionInfo& function, const CallArguments& call, size_t index)
@@ -7505,7 +7607,7 @@ private:
         if (target_type->isArrayTy() || target_type->isStructTy())
             return assign_aggregate(binary, target);
 
-        TypedValue value = evaluate_r_value(binary->right.get());
+        TypedValue value = evaluate_r_value(binary->right.get(), &target.type);
         value = convert(value, target.type, *binary->right);
         m_builder.CreateStore(value.value, target.value, target.type.is_volatile);
 
@@ -8406,24 +8508,23 @@ private:
 
     Variable lookup_variable(const std::string& name, const SourceLocation& line = {})
     {
-        int32_t scope_index = m_function_state.current_scope;
-        while (scope_index >= 0)
+        for (FunctionState* state = &m_function_state; state; state = state->enclosing)
         {
-            Scope& scope = m_function_state.scopes[scope_index];
-            std::string scoped_name = name + '.' + std::to_string(scope.id);
-            if (m_function_state.locals.find(scoped_name) != m_function_state.locals.end())
-            {
-                Variable variable = m_function_state.locals[scoped_name];
-                if (variable.by_pointer)
-                {
-                    variable.storage = m_builder.CreateLoad(m_builder.getPtrTy(), variable.storage, name + ".addr");
-                    variable.by_pointer = false;
-                }
+            Variable* local = find_local(*state, name);
+            if (!local)
+                continue;
 
-                return variable;
+            Variable variable = *local;
+            if (state != &m_function_state)
+                variable.storage = load_shared_address(*state, *local);
+
+            if (variable.by_pointer)
+            {
+                variable.storage = m_builder.CreateLoad(m_builder.getPtrTy(), variable.storage, name + ".addr");
+                variable.by_pointer = false;
             }
 
-            scope_index = scope.parent;
+            return variable;
         }
 
         if (Variable* global = find_symbol(m_globals.variables, name))
@@ -8616,6 +8717,8 @@ private:
         LoopContext loop;
         std::unordered_set<const BinaryExpression*> condition_patterns;
         const ProcedureDeclaration* declaration = nullptr;
+        FunctionState* enclosing = nullptr;
+        std::vector<LoadInst*> previous_addresses;
     };
 
     LLVMContext& m_context;

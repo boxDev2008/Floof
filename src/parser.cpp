@@ -514,6 +514,11 @@ struct ProcedureDeclaration : ASTNode
     bool has_variadic_parameter() const { return !parameters.empty() && parameters.back().is_variadic; }
 };
 
+struct AnonymousFunction : ExpressionNode
+{
+    ProcedureDeclaration procedure;
+};
+
 struct RequireDeclaration : ASTNode
 {
     std::string library;
@@ -1392,6 +1397,8 @@ private:
         }
         else if (auto* initializer = dynamic_cast<StructInitializer*>(node))
             rewrite_struct_initializer(initializer);
+        else if (auto* function = dynamic_cast<AnonymousFunction*>(node))
+            rewrite_procedure(function->procedure);
         else if (auto* new_expression = dynamic_cast<NewExpression*>(node))
             rewrite_expression(new_expression->count);
     }
@@ -2596,6 +2603,72 @@ public:
         return identifier;
     }
 
+    int nesting_change(void)
+    {
+        const bool opens = check('(') || check('{') || check('[');
+        const bool closes = check(')') || check('}') || check(']');
+
+        return opens - closes;
+    }
+
+    bool at_function_parameters(void)
+    {
+        const State start = save_state();
+
+        for (int depth = 0; m_current.type != TokenType_EOF && (depth > 0 || !check(')')); advance())
+            depth += nesting_change();
+
+        const bool has_body = match(')') && check('{') && !m_parsing_statement;
+        restore_state(start);
+
+        return has_body;
+    }
+
+    bool at_function_body(void)
+    {
+        if (!check('{'))
+            return false;
+
+        const State start = save_state();
+        bool may_be_generic = false;
+        int depth = 0;
+        advance();
+
+        while (m_current.type != TokenType_EOF)
+        {
+            const bool ends_value = check('}') || check(';') || (check(',') && !may_be_generic);
+            if (depth == 0 && ends_value)
+                break;
+
+            may_be_generic = may_be_generic || (depth == 0 && check('<'));
+            depth += nesting_change();
+            advance();
+        }
+
+        const bool has_statement = check(';');
+        restore_state(start);
+
+        return has_statement;
+    }
+
+    std::unique_ptr<ExpressionNode> parse_anonymous_function(const Token& start)
+    {
+        auto function = std::make_unique<AnonymousFunction>();
+        mark(*function, start);
+        mark(function->procedure, start);
+        function->procedure.name = "anonymous function";
+
+        if (start.type == '(')
+            parse_parameters(function->procedure);
+
+        const bool in_header = m_parsing_statement;
+        m_parsing_statement = false;
+        function->procedure.body = parse_block();
+        m_parsing_statement = in_header;
+
+        return function;
+    }
+
     std::unique_ptr<ExpressionNode> parse_primary(void)
     {
         const Token start = m_current;
@@ -2614,8 +2687,14 @@ public:
             if (auto target_type = try_parse_cast_type())
                 return parse_cast(start, std::move(target_type));
 
+            if (at_function_parameters())
+                return parse_anonymous_function(start);
+
             return parse_parenthesized();
         }
+
+        if (at_function_body())
+            return parse_anonymous_function(start);
 
         if (match('{'))
             return parse_struct_initializer(start);
@@ -3780,6 +3859,9 @@ private:
 
     void parse_call_arguments(std::vector<std::unique_ptr<ExpressionNode>>& arguments)
     {
+        const bool in_header = m_parsing_statement;
+        m_parsing_statement = false;
+
         if (!check(')'))
         {
             do
@@ -3788,6 +3870,7 @@ private:
             } while (match(','));
         }
 
+        m_parsing_statement = in_header;
         expect(')', "Expected ')'");
     }
 
