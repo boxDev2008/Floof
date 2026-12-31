@@ -7,17 +7,29 @@ const usize ARENA_CHUNK_SIZE = 1 << 20;
 const usize ARENA_ALIGNMENT = 8;
 const u64 MAX_LAYOUT_ENTRIES = 1 << 14;
 const i32 REFERENCE_FONT_SIZE = 16;
-const f32 ONE_PERCENT = 0.01;
+const f32 FULL_PERCENT = 100;
 
 pub enum Direction { Vertical, Horizontal }
 pub enum Positioning { Relative, FloatingToParent, FloatingToRoot }
-pub enum AlignX { Left, Right, Center }
-pub enum AlignY { Top, Bottom, Center }
-pub enum SizeType { Fit, Grow, Percent, Fixed, Derived }
+pub enum AlignX { Left, Center, Right }
+pub enum AlignY { Top, Center, Bottom }
 pub enum UniformSizing { None, Width, Height, Both }
 pub enum RoundingType { Fixed, Percent }
 pub enum TextAlign { Left, Center, Right }
 pub enum TextWrap { None, Char, Word }
+
+// In the ranges, a `min` or `max` of 0 means no limit.
+pub enum Size
+{
+    Fit,
+    Grow,
+    Percent(f32 percent),
+    Fixed(i32 pixels),
+    Derived,
+    FitRange(i32 min, i32 max),
+    GrowRange(i32 min, i32 max),
+    PercentRange(f32 percent, i32 min, i32 max)
+}
 
 pub const u8 SIDE_TOP = 1;
 pub const u8 SIDE_RIGHT = 2;
@@ -37,9 +49,8 @@ pub struct Dimensions { f32 width; f32 height; }
 pub struct Color { u8 r; u8 g; u8 b; u8 a; }
 pub struct BoundingBox { i32 x; i32 y; i32 width; i32 height; }
 pub struct Alignment { AlignX x; AlignY y; }
-pub struct Padding { i32 left; i32 right; i32 top; i32 bottom; }
-pub struct SizeAxis { SizeType type; i32 min; i32 max; f32 percent; }
-pub struct Size { SizeAxis width; SizeAxis height; }
+pub struct Padding { i32 top; i32 right; i32 bottom; i32 left; }
+pub struct ElementSize { Size width; Size height; }
 pub struct Border { i32 width; u8 sides; Color color; }
 pub struct Rounding { i32 value; u8 corners; RoundingType type; }
 pub struct Shadow { i32 blur_radius; Vec2 offset; Color color; }
@@ -50,10 +61,34 @@ pub const Color WHITE = { 255, 255, 255, 255 };
 pub const Color BLACK = { 0, 0, 0, 255 };
 pub const Color TRANSPARENT = { 0, 0, 0, 0 };
 
-pub const SizeAxis SIZE_FIT = { type: SizeType.Fit };
-pub const SizeAxis SIZE_GROW = { type: SizeType.Grow };
-pub const SizeAxis SIZE_FULL = { type: SizeType.Percent, percent: 1 };
-pub const SizeAxis SIZE_DERIVED = { type: SizeType.Derived };
+// From light to dark.
+pub const Color GRAY_100 = { 243, 244, 246, 255 };
+pub const Color GRAY_200 = { 229, 231, 235, 255 };
+pub const Color GRAY_300 = { 209, 213, 219, 255 };
+pub const Color GRAY_400 = { 156, 163, 175, 255 };
+pub const Color GRAY_500 = { 107, 114, 128, 255 };
+pub const Color GRAY_600 = { 75, 85, 99, 255 };
+pub const Color GRAY_700 = { 55, 65, 81, 255 };
+pub const Color GRAY_800 = { 31, 41, 55, 255 };
+pub const Color GRAY_900 = { 17, 24, 39, 255 };
+
+pub const Color RED = { 239, 68, 68, 255 };
+pub const Color ORANGE = { 249, 115, 22, 255 };
+pub const Color AMBER = { 245, 158, 11, 255 };
+pub const Color YELLOW = { 234, 179, 8, 255 };
+pub const Color LIME = { 132, 204, 22, 255 };
+pub const Color GREEN = { 34, 197, 94, 255 };
+pub const Color EMERALD = { 16, 185, 129, 255 };
+pub const Color TEAL = { 20, 184, 166, 255 };
+pub const Color CYAN = { 6, 182, 212, 255 };
+pub const Color SKY = { 14, 165, 233, 255 };
+pub const Color BLUE = { 59, 130, 246, 255 };
+pub const Color INDIGO = { 99, 102, 241, 255 };
+pub const Color VIOLET = { 139, 92, 246, 255 };
+pub const Color PURPLE = { 168, 85, 247, 255 };
+pub const Color FUCHSIA = { 217, 70, 239, 255 };
+pub const Color PINK = { 236, 72, 153, 255 };
+pub const Color ROSE = { 244, 63, 94, 255 };
 
 pub struct ElementConfig
 {
@@ -64,7 +99,7 @@ pub struct ElementConfig
     void (BoundingBox box, void* data) custom_draw;
     DataSlice custom_draw_data;
 
-    Size size;
+    ElementSize size;
     Padding padding;
     Border border;
     Color color;
@@ -72,6 +107,8 @@ pub struct ElementConfig
     Alignment child_alignment;
 
     Floating floating;
+
+    // The opposite of opacity, so that 0 means fully visible.
     f32 transparency;
     Shadow shadow;
     Rounding rounding;
@@ -91,7 +128,7 @@ pub struct ElementConfig
 pub struct TextConfig
 {
     Color color;
-    SizeAxis font_size;
+    Size font_size;
     u32 font_id;
     TextAlign alignment;
     TextWrap wrap_mode;
@@ -100,13 +137,13 @@ pub struct TextConfig
 pub enum DrawType
 {
     Rect(i32 rounding, u8 corners),
-    RectLines(i32 line_width, u8 sides, i32 rounding, u8 corners),
+    Border(i32 width, u8 sides, i32 rounding, u8 corners),
     Text(const char* text, i32 font_size, u32 font_id),
     Image(void* handle, i32 rounding, u8 corners),
     Shadow(Vec2 offset, i32 blur_radius, i32 rounding, u8 corners),
     Custom(void (BoundingBox box, void* data) draw, void* data),
-    ScissorPush,
-    ScissorPop
+    ClipPush,
+    ClipPop
 }
 
 pub struct RenderCommand
@@ -170,27 +207,15 @@ u32 frame_number = 1;
 Vec2 pointer_position;
 Dimensions (const char* text, usize length, i32 font_size, const TextConfig* config) measure_text;
 
-pub Color rgb(u8 r, u8 g, u8 b) { return { r, g, b, 255 }; }
-pub Color rgba(u8 r, u8 g, u8 b, u8 a) { return { r, g, b, a }; }
+pub Color rgb(u8 r, u8 g, u8 b, u8 a = 255) { return { r, g, b, a }; }
 pub Color hex(u32 value) { return { (u8) (value >> 16), (u8) (value >> 8), (u8) value, 255 }; }
 pub Color hexa(u32 value) { return { (u8) (value >> 24), (u8) (value >> 16), (u8) (value >> 8), (u8) value }; }
 
-pub Padding padding_all(i32 value) { return { value, value, value, value }; }
-pub Padding padding_axes(i32 horizontal, i32 vertical) { return { horizontal, horizontal, vertical, vertical }; }
+pub Padding padding(i32 value) { return { value, value, value, value }; }
+pub Padding padding(i32 horizontal, i32 vertical) { return { vertical, horizontal, vertical, horizontal }; }
 
-pub Rounding rounding_fixed(i32 value, u8 corners = CORNER_ALL) { return { value, corners, RoundingType.Fixed }; }
+pub Rounding rounding(i32 value, u8 corners = CORNER_ALL) { return { value, corners, RoundingType.Fixed }; }
 pub Rounding rounding_percent(i32 value, u8 corners = CORNER_ALL) { return { value, corners, RoundingType.Percent }; }
-pub Rounding rounding_full(u8 corners = CORNER_ALL) { return rounding_percent(100, corners); }
-
-// For these, a `max` of 0 means no limit.
-pub SizeAxis size_fixed(i32 value) { return { type: SizeType.Fixed, min: value }; }
-pub SizeAxis size_fit(i32 min) { return { type: SizeType.Fit, min: min }; }
-pub SizeAxis size_grow(i32 min, i32 max = 0) { return { type: SizeType.Grow, min: min, max: max }; }
-
-pub SizeAxis size_percent(f32 percent, i32 min = 0, i32 max = 0)
-{
-    return { type: SizeType.Percent, percent: percent, min: min, max: max };
-}
 
 pub DataSlice data_slice<T>(T* value) { return { (void*) value, sizeof(T) }; }
 
@@ -206,7 +231,7 @@ pub ID id(const char* label, u64 index)
     return { value != 0 ? value : 1, label };
 }
 
-pub bool id_is_valid(ID id) { return id.value != 0; }
+pub bool is_valid(ID id) { return id.value != 0; }
 
 pub void set_measure_text(Dimensions (const char* text, usize length, i32 font_size, const TextConfig* config) measure)
 {
@@ -255,7 +280,7 @@ pub void begin_frame(i32 width, i32 height)
     root = create_node();
     root.box.width = (f32) width;
     root.box.height = (f32) height;
-    root.config.size = { size_fixed(width), size_fixed(height) };
+    root.config.size = { Size.Fixed(width), Size.Fixed(height) };
     current = root;
 }
 
@@ -273,8 +298,8 @@ pub void begin_element(ElementConfig config)
     node.config = config;
     node.opacity *= 1 - limit(config.transparency, 0, 1);
 
-    if config.size.width.type == SizeType.Fixed { node.box.width = (f32) config.size.width.min; }
-    if config.size.height.type == SizeType.Fixed { node.box.height = (f32) config.size.height.min; }
+    if config.size.width is Size.Fixed(pixels) { node.box.width = (f32) pixels; }
+    if config.size.height is Size.Fixed(pixels) { node.box.height = (f32) pixels; }
 
     if config.custom_draw_data.size > 0
     {
@@ -290,11 +315,12 @@ pub void end_element()
 {
     Node* node = current;
 
-    if node.config.size.width.type != SizeType.Fit { node.box.width += padding_x(node); }
-    if node.config.size.height.type != SizeType.Fit { node.box.height += padding_y(node); }
+    if !is_fit(node.config.size.width) { node.box.width += padding_x(node); }
+    if !is_fit(node.config.size.height) { node.box.height += padding_y(node); }
 
     fit_to_children(node);
     apply_uniform_sizing(node);
+    limit_fitted_size(node);
     append_child(node.parent, node);
     current = node.parent;
 }
@@ -319,13 +345,8 @@ pub BoundingBox bounding_box(ID id)
     return find_layout_entry(id).box;
 }
 
-pub bool hovered(ID id)
-{
-    return contains_pointer(bounding_box(id));
-}
-
-// Like `hovered`, but false where a parent with `clip_children` hides the element.
-pub bool hovered_clipped(ID id)
+// False where a parent with `clip_children` hides the element.
+pub bool is_hovered(ID id)
 {
     const LayoutEntry entry = find_layout_entry(id);
     return contains_pointer(entry.box) && contains_pointer(entry.clip_box);
@@ -499,12 +520,14 @@ void measure_node(Node* node)
 
 i32 resolve_font_size(Node* node, Node* parent)
 {
-    const SizeAxis font_size = node.text_config.font_size;
-    const bool is_flexible = font_size.type == SizeType.Percent || font_size.type == SizeType.Grow;
-    if !is_flexible { return font_size.min; }
+    const Size font_size = node.text_config.font_size;
+    if font_size is Size.Fixed(pixels) { return pixels; }
+
+    const bool is_flexible = is_percent(font_size) || is_grow(font_size);
+    if !is_flexible { return (i32) limit_size(font_size, 0); }
 
     f32 target = smaller(larger(inner_width(parent), 0), larger(inner_height(parent), 0));
-    if font_size.type == SizeType.Percent { target *= font_size.percent; }
+    if is_percent(font_size) { target = percent_of(target, font_size); }
 
     const Dimensions reference = measure_text(node.text, node.text_length, REFERENCE_FONT_SIZE, &node.text_config);
     const f32 longest_side = larger(reference.width, reference.height);
@@ -589,10 +612,29 @@ void wrap_text_children(Node* parent)
     }
 }
 
-f32 limit_size(SizeAxis axis, f32 size)
+bool is_fit(Size size) { return size is Size.Fit || size is Size.FitRange; }
+bool is_grow(Size size) { return size is Size.Grow || size is Size.GrowRange; }
+bool is_percent(Size size) { return size is Size.Percent || size is Size.PercentRange; }
+
+f32 percent_of(f32 available, Size size)
 {
-    const f32 at_least = axis.min > 0 ? larger(size, (f32) axis.min) : size;
-    return axis.max > 0 ? smaller(at_least, (f32) axis.max) : at_least;
+    if size is Size.Percent(percent) { return available * percent / FULL_PERCENT; }
+    if size is Size.PercentRange(percent, _, _) { return available * percent / FULL_PERCENT; }
+    return 0;
+}
+
+f32 limit_size(Size size, f32 value)
+{
+    if size is Size.FitRange(min, max) { return limit_to_range(value, min, max); }
+    if size is Size.GrowRange(min, max) { return limit_to_range(value, min, max); }
+    if size is Size.PercentRange(_, min, max) { return limit_to_range(value, min, max); }
+    return value;
+}
+
+f32 limit_to_range(f32 value, i32 min, i32 max)
+{
+    const f32 at_least = min > 0 ? larger(value, (f32) min) : value;
+    return max > 0 ? smaller(at_least, (f32) max) : at_least;
 }
 
 void apply_limits(Node* node)
@@ -601,13 +643,20 @@ void apply_limits(Node* node)
     node.box.height = limit_size(node.config.size.height, node.box.height);
 }
 
+void limit_fitted_size(Node* node)
+{
+    const ElementSize size = node.config.size;
+    if is_fit(size.width) { node.box.width = limit_size(size.width, node.box.width); }
+    if is_fit(size.height) { node.box.height = limit_size(size.height, node.box.height); }
+}
+
 void apply_aspect_ratio(Node* node)
 {
     const f32 ratio = node.config.aspect_ratio;
     if ratio <= 0 { return; }
 
-    const bool derives_width = node.config.size.width.type == SizeType.Derived;
-    const bool derives_height = node.config.size.height.type == SizeType.Derived;
+    const bool derives_width = node.config.size.width == Size.Derived;
+    const bool derives_height = node.config.size.height == Size.Derived;
 
     if derives_width && !derives_height { node.box.width = node.box.height * ratio; }
     if derives_height && !derives_width { node.box.height = node.box.width / ratio; }
@@ -649,8 +698,8 @@ void fit_to_wrapped_children(Node* node, bool fits_height)
 
 void fit_to_children(Node* node)
 {
-    const bool fits_width = node.config.size.width.type == SizeType.Fit;
-    const bool fits_height = node.config.size.height.type == SizeType.Fit;
+    const bool fits_width = is_fit(node.config.size.width);
+    const bool fits_height = is_fit(node.config.size.height);
     if !fits_width && !fits_height { return; }
 
     if fits_width { node.box.width = padding_x(node); }
@@ -682,9 +731,9 @@ void fit_to_children(Node* node)
     if fits_height { node.box.height = is_horizontal(node) ? max_height + padding_y(node) : total_height + gap; }
 }
 
-bool can_be_uniform(SizeAxis axis)
+bool can_be_uniform(Size size)
 {
-    return axis.type != SizeType.Grow && axis.type != SizeType.Percent;
+    return !is_grow(size) && !is_percent(size);
 }
 
 void apply_uniform_sizing(Node* parent)
@@ -719,12 +768,12 @@ void apply_uniform_sizing(Node* parent)
     const i32 count = parent.relative_child_count;
     const f32 gap = total_gap(parent, count);
 
-    if has_same_width && is_horizontal(parent) && parent.config.size.width.type == SizeType.Fit
+    if has_same_width && is_horizontal(parent) && is_fit(parent.config.size.width)
     {
         parent.box.width = max_width * (f32) count + gap + padding_x(parent);
     }
 
-    if has_same_height && !is_horizontal(parent) && parent.config.size.height.type == SizeType.Fit
+    if has_same_height && !is_horizontal(parent) && is_fit(parent.config.size.height)
     {
         parent.box.height = max_height * (f32) count + gap + padding_y(parent);
     }
@@ -732,9 +781,9 @@ void apply_uniform_sizing(Node* parent)
 
 void apply_percent_sizes(Node* parent, Node* child)
 {
-    const Size size = child.config.size;
-    if size.width.type == SizeType.Percent { child.box.width = inner_width(parent) * size.width.percent; }
-    if size.height.type == SizeType.Percent { child.box.height = inner_height(parent) * size.height.percent; }
+    const ElementSize size = child.config.size;
+    if is_percent(size.width) { child.box.width = percent_of(inner_width(parent), size.width); }
+    if is_percent(size.height) { child.box.height = percent_of(inner_height(parent), size.height); }
     apply_aspect_ratio(child);
 }
 
@@ -751,10 +800,10 @@ void share_free_space(Node* parent)
         apply_percent_sizes(parent, child);
         if !is_relative(child) { continue; }
 
-        if child.config.size.width.type == SizeType.Grow { growing_width_count++; }
+        if is_grow(child.config.size.width) { growing_width_count++; }
         else if is_horizontal(parent) { free_width -= child.box.width; }
 
-        if child.config.size.height.type == SizeType.Grow { growing_height_count++; }
+        if is_grow(child.config.size.height) { growing_height_count++; }
         else if !is_horizontal(parent) { free_height -= child.box.height; }
     }
 
@@ -763,9 +812,9 @@ void share_free_space(Node* parent)
 
     for Node* child = parent.first_child; child != null; child = child.next_sibling
     {
-        const Size size = child.config.size;
-        if is_relative(child) && size.width.type == SizeType.Grow { child.box.width = free_width; }
-        if is_relative(child) && size.height.type == SizeType.Grow { child.box.height = free_height; }
+        const ElementSize size = child.config.size;
+        if is_relative(child) && is_grow(size.width) { child.box.width = free_width; }
+        if is_relative(child) && is_grow(size.height) { child.box.height = free_height; }
         apply_limits(child);
     }
 }
@@ -794,6 +843,7 @@ void size_children(Node* parent)
     apply_aspect_ratio(parent);
     fit_to_children(parent);
     apply_uniform_sizing(parent);
+    limit_fitted_size(parent);
 }
 
 void set_row(Node* first, Node* end, f32 cross_offset, f32 cross)
@@ -919,9 +969,9 @@ void place_children(Node* parent, LayoutBox outer_clip)
         render_node(child);
         if child.text != null { continue; }
 
-        if child.config.clip_children { push_command(child, DrawType.ScissorPush, TRANSPARENT); }
+        if child.config.clip_children { push_command(child, DrawType.ClipPush, TRANSPARENT); }
         place_children(child, clip);
-        if child.config.clip_children { push_command(child, DrawType.ScissorPop, TRANSPARENT); }
+        if child.config.clip_children { push_command(child, DrawType.ClipPop, TRANSPARENT); }
     }
 
     remember_layout(parent, outer_clip);
@@ -948,7 +998,7 @@ i32 resolve_rounding(Node* node)
     const Rounding rounding = node.config.rounding;
     const f32 max_radius = smaller(node.box.width, node.box.height) * 0.5;
     const f32 value = (f32) rounding.value;
-    const f32 radius = rounding.type == RoundingType.Fixed ? value : max_radius * value * ONE_PERCENT;
+    const f32 radius = rounding.type == RoundingType.Fixed ? value : max_radius * value / FULL_PERCENT;
     return round(limit(radius, 0, max_radius));
 }
 
@@ -984,6 +1034,6 @@ void render_node(Node* node)
 
     if border.color.a > 0
     {
-        push_command(node, DrawType.RectLines(border.width, border.sides, rounding, corners), border.color);
+        push_command(node, DrawType.Border(border.width, border.sides, rounding, corners), border.color);
     }
 }

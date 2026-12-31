@@ -33,12 +33,12 @@ void draw(ui.RenderCommand* command)
     match command.type
     {
         ui.DrawType.Rect(rounding, corners) { fill_rect(box, rounding, corners, color); }
-        ui.DrawType.RectLines(line_width, sides, rounding, _) { draw_border(box, line_width, sides, rounding, color); }
+        ui.DrawType.Border(width, sides, rounding, _) { draw_border(box, width, sides, rounding, color); }
         ui.DrawType.Text(text, font_size, _) { rl.DrawText(text, box.x, box.y, font_size, color); }
         ui.DrawType.Image(handle, _, _) { draw_image((rl.Texture2D*) handle, box, color); }
         ui.DrawType.Custom(custom_draw, data) { custom_draw(box, data); }
-        ui.DrawType.ScissorPush { push_clip(box); }
-        ui.DrawType.ScissorPop { pop_clip(); }
+        ui.DrawType.ClipPush { push_clip(box); }
+        ui.DrawType.ClipPop { pop_clip(); }
 
         ui.DrawType.Shadow(offset, blur_radius, rounding, corners)
         {

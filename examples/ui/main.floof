@@ -3,13 +3,13 @@ using rl = vendor.raylib;
 using core.containers;
 using core.string;
 
-const ui.Color BACKGROUND = { 24, 22, 32, 255 };
-const ui.Color PANEL = { 36, 33, 48, 255 };
-const ui.Color CARD = { 50, 46, 66, 255 };
-const ui.Color OUTLINE = { 78, 72, 102, 255 };
-const ui.Color ACCENT = { 154, 110, 240, 255 };
-const ui.Color ACCENT_LIGHT = { 180, 140, 255, 255 };
-const ui.Color DIM = { 160, 152, 180, 255 };
+const ui.Color BACKGROUND = ui.GRAY_900;
+const ui.Color PANEL = ui.GRAY_800;
+const ui.Color CARD = ui.GRAY_700;
+const ui.Color OUTLINE = ui.GRAY_600;
+const ui.Color ACCENT = ui.BLUE;
+const ui.Color ACCENT_LIGHT = ui.SKY;
+const ui.Color DIM = ui.GRAY_400;
 const ui.Color SHADOW = { 0, 0, 0, 120 };
 
 const char*[] TRACKS = { "Kick", "Snare", "Hi-hat", "Bass", "Lead", "Pad", "Strings", "Vocals", "Choir", "Noise" };
@@ -27,18 +27,18 @@ bool is_running = true;
 
 bool clicked(ui.ID id)
 {
-    return rl.IsMouseButtonPressed(rl.MouseButton.MOUSE_BUTTON_LEFT) && ui.hovered_clipped(id);
+    return rl.IsMouseButtonPressed(rl.MouseButton.MOUSE_BUTTON_LEFT) && ui.is_hovered(id);
 }
 
 // False while a menu is open, so that nothing under it reacts.
 bool is_active(ui.ID id)
 {
-    return open_menu == null && ui.hovered_clipped(id);
+    return open_menu == null && ui.is_hovered(id);
 }
 
 void label(const char* value, i32 size, ui.Color color)
 {
-    ui.text(value, { font_size: ui.size_fixed(size), color: color, wrap_mode: ui.TextWrap.Word });
+    ui.text(value, { font_size: ui.Size.Fixed(size), color: color, wrap_mode: ui.TextWrap.Word });
 }
 
 void button(const char* name, void () on_click)
@@ -47,9 +47,9 @@ void button(const char* name, void () on_click)
 
     ui.element({
         id: id,
-        padding: ui.padding_axes(18, 10),
+        padding: ui.padding(18, 10),
         color: is_active(id) ? ACCENT_LIGHT : ACCENT,
-        rounding: ui.rounding_fixed(8)
+        rounding: ui.rounding(8)
     }, {
         label(name, 20, ui.WHITE);
     });
@@ -60,12 +60,12 @@ void button(const char* name, void () on_click)
 void card(const char* title, void () body)
 {
     ui.element({
-        size: { width: ui.SIZE_GROW },
-        padding: ui.padding_all(16),
+        size: { width: ui.Size.Grow },
+        padding: ui.padding(16),
         child_gap: 12,
         color: CARD,
         border: { 1, ui.SIDE_ALL, OUTLINE },
-        rounding: ui.rounding_fixed(12)
+        rounding: ui.rounding(12)
     }, {
         label(title, 24, ui.WHITE);
         body();
@@ -80,9 +80,9 @@ void menu(const char* name, void () items)
 
     ui.element({
         id: id,
-        padding: ui.padding_axes(12, 8),
-        color: is_open || ui.hovered(id) ? CARD : PANEL,
-        rounding: ui.rounding_fixed(6)
+        padding: ui.padding(12, 8),
+        color: is_open || ui.is_hovered(id) ? CARD : PANEL,
+        rounding: ui.rounding(6)
     }, {
         label(name, 20, ui.WHITE);
         if !is_open { return; }
@@ -90,12 +90,12 @@ void menu(const char* name, void () items)
         ui.element({
             positioning: ui.Positioning.FloatingToParent,
             floating: { parent_alignment: { ui.AlignX.Left, ui.AlignY.Bottom }, offset: { 0, 6 } },
-            padding: ui.padding_all(6),
+            padding: ui.padding(6),
             uniform_children: ui.UniformSizing.Width,
             color: CARD,
             border: { 1, ui.SIDE_ALL, OUTLINE },
             shadow: { blur_radius: 12, offset: { 0, 4 }, color: SHADOW },
-            rounding: ui.rounding_fixed(8)
+            rounding: ui.rounding(8)
         }, items);
     });
 
@@ -108,9 +108,9 @@ void menu_item(const char* name, void () on_click)
 
     ui.element({
         id: id,
-        padding: ui.padding_axes(14, 8),
-        color: ui.hovered(id) ? ACCENT : CARD,
-        rounding: ui.rounding_fixed(6)
+        padding: ui.padding(14, 8),
+        color: ui.is_hovered(id) ? ACCENT : CARD,
+        rounding: ui.rounding(6)
     }, {
         label(name, 20, ui.WHITE);
     });
@@ -123,7 +123,7 @@ void menu_bar()
 {
     ui.element({
         positioning: ui.Positioning.FloatingToParent,
-        size: { ui.SIZE_FULL, ui.size_fixed(MENU_BAR_HEIGHT) },
+        size: { ui.Size.Percent(100), ui.Size.Fixed(MENU_BAR_HEIGHT) },
         child_alignment: { y: ui.AlignY.Center },
         child_gap: 4,
         direction: ui.Direction.Horizontal,
@@ -147,22 +147,22 @@ void track_list()
     const ui.ID list = ui.id("tracks");
     const i32 hidden_height = ui.bounding_box(ui.id("track content")).height - ui.bounding_box(list).height;
 
-    if ui.hovered(list) { scroll -= (i32) (rl.GetMouseWheelMove() * SCROLL_SPEED); }
+    if ui.is_hovered(list) { scroll -= (i32) (rl.GetMouseWheelMove() * SCROLL_SPEED); }
     if scroll > hidden_height { scroll = hidden_height; }
     if scroll < 0 { scroll = 0; }
 
     ui.element({
         id: list,
-        size: { ui.size_fixed(200), ui.SIZE_GROW },
+        size: { ui.Size.Fixed(200), ui.Size.Grow },
         color: PANEL,
-        rounding: ui.rounding_fixed(12),
+        rounding: ui.rounding(12),
         child_offset: { 0, scroll },
         clip_children: true
     }, {
         ui.element({
             id: ui.id("track content"),
-            size: { width: ui.SIZE_GROW },
-            padding: ui.padding_all(12),
+            size: { width: ui.Size.Grow },
+            padding: ui.padding(12),
             child_gap: 8
         }, {
             for i32 i = 0; i < TRACK_COUNT; i++ { track(i); }
@@ -177,10 +177,10 @@ void track(i32 index)
 
     ui.element({
         id: id,
-        size: { width: ui.SIZE_GROW },
-        padding: ui.padding_axes(12, 10),
+        size: { width: ui.Size.Grow },
+        padding: ui.padding(12, 10),
         color: is_selected || is_active(id) ? CARD : PANEL,
-        rounding: ui.rounding_fixed(8)
+        rounding: ui.rounding(8)
     }, {
         label(TRACKS[index], 20, is_selected ? ACCENT_LIGHT : DIM);
     });
@@ -190,7 +190,7 @@ void track(i32 index)
 
 void content()
 {
-    ui.element({ size: { ui.SIZE_GROW, ui.SIZE_GROW }, child_gap: 16 }, {
+    ui.element({ size: { ui.Size.Grow, ui.Size.Grow }, child_gap: 16 }, {
         card(TRACKS[selected_track], {
             label(ABOUT, 20, DIM);
         });
@@ -213,13 +213,13 @@ pub void app()
     const char* menu_before = open_menu;
 
     ui.element({
-        size: { ui.SIZE_GROW, ui.SIZE_GROW },
+        size: { ui.Size.Grow, ui.Size.Grow },
         padding: { top: MENU_BAR_HEIGHT },
         color: BACKGROUND
     }, {
         ui.element({
-            size: { ui.SIZE_GROW, ui.SIZE_GROW },
-            padding: ui.padding_all(16),
+            size: { ui.Size.Grow, ui.Size.Grow },
+            padding: ui.padding(16),
             child_gap: 16,
             direction: ui.Direction.Horizontal
         }, {
