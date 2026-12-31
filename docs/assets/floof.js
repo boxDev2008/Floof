@@ -43,7 +43,7 @@
   function highlightFloof(src) {
     const tokens = tokenize(src);
     const modules = new Set(["libc", "core", "vendor"]);
-    for (const m of src.matchAll(/^\s*(?:pub\s+)?using\s+(?:(\w+)\s*=\s*)?([\w.]+)/gm)) {
+    for (const m of src.matchAll(/^\s*using\s+(?:(\w+)\s*=\s*)?([\w.]+)/gm)) {
       const parts = m[2].split(".");
       parts.forEach((_, i) => modules.add(parts.slice(0, i + 1).join(".")));
       if (m[1]) modules.add(m[1]);

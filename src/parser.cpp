@@ -20,49 +20,29 @@ struct ModuleScope
     std::string path;
     std::vector<std::string> usings;
     AliasMap aliases;
-    std::vector<std::string> inherited_usings;
-    AliasMap inherited_aliases;
 
     bool uses(std::string_view module) const
     {
         if (module == path || opens(module))
             return true;
 
-        for (const auto* names : {&aliases, &inherited_aliases})
-            for (const auto& [alias, target] : *names)
-                if (target == module)
-                    return true;
+        for (const auto& [alias, target] : aliases)
+            if (target == module)
+                return true;
 
         return false;
     }
 
     bool opens(std::string_view module) const
     {
-        return std::find(usings.begin(), usings.end(), module) != usings.end() ||
-            std::find(inherited_usings.begin(), inherited_usings.end(), module) != inherited_usings.end();
-    }
-
-    std::vector<std::string> all_usings(void) const
-    {
-        std::vector<std::string> all = usings;
-        all.insert(all.end(), inherited_usings.begin(), inherited_usings.end());
-
-        return all;
-    }
-
-    AliasMap all_aliases(void) const
-    {
-        AliasMap all = aliases;
-        all.insert(inherited_aliases.begin(), inherited_aliases.end());
-
-        return all;
+        return std::find(usings.begin(), usings.end(), module) != usings.end();
     }
 
     const std::string* bring_in(const std::string& module, const std::string& alias)
     {
         if (alias.empty())
         {
-            if (std::find(usings.begin(), usings.end(), module) == usings.end())
+            if (!opens(module))
                 usings.push_back(module);
 
             return nullptr;
@@ -76,11 +56,9 @@ struct ModuleScope
 
     std::string_view module_called(std::string_view name) const
     {
-        for (const auto* names : {&aliases, &inherited_aliases})
-            if (auto alias = names->find(name); alias != names->end())
-                return alias->second;
+        auto alias = aliases.find(name);
 
-        return name;
+        return alias == aliases.end() ? name : std::string_view(alias->second);
     }
 };
 
@@ -333,9 +311,6 @@ struct UsingDeclaration : ASTNode
 {
     std::string name;
     std::string alias;
-    bool is_pub = false;
-
-    bool opens_module() const { return alias.empty(); }
 };
 
 using UsingList = std::vector<std::unique_ptr<UsingDeclaration>>;
@@ -557,54 +532,6 @@ struct ModuleAST : ASTNode
     std::vector<std::unique_ptr<AttributeDefinition>> attribute_definitions;
     AttributeList attributes;
 };
-
-template <typename Lookup, typename Conflict>
-void inherit_usings(ModuleScope& scope, const UsingList& usings, const Lookup& find_module, const Conflict& on_conflict)
-{
-    std::set<std::string> visited = {scope.path};
-
-    for (const auto& own : usings)
-    {
-        std::vector<std::string> pending = {own->name};
-        while (!pending.empty())
-        {
-            const std::string path = std::move(pending.back());
-            pending.pop_back();
-
-            const ModuleAST* from = visited.insert(path).second ? find_module(path) : nullptr;
-            if (!from)
-                continue;
-
-            for (const auto& use : from->usings)
-            {
-                if (!use->is_pub)
-                    continue;
-
-                pending.push_back(use->name);
-
-                if (use->opens_module())
-                {
-                    if (use->name != scope.path && !scope.opens(use->name))
-                        scope.inherited_usings.push_back(use->name);
-                }
-                else if (!scope.aliases.count(use->alias))
-                {
-                    auto [found, inserted] = scope.inherited_aliases.emplace(use->alias, use->name);
-                    if (!inserted && found->second != use->name)
-                        on_conflict(*own, use->alias, found->second, use->name);
-                }
-            }
-        }
-    }
-}
-
-template <typename Lookup, typename Conflict>
-void inherit_module_usings(ModuleAST& module, const Lookup& find_module, const Conflict& on_conflict)
-{
-    module.scope->inherited_usings.clear();
-    module.scope->inherited_aliases.clear();
-    inherit_usings(*module.scope, module.usings, find_module, on_conflict);
-}
 
 inline std::string alias_conflict_message(const UsingDeclaration& use, const std::string& taken_by)
 {
@@ -1048,7 +975,6 @@ public:
             m_unit_name = &name;
             m_scope = module->scope.get();
             check_usings(module->usings);
-            inherit_known_usings(*module->scope, module->usings);
             rewrite_module(*module);
         }
     }
@@ -1171,10 +1097,9 @@ private:
         if (declares(m_scope->path, false))
             return true;
 
-        for (const auto* modules : {&m_scope->usings, &m_scope->inherited_usings})
-            for (const auto& module : *modules)
-                if (declares(module, true))
-                    return true;
+        for (const auto& module : m_scope->usings)
+            if (declares(module, true))
+                return true;
 
         return false;
     }
@@ -1206,32 +1131,6 @@ private:
         for (const auto& use : usings)
             if (!m_known.count(use->name))
                 fail_unknown_module(use->name, *use);
-    }
-
-    void inherit_known_usings(ModuleScope& scope, const UsingList& usings)
-    {
-        auto find_module = [&](const std::string& path) -> const ModuleAST*
-        {
-            auto found = m_modules.find(path);
-            return found == m_modules.end() ? nullptr : found->second.get();
-        };
-
-        auto fail_conflict = [&](
-            const UsingDeclaration& use,
-            const std::string& alias,
-            const std::string& first_module,
-            const std::string& second_module
-        )
-        {
-            const std::string message =
-                "'" + alias + "' could be module '" + first_module + "' or '" + second_module + "'";
-
-            throw diag::Error(message, use, *m_unit_name)
-                .with_label("brings in another '" + alias + "'")
-                .with_help("choose one with 'using " + alias + " = " + first_module + ";' in this file");
-        };
-
-        inherit_usings(scope, usings, find_module, fail_conflict);
     }
 
     void rewrite_module(ModuleAST& module)
@@ -1429,7 +1328,6 @@ private:
             if (const std::string* taken_by = block.scope->bring_in(use->name, use->alias))
                 fail(alias_conflict_message(*use, *taken_by), *use);
 
-        inherit_known_usings(*block.scope, block.usings);
         m_scope = block.scope.get();
     }
 
@@ -1723,10 +1621,9 @@ public:
         return use;
     }
 
-    void parse_module_using(ModuleAST& module, const Token& line, bool is_pub)
+    void parse_module_using(ModuleAST& module, const Token& line)
     {
         auto use = parse_using();
-        use->is_pub = is_pub;
 
         if (const std::string* taken_by = m_module_scope->bring_in(use->name, use->alias))
             fail(alias_conflict_message(*use, *taken_by), line);
@@ -1869,6 +1766,13 @@ public:
         m_type_parameters.clear();
 
         const Token start = m_current;
+
+        if (match("using"))
+        {
+            parse_module_using(module, start);
+            return;
+        }
+
         const bool is_pub = match("pub");
         const bool is_extern = match("extern");
         const bool is_c_abi = is_extern && match_c_abi();
@@ -1882,8 +1786,6 @@ public:
             module.attribute_definitions.push_back(parse_attribute_definition());
             module.attribute_definitions.back()->is_pub = is_pub;
         }
-        else if (match("using"))
-            parse_module_using(module, start, is_pub);
         else if (at_word("static_assert") && peek_is('('))
             module.static_asserts.push_back(parse_top_level_static_assert(start, is_pub));
         else if (match("require"))
@@ -2919,9 +2821,6 @@ public:
     std::unique_ptr<StatementNode> parse_statement_node(void)
     {
         const Token start = m_current;
-
-        if (at_word("pub") && peek_next().value == "using")
-            fail_here("'using' inside a block cannot be 'pub'", "remove 'pub', or move the line to the top of the file");
 
         if (at_using())
             fail("'using' goes at the top of the file or of a '{ }' block, before other statements", start);

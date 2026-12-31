@@ -669,9 +669,8 @@ private:
             if (auto* entry = find_exact_symbol(table, join_name(m_module_scope->path, name).str(), out_key))
                 return entry;
 
-        for (const auto* opened_modules : {&m_module_scope->usings, &m_module_scope->inherited_usings})
-            if (auto* entry = find_opened_symbol(table, name, *opened_modules, out_key))
-                return entry;
+        if (auto* entry = find_opened_symbol(table, name, m_module_scope->usings, out_key))
+            return entry;
 
         return find_exact_symbol(table, name, out_key);
     }
@@ -693,7 +692,7 @@ private:
         if (module == m_module_scope->path || m_module_scope->opens(module))
             out.push_back(name);
 
-        for (const auto& [alias, target] : m_module_scope->all_aliases())
+        for (const auto& [alias, target] : m_module_scope->aliases)
             if (target == module)
                 out.push_back(alias + "." + name);
 
@@ -811,7 +810,7 @@ private:
             return "";
         }
 
-        for (const auto& [use, target] : m_module_scope->all_aliases())
+        for (const auto& [use, target] : m_module_scope->aliases)
             for (const auto& entry : m_declaration_index.find(join_name(target, name).str()))
                 if (is_from_other_module(entry) && entry.is_pub)
                     return "did you mean '" + use + "." + name + "'?";
@@ -3592,7 +3591,7 @@ private:
         const std::string plain = name.substr(name.rfind('.') + 1);
         std::set<std::string> modules = {m_unit_scope->path};
 
-        for (const auto& module : m_unit_scope->all_usings())
+        for (const auto& module : m_unit_scope->usings)
             modules.insert(module);
 
         for (const auto& type : argument_types)

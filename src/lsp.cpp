@@ -2398,33 +2398,6 @@ private:
         return file.ast && file.ast->scope ? *file.ast->scope : empty;
     }
 
-    const ModuleAST* find_module(const std::vector<SourceFile*>& files, const std::string& path)
-    {
-        for (SourceFile* file : files)
-        {
-            if (file->module != path)
-                continue;
-
-            ensure_indexed(*file);
-
-            return file->ast.get();
-        }
-
-        return nullptr;
-    }
-
-    const ModuleScope& full_scope(const std::vector<SourceFile*>& files, SourceFile& file)
-    {
-        if (!file.ast || !file.ast->scope)
-            return scope_of(file);
-
-        auto find = [&](const std::string& path) { return find_module(files, path); };
-        auto ignore_conflict = [](const auto&...) {};
-        inherit_module_usings(*file.ast, find, ignore_conflict);
-
-        return scope_of(file);
-    }
-
     struct Context
     {
         Project* project = nullptr;
@@ -2440,16 +2413,13 @@ private:
     void enter_file(Context& context, SourceFile& file)
     {
         context.file = &file;
-        context.file_scope = &full_scope(context.files, file);
+        context.file_scope = &scope_of(file);
         context.scope = context.file_scope;
     }
 
     void enter_blocks_at(Context& context, size_t offset)
     {
         context.scope = context.file_scope;
-
-        auto find = [&](const std::string& path) { return find_module(context.files, path); };
-        auto ignore_conflict = [](const auto&...) {};
 
         for (const auto& block : context.file->block_usings)
         {
@@ -2461,7 +2431,6 @@ private:
             for (const auto& use : block.usings)
                 scope->bring_in(use->name, use->alias);
 
-            inherit_usings(*scope, block.usings, find, ignore_conflict);
             context.block_scope = std::move(scope);
             context.scope = context.block_scope.get();
         }
@@ -3733,7 +3702,7 @@ private:
                 parts.insert(module.substr(path.size(), module.find('.', path.size()) - path.size()));
         };
 
-        for (const auto& [name, module] : context.scope->all_aliases())
+        for (const auto& [name, module] : context.scope->aliases)
             add_part(name);
 
         for (const SourceFile* file : context.files)
@@ -3865,7 +3834,7 @@ private:
 
         std::map<std::string, std::string> roots;
 
-        for (const auto& [alias, module] : context.scope->all_aliases())
+        for (const auto& [alias, module] : context.scope->aliases)
             roots.emplace(alias, module);
 
         for (const SourceFile* file : context.files)
