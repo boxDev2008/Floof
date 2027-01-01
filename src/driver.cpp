@@ -88,6 +88,7 @@ namespace driver
             const llvm::Triple triple = target::resolve_triple(m_options.target, m_options.arch);
             check_subsystem(triple);
             resolve_output_path(triple);
+            check_output_writable();
 
             std::cout << console::BCYAN << "Building " << console::BOLD << m_options.output.string() << console::RESET << "...\n\n";
             const auto start_time = Clock::now();
@@ -184,6 +185,19 @@ namespace driver
                 m_options.output += ".o";
             else if (triple.isOSWindows() && !m_options.output.has_extension())
                 m_options.output += ".exe";
+        }
+
+        void check_output_writable(void) const
+        {
+#ifdef _WIN32
+            std::error_code error_code;
+            if (!fs::is_regular_file(m_options.output, error_code))
+                return;
+
+            const std::fstream file(m_options.output, std::ios::in | std::ios::out | std::ios::binary);
+            if (!file)
+                throw std::runtime_error("Cannot write to " + m_options.output.string() + ": it may still be running");
+#endif
         }
 
         static std::string unit_key(const fs::path& file, const fs::path& base)

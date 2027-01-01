@@ -206,6 +206,8 @@ namespace linker
 
         std::string output;
         llvm::raw_string_ostream stream(output);
+
+        llvm::CrashRecoveryContext::Enable();
         const lld::Result result = lld::lldMain(argv, stream, stream, {driver});
         stream.flush();
 
